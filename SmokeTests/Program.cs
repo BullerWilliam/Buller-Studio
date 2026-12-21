@@ -416,18 +416,34 @@ new PhysicsSimulationService(clearProject, _ => { }).Step(.02f);
 if (clearProbe.Position[0] < 3.99f)
     throw new Exception($"Rotated part blocked a clear path: {clearProbe.Position[0]}");
 
-var hitProject = new GameProject();
-hitProject.Workspace.Gravity = 0;
-hitProject.Workspace.Children.Add(RotatedBarrier());
-var hitProbe = new SceneNode
+static SceneNode RunRotatedBarrierProbe(float? elasticity = null)
 {
-    Type = "Part", Name = "HitProbe", Anchored = false,
-    Position = [3, 0, -5], Size = [.5f, .5f, .5f], Velocity = [0, 0, 200]
-};
-hitProject.Workspace.Children.Add(hitProbe);
-new PhysicsSimulationService(hitProject, _ => { }).Step(.02f);
-if (hitProbe.Position[2] > -3.5f || hitProbe.Velocity[2] != 0)
-    throw new Exception($"Rotated part failed to stop a crossing probe: {hitProbe.Position[2]}");
+    var project = new GameProject();
+    project.Workspace.Gravity = 0;
+    var barrier = RotatedBarrier();
+    var probe = new SceneNode
+    {
+        Type = "Part", Name = "HitProbe", Anchored = false,
+        Position = [3, 0, -5], Size = [.5f, .5f, .5f], Velocity = [0, 0, 200]
+    };
+    if (elasticity is { } restitution)
+    {
+        barrier.CustomPhysicalProperties = new PhysicalPropertiesData { Elasticity = restitution };
+        probe.CustomPhysicalProperties = new PhysicalPropertiesData { Elasticity = restitution };
+    }
+    project.Workspace.Children.Add(barrier);
+    project.Workspace.Children.Add(probe);
+    new PhysicsSimulationService(project, _ => { }).Step(.02f);
+    return probe;
+}
+
+var hitProbe = RunRotatedBarrierProbe(0);
+if (hitProbe.Position[2] > -3.5f || Math.Abs(hitProbe.Velocity[2]) > .01f)
+    throw new Exception($"Rotated part failed to stop an inelastic crossing probe: z={hitProbe.Position[2]}, vz={hitProbe.Velocity[2]}");
+
+var bouncingProbe = RunRotatedBarrierProbe();
+if (bouncingProbe.Position[2] > -3.5f || Math.Abs(bouncingProbe.Velocity[2] + 100f) > .01f)
+    throw new Exception($"Rotated plastic part did not rebound a crossing probe with default elasticity: z={bouncingProbe.Position[2]}, vz={bouncingProbe.Velocity[2]}");
 
 var touchProject = new GameProject();
 touchProject.Workspace.Children.Add(RotatedBarrier());
