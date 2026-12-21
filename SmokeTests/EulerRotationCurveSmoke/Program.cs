@@ -59,7 +59,8 @@ var lua = new GameScript
 scene.Scripts.Add(lua);
 var logs = new List<string>();
 new LuaXRuntime(scene, output: logs.Add).Run(lua.Id);
-if (!logs.Contains("EULER_CURVE_OK")) throw new Exception(string.Join(Environment.NewLine, logs));
+if (!logs.Contains("EULER_CURVE_OK") || logs.Any(line => line.Contains(" callback: ", StringComparison.Ordinal)))
+    throw new Exception(string.Join(Environment.NewLine, logs));
 var json = JsonSerializer.Serialize(scene, GameProjectStore.JsonOptions);
 var restored = JsonSerializer.Deserialize<GameProject>(json, GameProjectStore.JsonOptions)!;
 GameProjectStore.EnsureProject(restored);
