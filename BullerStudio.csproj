@@ -10,9 +10,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <GameAssetsPath Condition="'$(GameAssetsPath)' == '' and '$(GameProjectPath)' != ''">$([System.IO.Path]::GetDirectoryName('$(GameProjectPath)'))\assets</GameAssetsPath>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(GameProjectPath)' != ''">
+  <PropertyGroup Condition="'$(GameProjectPath)' != '' Or '$(GamePlayerTemplate)' == 'true'">
     <DefineConstants>$(DefineConstants);GAME_PLAYER_BUILD</DefineConstants>
   </PropertyGroup>
+  <Target Name="ValidateGamePlayerTemplate" BeforeTargets="PrepareForBuild" Condition="'$(GamePlayerTemplate)' == 'true' And '$(GameProjectPath)' != ''">
+    <Error Text="GamePlayerTemplate cannot be combined with GameProjectPath. A reusable player must not embed a specific project." />
+  </Target>
   <ItemGroup>
     <Compile Remove="SmokeTests/**/*.cs" />
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />

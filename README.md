@@ -305,3 +305,13 @@ names not found in the chosen snapshot. Deprecated but creatable names remain in
 scope and are identified in JSON. A registered name does not assert that its
 properties, parenting, persistence, rendering, or runtime methods match Roblox.
 The audit itself does not make network requests or require Python dependencies.
+
+### Building a reusable Windows player
+
+Publish a player without embedding a particular game. On the build machine, run:
+
+```powershell
+dotnet publish BullerStudio.csproj -c Release -r win-x64 --self-contained true -o artifacts/player-template -p:GamePlayerTemplate=true -p:AssemblyName=BullerStudioPlayer -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+```
+
+Copy `BullerStudioPlayer.exe` next to a saved `game.buller.json` and its `assets` folder. This player reads those files from its own directory, so each copy can play a different project and the destination PC does not need the .NET SDK. The editor's Build menu does not yet package this template automatically. When distributing the player, include the license and corresponding source as required by the project's license.
