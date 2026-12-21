@@ -1173,6 +1173,7 @@ public sealed class LuaXRuntime
         "Teams" => project.Teams,
         "Lighting" => project.Lighting,
         "SoundService" => project.SoundService,
+        "ReplicatedStorage" => project.ReplicatedStorage,
         "ReplicatedFirst" => project.ReplicatedFirst,
         "ServerScriptService" => project.ServerScriptService,
         "ServerStorage" => project.ServerStorage,
