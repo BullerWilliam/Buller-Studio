@@ -142,6 +142,39 @@ GameScript Run(string source)
 }
 
 Run("""
+    local value = Instance.new("IntConstrainedValue")
+    value.Name = "ClampedCounter"
+    value.Parent = game.ReplicatedStorage
+    value.MinValue = -5
+    value.MaxValue = 15
+    value.Changed:Connect(function(actual)
+        print("constrained-changed", actual)
+    end)
+    value.Value = 64
+    value.MaxValue = 12
+    value.Value = 6.5
+    print("constrained-int", value.Value, value.ConstrainedValue, value.MinValue, value.MaxValue, value:IsA("ValueBase"))
+    local fraction = Instance.new("DoubleConstrainedValue")
+    fraction.Name = "ClampedFraction"
+    fraction.Parent = game.ReplicatedStorage
+    fraction.MaxValue = 3.75
+    fraction.ConstrainedValue = 2.5
+    print("constrained-double", fraction.Value, fraction.MaxValue)
+    """);
+if (!output.Any(line => line.Contains("constrained-int\t12\t12\t-5\t12\ttrue", StringComparison.Ordinal))
+    || !output.Any(line => line.Contains("constrained-double\t2.5\t3.75", StringComparison.Ordinal))
+    || output.Count(line => line.Contains("constrained-changed\t", StringComparison.Ordinal)) != 2)
+    throw new Exception("Constrained value runtime behavior did not match expectations: " + string.Join(" | ", output));
+var restoredValues = JsonSerializer.Deserialize<GameProject>(JsonSerializer.Serialize(project, GameProjectStore.JsonOptions), GameProjectStore.JsonOptions)
+    ?? throw new Exception("The constrained value project failed to deserialize.");
+GameProjectStore.EnsureProject(restoredValues);
+var restoredCounter = restoredValues.ReplicatedStorage.Children.Single(node => node.Name == "ClampedCounter");
+var restoredFraction = restoredValues.ReplicatedStorage.Children.Single(node => node.Name == "ClampedFraction");
+if (restoredCounter.MinValue != -5 || restoredCounter.MaxValue != 12 || restoredCounter.NumberValue != 12
+    || restoredFraction.MaxValue != 3.75 || restoredFraction.NumberValue != 2.5)
+    throw new Exception("Constrained values did not survive project serialization.");
+
+Run("""
     local signal = game.ReplicatedStorage.RoundStarted
     local connection = signal.Event:Connect(function(number, text)
         print('heard', number, text)

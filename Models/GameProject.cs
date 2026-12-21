@@ -505,6 +505,8 @@ public sealed class SceneNode
     public bool BooleanValue { get; set; }
     public long IntegerValue { get; set; }
     public double NumberValue { get; set; }
+    public double MinValue { get; set; }
+    public double MaxValue { get; set; } = 100;
     public string StringValueText { get; set; } = string.Empty;
     public float[] Vector2Value { get; set; } = [0, 0];
     public float[] Vector3Value { get; set; } = [0, 0, 0];

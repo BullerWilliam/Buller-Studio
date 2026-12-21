@@ -15,6 +15,8 @@ The app opens to a dedicated Home screen; no editor is shown until you create or
 
 ## Editing
 
+- Legacy `IntConstrainedValue` and `DoubleConstrainedValue` can be inserted from Explorer. Edit `MinValue`, `MaxValue`, and `Value`; values clamp into the range and are saved with the project. Lua X also accepts the `ConstrainedValue` alias and provides the numeric `Changed` event.
+
 - Create objects from the `+` button on a compatible Explorer object or **Model → Insert**; search the insert menu to filter object types. The Workspace always keeps one Camera.
 - Add a `SpecialMesh` under a `Part` to choose Brick, Sphere, Cylinder, Wedge, CornerWedge, Prism, Pyramid, ParallelRamp, RightAngleRamp, Head, Torso, or FileMesh geometry. Edit `MeshId`, `TextureId`, `Scale`, `Offset`, and `VertexColor` in Properties or Lua X; FileMesh accepts a project asset path to an OBJ or glTF mesh, and Asset Manager can assign imported 3D mesh and image files to those IDs.
 - BaseParts expose `Massless` and `Reflectance` in Properties and Lua X. Massless parts contribute minimal mass in play-test physics calculations, which is useful for welded assemblies such as character accessories. Reflectance ranges from 0 to 1 and increases the part's specular highlight in the viewport.

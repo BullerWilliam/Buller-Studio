@@ -666,6 +666,7 @@ public static class GameProjectStore
             node.PoseEasingDirection = node.PoseEasingDirection is "In" or "Out" or "InOut" ? node.PoseEasingDirection : "In";
             node.IntegerValue = Math.Clamp(node.IntegerValue, -9007199254740991L, 9007199254740991L);
             node.NumberValue = double.IsFinite(node.NumberValue) ? node.NumberValue : 0;
+            if (ConstrainedValues.IsConstrained(node)) ConstrainedValues.Normalize(node);
             node.StringValueText ??= string.Empty;
             node.Vector2Value = EnsureVector(node.Vector2Value, [0, 0]);
             node.Vector3Value = EnsureVector(node.Vector3Value, [0, 0, 0]);

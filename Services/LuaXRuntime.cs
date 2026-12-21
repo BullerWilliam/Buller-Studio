@@ -202,7 +202,7 @@ public sealed class LuaXRuntime
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
         "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "Pose", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
-        "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "Color3Value", "ObjectValue",
+        "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
@@ -2016,7 +2016,7 @@ public sealed class LuaXRuntime
             }));
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
         }
-        if (SceneNodeTypes.IsValueObject(node)) instance.Set("Value", GetValueObjectValue(node));
+        if (SceneNodeTypes.IsValueObject(node) && !ConstrainedValues.IsConstrained(node)) instance.Set("Value", GetValueObjectValue(node));
         if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound")
             instance.Set("Asset", DynValue.NewString(node.Asset));
         if (node.Type is "MeshPart" or "SpecialMesh" or "FileMesh")
@@ -2529,6 +2529,7 @@ public sealed class LuaXRuntime
                 : DynValue.Nil;
         }));
         instance.Set("Changed", DynValue.NewTable(changed));
+        if (ConstrainedValues.IsConstrained(node)) instance.Set("changed", DynValue.NewTable(changed));
         if (node.Type == "BindableEvent") InstallBindableEvent(node, instance);
         if (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") InstallRemoteEvent(node, instance);
         if (node.Type == "BindableFunction")
@@ -2895,6 +2896,8 @@ public sealed class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (ConstrainedValues.IsConstrained(node) && name is ("Value" or "ConstrainedValue" or "MinValue" or "MaxValue"))
+                return GetPropertyValue(node, name);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
                 foreach (var child in node.Children.Where(child => child.Type == "Animator"))
@@ -2918,6 +2921,16 @@ public sealed class LuaXRuntime
             }
             return DynValue.Nil;
         }));
+        if (ConstrainedValues.IsConstrained(node))
+            instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                var name = args[1].String;
+                if (name is ("Value" or "ConstrainedValue" or "MinValue" or "MaxValue"))
+                    return SetPropertyValue(node, name, args[2]);
+                instance.Set(name, args[2]);
+                return DynValue.Nil;
+            }));
         if (SceneNodeTypes.IsAttachment(node))
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
@@ -7004,6 +7017,9 @@ public sealed class LuaXRuntime
             "cameraminzoomdistance" => "CameraMinZoomDistance",
             "cameramaxzoomdistance" => "CameraMaxZoomDistance",
             "value" => "Value",
+            "minvalue" => "MinValue",
+            "maxvalue" => "MaxValue",
+            "constrainedvalue" => "ConstrainedValue",
             "asset" => "Asset",
             "animationid" => "AnimationId",
             "shirttemplate" => "ShirtTemplate",
@@ -7848,15 +7864,34 @@ public sealed class LuaXRuntime
             SetRemoteFunctionCallback(node, normalized == "onserverinvoke" ? "OnServerInvoke" : "OnClientInvoke", value);
             return DynValue.Nil;
         }
-        if (normalized == "value")
+        if (ConstrainedValues.IsConstrained(node) && normalized is ("minvalue" or "maxvalue"))
+        {
+            if (value.Type != DataType.Number) return DynValue.Nil;
+            var oldValue = node.NumberValue;
+            var minimum = normalized == "minvalue";
+            var oldBound = minimum ? node.MinValue : node.MaxValue;
+            if (!ConstrainedValues.TrySetBound(node, minimum, value.Number)) return DynValue.Nil;
+            if (oldBound != value.Number)
+                NotifyPropertyChanged(node, minimum ? "MinValue" : "MaxValue", value);
+            if (oldValue != node.NumberValue)
+            {
+                var current = GetValueObjectValue(node);
+                NotifyPropertyChanged(node, "Value", current);
+                NotifyPropertyChanged(node, "ConstrainedValue", current);
+            }
+            return DynValue.Nil;
+        }
+        if (normalized == "value" || normalized == "constrainedvalue" && ConstrainedValues.IsConstrained(node))
         {
             if (!TrySetValueObjectValue(node, value, out var changed)) return DynValue.Nil;
-            if (instances.TryGetValue(node.Id, out var valueInstance)) valueInstance.Set("Value", GetValueObjectValue(node));
+            if (!ConstrainedValues.IsConstrained(node) && instances.TryGetValue(node.Id, out var valueInstance))
+                valueInstance.Set("Value", GetValueObjectValue(node));
             if (changed)
             {
                 var currentValue = GetValueObjectValue(node);
                 NotifyPropertyChanged(node, "Value", currentValue);
-                FireValueChanged(node, currentValue);
+                if (ConstrainedValues.IsConstrained(node)) NotifyPropertyChanged(node, "ConstrainedValue", currentValue);
+                else FireValueChanged(node, currentValue);
             }
             return DynValue.Nil;
         }
@@ -10100,6 +10135,9 @@ public sealed class LuaXRuntime
         "characterautorotate" => node.Type == "StarterPlayer" ? DynValue.NewBoolean(node.AutoRotate) : DynValue.Nil,
         "cameraminzoomdistance" => node.Type == "StarterPlayer" ? DynValue.NewNumber(node.CameraMinZoomDistance) : DynValue.Nil,
         "cameramaxzoomdistance" => node.Type == "StarterPlayer" ? DynValue.NewNumber(node.CameraMaxZoomDistance) : DynValue.Nil,
+        "minvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MinValue),
+        "maxvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MaxValue),
+        "constrainedvalue" when ConstrainedValues.IsConstrained(node) => GetValueObjectValue(node),
         "value" => SceneNodeTypes.IsValueObject(node) ? GetValueObjectValue(node) : DynValue.Nil,
         "asset" => node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
         "meshid" => node.Type is "MeshPart" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
@@ -10167,7 +10205,7 @@ public sealed class LuaXRuntime
     {
         "BoolValue" => DynValue.NewBoolean(node.BooleanValue),
         "IntValue" => DynValue.NewNumber(node.IntegerValue),
-        "NumberValue" => DynValue.NewNumber(node.NumberValue),
+        "NumberValue" or "IntConstrainedValue" or "DoubleConstrainedValue" => DynValue.NewNumber(node.NumberValue),
         "StringValue" => DynValue.NewString(node.StringValueText),
         "Vector2Value" => Vector2Value(node.Vector2Value),
         "Vector3Value" => VectorValue(node.Vector3Value),
@@ -10186,6 +10224,7 @@ public sealed class LuaXRuntime
         "IntValue" => value.Type == DataType.Number && double.IsFinite(value.Number)
             && value.Number == Math.Truncate(value.Number) && Math.Abs(value.Number) <= 9007199254740991d,
         "NumberValue" => value.Type == DataType.Number && double.IsFinite(value.Number),
+        "IntConstrainedValue" or "DoubleConstrainedValue" => value.Type == DataType.Number && ConstrainedValues.IsValid(node, value.Number),
         "StringValue" => value.Type == DataType.String,
         "Vector2Value" => IsTypedValue(value, "Vector2") && TryReadVector2(value, out var vector2) && vector2.All(float.IsFinite),
         "Vector3Value" => IsTypedValue(value, "Vector3") && ReadVector(value, [float.NaN, float.NaN, float.NaN]).All(float.IsFinite),
@@ -10216,6 +10255,11 @@ public sealed class LuaXRuntime
             case "NumberValue" when value.Type == DataType.Number && double.IsFinite(value.Number):
                 changed = node.NumberValue != value.Number;
                 node.NumberValue = value.Number;
+                return true;
+            case "IntConstrainedValue" or "DoubleConstrainedValue" when IsValidValueObjectValue(node, value):
+                var clamped = Math.Clamp(value.Number, node.MinValue, node.MaxValue);
+                changed = node.NumberValue != clamped;
+                node.NumberValue = clamped;
                 return true;
             case "StringValue" when value.Type == DataType.String:
                 changed = node.StringValueText != value.String;
@@ -10830,7 +10874,7 @@ public sealed class LuaXRuntime
                 instance.Set("MeshId", DynValue.NewString(node.Asset));
                 instance.Set("TextureId", DynValue.NewString(node.Texture));
             }
-            if (SceneNodeTypes.IsValueObject(node))
+            if (SceneNodeTypes.IsValueObject(node) && !ConstrainedValues.IsConstrained(node))
             {
                 if (TrySetValueObjectValue(node, instance.Get("Value"), out var valueChanged) && valueChanged)
                     MarkChanged(node, "Value");
