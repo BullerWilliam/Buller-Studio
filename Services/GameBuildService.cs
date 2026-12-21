@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection.PortableExecutable;
 using Microsoft.Win32;
 using BullerStudio.Models;
 
@@ -63,12 +64,15 @@ public sealed class GameBuildService
     {
         if ((File.GetAttributes(template) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("The player template cannot be a symbolic link.");
+        using var source = File.OpenRead(template);
+        ValidatePlayerTemplate(source);
         var staging = Path.Combine(Path.GetDirectoryName(output)!, $".buller-export-{Guid.NewGuid():N}");
         Directory.CreateDirectory(staging);
         var executableName = $"{assemblyName}.exe";
         try
         {
-            File.Copy(template, Path.Combine(staging, executableName));
+            using (var destination = new FileStream(Path.Combine(staging, executableName), FileMode.CreateNew, FileAccess.Write))
+                source.CopyTo(destination);
             CopyExternalProject(projectFolder, staging);
             Directory.Move(staging, output);
             return Path.Combine(output, executableName);
@@ -77,6 +81,27 @@ public sealed class GameBuildService
         {
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
+    }
+
+    private static void ValidatePlayerTemplate(Stream source)
+    {
+        const string message = "The player template is damaged or is not a Windows x64 executable. Re-extract the full Buller Studio ZIP and try again.";
+        using (var reader = new PEReader(source, PEStreamOptions.LeaveOpen))
+        {
+            PEHeaders headers;
+            try { headers = reader.PEHeaders; }
+            catch (BadImageFormatException error) { throw new InvalidDataException(message, error); }
+            if (headers.CoffHeader.Machine != Machine.Amd64 ||
+                headers.PEHeader?.Magic != PEMagic.PE32Plus ||
+                (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0 ||
+                (headers.CoffHeader.Characteristics & Characteristics.Dll) != 0 ||
+                !headers.SectionHeaders.Any(section => section.SizeOfRawData > 0) ||
+                headers.SectionHeaders.Any(section => section.SizeOfRawData != 0 &&
+                    (section.SizeOfRawData < 0 || section.PointerToRawData <= 0 ||
+                        (long)section.PointerToRawData + section.SizeOfRawData > source.Length)))
+                throw new InvalidDataException(message);
+        }
+        source.Position = 0;
     }
 
     private static void CopyExternalProject(string projectFolder, string output)

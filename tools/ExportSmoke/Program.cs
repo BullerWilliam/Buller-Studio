@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using BullerStudio.Models;
 using BullerStudio.Services;
 
@@ -17,7 +18,7 @@ var projectFile = Path.Combine(projectDirectory, GameProjectStore.GameFileName);
 var assetFile = Path.Combine(assetDirectory, "sample.bin");
 var templateDirectory = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "PlayerTemplate")).FullName;
 var templatePath = Path.Combine(templateDirectory, "BullerStudioPlayer.exe");
-var template = new byte[] { 0x4d, 0x5a, 0, 0xff };
+var template = PlayerFixture();
 var asset = new byte[] { 0, 0x7f, 0x80, 0xff };
 await File.WriteAllBytesAsync(templatePath, template);
 await File.WriteAllBytesAsync(assetFile, asset);
@@ -42,12 +43,36 @@ File.CreateSymbolicLink(assetFile, projectFile);
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "staging cleanup");
 File.Delete(assetFile);
+await File.WriteAllBytesAsync(templatePath, template[..^1]);
+var reports = new List<string>();
+await Expect<InvalidDataException>(() => service.BuildAsync(project, false, reports.Add), "Re-extract the full Buller Studio ZIP");
+Require(!reports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), "malformed template not reported ready");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "malformed template leaves no staged or final output");
+Equal(first, template);
+Equal(second, template);
 await Expect<FileNotFoundException>(() => service.BuildAsync(project, true, null), "BullerStudio.csproj");
 File.Delete(templatePath);
 await Expect<FileNotFoundException>(() => service.BuildAsync(project, false, null), "BullerStudio.csproj");
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "fallback leaves no partial output");
 
-Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, cleanup and SDK fallback selection.");
+Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template rejection, cleanup and SDK fallback selection.");
+
+static byte[] PlayerFixture()
+{
+    var image = new byte[1024];
+    "MZ"u8.CopyTo(image);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(60), 64);
+    "PE\0\0"u8.CopyTo(image.AsSpan(64));
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(68), 0x8664);
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(70), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(84), 240);
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(86), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(88), 0x020b);
+    ".text"u8.CopyTo(image.AsSpan(328));
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(344), 512);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(348), 512);
+    return image;
+}
 
 static void Require(bool condition, string check)
 {
