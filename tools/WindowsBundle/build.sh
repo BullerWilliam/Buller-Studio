@@ -14,6 +14,20 @@ if [[ -e "$output" || -L "$output" || "$output" != *.zip ]]; then
     printf '%s\n' 'Choose a new .zip file. Existing output will not be overwritten.' >&2
     exit 2
 fi
+build_info=${BULLER_BUNDLE_BUILD_METADATA:-0}
+case "$build_info" in
+    0) ;;
+    1)
+        if [[ -e "$output.build.json" || -L "$output.build.json" ]]; then
+            printf '%s\n' 'Existing build metadata will not be overwritten.' >&2
+            exit 2
+        fi
+        ;;
+    *)
+        printf '%s\n' 'BULLER_BUNDLE_BUILD_METADATA must be 0 or 1.' >&2
+        exit 2
+        ;;
+esac
 scratch=${BULLER_BUNDLE_TMPDIR:-${TMPDIR:-/tmp}}
 if [[ "$scratch" != /* || ! -d "$scratch" || ! -w "$scratch" ]]; then
     printf 'Bundle staging requires an existing writable absolute directory: %s\n' "$scratch" >&2
@@ -54,4 +68,17 @@ sharing the exported game. Included mode still uses the SDK.
 The corresponding source, license and third-party notice inventory are included.
 TXT
 
+if [[ "$build_info" == 1 ]]; then
+    sdk=$("$dotnet_bin" --version)
+    roslyn=$("$dotnet_bin" msbuild "$root/editor-src/BullerStudio.csproj" -nologo -getProperty:RoslynTargetsPath -p:EnableWindowsTargeting=true)
+    compiler=$("$dotnet_bin" exec "$roslyn/bincore/csc.dll" -version)
+    tree=$(git -C "$repo" rev-parse "$revision^{tree}")
+    python3 "$root/editor-src/tools/WindowsBundle/build_metadata.py" collect \
+        "$root/editor-src/obj/project.assets.json" "$root/player-src/obj/project.assets.json" \
+        "$root/build.json" "$sdk" "$compiler" "$revision" "$tree"
+fi
+
 python3 "$root/editor-src/tools/WindowsBundle/package.py" "$bundle" "$output"
+if [[ "$build_info" == 1 ]]; then
+    python3 "$root/editor-src/tools/WindowsBundle/build_metadata.py" publish "$root/build.json" "$output.build.json"
+fi
