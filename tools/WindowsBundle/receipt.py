@@ -42,8 +42,11 @@ def verify(archive, repo, commit, tree, sha256):
         stream.seek(0)
         with ZipFile(stream) as package:
             paths = package.namelist()
-            for member in [SOURCE, START, *EXECUTABLES.values()]:
-                require(paths.count(member) == 1, f"Missing or duplicate member: {member}")
+            required = {SOURCE, START, "BullerStudio/LICENSE.txt", *EXECUTABLES.values()}
+            optional = {"BullerStudio/Third-Party-Notices.zip"}
+            require(len(paths) == len(set(paths)), "Duplicate bundle members.")
+            require(required <= set(paths), "Bundle is missing required members.")
+            require(set(paths) <= required | optional, "Unexpected bundle members.")
             require(package.testzip() is None, "Archive CRC verification failed.")
 
             source = package.read(SOURCE)

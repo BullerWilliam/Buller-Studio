@@ -1,0 +1,58 @@
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+import package
+
+
+class NoticeLayoutTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.archive = Path(work.name) / "notices.zip"
+
+    def make_archive(self, *, omit=None, mismatch=False, alias=False):
+        rows = []
+        with ZipFile(self.archive, "w") as archive:
+            for package_name, required in package.RUNTIME_PACKS.items():
+                versioned = f"{package_name}/8.0.23"
+                rows.append(versioned)
+                for name in sorted(required):
+                    member = f"packages/{versioned}/{name}"
+                    if member == omit:
+                        continue
+                    rows.append(f"  Included: {member}")
+                    archive.writestr(member, "fixture notice")
+            if alias:
+                member = "packages/microsoft.netcore.app.runtime.win-x64/8.0.23/LICENSE.TXT"
+                rows.append(f"  Included: {member}")
+                archive.writestr(member, "case alias")
+            if mismatch:
+                rows.append("  Included: packages/extra/1.0/NOTICES")
+            archive.writestr("INDEX.txt", "\n".join(rows))
+
+    def test_index_only_rejected(self):
+        with ZipFile(self.archive, "w") as archive:
+            archive.writestr("INDEX.txt", "inventory without any versioned runtime files")
+        with self.assertRaisesRegex(ValueError, "Expected one runtime pack version"):
+            package.verify_notices(self.archive)
+
+    def test_missing_runtime_pair_rejected(self):
+        self.make_archive(omit="packages/microsoft.netcore.app.runtime.win-x64/8.0.23/license.txt")
+        with self.assertRaisesRegex(ValueError, "Missing required runtime notices"):
+            package.verify_notices(self.archive)
+
+    def test_mismatched_inventory_rejected(self):
+        self.make_archive(mismatch=True)
+        with self.assertRaisesRegex(ValueError, "inventory does not match"):
+            package.verify_notices(self.archive)
+
+    def test_case_insensitive_license_alias_rejected(self):
+        self.make_archive(alias=True)
+        with self.assertRaisesRegex(ValueError, "Case-insensitive member collision"):
+            package.verify_notices(self.archive)
+
+    def test_complete_runtime_pairs_pass(self):
+        self.make_archive()
+        package.verify_notices(self.archive)

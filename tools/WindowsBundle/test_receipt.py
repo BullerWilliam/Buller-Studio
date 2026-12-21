@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import warnings
 from zipfile import ZipFile
 
 import receipt
@@ -24,10 +25,15 @@ class ReceiptTest(unittest.TestCase):
         self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
         self.make_package()
 
-    def make_package(self, *, source=None, revision=None, duplicate=False):
+    def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False):
         with ZipFile(self.archive, "w") as archive:
             archive.writestr(receipt.SOURCE, self.source if source is None else source)
             archive.writestr(receipt.START, f"Source revision: {revision or self.commit}\n")
+            archive.writestr("BullerStudio/LICENSE.txt", "fixture license")
+            if notices:
+                archive.writestr("BullerStudio/Third-Party-Notices.zip", "fixture notice data")
+            if extra:
+                archive.writestr(extra, "unexpected file")
             for name, path in receipt.EXECUTABLES.items():
                 archive.writestr(path, name)
             if duplicate:
@@ -71,6 +77,22 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(source=altered.read_bytes())
         with self.assertRaisesRegex(ValueError, "Source archive bytes"):
             self.write()
+
+
+    def test_exact_package_layout(self):
+        for extra in ("BullerStudio/extra.dll", "../outside.exe", "BullerStudio/../extra.exe"):
+            with self.subTest(extra=extra):
+                self.make_package(extra=extra)
+                with self.assertRaisesRegex(ValueError, "Unexpected bundle"):
+                    self.write()
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            self.make_package(duplicate=True)
+        with self.assertRaisesRegex(ValueError, "Duplicate bundle"):
+            self.write()
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
 
 
 if __name__ == "__main__":

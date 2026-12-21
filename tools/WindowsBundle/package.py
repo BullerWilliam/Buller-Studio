@@ -7,6 +7,8 @@ import sys
 import tempfile
 from zipfile import ZipFile, ZIP_STORED
 
+from notices import RUNTIME_PACKS
+
 
 def require(condition, message):
     if not condition:
@@ -34,6 +36,26 @@ def check_output_space(root, names, directory):
             f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} payload bytes required before ZIP overhead.")
 
 
+def verify_notices(path):
+    with ZipFile(path) as archive:
+        members = archive.namelist()
+        require(len(members) == len(set(members)), "Duplicate member in notice archive")
+        require(len(members) == len({name.casefold() for name in members}), "Case-insensitive member collision in notice archive")
+        require(archive.testzip() is None, "Notice archive failed CRC verification")
+        require("INDEX.txt" in members, "Notice index missing")
+        index = archive.read("INDEX.txt").decode("utf-8").splitlines()
+        recorded = [line.removeprefix("  Included: ") for line in index if line.startswith("  Included: ")]
+        require(len(recorded) == len(set(recorded)) and set(recorded) == set(members) - {"INDEX.txt"},
+                "Notice inventory does not match archived files")
+        for pack, required in RUNTIME_PACKS.items():
+            versions = {line for line in index if line.startswith(f"{pack}/") and line.count("/") == 1}
+            require(len(versions) == 1, f"Expected one runtime pack version in notice inventory: {pack}")
+            versioned = f"packages/{versions.pop()}/"
+            actual = {name.removeprefix(versioned).lower() for name in recorded
+                      if name.startswith(versioned) and archive.getinfo(name).file_size > 0}
+            require(required <= actual, f"Missing required runtime notices: {pack}")
+
+
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
     required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
@@ -44,9 +66,7 @@ def main(root, output):
     with ZipFile(root / "Source.zip") as source:
         require(source.testzip() is None, "Source archive failed CRC verification")
         require("Buller-Studio-source/BullerStudio.csproj" in source.namelist(), "Source project missing")
-    with ZipFile(root / "Third-Party-Notices.zip") as notices:
-        require(notices.testzip() is None, "Notice archive failed CRC verification")
-        require("INDEX.txt" in notices.namelist(), "Notice index missing")
+    verify_notices(root / "Third-Party-Notices.zip")
     output.parent.mkdir(parents=True, exist_ok=True)
     check_output_space(root, required, output.parent)
     with tempfile.TemporaryDirectory(prefix=".buller-bundle-", dir=output.parent) as temp:
