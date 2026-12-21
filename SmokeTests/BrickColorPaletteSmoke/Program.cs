@@ -17,4 +17,15 @@ for (var index = 0; index < BrickColorPalette.PaletteCount; index++)
 for (var index = 0; index < 64; index++)
     if (BrickColorPalette.RandomColor().PaletteIndex is null)
         throw new Exception("Random returned a color outside the Studio palette.");
+if (!BrickColorPalette.TryEditorValue("333", out var gold) || BrickColorPalette.FormatEditorValue(gold) != "Gold (333)")
+    throw new Exception("Editor input did not preserve the numbered Gold identity.");
+for (var cycle = 0; cycle < 2; cycle++)
+    if (!BrickColorPalette.TryEditorValue(BrickColorPalette.FormatEditorValue(gold), out gold) || gold.Number != 333)
+        throw new Exception("An unchanged editor value must not collapse duplicate labels.");
+if (!BrickColorPalette.TryEditorValue("Gold (127)", out var earlier) || earlier.Number != 127
+    || !BrickColorPalette.TryEditorValue("Gold", out earlier) || earlier.Number != 127
+    || BrickColorPalette.TryEditorValue("Bright red (333)", out _)
+    || BrickColorPalette.TryEditorValue("Gold (9999)", out _)
+    || BrickColorPalette.FromName("Gold").Number != 127)
+    throw new Exception("Editor formatting must not change bare-name or Lua palette lookup.");
 Console.WriteLine("Official BrickColor palette passed.");

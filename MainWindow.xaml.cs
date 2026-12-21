@@ -655,7 +655,7 @@ public partial class MainWindow : Window
                 "Vector2Value" => VectorText(selected.Vector2Value),
                 "Vector3Value" => VectorText(selected.Vector3Value),
                 "RayValue" => string.Join(", ", (selected.RayValue ?? [0, 0, 0, 0, 0, 0]).Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture))),
-                "BrickColorValue" => BrickColorPalette.FromNumber(selected.BrickColorNumber).Name,
+                "BrickColorValue" => BrickColorPalette.FormatEditorValue(BrickColorPalette.FromNumber(selected.BrickColorNumber)),
                 "CFrameValue" => string.Join(", ", (selected.CFrameValue ?? SceneNode.IdentityCFrame()).Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture))),
                 "Color3Value" => selected.Color3Value,
                 _ => selected.StringValueText
@@ -2379,17 +2379,18 @@ public partial class MainWindow : Window
         }
         else if (property == "Value" && target.Type == "BrickColorValue")
         {
-            var valid = int.TryParse(text, out var number)
-                ? BrickColorPalette.TryNumber(number, out var color) : BrickColorPalette.TryName(text, out color);
-            if (!valid)
+            if (!BrickColorPalette.TryEditorValue(text, out var color))
             {
                 SetStatus("Enter a documented BrickColor name or number.");
-                box.Text = BrickColorPalette.FromNumber(target.BrickColorNumber).Name;
+                box.Text = BrickColorPalette.FormatEditorValue(BrickColorPalette.FromNumber(target.BrickColorNumber));
                 return;
             }
-            target.BrickColorNumber = color.Number;
-            box.Text = color.Name;
-            RecordEdit();
+            box.Text = BrickColorPalette.FormatEditorValue(color);
+            if (target.BrickColorNumber != color.Number)
+            {
+                target.BrickColorNumber = color.Number;
+                RecordEdit();
+            }
             return;
         }
         else if (property == "Value" && target.Type == "CFrameValue")

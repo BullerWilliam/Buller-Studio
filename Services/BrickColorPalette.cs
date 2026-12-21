@@ -26,6 +26,23 @@ internal static class BrickColorPalette
     internal static BrickColorEntry FromNumber(int number) => Numbers.GetValueOrDefault(number, Numbers[DefaultNumber]);
     internal static bool TryName(string name, out BrickColorEntry color) => Names.TryGetValue(name, out color);
     internal static BrickColorEntry FromName(string name) => Names.GetValueOrDefault(name, Numbers[DefaultNumber]);
+    internal static string FormatEditorValue(BrickColorEntry color) =>
+        $"{color.Name} ({color.Number.ToString(CultureInfo.InvariantCulture)})";
+
+    internal static bool TryEditorValue(string text, out BrickColorEntry color)
+    {
+        text = text.Trim();
+        if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+            return TryNumber(number, out color);
+        if (TryName(text, out color)) return true;
+
+        var suffix = text.LastIndexOf(" (", StringComparison.Ordinal);
+        return suffix >= 0 && text.EndsWith(')')
+            && int.TryParse(text.AsSpan(suffix + 2, text.Length - suffix - 3), NumberStyles.None,
+                CultureInfo.InvariantCulture, out number)
+            && TryNumber(number, out color) && text.Equals(FormatEditorValue(color), StringComparison.Ordinal);
+    }
+
     internal static BrickColorEntry FromPalette(int index) => Palette[index];
     internal static BrickColorEntry RandomColor() => Palette[Random.Shared.Next(Palette.Length)];
 
