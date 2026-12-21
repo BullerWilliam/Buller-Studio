@@ -337,6 +337,12 @@ BrickColorValue stores a documented BrickColor ID, exposes editable Value in the
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
 
+### FloatCurve
+
+FloatCurve can be inserted from Explorer and sampled in Lua X. Build its sorted key list with FloatCurveKey.new(time, value, Enum.KeyInterpolationMode.Cubic) and SetKeys or InsertKey. Constant, linear, and cubic Hermite segments are supported; uninitialized tangents use zero. Keys serialize with the project. Buller Studio policies: cap each curve at 4,096 keys, consider only the first 4,096 valid rows of a saved curve before sorting and removing duplicate times, reject non-finite key data, return nil for an empty sample or out-of-range key lookup, and hold the nearest endpoint outside the sampled time range. This adds explicit Lua sampling, not CurveAnimation playback or an editor keyframe graph.
+
+Run `dotnet run --project SmokeTests/FloatCurveMathSmoke/FloatCurveMathSmoke.csproj -c Release` for portable curve math tests or `dotnet run --project SmokeTests/FloatCurveSmoke/FloatCurveSmoke.csproj -c Release` on Windows for Lua and save tests.
+
 ## Find a compatibility test by class
 
 Run `python tools/instance_test_matrix.py ../API-Dump.json --class CFrameValue` to find the test command, platform, source file and covered behavior for a class. Omit `--class` for the whole matrix. The registry status and test mapping are separate: this tool never runs tests and does not infer a pass or full Roblox compatibility. The curated mappings are in `tools/instance_test_evidence.json`; unmapped classes may still be exercised by other tests.
