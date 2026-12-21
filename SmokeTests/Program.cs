@@ -485,22 +485,38 @@ touchRuntime.UpdateTouched();
 if (touchOutput.Count(line => line.Contains("rotated-touch\tTouchProbe", StringComparison.Ordinal)) != 1)
     throw new Exception($"Rotated Touched missed a simulated contact at z={touchProbe.Position[2]}: " + string.Join(" | ", touchOutput));
 
-var floorProject = new GameProject();
-floorProject.Workspace.Gravity = 0;
-floorProject.Workspace.Children.Add(new SceneNode
+static (SceneNode Part, bool Grounded) SimulateFloorImpact(float? elasticity = null)
 {
-    Type = "Part", Name = "Floor", Position = [0, 0, 0], Size = [10, 1, 10]
-});
-var falling = new SceneNode
-{
-    Type = "Part", Name = "Falling", Anchored = false,
-    Position = [0, 2, 0], Size = [1, 1, 1], Velocity = [0, -100, 0]
-};
-floorProject.Workspace.Children.Add(falling);
-var floorPhysics = new PhysicsSimulationService(floorProject, _ => { });
-floorPhysics.Step(.02f);
-if (Math.Abs(falling.Position[1] - 1) > .001f || falling.Velocity[1] != 0 || !floorPhysics.IsGrounded(falling))
-    throw new Exception($"Ordinary floor collision regressed: {falling.Position[1]}");
+    var floorProject = new GameProject();
+    floorProject.Workspace.Gravity = 0;
+    var floor = new SceneNode
+    {
+        Type = "Part", Name = "Floor", Anchored = true, Position = [0, 0, 0], Size = [10, 1, 10]
+    };
+    var falling = new SceneNode
+    {
+        Type = "Part", Name = "Falling", Anchored = false,
+        Position = [0, 2, 0], Size = [1, 1, 1], Velocity = [0, -100, 0]
+    };
+    if (elasticity is { } restitution)
+    {
+        floor.CustomPhysicalProperties = new PhysicalPropertiesData { Elasticity = restitution };
+        falling.CustomPhysicalProperties = new PhysicalPropertiesData { Elasticity = restitution };
+    }
+    floorProject.Workspace.Children.Add(floor);
+    floorProject.Workspace.Children.Add(falling);
+    var physics = new PhysicsSimulationService(floorProject, _ => { });
+    physics.Step(.02f);
+    return (falling, physics.IsGrounded(falling));
+}
+
+var (landed, grounded) = SimulateFloorImpact(0);
+if (Math.Abs(landed.Position[1] - 1) > .001f || Math.Abs(landed.Velocity[1]) > .01f || !grounded)
+    throw new Exception($"Inelastic floor landing failed: y={landed.Position[1]}, vy={landed.Velocity[1]}, grounded={grounded}");
+
+var (rebounded, reboundGrounded) = SimulateFloorImpact();
+if (Math.Abs(rebounded.Position[1] - 1) > .001f || Math.Abs(rebounded.Velocity[1] - 50) > .01f || reboundGrounded)
+    throw new Exception($"Default Plastic floor rebound failed: y={rebounded.Position[1]}, vy={rebounded.Velocity[1]}, grounded={reboundGrounded}");
 
 var weldProject = new GameProject();
 weldProject.Workspace.Gravity = 0;
