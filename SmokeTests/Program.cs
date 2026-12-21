@@ -695,8 +695,9 @@ var renderThread = new Thread(() =>
 {
     try
     {
+        static System.Windows.Controls.Canvas ScreenLayer(System.Windows.Controls.Canvas root) => root.Children.OfType<System.Windows.Controls.Canvas>().Single();
         var canvas = GuiRenderService.Render(restoredGradientProject, false, 200, 100);
-        var frameBorder = (System.Windows.Controls.Border)canvas.Children[0];
+        var frameBorder = (System.Windows.Controls.Border)ScreenLayer(canvas).Children[0];
         var content = (System.Windows.Controls.Grid)frameBorder.Child;
         var visual = (System.Windows.Controls.Border)content.Children[0];
         var brush = visual.Background as System.Windows.Media.LinearGradientBrush;
@@ -709,7 +710,7 @@ var renderThread = new Thread(() =>
             .Children.Single(node => node.Name == "GradientFrame").Children.Single(node => node.Type == "UIGradient");
         restoredGradient.Enabled = false;
         var plainCanvas = GuiRenderService.Render(restoredGradientProject, false, 200, 100);
-        var plainFrame = (System.Windows.Controls.Border)plainCanvas.Children[0];
+        var plainFrame = (System.Windows.Controls.Border)ScreenLayer(plainCanvas).Children[0];
         var plainVisual = (System.Windows.Controls.Border)((System.Windows.Controls.Grid)plainFrame.Child).Children[0];
         if (plainVisual.Background is not System.Windows.Media.SolidColorBrush plainBrush
             || plainBrush.Color != System.Windows.Media.Color.FromArgb(128, 0x22, 0x44, 0x66))
@@ -724,7 +725,7 @@ var renderThread = new Thread(() =>
         using (var file = File.Create(Path.Combine(assets, "gradient-test.png"))) encoder.Save(file);
         var screenNode = restoredGradientProject.Gui.Children.Single(node => node.Type == "ScreenGui");
         static SceneNode Gradient(string start, string end, float rotation = 0) => new()
-            { Type = "UIGradient", StartColor = start, EndColor = end, Rotation = [0, 0, rotation] };
+            { Type = "UIGradient", StartColor = start, EndColor = end, GradientRotation = rotation };
         var textLabel = new SceneNode { Type = "TextLabel", Name = "GradientText", Text = "Color", TextColor = "#80FFFF", Color = "#FFFFFF", TextTransparency = .5f, BackgroundTransparency = .25f };
         textLabel.Children.Add(Gradient("#FF0000", "#0000FF", 90));
         var textButton = new SceneNode { Type = "TextButton", Name = "GradientButton", Text = "Click", TextColor = "#FFFFFF", Color = "#FFFFFF" };
@@ -741,7 +742,7 @@ var renderThread = new Thread(() =>
         var gradientCanvas = GuiRenderService.Render(restoredGradientProject, false, 200, 100);
         static System.Windows.FrameworkElement OwnVisual(System.Windows.Controls.Canvas root, string name)
         {
-            var border = root.Children.OfType<System.Windows.Controls.Border>()
+            var border = ScreenLayer(root).Children.OfType<System.Windows.Controls.Border>()
                 .Single(element => (element.Tag as SceneNode)?.Name == name);
             return (System.Windows.FrameworkElement)((System.Windows.Controls.Grid)border.Child).Children[0];
         }
@@ -756,7 +757,8 @@ var renderThread = new Thread(() =>
         var buttonVisual = (System.Windows.Controls.Button)OwnVisual(gradientCanvas, "GradientButton");
         if (buttonVisual.Foreground is not System.Windows.Media.LinearGradientBrush)
             throw new Exception("UIGradient did not tint the TextButton foreground.");
-        if (OwnVisual(gradientCanvas, "GradientTextBox") is not System.Windows.Controls.TextBox textBoxVisual
+        if (OwnVisual(gradientCanvas, "GradientTextBox") is not System.Windows.Controls.Grid textBoxGrid
+            || textBoxGrid.Children.OfType<System.Windows.Controls.TextBox>().SingleOrDefault() is not { } textBoxVisual
             || textBoxVisual.Foreground is not System.Windows.Media.SolidColorBrush textBoxBrush || textBoxBrush.Color.A != 128)
             throw new Exception("UIGradient unexpectedly tinted an unsupported TextBox.");
         var imageGrid = (System.Windows.Controls.Grid)OwnVisual(gradientCanvas, "GradientImage");
@@ -790,15 +792,15 @@ var renderThread = new Thread(() =>
             throw new Exception("UISizeConstraint parenting rules are wrong.");
         constrainedFrame.Children.Add(sizeConstraint);
         var smallCanvas = GuiRenderService.Render(restoredGradientProject, false, 200, 100);
-        var smallFrame = smallCanvas.Children.OfType<System.Windows.Controls.Border>()
+        var smallFrame = ScreenLayer(smallCanvas).Children.OfType<System.Windows.Controls.Border>()
             .Single(element => (element.Tag as SceneNode)?.Name == "ConstrainedFrame");
         var largeCanvas = GuiRenderService.Render(restoredGradientProject, false, 1000, 1000);
-        var largeFrame = largeCanvas.Children.OfType<System.Windows.Controls.Border>()
+        var largeFrame = ScreenLayer(largeCanvas).Children.OfType<System.Windows.Controls.Border>()
             .Single(element => (element.Tag as SceneNode)?.Name == "ConstrainedFrame");
         if (smallFrame.Width != 120 || smallFrame.Height != 80 || largeFrame.Width != 180 || largeFrame.Height != 140)
             throw new Exception("UISizeConstraint did not clamp the GUI size at different viewport dimensions.");
 
-        var scrolling = new SceneNode { Type = "ScrollingFrame", Name = "ConstrainedScroll", Size = [100, 100, 2] };
+        var scrolling = new SceneNode { Type = "ScrollingFrame", Name = "ConstrainedScroll", Size = [100, 100, 2], AutomaticCanvasSize = "X" };
         scrolling.Children.Add(new SceneNode { Type = "UIGridLayout", CellSize = [40, 40] });
         scrolling.Children.Add(new SceneNode { Type = "Frame", Name = "GridFirst" });
         var gridSecond = new SceneNode { Type = "Frame", Name = "GridSecond" };
@@ -806,14 +808,14 @@ var renderThread = new Thread(() =>
         scrolling.Children.Add(gridSecond);
         screenNode.Children.Add(scrolling);
         var scrollCanvas = GuiRenderService.Render(restoredGradientProject, false, 200, 100);
-        var scrollRoot = scrollCanvas.Children.OfType<System.Windows.Controls.Border>()
+        var scrollRoot = ScreenLayer(scrollCanvas).Children.OfType<System.Windows.Controls.Border>()
             .Single(element => (element.Tag as SceneNode)?.Name == "ConstrainedScroll");
         var scrollView = (System.Windows.Controls.ScrollViewer)((System.Windows.Controls.Grid)scrollRoot.Child).Children[1];
         var scrollContent = (System.Windows.Controls.Canvas)scrollView.Content;
         var secondVisual = scrollContent.Children.OfType<System.Windows.Controls.Border>()
             .Single(element => (element.Tag as SceneNode)?.Name == "GridSecond");
         if (secondVisual.Width != 120 || secondVisual.Height != 80 || scrollContent.Width < 160)
-            throw new Exception("UISizeConstraint was clipped by grid scrolling bounds.");
+            throw new Exception($"UISizeConstraint was clipped by grid scrolling bounds: child={secondVisual.Width}x{secondVisual.Height}, scroll={scrollContent.Width}x{scrollContent.Height}.");
 
         var fittedLabel = new SceneNode { Type = "TextLabel", Name = "FittedText", Text = "Hello", TextScaled = true, Size = [0, 0, 2], SizeScale = [.5f, .5f] };
         var textLimit = new SceneNode { Type = "UITextSizeConstraint", MinTextSize = 12, MaxTextSize = 60 };
@@ -842,7 +844,7 @@ renderThread.Start();
 renderThread.Join();
 if (Directory.Exists(gradientAssetRoot) && Path.GetFullPath(gradientAssetRoot).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
     Directory.Delete(gradientAssetRoot, true);
-if (gradientRenderError is not null) throw gradientRenderError;
+if (gradientRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(gradientRenderError).Throw();
 
 var aspectProject = new GameProject();
 var aspectScreen = aspectProject.Gui.Children.Single(node => node.Type == "ScreenGui");
