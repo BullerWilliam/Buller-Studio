@@ -446,10 +446,12 @@ if (bouncingProbe.Position[2] > -3.5f || Math.Abs(bouncingProbe.Velocity[2] + 10
     throw new Exception($"Rotated plastic part did not rebound a crossing probe with default elasticity: z={bouncingProbe.Position[2]}, vz={bouncingProbe.Velocity[2]}");
 
 var touchProject = new GameProject();
+touchProject.Workspace.Gravity = 0;
 touchProject.Workspace.Children.Add(RotatedBarrier());
 var touchProbe = new SceneNode
 {
-    Type = "Part", Name = "TouchProbe", Position = [3, 0, 0], Size = [.5f, .5f, .5f]
+    Type = "Part", Name = "TouchProbe", Anchored = false, CanCollide = false,
+    Position = [3, 0, 0], Size = [.5f, .5f, .5f]
 };
 touchProject.Workspace.Children.Add(touchProbe);
 var touchOutput = new List<string>();
@@ -464,8 +466,24 @@ var moveTouchScript = new GameScript { Source = "workspace.TouchProbe.Position =
 touchProject.Scripts.Add(moveTouchScript);
 touchRuntime.Run(moveTouchScript.Id);
 touchRuntime.UpdateTouched();
-if (!touchOutput.Any(line => line.Contains("rotated-touch\tTouchProbe", StringComparison.Ordinal)))
-    throw new Exception("Rotated Touched missed a real contact: " + string.Join(" | ", touchOutput));
+if (Math.Abs(touchProbe.Position[2] + 3f) > .01f || touchOutput.Any(line => line.Contains("rotated-touch", StringComparison.Ordinal)))
+    throw new Exception("A scripted overlap should change position without firing Touched.");
+
+var resetTouchScript = new GameScript { Source = "workspace.TouchProbe.Position = Vector3.new(3, 0, 0)" };
+touchProject.Scripts.Add(resetTouchScript);
+touchRuntime.Run(resetTouchScript.Id);
+touchRuntime.UpdateTouched();
+
+touchProbe.Velocity = [0, 0, -150];
+new PhysicsSimulationService(touchProject, node =>
+{
+    touchRuntime.SynchronizeExternalProperty(node, "Position");
+    touchRuntime.SynchronizeExternalProperty(node, "Rotation");
+    touchRuntime.SynchronizeExternalProperty(node, "Velocity");
+}).Step(.02f);
+touchRuntime.UpdateTouched();
+if (touchOutput.Count(line => line.Contains("rotated-touch\tTouchProbe", StringComparison.Ordinal)) != 1)
+    throw new Exception($"Rotated Touched missed a simulated contact at z={touchProbe.Position[2]}: " + string.Join(" | ", touchOutput));
 
 var floorProject = new GameProject();
 floorProject.Workspace.Gravity = 0;
