@@ -10647,7 +10647,7 @@ public sealed class LuaXRuntime
     private static bool IsBasePart(SceneNode? node) => SceneNodeTypes.IsBasePart(node);
 
     private bool HasPositionProperty(SceneNode node) =>
-        IsBasePart(node) || SceneNodeTypes.IsAttachment(node) || node.Type is "Model" or "Camera" or "Pose" or "Explosion" || IsGuiObject(node);
+        IsBasePart(node) || SceneNodeTypes.IsAttachment(node) || node.Type is "Model" or "Camera" or "Pose" or "Explosion" or "AlignPosition" || IsGuiObject(node);
 
     private bool HasRotationProperty(SceneNode node) =>
         IsBasePart(node) || SceneNodeTypes.IsAttachment(node) || node.Type is "Model" or "Camera" or "Pose" or "AlignOrientation" || IsGuiObject(node);

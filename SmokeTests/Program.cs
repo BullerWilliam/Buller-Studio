@@ -2282,7 +2282,11 @@ if (!restoredSelectionOutput.Contains("selection-cleared\ttrue\ttrue\ttrue"))
 {
 var vectorForceProject = new GameProject();
 vectorForceProject.Workspace.Gravity = 0;
-var forcePart = new SceneNode { Type = "Part", Name = "ForcePart", Position = [0, 4, 0], Anchored = false };
+var forcePart = new SceneNode
+{
+    Type = "Part", Name = "ForcePart", Position = [0, 4, 0], Anchored = false,
+    Size = [2, 2, 2], CustomPhysicalProperties = new PhysicalPropertiesData { Density = 1 }
+};
 var forceAttachment = new SceneNode { Type = "Attachment", Name = "ForceAttachment" };
 vectorForceProject.Workspace.Children.Add(forcePart);
 forcePart.Children.Add(forceAttachment);
@@ -2316,7 +2320,7 @@ if (Math.Abs(forcePart.Velocity[0] - 1) > .001f || forcePart.Position[0] <= 0)
 forcePart.Position = [0, 4, 0]; forcePart.Velocity = [0, 0, 0]; forcePart.Rotation = [0, 90, 0];
 forceNode.RelativeTo = "Attachment0";
 new PhysicsSimulationService(vectorForceProject, _ => { }).Step(.1f);
-if (Math.Abs(forcePart.Velocity[0]) > .001f || Math.Abs(forcePart.Velocity[2]) < .9f)
+if (Math.Abs(forcePart.Velocity[0]) > .001f || Math.Abs(Math.Abs(forcePart.Velocity[2]) - 1) > .001f)
     throw new Exception("VectorForce did not follow Attachment0 orientation.");
 forceNode.Enabled = false;
 forcePart.Velocity = [0, 0, 0];
@@ -2326,7 +2330,7 @@ if (forcePart.Velocity.Any(value => Math.Abs(value) > .001f))
 forceNode.Enabled = true;
 forceNode.RelativeTo = "World";
 forcePart.Position = [0, 4, 0]; forcePart.Rotation = [0, 0, 0]; forcePart.Velocity = [0, 0, 0];
-var weldedForcePart = new SceneNode { Type = "Part", Name = "WeldedForcePart", Position = [3, 4, 0], Anchored = false };
+var weldedForcePart = new SceneNode { Type = "Part", Name = "WeldedForcePart", Position = [3, 4, 0], Anchored = false, Size = [2, 2, 2], CustomPhysicalProperties = new PhysicalPropertiesData { Density = 1 } };
 vectorForceProject.Workspace.Children.Add(weldedForcePart);
 vectorForceProject.Workspace.Children.Add(new SceneNode { Type = "WeldConstraint", Part0 = forcePart.Id, Part1 = weldedForcePart.Id });
 new PhysicsSimulationService(vectorForceProject, _ => { }).Step(.1f);
@@ -2355,7 +2359,7 @@ if (restoredForce.Attachment0 != forceAttachment.Id || restoredForce.Force[0] !=
 {
 var velocityProject = new GameProject();
 velocityProject.Workspace.Gravity = 100;
-var velocityPart = new SceneNode { Type = "Part", Name = "VelocityPart", Position = [0, 50, 0], Anchored = false, CanCollide = false };
+var velocityPart = new SceneNode { Type = "Part", Name = "VelocityPart", Position = [0, 50, 0], Anchored = false, CanCollide = false, Size = [2, 2, 2], CustomPhysicalProperties = new PhysicalPropertiesData { Density = 1 } };
 var velocityAttachment = new SceneNode { Type = "Attachment", Name = "VelocityAttachment" };
 velocityProject.Workspace.Children.Add(velocityPart);
 velocityPart.Children.Add(velocityAttachment);
@@ -2410,7 +2414,7 @@ velocityPart.Rotation = [0, 0, 0]; velocityPart.Velocity = [0, 0, 0];
 new PhysicsSimulationService(velocityProject, _ => { }).Step(.1f);
 if (Math.Abs(velocityPart.Velocity[0] - 1) > .001f)
     throw new Exception("LinearVelocity MaxForce did not limit velocity change by part mass.");
-var secondVelocityPart = new SceneNode { Type = "Part", Name = "SecondVelocityPart", Position = [12, 50, 0], Anchored = false, CanCollide = false };
+var secondVelocityPart = new SceneNode { Type = "Part", Name = "SecondVelocityPart", Position = [12, 50, 0], Anchored = false, CanCollide = false, Size = [2, 2, 2], CustomPhysicalProperties = new PhysicalPropertiesData { Density = 1 } };
 velocityProject.Workspace.Children.Add(secondVelocityPart);
 velocityProject.Workspace.Children.Add(new SceneNode { Type = "WeldConstraint", Part0 = velocityPart.Id, Part1 = secondVelocityPart.Id });
 velocityPart.Velocity = [0, 0, 0]; secondVelocityPart.Velocity = [0, 0, 0];
@@ -2441,7 +2445,7 @@ if (restoredVelocity.Attachment0 != velocityAttachment.Id || restoredVelocity.Ve
 {
 var alignProject = new GameProject();
 alignProject.Workspace.Gravity = 0;
-var alignPart = new SceneNode { Type = "Part", Name = "AlignMover", Position = [0, 10, 0], Anchored = false, CanCollide = false };
+var alignPart = new SceneNode { Type = "Part", Name = "AlignMover", Position = [0, 10, 0], Anchored = false, CanCollide = false, Size = [2, 2, 2], CustomPhysicalProperties = new PhysicalPropertiesData { Density = 1 } };
 var alignAttachment = new SceneNode { Type = "Attachment", Name = "MoverAttachment", Position = [1, 0, 0] };
 alignPart.Children.Add(alignAttachment);
 alignProject.Workspace.Children.Add(alignPart);
