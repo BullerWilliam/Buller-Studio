@@ -630,7 +630,7 @@ var gradientScript = new GameScript
         local g = Instance.new('UIGradient', frame)
         g.StartColor = Color3.fromRGB(255, 0, 0)
         g.EndColor = Color3.fromRGB(0, 0, 255)
-        g.Rotation = Vector3.new(0, 0, 90)
+        g.Rotation = 90
         frame.BackgroundTransparency = 0.5
         local label = Instance.new('TextLabel', frame)
         label.TextTransparency = 0.25
@@ -651,7 +651,7 @@ var gradientScript = new GameScript
         print('raised-size-limit', sizeLimit.MaxSize.X)
         sizeLimit.MinSize = Vector2.new(20, 20)
         sizeLimit.MaxSize = Vector2.new(200, 200)
-        print('gradient-values', g.StartColor:ToHex(), g.EndColor:ToHex(), g.Rotation.Z)
+        print('gradient-values', g.StartColor:ToHex(), g.EndColor:ToHex(), g.Rotation)
         print('gui-alpha', frame.BackgroundTransparency, label.TextTransparency, image.ImageTransparency)
         print('size-limit', sizeLimit:IsA('UIComponent'), sizeLimit.MinSize.X, sizeLimit.MaxSize.Y)
         print('text-limit', label.TextScaled, textLimit:IsA('UIComponent'), textLimit.MinTextSize, textLimit.MaxTextSize)
@@ -660,7 +660,7 @@ var gradientScript = new GameScript
 gradientProject.Scripts.Add(gradientScript);
 gradientRuntime.Run(gradientScript.Id);
 var gradientNode = gradientFrame.Children.SingleOrDefault(node => node.Type == "UIGradient");
-if (gradientNode is null || gradientNode.StartColor != "#FF0000" || gradientNode.EndColor != "#0000FF" || gradientNode.Rotation[2] != 90
+if (gradientNode is null || gradientNode.StartColor != "#FF0000" || gradientNode.EndColor != "#0000FF" || gradientNode.GradientRotation != 90
     || gradientFrame.BackgroundTransparency != .5f
     || !gradientOutput.Any(line => line.Contains("gradient-values\tFF0000\t0000FF\t90", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("gui-alpha\t0.5\t0.25\t0.75", StringComparison.Ordinal))
@@ -668,11 +668,15 @@ if (gradientNode is null || gradientNode.StartColor != "#FF0000" || gradientNode
     || !gradientOutput.Any(line => line.Contains("text-limit\ttrue\ttrue\t12\t60", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("raised-text-limit\t80", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("raised-size-limit\t300", StringComparison.Ordinal)))
-    throw new Exception("UIGradient Lua X properties failed: " + string.Join(" | ", gradientOutput));
+    throw new Exception($"UIGradient Lua X properties failed: child={gradientNode is not null}, colors={gradientNode?.StartColor}/{gradientNode?.EndColor}, rotation={gradientNode?.GradientRotation}, alpha={gradientFrame.BackgroundTransparency}; " + string.Join(" | ", gradientOutput));
 var gradientJson = JsonSerializer.Serialize(gradientProject, GameProjectStore.JsonOptions);
 var restoredGradientProject = JsonSerializer.Deserialize<GameProject>(gradientJson, GameProjectStore.JsonOptions)
     ?? throw new Exception("UIGradient project did not deserialize.");
 GameProjectStore.EnsureProject(restoredGradientProject);
+var restoredGradient = restoredGradientProject.Gui.Children.Single(node => node.Type == "ScreenGui")
+    .Children.Single(node => node.Name == "GradientFrame").Children.Single(node => node.Type == "UIGradient");
+if (restoredGradient.GradientRotation != 90)
+    throw new Exception($"UIGradient rotation did not survive project serialization: {restoredGradient.GradientRotation}");
 var restoredSizeLimit = restoredGradientProject.Gui.Children.Single(node => node.Type == "ScreenGui")
     .Children.Single(node => node.Name == "GradientFrame").Children.Single(node => node.Type == "UISizeConstraint");
 if (!restoredSizeLimit.MinSize.SequenceEqual(new float[] { 20, 20 })
