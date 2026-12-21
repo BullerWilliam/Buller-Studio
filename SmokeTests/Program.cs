@@ -881,7 +881,7 @@ var aspectRenderThread = new Thread(() =>
     try
     {
         static System.Windows.Controls.Border FindFrame(System.Windows.Controls.Canvas canvas, string name) =>
-            canvas.Children.OfType<System.Windows.Controls.Border>()
+            canvas.Children.OfType<System.Windows.Controls.Canvas>().Single().Children.OfType<System.Windows.Controls.Border>()
                 .Single(element => (element.Tag as SceneNode)?.Name == name);
         var canvas = GuiRenderService.Render(restoredAspectProject, false, 200, 100);
         var fitted = FindFrame(canvas, "AspectFrame");
@@ -906,7 +906,7 @@ var aspectRenderThread = new Thread(() =>
 aspectRenderThread.SetApartmentState(ApartmentState.STA);
 aspectRenderThread.Start();
 aspectRenderThread.Join();
-if (aspectRenderError is not null) throw aspectRenderError;
+if (aspectRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(aspectRenderError).Throw();
 
 var cornerProject = new GameProject();
 var cornerScreen = cornerProject.Gui.Children.Single(node => node.Type == "ScreenGui");
