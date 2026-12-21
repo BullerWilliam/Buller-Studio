@@ -17,6 +17,7 @@
     <Compile Remove="BrickColorSmoke/**/*.cs" />
     <Compile Remove="BrickColorPaletteSmoke/**/*.cs" />
     <Compile Remove="FloatCurveSmoke/**/*.cs" />
+    <Compile Remove="Vector3CurveSmoke/**/*.cs" />
     <Compile Remove="FloatCurveMathSmoke/**/*.cs" />
     <ProjectReference Include="../BullerStudio.csproj" />
   </ItemGroup>

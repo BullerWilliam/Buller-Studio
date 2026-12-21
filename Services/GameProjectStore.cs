@@ -1069,7 +1069,7 @@ public static class GameProjectStore
         if (source.Type == "KeyframeSequence")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && source.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, source.Type));
-        if (source.Type == "FloatCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "FloatCurve" or "Vector3Curve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "KeyframeMarker") return destinationParent.Type == "Keyframe" && source.Children.Count == 0;
         if (source.Type == "Keyframe")
             return destinationParent.Type == "KeyframeSequence"
@@ -1186,7 +1186,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
-        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve")
+        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve" or "Vector3Curve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
@@ -1379,7 +1379,10 @@ public static class GameProjectStore
         if (node.Type == "KeyframeSequence")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer"
                 && node.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, node.Type));
-        if (node.Type == "FloatCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
+        if (node.Type == "Vector3Curve")
+            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
+                && node.Children.All(child => child.Type == "FloatCurve" && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (node.Type == "FloatCurve") return (parentType is "Vector3Curve" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "MarkerCurve")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model"
                 && node.Children.Count == 0;

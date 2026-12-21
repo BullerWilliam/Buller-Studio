@@ -29,6 +29,54 @@
       "coverage": {
         "KeyframeMarker": ["Local and imported playback payloads", "Duplicate names, marker removal, and looping", "Project serialization round trip"]
       }
+    },
+    {
+      "id": "ray-value",
+      "platform": "windows",
+      "project": "SmokeTests/RaySmoke/RaySmoke.csproj",
+      "source": "SmokeTests/RaySmoke/Program.cs",
+      "coverage": {
+        "RayValue": [
+          "Typed Lua value writes and Changed/property signals; equal or invalid writes leave the value unchanged",
+          "Selected ray geometry and project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "brickcolor-value",
+      "platform": "windows",
+      "project": "SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj",
+      "source": "SmokeTests/BrickColorSmoke/Program.cs",
+      "coverage": {
+        "BrickColorValue": [
+          "Selected constructors, palette IDs, and Lua typed change signals",
+          "Duplicate color names retain distinct IDs across project serialization"
+        ]
+      }
+    },
+    {
+      "id": "float-curve",
+      "platform": "windows",
+      "project": "SmokeTests/FloatCurveSmoke/FloatCurveSmoke.csproj",
+      "source": "SmokeTests/FloatCurveSmoke/Program.cs",
+      "coverage": {
+        "FloatCurve": [
+          "Lua key mutations, copies, sampling, and Length updates",
+          "Project serialization and bounded persisted-row recovery"
+        ]
+      }
+    },
+    {
+      "id": "marker-curve",
+      "platform": "windows",
+      "project": "SmokeTests/MarkerCurveSmoke/MarkerCurveSmoke.csproj",
+      "source": "SmokeTests/MarkerCurveSmoke/Program.cs",
+      "coverage": {
+        "MarkerCurve": [
+          "Lua marker ordering, same-time replacement, removal, and text validation",
+          "Workspace parenting rule and project serialization round trip"
+        ]
+      }
     }
   ]
 }

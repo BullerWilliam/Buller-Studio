@@ -39,6 +39,8 @@ jobs:
           skip-lts-prepass: true
       - name: Test SDK-free export
         run: bash tools/ExportSmoke/run.sh
+      - name: Test portable class behavior
+        run: bash SmokeTests/run-portable.sh
       - name: Test bundle verification tools
         run: python3 -m unittest discover -s tools/WindowsBundle -p 'test_*.py'
       - name: Build and verify Windows ZIP without publishing

@@ -208,7 +208,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "FloatCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "FloatCurve", "Vector3Curve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -683,7 +683,7 @@ public sealed partial class LuaXRuntime
         {
             var target = instances[node.Id];
             foreach (var child in node.Children)
-                if (!(node.Type == "Players" && child.Id == localPlayerId) && !IsReservedBindableMember(node, child.Name) && instances.TryGetValue(child.Id, out var childTable))
+                if (!(node.Type == "Players" && child.Id == localPlayerId) && !IsReservedChildMember(node, child.Name) && instances.TryGetValue(child.Id, out var childTable))
                     target.Set(child.Name, DynValue.NewTable(childTable));
             var parent = FindParentNode(node);
             target.Set("Parent", parent is not null && instances.TryGetValue(parent.Id, out var parentTable) ? DynValue.NewTable(parentTable) : DynValue.Nil);
@@ -2977,6 +2977,7 @@ public sealed partial class LuaXRuntime
             instance.Set("SetSecondaryAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitY)));
         }
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
+        if (node.Type == "Vector3Curve") InstallVector3Curve(node, instance);
         if (node.Type == "MarkerCurve") AddMarkerCurveMethods(node, instance);
         var instanceMetatable = new Table(script);
         instanceMetatable.Set("__index", DynValue.NewCallback((_, args) =>
@@ -3004,7 +3005,7 @@ public sealed partial class LuaXRuntime
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldSecondaryAxis") return GetAttachmentWorldAxisValue(node, Vector3.UnitY);
             foreach (var child in node.Children)
             {
-                if (IsReservedBindableMember(node, child.Name)) continue;
+                if (IsReservedChildMember(node, child.Name)) continue;
                 if (!instances.TryGetValue(child.Id, out var childInstance)) continue;
                 if (string.Equals(childInstance.Get("Name").CastToString(), name, StringComparison.Ordinal))
                     return DynValue.NewTable(childInstance);
@@ -3292,11 +3293,12 @@ public sealed partial class LuaXRuntime
         NotifyPropertyChanged(cells[0], "Parent", DynValue.Nil);
     }
 
-    private static bool IsReservedBindableMember(SceneNode node, string name) =>
+    private static bool IsReservedChildMember(SceneNode node, string name) =>
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
-        || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient");
+        || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
+        || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime");
 
     private void SetBindableFunctionCallback(SceneNode node, DynValue value)
     {
@@ -6872,7 +6874,7 @@ public sealed partial class LuaXRuntime
             children.Set(index++, childValue);
             children.Set(child.Name, childValue);
             children.Set(child.Id, childValue);
-            if (!(parent.Type == "Players" && child.Id == localPlayerId) && !IsReservedBindableMember(parent, child.Name))
+            if (!(parent.Type == "Players" && child.Id == localPlayerId) && !IsReservedChildMember(parent, child.Name))
             {
                 table.Set(child.Name, childValue);
                 keys.Add(child.Name);
@@ -6930,7 +6932,7 @@ public sealed partial class LuaXRuntime
                 childTable.Set(index++, childValue);
                 childTable.Set(child.Name, childValue);
                 childTable.Set(child.Id, childValue);
-                if (!IsReservedBindableMember(node, child.Name))
+                if (!IsReservedChildMember(node, child.Name))
                 {
                     instance.Set(child.Name, childValue);
                     if (!linkedChildKeys.TryGetValue(node.Id, out var keys)) linkedChildKeys[node.Id] = keys = new HashSet<string>(StringComparer.Ordinal);

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+dotnet_bin=$(command -v "${DOTNET:-dotnet}")
+for name in RayMathSmoke BrickColorPaletteSmoke FloatCurveMathSmoke MarkerCurveMathSmoke MarkerJsonSmoke; do
+    printf '\n== %s ==\n' "$name"
+    "$dotnet_bin" run --project "$here/$name/$name.csproj" -c Release
+done
