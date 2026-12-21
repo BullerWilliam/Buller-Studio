@@ -1,0 +1,67 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import package
+
+
+class BundleStorageTests(unittest.TestCase):
+    def test_definitely_insufficient_payload_space(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "editor").write_bytes(b"editor")
+            (root / "player").write_bytes(b"player")
+            for free in (0, 11):
+                with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=free)) as usage:
+                    with self.assertRaisesRegex(ValueError, "at least 12 payload bytes"):
+                        package.check_output_space(root, ["editor", "player"], root)
+                    usage.assert_called_once_with(root)
+            with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=12)):
+                package.check_output_space(root, ["editor", "player"], root)
+
+    @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
+    def test_invalid_staging_stops_before_publishing(self):
+        script = Path(__file__).with_name("build.sh").resolve()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            fake_sdk = root / "dotnet"
+            fake_sdk.write_text("#!/bin/sh\nexit 99\n")
+            fake_sdk.chmod(0o700)
+            output = root / "output.zip"
+            for value in ("relative", str(root / "missing")):
+                with self.subTest(value=value):
+                    env = os.environ | {"BULLER_BUNDLE_TMPDIR": value, "DOTNET": str(fake_sdk)}
+                    result = subprocess.run(["bash", str(script), str(output)], env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("staging requires an existing writable absolute directory", result.stderr)
+                    self.assertFalse(output.exists())
+
+            output.write_bytes(b"previous")
+            result = subprocess.run(["bash", str(script), str(output)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(output.read_bytes(), b"previous")
+
+    @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
+    def test_workspace_staging_is_used_and_cleaned_on_failure(self):
+        script = Path(__file__).with_name("build.sh").resolve()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            scratch = root / "workspace scratch"
+            scratch.mkdir()
+            fake_sdk = root / "dotnet"
+            fake_sdk.write_text('#!/bin/sh\nprintf "%s\\n" "$2" > "$BULLER_TEST_TRACE"\nexit 42\n')
+            fake_sdk.chmod(0o700)
+            trace = root / "trace"
+            output = root / "output.zip"
+            env = os.environ | {"BULLER_BUNDLE_TMPDIR": str(scratch), "DOTNET": str(fake_sdk), "BULLER_TEST_TRACE": str(trace)}
+            result = subprocess.run(["bash", str(script), str(output)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 42, result.stderr)
+            project = Path(trace.read_text().strip())
+            self.assertTrue(project.is_relative_to(scratch))
+            self.assertEqual(project.name, "BullerStudio.csproj")
+            self.assertEqual(list(scratch.iterdir()), [])
+            self.assertFalse(output.exists())

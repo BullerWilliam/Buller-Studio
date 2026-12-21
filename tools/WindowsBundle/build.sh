@@ -10,12 +10,17 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
 revision=$(git -C "$repo" rev-parse HEAD)
 output=$(realpath -m -- "$1")
-dotnet_bin=$(realpath -- "$(command -v "${DOTNET:-dotnet}")")
 if [[ -e "$output" || -L "$output" || "$output" != *.zip ]]; then
     printf '%s\n' 'Choose a new .zip file. Existing output will not be overwritten.' >&2
     exit 2
 fi
-root=$(mktemp -d)
+scratch=${BULLER_BUNDLE_TMPDIR:-${TMPDIR:-/tmp}}
+if [[ "$scratch" != /* || ! -d "$scratch" || ! -w "$scratch" ]]; then
+    printf 'Bundle staging requires an existing writable absolute directory: %s\n' "$scratch" >&2
+    exit 2
+fi
+dotnet_bin=$(realpath -- "$(command -v "${DOTNET:-dotnet}")")
+root=$(mktemp -d -- "$scratch/buller-bundle.XXXXXX")
 trap 'rm -rf -- "$root"' EXIT
 bundle="$root/BullerStudio"
 mkdir -p "$root/editor-src" "$root/player-src" "$bundle/PlayerTemplate"

@@ -1,0 +1,77 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+import receipt
+
+
+class ReceiptTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        receipt.git(self.root, "init", "-q")
+        (self.root / "fixture.txt").write_text("exact fixture", encoding="utf-8")
+        receipt.git(self.root, "add", "fixture.txt")
+        receipt.git(self.root, "-c", "user.name=QA", "-c", "user.email=qa@users.noreply.github.com", "commit", "-qm", "Fixture")
+        self.commit = receipt.git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.tree = receipt.git(self.root, "rev-parse", "HEAD^{tree}").decode().strip()
+        self.archive = self.root / "fixture.zip"
+        self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
+        self.make_package()
+
+    def make_package(self, *, source=None, revision=None, duplicate=False):
+        with ZipFile(self.archive, "w") as archive:
+            archive.writestr(receipt.SOURCE, self.source if source is None else source)
+            archive.writestr(receipt.START, f"Source revision: {revision or self.commit}\n")
+            for name, path in receipt.EXECUTABLES.items():
+                archive.writestr(path, name)
+            if duplicate:
+                archive.writestr(receipt.SOURCE, self.source)
+        self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+
+    def write(self, *, tree=None, sha=None):
+        return receipt.write_receipt(self.archive, self.root, self.commit, tree or self.tree, sha or self.sha)
+
+    def test_receipt_and_no_overwrite(self):
+        output = self.write()
+        first = output.read_bytes()
+        value = json.loads(first)
+        self.assertEqual(value["source"], {"commit": self.commit, "tree": self.tree})
+        self.assertEqual(value["archive"]["sha256"], self.sha)
+        self.assertEqual(value["binaries"]["player"]["sha256"], hashlib.sha256(b"player").hexdigest())
+        self.assertEqual(value["binaries"]["editor"]["size_bytes"], 6)
+        with self.assertRaises(FileExistsError):
+            self.write()
+        self.assertEqual(output.read_bytes(), first)
+        self.assertEqual(hashlib.sha256(self.archive.read_bytes()).hexdigest(), self.sha)
+
+    def test_mismatched_trusted_values(self):
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            self.write(sha="0" * 64)
+        with self.assertRaisesRegex(ValueError, "Tree does not match"):
+            self.write(tree="0" * 40)
+        self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+
+    def test_bad_revision_metadata(self):
+        self.make_package(revision="0" * 40)
+        with self.assertRaisesRegex(ValueError, "source revision mismatch"):
+            self.write()
+
+    def test_bad_source_even_with_matching_comment(self):
+        altered = self.root / "altered.zip"
+        with ZipFile(altered, "w") as source, ZipFile(io.BytesIO(self.source)) as expected:
+            source.comment = self.commit.encode()
+            for item in expected.infolist():
+                source.writestr(item, b"modified" if not item.is_dir() else b"")
+        self.make_package(source=altered.read_bytes())
+        with self.assertRaisesRegex(ValueError, "Source archive bytes"):
+            self.write()
+
+
+if __name__ == "__main__":
+    unittest.main()

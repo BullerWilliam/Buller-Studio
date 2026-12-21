@@ -1,6 +1,7 @@
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import struct
 import sys
 import tempfile
@@ -26,6 +27,13 @@ def verify_pe(exe):
         require(stream.read(2) == b"\x0b\x02", f"Not PE32+: {exe.name}")
 
 
+def check_output_space(root, names, directory):
+    minimum = sum((root / name).stat().st_size for name in names)
+    available = shutil.disk_usage(directory).free
+    require(available >= minimum,
+            f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} payload bytes required before ZIP overhead.")
+
+
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
     required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
@@ -40,6 +48,7 @@ def main(root, output):
         require(notices.testzip() is None, "Notice archive failed CRC verification")
         require("INDEX.txt" in notices.namelist(), "Notice index missing")
     output.parent.mkdir(parents=True, exist_ok=True)
+    check_output_space(root, required, output.parent)
     with tempfile.TemporaryDirectory(prefix=".buller-bundle-", dir=output.parent) as temp:
         stage = Path(temp) / "bundle.zip"
         with ZipFile(stage, "w", compression=ZIP_STORED) as archive:

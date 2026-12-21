@@ -9,3 +9,24 @@ bash tools/WindowsBundle/build.sh /path/to/BullerStudio-win-x64.zip
 Set `DOTNET` to an absolute SDK executable path if needed. The builder uses the committed `HEAD` tree, not working-tree edits. It restores dependencies and cross-publishes matching editor and player executables in separate temporary source directories. The ZIP includes the player beside the editor, matching source, the license and launch/export instructions. It verifies both Windows x64 executable headers, source and bundle CRCs, and byte equality of each archived member. The destination must be new and on a filesystem that supports hard links. This does not launch either EXE on Windows.
 
 The bundle includes `Third-Party-Notices.zip`. Its index records the official metadata of the exact restored Windows runtime packs and runtime dependencies. Packaged notice and license files are copied verbatim. Missing package files are explicitly marked in the inventory; the inventory does not establish redistribution compliance.
+
+## Produce a verified release receipt
+
+On a checkout that contains the release commit, supply independently trusted commit, tree and archive SHA-256 values:
+
+```bash
+python3 tools/WindowsBundle/receipt.py /path/to/BullerStudio-win-x64.zip \
+    --commit <commit> --tree <tree> --archive-sha256 <archive-sha256>
+```
+
+This checks the archive against the trusted digest, verifies the source archive against a new Git archive from the specified commit, verifies source revision metadata and records both EXE member lengths and SHA-256 values. The receipt is written beside the ZIP as `.zip.json`. It never rewrites the ZIP or overwrites a previous receipt. Receipt hashes are evidence of identity, not proof of authenticity unless the input digest and commit are independently trusted.
+
+## Choose staging storage
+
+Set `BULLER_BUNDLE_TMPDIR` to an existing writable absolute directory if `/tmp` is small. If unset, the builder uses `TMPDIR` or `/tmp`. For example:
+
+```bash
+BULLER_BUNDLE_TMPDIR=/path/to/workspace/tmp bash tools/WindowsBundle/build.sh /path/to/BullerStudio-win-x64.zip
+```
+
+The staging directory is removed on exit. The ZIP is staged in its destination directory for atomic, no-overwrite publication. Before writing the ZIP, the builder checks the free space in that directory against the actual stored payload bytes, a lower bound before ZIP overhead. This does not predict SDK restore space or protect against concurrent writes, quotas, or space changing during the build.
