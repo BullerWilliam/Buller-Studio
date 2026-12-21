@@ -19,6 +19,8 @@
   <ItemGroup>
     <Compile Remove="SmokeTests/**/*.cs" />
     <Compile Remove="tools/ExportSmoke/**/*.cs" />
+    <Compile Remove="tools/WindowsExportPlayback/**/*.cs" />
+    <Compile Remove="tools/WindowsPlayerExact/**/*.cs" />
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="Dirkster.AvalonDock" Version="4.74.1" />
     <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" Version="4.74.1" />
