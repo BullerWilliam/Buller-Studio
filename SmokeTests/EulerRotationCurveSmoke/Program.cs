@@ -40,6 +40,19 @@ var lua = new GameScript
         assert(events == 1 and curve.RotationOrder == Enum.RotationOrder.ZYX and Enum.RotationOrder.ZYX.Value == 5)
         curve:SetProperty("RotationOrder", Enum.RotationOrder.ZXY)
         assert(events == 2 and curve.RotationOrder == Enum.RotationOrder.ZXY)
+        local sparseCurve = Instance.new("EulerRotationCurve", workspace)
+        sparseCurve.Name = "SparseEuler"
+        sparseCurve.RotationOrder = Enum.RotationOrder.ZXY
+        local emptyY = sparseCurve:Y()
+        sparseCurve:Z():InsertKey(FloatCurveKey.new(0, math.pi / 2))
+        local sparseClone = sparseCurve:Clone()
+        assert(sparseClone.RotationOrder == Enum.RotationOrder.ZXY and #sparseClone:GetChildren() == 2)
+        assert(sparseClone:FindFirstChild("X") == nil)
+        local clonedY = sparseClone:FindFirstChild("Y")
+        assert(clonedY and clonedY ~= emptyY and clonedY.Length == 0 and clonedY.Parent == sparseClone)
+        local clonedAngles = sparseClone:GetAnglesAtTime(0)
+        assert(clonedAngles[1] == nil and clonedAngles[2] == nil and math.abs(clonedAngles[3] - math.pi / 2) < 0.00001)
+        assert(#sparseClone:GetChildren() == 2, "clone sampling does not create missing X")
         print("EULER_CURVE_OK")
         """
 };
@@ -50,8 +63,15 @@ if (!logs.Contains("EULER_CURVE_OK")) throw new Exception(string.Join(Environmen
 var json = JsonSerializer.Serialize(scene, GameProjectStore.JsonOptions);
 var restored = JsonSerializer.Deserialize<GameProject>(json, GameProjectStore.JsonOptions)!;
 GameProjectStore.EnsureProject(restored);
-var curve = restored.Workspace.Children.Single(item => item.Type == "EulerRotationCurve");
+var curve = restored.Workspace.Children.Single(item => item.Type == "EulerRotationCurve" && item.Name == "EulerRotationCurve");
 if (curve.EulerCurveOrder != CurveRotationOrder.ZXY || curve.Children.Count != 2
     || curve.Children.Any(axis => axis.FloatCurveKeys is not { Count: 1 }))
     throw new Exception("Euler order or axes were not saved.");
+var sparseCurve = restored.Workspace.Children.Single(item => item.Type == "EulerRotationCurve" && item.Name == "SparseEuler");
+if (sparseCurve.EulerCurveOrder != CurveRotationOrder.ZXY || sparseCurve.Children.Count != 2
+    || sparseCurve.Children.SingleOrDefault(axis => axis.Name == "Y" && axis.Type == "FloatCurve")
+        is not { FloatCurveKeys: null or { Count: 0 } }
+    || sparseCurve.Children.SingleOrDefault(axis => axis.Name == "Z" && axis.Type == "FloatCurve")?.FloatCurveKeys
+        is not [{ Time: 0, Value: var radians }] || MathF.Abs(radians - MathF.PI / 2) > .00001f)
+    throw new Exception("Euler sparse axes or rotation order did not round-trip.");
 Console.WriteLine("EulerRotationCurve Lua and persistence passed.");
