@@ -5,6 +5,8 @@ import sys
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from zip_metadata import write_bytes, write_file
+
 
 RUNTIME_PACKS = {
     "microsoft.netcore.app.host.win-x64": {"license.txt", "third-party-notices.txt"},
@@ -88,13 +90,13 @@ def main(editor, player, output):
             copied = []
             for doc in docs:
                 relative = doc.relative_to(base.resolve() if doc.is_absolute() else base)
-                archive.write(doc, filename := f"packages/{key}/{relative.as_posix()}")
+                write_file(archive, doc, filename := f"packages/{key}/{relative.as_posix()}")
                 copied.append(filename)
             index.extend(f"  Included: {path}" for path in copied)
             if not copied:
                 index.append("  No matching license or notice file shipped by this package.")
             index.append("")
-        archive.writestr("INDEX.txt", "\n".join(index))
+        write_bytes(archive, "\n".join(index).encode("utf-8"), "INDEX.txt")
 
 
 if __name__ == "__main__":

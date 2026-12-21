@@ -659,6 +659,7 @@ public static class GameProjectStore
             node.JumpHeight = float.IsFinite(node.JumpHeight) ? Math.Clamp(node.JumpHeight, 0, 1000) : 7.2f;
             node.CameraMinZoomDistance = float.IsFinite(node.CameraMinZoomDistance) ? Math.Clamp(node.CameraMinZoomDistance, .5f, 1000) : 2;
             node.CameraMaxZoomDistance = float.IsFinite(node.CameraMaxZoomDistance) ? Math.Clamp(node.CameraMaxZoomDistance, node.CameraMinZoomDistance, 1000) : Math.Max(100, node.CameraMinZoomDistance);
+            if (node.Type == "MarkerCurve" && node.MarkerCurvePoints is { } markers) node.MarkerCurvePoints = MarkerCurveData.Normalize(markers);
             node.KeyframeTime = float.IsFinite(node.KeyframeTime) ? Math.Clamp(node.KeyframeTime, 0, 60) : 0;
             node.KeyframeSequencePriority = node.KeyframeSequencePriority is ("Core" or "Idle" or "Movement" or "Action" or "Action2" or "Action3" or "Action4") ? node.KeyframeSequencePriority : "Core";
             node.PoseWeight = float.IsFinite(node.PoseWeight) ? Math.Clamp(node.PoseWeight, 0, 1) : 1;
@@ -1185,7 +1186,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
-        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "Pose" or "FloatCurve")
+        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
@@ -1379,6 +1380,9 @@ public static class GameProjectStore
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer"
                 && node.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "FloatCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
+        if (node.Type == "MarkerCurve")
+            return parentType is "Workspace" or "Folder" or "Configuration" or "Model"
+                && node.Children.Count == 0;
         if (node.Type == "KeyframeMarker") return parentType == "Keyframe" && node.Children.Count == 0;
         if (node.Type == "Keyframe")
             return parentType == "KeyframeSequence" && node.Children.All(child => (child.Type is "Pose" or "KeyframeMarker") && IsWorkspaceSubtreeCompatible(child, node.Type));

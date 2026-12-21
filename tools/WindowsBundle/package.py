@@ -8,6 +8,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_STORED
 
 from notices import RUNTIME_PACKS
+from zip_metadata import write_file
 
 
 def require(condition, message):
@@ -73,7 +74,7 @@ def main(root, output):
         stage = Path(temp) / "bundle.zip"
         with ZipFile(stage, "w", compression=ZIP_STORED) as archive:
             for name in sorted(required):
-                archive.write(root / name, f"BullerStudio/{name}")
+                write_file(archive, root / name, f"BullerStudio/{name}", 0o755 if name in executables else 0o644)
         with ZipFile(stage) as archive:
             require(archive.testzip() is None, "Bundle failed CRC verification")
             for name in sorted(required):

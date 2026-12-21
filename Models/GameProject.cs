@@ -520,6 +520,7 @@ public sealed class SceneNode
     public List<string> Tags { get; set; } = [];
     public string Asset { get; set; } = string.Empty;
     public string AnimationId { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<MarkerCurvePoint>? MarkerCurvePoints { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? KeyframeMarkerValue { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<FloatCurveKeyData>? FloatCurveKeys { get; set; }
     public float KeyframeTime { get; set; }

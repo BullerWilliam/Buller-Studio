@@ -11,6 +11,8 @@
     <Compile Remove="MarkerSmoke/**/*.cs" />
     <Compile Remove="MarkerJsonSmoke/**/*.cs" />
     <Compile Remove="RaySmoke/**/*.cs" />
+    <Compile Remove="MarkerCurveSmoke/**/*.cs" />
+    <Compile Remove="MarkerCurveMathSmoke/**/*.cs" />
     <Compile Remove="RayMathSmoke/**/*.cs" />
     <Compile Remove="BrickColorSmoke/**/*.cs" />
     <Compile Remove="BrickColorPaletteSmoke/**/*.cs" />

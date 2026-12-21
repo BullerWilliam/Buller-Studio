@@ -208,7 +208,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "Pose", "FloatCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "FloatCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -2977,6 +2977,7 @@ public sealed partial class LuaXRuntime
             instance.Set("SetSecondaryAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitY)));
         }
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
+        if (node.Type == "MarkerCurve") AddMarkerCurveMethods(node, instance);
         var instanceMetatable = new Table(script);
         instanceMetatable.Set("__index", DynValue.NewCallback((_, args) =>
         {
@@ -2986,6 +2987,7 @@ public sealed partial class LuaXRuntime
             if (UsesVirtualValue(node) && name == "Value"
                 || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
                 return GetPropertyValue(node, name);
+            if (node.Type == "MarkerCurve" && name == "Length") return GetPropertyValue(node, name);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
                 foreach (var child in node.Children.Where(child => child.Type == "Animator"))
@@ -3015,12 +3017,13 @@ public sealed partial class LuaXRuntime
                 if (args.Count >= 3 && args[1].Type == DataType.String && args[1].String != "Length") instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
-        if (UsesVirtualValue(node))
+        if (UsesVirtualValue(node) || node.Type == "MarkerCurve")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 var name = args[1].String;
-                if (name == "Value" || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
+                if (node.Type == "MarkerCurve" && name == "Length") return DynValue.Nil;
+                if (UsesVirtualValue(node) && (name == "Value" || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue")))
                     return SetPropertyValue(node, name, args[2]);
                 instance.Set(name, args[2]);
                 return DynValue.Nil;
@@ -8041,6 +8044,7 @@ public sealed partial class LuaXRuntime
             NotifyPropertyChanged(node, canonical, GetPropertyValue(node, canonical));
             return DynValue.Nil;
         }
+        if (normalized == "length" && node.Type == "MarkerCurve") return DynValue.Nil;
         if (normalized == "oninvoke" && node.Type == "BindableFunction")
         {
             SetBindableFunctionCallback(node, value);
@@ -10251,6 +10255,7 @@ public sealed partial class LuaXRuntime
         "loop" => node.Type == "KeyframeSequence" ? DynValue.NewBoolean(node.KeyframeSequenceLooped) : DynValue.Nil,
         "priority" => node.Type == "KeyframeSequence" ? DynValue.NewString(node.KeyframeSequencePriority) : DynValue.Nil,
         "length" when node.Type == "FloatCurve" => DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0),
+        "length" when node.Type == "MarkerCurve" => DynValue.NewNumber(node.MarkerCurvePoints?.Count ?? 0),
         "time" => node.Type == "Keyframe" ? DynValue.NewNumber(node.KeyframeTime) : DynValue.Nil,
         "weight" => node.Type == "Pose" ? DynValue.NewNumber(node.PoseWeight) : DynValue.Nil,
         "easingstyle" => node.Type == "Pose" ? DynValue.NewString(node.PoseEasingStyle) : DynValue.Nil,

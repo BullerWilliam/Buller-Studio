@@ -346,3 +346,9 @@ Run `dotnet run --project SmokeTests/FloatCurveMathSmoke/FloatCurveMathSmoke.csp
 ## Find a compatibility test by class
 
 Run `python tools/instance_test_matrix.py ../API-Dump.json --class CFrameValue` to find the test command, platform, source file and covered behavior for a class. Omit `--class` for the whole matrix. The registry status and test mapping are separate: this tool never runs tests and does not infer a pass or full Roblox compatibility. The curated mappings are in `tools/instance_test_evidence.json`; unmapped classes may still be exercised by other tests.
+
+### MarkerCurve
+
+Create a MarkerCurve through Explorer or Lua X to persist a sorted list of timeline labels. InsertMarkerAtTime adds or replaces a label at a time; GetMarkerAtIndex and GetMarkers return copies, and RemoveMarkerAtIndex removes one or more labels. Buller Studio uses `Time` and `Value` dictionary fields and validates up to 64 printable Unicode scalars per label. The curve is limited to 4,096 markers; project recovery considers only the first 4,096 saved rows before validation and deduplication. Use this for standalone timeline data, not CurveAnimation playback. Roblox dictionary field casing and Unicode categorization are not verified.
+
+Run `dotnet run --project SmokeTests/MarkerCurveMathSmoke/MarkerCurveMathSmoke.csproj -c Release` for portable data tests, or `dotnet run --project SmokeTests/MarkerCurveSmoke/MarkerCurveSmoke.csproj -c Release` on Windows for Lua and save tests.
