@@ -392,7 +392,7 @@ Run("""
     local part = Instance.new('Part', workspace)
     part.Position = Vector3.new(1, 2, 3)
     part.Rotation = LookAtRotation(part.Position, Vector3.new(2, 2, 3))
-    print('rotation-only', CFrame == nil, part.CFrame == nil, part.Position.X, part.Rotation.Y)
+    print('rotation-only', typeof(CFrame.identity) == 'CFrame', part.CFrame == nil, part.Position.X, part.Rotation.Y)
     """);
 if (!output.Any(line => line.Contains("rotation-only\ttrue\ttrue\t1\t-90", StringComparison.Ordinal)))
     throw new Exception("Position, Rotation, or LookAtRotation regressed: " + string.Join(" | ", output));
