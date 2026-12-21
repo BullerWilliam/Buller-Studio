@@ -45,6 +45,14 @@ var lua = new GameScript
         local replacement = movedCurve:X()
         assert(replacement ~= original and replacement.Parent == movedCurve and replacement.Length == 0)
         assert(original.Parent == workspace and original:GetValueAtTime(0) == 27)
+        local sparseClone = movedCurve:Clone()
+        assert(#sparseClone:GetChildren() == 1, "clone preserves only the existing empty X")
+        local clonedX = sparseClone:FindFirstChild("X")
+        assert(clonedX and clonedX ~= replacement and clonedX.Parent == sparseClone and clonedX.Length == 0)
+        assert(sparseClone:FindFirstChild("Y") == nil and sparseClone:FindFirstChild("Z") == nil)
+        local clonedSample = sparseClone:GetValueAtTime(0)
+        assert(clonedSample[1] == nil and clonedSample[2] == nil and clonedSample[3] == nil)
+        assert(#sparseClone:GetChildren() == 1, "sampling a sparse clone does not materialize missing axes")
         print("VECTOR3_CURVE_OK")
         """
 };
