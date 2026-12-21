@@ -173,6 +173,11 @@ var restoredFraction = restoredValues.ReplicatedStorage.Children.Single(node => 
 if (restoredCounter.MinValue != -5 || restoredCounter.MaxValue != 12 || restoredCounter.NumberValue != 12
     || restoredFraction.MaxValue != 3.75 || restoredFraction.NumberValue != 2.5)
     throw new Exception("Constrained values did not survive project serialization.");
+if (args.Contains("--constrained-values-only", StringComparer.Ordinal))
+{
+    Console.WriteLine("Constrained values smoke passed.");
+    return;
+}
 
 Run("""
     local signal = game.ReplicatedStorage.RoundStarted
@@ -516,7 +521,7 @@ var rotatedSeat = new SceneNode
     Size = [4, .5f, 1], Rotation = [0, 45, 0]
 };
 seatProject.Workspace.Children.Add(rotatedSeat);
-var seatedCharacter = new PlayerCharacterService(seatProject);
+var seatedCharacter = new PlayerCharacterService(seatProject, new SceneNode { Type = "Player", Name = "LocalPlayer" });
 var seatInteraction = new SeatInteractionService(seatProject, seatedCharacter);
 seatedCharacter.Root.Position = [2.3f, 2.05f, 0];
 seatInteraction.AfterPhysics();
@@ -540,7 +545,7 @@ emptySpawnProject.Workspace.Children.Add(new SceneNode
     Type = "Part", Name = "RotatedDistantGround", Position = [2, 0, 0],
     Size = [6, 1, 1], Rotation = [0, 45, 0]
 });
-var emptySpawnCharacter = new PlayerCharacterService(emptySpawnProject);
+var emptySpawnCharacter = new PlayerCharacterService(emptySpawnProject, new SceneNode { Type = "Player", Name = "LocalPlayer" });
 if (Math.Abs(emptySpawnCharacter.Root.Position[1] - 1.801f) > .001f)
     throw new Exception("Character spawned above empty space beside a rotated part.");
 
@@ -550,7 +555,7 @@ tiltedSpawnProject.Workspace.Children.Add(new SceneNode
     Type = "Part", Name = "TiltedGround", Position = [0, 0, 0],
     Size = [4, 1, 4], Rotation = [30, 0, 0]
 });
-var tiltedSpawnCharacter = new PlayerCharacterService(tiltedSpawnProject);
+var tiltedSpawnCharacter = new PlayerCharacterService(tiltedSpawnProject, new SceneNode { Type = "Player", Name = "LocalPlayer" });
 if (tiltedSpawnCharacter.Root.Position[1] < 2.37f || tiltedSpawnCharacter.Root.Position[1] > 2.39f)
     throw new Exception($"Character spawned at the wrong height over tilted ground: {tiltedSpawnCharacter.Root.Position[1]}");
 
