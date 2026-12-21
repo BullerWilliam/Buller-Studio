@@ -15,9 +15,18 @@ public sealed class GameBuildService
         Directory.CreateDirectory(downloads);
         var buildFolderName = $"{GameProjectStore.SanitizeName(project.Name)}-Build-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
         var output = Path.Combine(downloads, buildFolderName);
-        Directory.CreateDirectory(output);
         var assemblyName = GameProjectStore.SanitizeName(project.Name).Replace(' ', '-');
+        var template = Path.Combine(AppContext.BaseDirectory, "PlayerTemplate", "BullerStudioPlayer.exe");
+        if (!included && File.Exists(template))
+        {
+            report?.Invoke($"Packaging {project.Name} (external assets, no SDK required)…");
+            var exported = await Task.Run(() => ExportWithTemplate(project.ProjectPath, output, assemblyName, template));
+            report?.Invoke($"Build ready: {exported}");
+            return exported;
+        }
+
         var projectFile = FindProjectFile();
+        Directory.CreateDirectory(output);
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetDirectoryName(projectFile)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         foreach (var argument in new[]
         {
@@ -44,12 +53,40 @@ public sealed class GameBuildService
         if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
         if (!included)
         {
-            await File.WriteAllTextAsync(Path.Combine(output, GameProjectStore.GameFileName), await File.ReadAllTextAsync(Path.Combine(project.ProjectPath, GameProjectStore.GameFileName)));
-            var sourceAssets = Path.Combine(project.ProjectPath, "assets");
-            if (Directory.Exists(sourceAssets)) CopyDirectory(sourceAssets, Path.Combine(output, "assets"));
+            await Task.Run(() => CopyExternalProject(project.ProjectPath, output));
         }
         report?.Invoke($"Build ready: {executable}");
         return executable;
+    }
+
+    private static string ExportWithTemplate(string projectFolder, string output, string assemblyName, string template)
+    {
+        if ((File.GetAttributes(template) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("The player template cannot be a symbolic link.");
+        var staging = Path.Combine(Path.GetDirectoryName(output)!, $".buller-export-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(staging);
+        var executableName = $"{assemblyName}.exe";
+        try
+        {
+            File.Copy(template, Path.Combine(staging, executableName));
+            CopyExternalProject(projectFolder, staging);
+            Directory.Move(staging, output);
+            return Path.Combine(output, executableName);
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        }
+    }
+
+    private static void CopyExternalProject(string projectFolder, string output)
+    {
+        var source = Path.Combine(projectFolder, GameProjectStore.GameFileName);
+        if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("The project file cannot be a symbolic link.");
+        File.Copy(source, Path.Combine(output, GameProjectStore.GameFileName));
+        var sourceAssets = Path.Combine(projectFolder, "assets");
+        if (Directory.Exists(sourceAssets)) CopyDirectory(sourceAssets, Path.Combine(output, "assets"));
     }
 
     private static void CopyDirectory(string source, string destination)
