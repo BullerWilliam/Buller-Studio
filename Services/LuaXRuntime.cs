@@ -2044,7 +2044,7 @@ public sealed class LuaXRuntime
             }));
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
         }
-        if (SceneNodeTypes.IsValueObject(node) && !ConstrainedValues.IsConstrained(node)) instance.Set("Value", GetValueObjectValue(node));
+        if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node)) instance.Set("Value", GetValueObjectValue(node));
         if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound")
             instance.Set("Asset", DynValue.NewString(node.Asset));
         if (node.Type is "MeshPart" or "SpecialMesh" or "FileMesh")
@@ -2933,7 +2933,8 @@ public sealed class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
-            if (ConstrainedValues.IsConstrained(node) && name is ("Value" or "ConstrainedValue" or "MinValue" or "MaxValue"))
+            if (UsesVirtualValue(node) && name == "Value"
+                || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
                 return GetPropertyValue(node, name);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
@@ -2958,12 +2959,12 @@ public sealed class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (ConstrainedValues.IsConstrained(node))
+        if (UsesVirtualValue(node))
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 var name = args[1].String;
-                if (name is ("Value" or "ConstrainedValue" or "MinValue" or "MaxValue"))
+                if (name == "Value" || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
                     return SetPropertyValue(node, name, args[2]);
                 instance.Set(name, args[2]);
                 return DynValue.Nil;
@@ -6269,16 +6270,26 @@ public sealed class LuaXRuntime
         return DynValue.NewTable(track);
     }
 
+    private DynValue ReadPendingAnimationValue(SceneNode node, string name) =>
+        instances.TryGetValue(node.Id, out var instance) ? instance.Get(name) : DynValue.Nil;
+
+    private string ReadPendingAnimationString(SceneNode node, string name, string fallback)
+    {
+        var value = ReadPendingAnimationValue(node, name);
+        return value.Type == DataType.String ? value.String : fallback;
+    }
+
     private bool TryLoadAnimationClip(SceneNode animation, out AnimationClip clip)
     {
         clip = new AnimationClip(0, false, []);
+        var animationId = ReadPendingAnimationString(animation, "AnimationId", animation.AnimationId);
         var sequence = KnownNodes().FirstOrDefault(node => node.Type == "KeyframeSequence"
-            && (string.Equals(node.Id, animation.AnimationId, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(node.Name, animation.AnimationId, StringComparison.OrdinalIgnoreCase)));
+            && (string.Equals(node.Id, animationId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ReadPendingAnimationString(node, "Name", node.Name), animationId, StringComparison.OrdinalIgnoreCase)));
         if (sequence is not null) return TryBuildAnimationClip(sequence, out clip);
-        var key = NormalizeAssetKey(animation.AnimationId);
+        var key = NormalizeAssetKey(animationId);
         var asset = project.Assets.FirstOrDefault(item =>
-            string.Equals(item.Name, animation.AnimationId, StringComparison.OrdinalIgnoreCase)
+            string.Equals(item.Name, animationId, StringComparison.OrdinalIgnoreCase)
             || string.Equals(NormalizeAssetKey(item.RelativePath), key, StringComparison.OrdinalIgnoreCase));
         if (asset is null)
         {
@@ -6332,13 +6343,19 @@ public sealed class LuaXRuntime
         }
     }
 
-    private static bool TryBuildAnimationClip(SceneNode sequence, out AnimationClip clip)
+    private bool TryBuildAnimationClip(SceneNode sequence, out AnimationClip clip)
     {
-        clip = new AnimationClip(0, sequence.KeyframeSequenceLooped, [], sequence.KeyframeSequencePriority);
+        var loop = ReadPendingAnimationValue(sequence, "Loop");
+        var looped = loop.Type == DataType.Boolean ? loop.Boolean : sequence.KeyframeSequenceLooped;
+        var sequencePriority = ReadPendingAnimationString(sequence, "Priority", sequence.KeyframeSequencePriority);
+        clip = new AnimationClip(0, looped, [], sequencePriority);
         var keyframes = new List<AnimationKeyframe>();
         foreach (var keyframe in sequence.Children.Where(node => node.Type == "Keyframe"))
         {
-            if (!float.IsFinite(keyframe.KeyframeTime) || keyframe.KeyframeTime < 0 || keyframe.KeyframeTime > 60) return false;
+            var pendingTime = ReadPendingAnimationValue(keyframe, "Time");
+            var time = pendingTime.Type == DataType.Number && double.IsFinite(pendingTime.Number)
+                ? (float)Math.Clamp(pendingTime.Number, 0, 60) : keyframe.KeyframeTime;
+            if (!float.IsFinite(time) || time < 0 || time > 60) return false;
             var poses = new Dictionary<string, AnimationPose>(StringComparer.Ordinal);
             void AddPoses(IEnumerable<SceneNode> nodes)
             {
@@ -6357,13 +6374,13 @@ public sealed class LuaXRuntime
             }
             AddPoses(keyframe.Children);
             var markers = keyframe.Children.Where(node => node.Type == "KeyframeMarker")
-                .Select(node => new AnimationMarker(node.Name, node.KeyframeMarkerValue ?? string.Empty)).ToArray();
-            keyframes.Add(new AnimationKeyframe(keyframe.KeyframeTime, poses, markers));
+                .Select(node => new AnimationMarker(ReadPendingAnimationString(node, "Name", node.Name), node.KeyframeMarkerValue ?? string.Empty)).ToArray();
+            keyframes.Add(new AnimationKeyframe(time, poses, markers));
         }
         if (keyframes.Count == 0) return false;
         keyframes.Sort((first, second) => first.Time.CompareTo(second.Time));
-        var priority = IsAnimationPriority(sequence.KeyframeSequencePriority) ? sequence.KeyframeSequencePriority : "Core";
-        clip = new AnimationClip(Math.Clamp(Math.Max(.001f, keyframes[^1].Time), .001f, 60), sequence.KeyframeSequenceLooped, keyframes, priority);
+        var priority = IsAnimationPriority(sequencePriority) ? sequencePriority : "Core";
+        clip = new AnimationClip(Math.Clamp(Math.Max(.001f, keyframes[^1].Time), .001f, 60), looped, keyframes, priority);
         return true;
     }
 
@@ -6860,6 +6877,7 @@ public sealed class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
+        if (normalizedProperty == "value" && UsesVirtualValue(node)) return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -8000,14 +8018,14 @@ public sealed class LuaXRuntime
         if (normalized == "value" || normalized == "constrainedvalue" && ConstrainedValues.IsConstrained(node))
         {
             if (!TrySetValueObjectValue(node, value, out var changed)) return DynValue.Nil;
-            if (!ConstrainedValues.IsConstrained(node) && instances.TryGetValue(node.Id, out var valueInstance))
+            if (!UsesVirtualValue(node) && instances.TryGetValue(node.Id, out var valueInstance))
                 valueInstance.Set("Value", GetValueObjectValue(node));
             if (changed)
             {
                 var currentValue = GetValueObjectValue(node);
                 NotifyPropertyChanged(node, "Value", currentValue);
                 if (ConstrainedValues.IsConstrained(node)) NotifyPropertyChanged(node, "ConstrainedValue", currentValue);
-                else FireValueChanged(node, currentValue);
+                else if (node.Type != "CFrameValue") FireValueChanged(node, currentValue);
             }
             return DynValue.Nil;
         }
@@ -10339,6 +10357,8 @@ public sealed class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
+    private static bool UsesVirtualValue(SceneNode node) => node.Type is "CFrameValue" or "KeyframeMarker" || ConstrainedValues.IsConstrained(node);
+
     private DynValue GetValueObjectValue(SceneNode node) => node.Type switch
     {
         "BoolValue" => DynValue.NewBoolean(node.BooleanValue),
@@ -11018,7 +11038,7 @@ public sealed class LuaXRuntime
                 instance.Set("MeshId", DynValue.NewString(node.Asset));
                 instance.Set("TextureId", DynValue.NewString(node.Texture));
             }
-            if (SceneNodeTypes.IsValueObject(node) && !ConstrainedValues.IsConstrained(node))
+            if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node))
             {
                 if (TrySetValueObjectValue(node, instance.Get("Value"), out var valueChanged) && valueChanged)
                     MarkChanged(node, "Value");
