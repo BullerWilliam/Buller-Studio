@@ -281,3 +281,25 @@ Choose **Included** to embed the project and its assets into the game executable
 The editor includes a Direct3D scene view with primitive shapes, point, spot, and surface lights, directional lighting and shadow mapping, local project persistence, parts and model groups, OBJ and static glTF mesh and image rendering, planar decals and tiled textures, local sound playback, click and proximity interactions, play-test gravity, solid-part collision, rotating welded assemblies and approximate constraint physics, a spawn and movement controller with Humanoid health and movement settings, camera modes, a Lua X runtime, and included/excluded game packaging. It does not yet include a full rigid-body/contact solver, multiplayer, glTF occlusion map or animation import, or a full Humanoid state machine and character animation.
 
 - Accessory is available in the object menu and Instance.new; it is a container for a visible Handle part and can be parented to a model for manual avatar assembly.
+
+## Audit Instance.new coverage
+
+The editor also includes non-creatable services and some Buller Studio-specific
+types. This separate audit compares the Lua X `Instance.new` name registry with a
+**local, version-pinned** Roblox API dump; it does not measure implemented behavior.
+
+For example, fetch the [versioned public Roblox API dump](https://setup.rbxcdn.com/version-93b78e12ab854b3c-API-Dump.json)
+and save it as `API-Dump.json` outside the repository. Then run:
+
+```powershell
+python tools/instance_coverage.py ../API-Dump.json
+python tools/instance_coverage.py ../API-Dump.json --json
+python -m unittest discover -s tools/tests
+```
+
+The report includes the snapshot SHA-256, separates services and classes marked
+`NotCreatable`, `NotScriptable` or `Abstract` from the denominator, and lists registered
+names not found in the chosen snapshot. Deprecated but creatable names remain in
+scope and are identified in JSON. A registered name does not assert that its
+properties, parenting, persistence, rendering, or runtime methods match Roblox.
+The audit itself does not make network requests or require Python dependencies.
