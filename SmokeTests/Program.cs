@@ -908,6 +908,8 @@ aspectRenderThread.Start();
 aspectRenderThread.Join();
 if (aspectRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(aspectRenderError).Throw();
 
+static System.Windows.Controls.Canvas SingleScreenLayer(System.Windows.Controls.Canvas root) => root.Children.OfType<System.Windows.Controls.Canvas>().Single();
+
 var cornerProject = new GameProject();
 var cornerScreen = cornerProject.Gui.Children.Single(node => node.Type == "ScreenGui");
 var roundedFrame = new SceneNode { Type = "Frame", Name = "RoundedFrame", Size = [100, 50, 2] };
@@ -936,7 +938,7 @@ var cornerRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredCornerProject, false, 200, 100);
-        var frame = canvas.Children.OfType<System.Windows.Controls.Border>().Single(border => ((SceneNode)border.Tag).Name == "RoundedFrame");
+        var frame = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(border => ((SceneNode)border.Tag).Name == "RoundedFrame");
         if (Math.Abs(frame.CornerRadius.TopLeft - 15) > .001
             || Math.Abs(frame.CornerRadius.TopRight - 2) > .001
             || Math.Abs(frame.CornerRadius.BottomRight - 15) > .001
@@ -948,7 +950,7 @@ var cornerRenderThread = new Thread(() =>
 cornerRenderThread.SetApartmentState(ApartmentState.STA);
 cornerRenderThread.Start();
 cornerRenderThread.Join();
-if (cornerRenderError is not null) throw cornerRenderError;
+if (cornerRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(cornerRenderError).Throw();
 var cornerReset = new GameScript { Source = "local c = game.Gui.ScreenGui.RoundedFrame.UICorner; c:SetProperty('CornerRadius', UDim.new(0, 9)); print('corner-reset', c.TopLeftRadius.Offset, c.TopRightRadius.Offset, c.BottomRightRadius.Offset, c.BottomLeftRadius.Offset)" };
 cornerProject.Scripts.Add(cornerReset);
 cornerRuntime.Run(cornerReset.Id);
@@ -987,7 +989,7 @@ var shadowRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredShadowProject, false, 200, 100);
-        var layer = canvas.Children.OfType<System.Windows.Controls.Canvas>().Single(child => ((SceneNode)child.Tag).Name == "ShadowFrame");
+        var layer = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Canvas>().Single(child => ((SceneNode)child.Tag).Name == "ShadowFrame");
         var visual = layer.Children.OfType<System.Windows.Controls.Border>().First();
         if (System.Windows.Controls.Canvas.GetLeft(visual) != 4 || System.Windows.Controls.Canvas.GetTop(visual) != 5
             || visual.Width != 104 || visual.Height != 66 || visual.Effect is not System.Windows.Media.Effects.BlurEffect)
@@ -998,7 +1000,7 @@ var shadowRenderThread = new Thread(() =>
 shadowRenderThread.SetApartmentState(ApartmentState.STA);
 shadowRenderThread.Start();
 shadowRenderThread.Join();
-if (shadowRenderError is not null) throw shadowRenderError;
+if (shadowRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(shadowRenderError).Throw();
 if (!GameProjectStore.CanParentNode(shadowProject, new SceneNode { Type = "UIGradient" }, shadowNode))
     throw new Exception("UIGradient cannot be added beneath UIShadow.");
 var restoredShadowFrame = restoredShadowProject.Gui.Children.Single(node => node.Type == "ScreenGui").Children.Single(node => node.Name == "ShadowFrame");
@@ -1014,13 +1016,13 @@ shadowRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredShadowProject, false, 200, 100);
-        var frame = canvas.Children.OfType<System.Windows.Controls.Border>().Single(child => ((SceneNode)child.Tag).Name == "ShadowFrame");
+        var frame = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(child => ((SceneNode)child.Tag).Name == "ShadowFrame");
         var content = (System.Windows.Controls.Grid)frame.Child;
         var inset = content.Children.OfType<System.Windows.Controls.Canvas>()
             .SelectMany(child => child.Children.OfType<System.Windows.Controls.Border>()).Single(child => child.Effect is System.Windows.Media.Effects.BlurEffect);
         if (inset.BorderBrush is not System.Windows.Media.LinearGradientBrush)
             throw new Exception("UIGradient did not color the inset UIShadow.");
-        var label = canvas.Children.OfType<System.Windows.Controls.Border>().Single(child => ((SceneNode)child.Tag).Name == "TextShadowLabel");
+        var label = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(child => ((SceneNode)child.Tag).Name == "TextShadowLabel");
         var labelContent = (System.Windows.Controls.Grid)label.Child;
         if (!labelContent.Children.OfType<System.Windows.Controls.Canvas>()
             .SelectMany(child => child.Children.OfType<System.Windows.Controls.TextBlock>())
@@ -1032,7 +1034,7 @@ shadowRenderThread = new Thread(() =>
 shadowRenderThread.SetApartmentState(ApartmentState.STA);
 shadowRenderThread.Start();
 shadowRenderThread.Join();
-if (shadowRenderError is not null) throw shadowRenderError;
+if (shadowRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(shadowRenderError).Throw();
 
 var alignedListProject = new GameProject();
 var alignedListScreen = alignedListProject.Gui.Children.Single(node => node.Type == "ScreenGui");
@@ -1061,7 +1063,7 @@ var alignedListRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredAlignedListProject, false, 300, 100);
-        var frames = canvas.Children.OfType<System.Windows.Controls.Border>().ToDictionary(border => ((SceneNode)border.Tag).Name);
+        var frames = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().ToDictionary(border => ((SceneNode)border.Tag).Name);
         if (Math.Abs(System.Windows.Controls.Canvas.GetLeft(frames["A"]) - 105) > .001
             || Math.Abs(System.Windows.Controls.Canvas.GetTop(frames["A"]) - 70) > .001
             || Math.Abs(System.Windows.Controls.Canvas.GetLeft(frames["B"]) - 145) > .001
@@ -1073,7 +1075,7 @@ var alignedListRenderThread = new Thread(() =>
 alignedListRenderThread.SetApartmentState(ApartmentState.STA);
 alignedListRenderThread.Start();
 alignedListRenderThread.Join();
-if (alignedListRenderError is not null) throw alignedListRenderError;
+if (alignedListRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(alignedListRenderError).Throw();
 var listPaddingScript = new GameScript
 {
     Source = "local l = game.Gui.ScreenGui.Layout; l.FillDirection = Enum.FillDirection.Vertical; l.Padding = UDim.new(.1, 5); print('list-padding', l.FillDirection, l.Padding.Scale, l.Padding.Offset)"
@@ -1102,7 +1104,7 @@ var paddedListRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(paddedListProject, false, 300, 100);
-        var frames = canvas.Children.OfType<System.Windows.Controls.Border>().ToDictionary(border => ((SceneNode)border.Tag).Name);
+        var frames = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().ToDictionary(border => ((SceneNode)border.Tag).Name);
         if (Math.Abs(System.Windows.Controls.Canvas.GetLeft(frames["A"]) - 92.5) > .001
             || Math.Abs(System.Windows.Controls.Canvas.GetLeft(frames["B"]) - 157.5) > .001)
             throw new Exception("UIListLayout scaled Padding did not render correctly.");
@@ -1112,7 +1114,7 @@ var paddedListRenderThread = new Thread(() =>
 paddedListRenderThread.SetApartmentState(ApartmentState.STA);
 paddedListRenderThread.Start();
 paddedListRenderThread.Join();
-if (paddedListRenderError is not null) throw paddedListRenderError;
+if (paddedListRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(paddedListRenderError).Throw();
 var legacyListScript = new GameScript
 {
     Source = "local l = game.Gui.ScreenGui.Layout; l.LayoutSpacing = 10; l.LayoutDirection = 'Vertical'; print('legacy-list', l.LayoutSpacing, l.LayoutDirection)"
@@ -1166,7 +1168,7 @@ var flexRenderThread = new Thread(() =>
     try
     {
         static Dictionary<string, System.Windows.Controls.Border> Frames(GameProject project, double width) =>
-            GuiRenderService.Render(project, false, width, 100).Children.OfType<System.Windows.Controls.Border>()
+            SingleScreenLayer(GuiRenderService.Render(project, false, width, 100)).Children.OfType<System.Windows.Controls.Border>()
                 .ToDictionary(border => ((SceneNode)border.Tag).Name);
         var growing = Frames(restoredFlexProject, 300);
         if (Math.Abs(growing["FlexFirst"].Width - 115) > .001
@@ -1210,7 +1212,7 @@ var flexRenderThread = new Thread(() =>
 flexRenderThread.SetApartmentState(ApartmentState.STA);
 flexRenderThread.Start();
 flexRenderThread.Join();
-if (flexRenderError is not null) throw flexRenderError;
+if (flexRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(flexRenderError).Throw();
 
 var paddingProject = new GameProject();
 var paddingScreen = paddingProject.Gui.Children.Single(node => node.Type == "ScreenGui");
@@ -1247,7 +1249,7 @@ var paddingRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredPaddingProject, false, 300, 200);
-        var frameBorder = (System.Windows.Controls.Border)canvas.Children[0];
+        var frameBorder = (System.Windows.Controls.Border)SingleScreenLayer(canvas).Children[0];
         var content = (System.Windows.Controls.Grid)frameBorder.Child;
         var childCanvas = (System.Windows.Controls.Canvas)content.Children[1];
         var child = (System.Windows.Controls.Border)childCanvas.Children[0];
@@ -1261,14 +1263,14 @@ var paddingRenderThread = new Thread(() =>
         var list = new SceneNode { Type = "UIListLayout", LayoutDirection = "Horizontal" };
         restoredFrame.Children.Add(list);
         var listCanvas = GuiRenderService.Render(restoredPaddingProject, false, 300, 200);
-        var listFrame = (System.Windows.Controls.Border)listCanvas.Children[0];
+        var listFrame = (System.Windows.Controls.Border)SingleScreenLayer(listCanvas).Children[0];
         var listChildren = (System.Windows.Controls.Canvas)((System.Windows.Controls.Grid)listFrame.Child).Children[1];
         if (Math.Abs(System.Windows.Controls.Canvas.GetLeft(listChildren.Children[1]) - 180) > .001)
             throw new Exception("UIPadding did not offset horizontal list layout.");
         restoredFrame.Children.Remove(list);
         restoredFrame.Children.Add(new SceneNode { Type = "UITableLayout", TableColumns = 2 });
         var tableCanvas = GuiRenderService.Render(restoredPaddingProject, false, 300, 200);
-        var tableFrame = (System.Windows.Controls.Border)tableCanvas.Children[0];
+        var tableFrame = (System.Windows.Controls.Border)SingleScreenLayer(tableCanvas).Children[0];
         var tableChildren = (System.Windows.Controls.Canvas)((System.Windows.Controls.Grid)tableFrame.Child).Children[1];
         var secondCell = (System.Windows.Controls.Border)tableChildren.Children[1];
         if (Math.Abs(System.Windows.Controls.Canvas.GetLeft(secondCell) - 95) > .001 || Math.Abs(secondCell.Width - 85) > .001)
@@ -1279,7 +1281,7 @@ var paddingRenderThread = new Thread(() =>
 paddingRenderThread.SetApartmentState(ApartmentState.STA);
 paddingRenderThread.Start();
 paddingRenderThread.Join();
-if (paddingRenderError is not null) throw paddingRenderError;
+if (paddingRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(paddingRenderError).Throw();
 
 var scaleProject = new GameProject();
 var scaleScreen = scaleProject.Gui.Children.Single(node => node.Type == "ScreenGui");
@@ -1313,7 +1315,7 @@ var scaleRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredScaleProject, false, 400, 200);
-        var container = (System.Windows.Controls.Border)canvas.Children[0];
+        var container = (System.Windows.Controls.Border)SingleScreenLayer(canvas).Children[0];
         var children = (System.Windows.Controls.Canvas)((System.Windows.Controls.Grid)container.Child).Children[1];
         var label = (System.Windows.Controls.Border)children.Children[0];
         var transform = label.RenderTransform as System.Windows.Media.TransformGroup;
@@ -1329,7 +1331,7 @@ var scaleRenderThread = new Thread(() =>
 scaleRenderThread.SetApartmentState(ApartmentState.STA);
 scaleRenderThread.Start();
 scaleRenderThread.Join();
-if (scaleRenderError is not null) throw scaleRenderError;
+if (scaleRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(scaleRenderError).Throw();
 
 var gridProject = new GameProject();
 var gridScreen = gridProject.Gui.Children.Single(node => node.Type == "ScreenGui");
@@ -1371,7 +1373,7 @@ var gridRenderThread = new Thread(() =>
         static System.Windows.Controls.Canvas GridChildren(GameProject game)
         {
             var canvas = GuiRenderService.Render(game, false, 400, 300);
-            var frame = (System.Windows.Controls.Border)canvas.Children[0];
+            var frame = (System.Windows.Controls.Border)SingleScreenLayer(canvas).Children[0];
             return (System.Windows.Controls.Canvas)((System.Windows.Controls.Grid)frame.Child).Children[1];
         }
         static void CheckCell(System.Windows.Controls.Canvas canvas, int index, double x, double y)
@@ -1400,7 +1402,7 @@ var gridRenderThread = new Thread(() =>
 gridRenderThread.SetApartmentState(ApartmentState.STA);
 gridRenderThread.Start();
 gridRenderThread.Join();
-if (gridRenderError is not null) throw gridRenderError;
+if (gridRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(gridRenderError).Throw();
 
 var orderProject = new GameProject();
 var orderScreen = orderProject.Gui.Children.Single(node => node.Type == "ScreenGui");
@@ -1438,11 +1440,11 @@ var orderRenderThread = new Thread(() =>
     try
     {
         var canvas = GuiRenderService.Render(restoredOrderProject, false, 300, 200);
-        var back = canvas.Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "BackFrame");
-        var front = canvas.Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "FrontFrame");
+        var back = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "BackFrame");
+        var front = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "FrontFrame");
         if (System.Windows.Controls.Panel.GetZIndex(back) != 7 || System.Windows.Controls.Panel.GetZIndex(front) != 1)
             throw new Exception("ZIndex did not control visual layering.");
-        var container = canvas.Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "OrderContainer");
+        var container = SingleScreenLayer(canvas).Children.OfType<System.Windows.Controls.Border>().Single(element => (element.Tag as SceneNode)?.Name == "OrderContainer");
         var children = (System.Windows.Controls.Canvas)((System.Windows.Controls.Grid)container.Child).Children[1];
         var names = children.Children.OfType<System.Windows.Controls.Border>().Select(element => ((SceneNode)element.Tag).Name).ToArray();
         if (!names.SequenceEqual(["OrderB", "OrderC", "OrderA"]))
@@ -1456,7 +1458,7 @@ var orderRenderThread = new Thread(() =>
 orderRenderThread.SetApartmentState(ApartmentState.STA);
 orderRenderThread.Start();
 orderRenderThread.Join();
-if (orderRenderError is not null) throw orderRenderError;
+if (orderRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(orderRenderError).Throw();
 
 var rayProject = new GameProject();
 var rayGroup = new SceneNode { Type = "Model", Name = "RayGroup" };
@@ -2247,7 +2249,7 @@ var selectionRenderThread = new Thread(() =>
 selectionRenderThread.SetApartmentState(ApartmentState.STA);
 selectionRenderThread.Start();
 selectionRenderThread.Join();
-if (selectionRenderError is not null) throw selectionRenderError;
+if (selectionRenderError is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(selectionRenderError).Throw();
 var clonedSelectionModel = GameProjectStore.CloneSubtree(selectionModel, out _) ?? throw new Exception("SelectionBox Model did not clone.");
 if (clonedSelectionModel.Children.Single(node => node.Type == "SelectionBox").Adornee != clonedSelectionModel.Children.Single(node => node.Type == "Part").Id)
     throw new Exception("SelectionBox clone did not reconnect Adornee.");
