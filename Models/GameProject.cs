@@ -509,6 +509,8 @@ public sealed class SceneNode
     public double MaxValue { get; set; } = 100;
     public string StringValueText { get; set; } = string.Empty;
     public float[] Vector2Value { get; set; } = [0, 0];
+    public static float[] IdentityCFrame() => [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float[]? CFrameValue { get; set; }
     public float[] Vector3Value { get; set; } = [0, 0, 0];
     public string Color3Value { get; set; } = "#000000";
     public string ObjectValueId { get; set; } = string.Empty;
@@ -516,6 +518,7 @@ public sealed class SceneNode
     public List<string> Tags { get; set; } = [];
     public string Asset { get; set; } = string.Empty;
     public string AnimationId { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? KeyframeMarkerValue { get; set; }
     public float KeyframeTime { get; set; }
     public bool KeyframeSequenceLooped { get; set; }
     public string KeyframeSequencePriority { get; set; } = "Core";

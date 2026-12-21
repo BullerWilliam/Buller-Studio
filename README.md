@@ -315,3 +315,11 @@ dotnet publish BullerStudio.csproj -c Release -r win-x64 --self-contained true -
 ```
 
 Copy `BullerStudioPlayer.exe` next to a saved `game.buller.json` and its `assets` folder. This player reads those files from its own directory, so each copy can play a different project and the destination PC does not need the .NET SDK. To export without the SDK, install the matching player as `PlayerTemplate/BullerStudioPlayer.exe` next to the editor EXE and select the external-assets option in Game Build. The editor copies the player, project file and assets into a new folder in Downloads. Keep these files together when moving or sharing the game. If the template is absent, external-assets export falls back to the SDK; the embedded-assets option always uses the SDK. When distributing the player, include the license and corresponding source as required by the project's license.
+
+### Local animation markers
+
+Add a `KeyframeMarker` under a `Keyframe` in a local `KeyframeSequence`. Set its Name and string Value, then connect to `track:GetMarkerReachedSignal(name)` before playing. Duplicate names each deliver their own payload. Imported JSON clips may also specify a per-keyframe `"markers": [{"name": "Step", "value": "left"}]` array next to their `time` and `poses` fields. Omit `value` for an empty payload. The importer accepts up to 128 markers per keyframe and 2,048 per clip; invalid marker data rejects the clip.
+
+Run the focused Windows test: `dotnet run --project SmokeTests/MarkerSmoke/MarkerSmoke.csproj -c Release`.
+
+Run the portable animation marker parser test: `dotnet run --project SmokeTests/MarkerJsonSmoke/MarkerJsonSmoke.csproj -c Release`.

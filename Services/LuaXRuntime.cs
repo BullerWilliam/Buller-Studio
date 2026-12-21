@@ -109,7 +109,7 @@ public sealed class LuaXRuntime
     private sealed record ScriptCallback(GameScript GameScript, DynValue Function, string Name, Table? Connection = null);
     private sealed record RenderStepBinding(string Name, int Priority, long Order, GameScript Owner, DynValue Function);
     private sealed record AnimationPose(Vector3 Position, Vector3 Rotation, float Weight = 1, string EasingStyle = "Linear", string EasingDirection = "In");
-    private sealed record AnimationKeyframe(float Time, IReadOnlyDictionary<string, AnimationPose> Poses);
+    private sealed record AnimationKeyframe(float Time, IReadOnlyDictionary<string, AnimationPose> Poses, AnimationMarker[]? Markers = null);
     private sealed record AnimationClip(float Length, bool Looped, IReadOnlyList<AnimationKeyframe> Keyframes, string Priority = "Core");
     private sealed class PromptHoldState(SceneNode prompt)
     {
@@ -122,7 +122,7 @@ public sealed class LuaXRuntime
         public Table Instance { get; } = instance;
         public SceneNode Controller { get; } = controller;
         public AnimationClip Clip { get; } = clip;
-        public float TimePosition { get; set; }
+        public double TimePosition { get; set; }
         public float Speed { get; set; } = 1;
         public float WeightCurrent { get; set; }
         public float WeightTarget { get; set; } = 1;
@@ -132,6 +132,10 @@ public sealed class LuaXRuntime
         public string Priority { get; set; } = clip.Priority;
         public bool Looped { get; set; } = clip.Looped;
         public bool Playing { get; set; }
+        public int PlaybackVersion { get; set; }
+        public bool IncludeInitialMarkers { get; set; }
+        public Dictionary<string, List<ScriptCallback>> MarkerCallbacks { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, Table> MarkerSignals { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, AnimationPose> OriginalTransforms { get; } = new(StringComparer.Ordinal);
         public List<ScriptCallback> StoppedCallbacks { get; } = [];
         public List<ScriptCallback> EndedCallbacks { get; } = [];
@@ -201,8 +205,8 @@ public sealed class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "Pose", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
-        "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "Color3Value", "ObjectValue",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "Pose", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
@@ -954,6 +958,29 @@ public sealed class LuaXRuntime
         vector3.Set("zero", VectorValue([0, 0, 0]));
         vector3.Set("one", VectorValue([1, 1, 1]));
         script.Globals.Set("Vector3", DynValue.NewTable(vector3));
+        var cframe = new Table(script);
+        cframe.Set("identity", MakeCFrame(SceneNode.IdentityCFrame()));
+        cframe.Set("new", DynValue.NewCallback((_, args) =>
+        {
+            var components = SceneNode.IdentityCFrame();
+            if (args.Count == 1 && IsTypedValue(args[0], "Vector3"))
+            {
+                var position = ReadVector(args[0], [float.NaN, float.NaN, float.NaN]);
+                if (!position.All(float.IsFinite)) return DynValue.Nil;
+                Array.Copy(position, components, 3);
+            }
+            else if (args.Count is 3 or 12)
+            {
+                for (var index = 0; index < args.Count; index++)
+                {
+                    if (args[index].Type != DataType.Number || !float.IsFinite((float)args[index].Number)) return DynValue.Nil;
+                    components[index] = (float)args[index].Number;
+                }
+            }
+            else if (args.Count != 0) return DynValue.Nil;
+            return MakeCFrame(components);
+        }));
+        script.Globals.Set("CFrame", DynValue.NewTable(cframe));
         var vector2 = new Table(script);
         vector2.Set("new", DynValue.NewCallback((_, args) => Vector2Value([NumberArgument(args, 0), NumberArgument(args, 1)])));
         vector2.Set("zero", Vector2Value([0, 0]));
@@ -2878,6 +2905,15 @@ public sealed class LuaXRuntime
         {
             instance.Set("GetPoses", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "Pose")));
             instance.Set("AddPose", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "Pose")));
+            instance.Set("GetMarkers", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "KeyframeMarker")));
+            instance.Set("AddMarker", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "KeyframeMarker")));
+            instance.Set("RemoveMarker", DynValue.NewCallback((_, args) =>
+            {
+                var index = GetInstanceMethodArgumentIndex(node, args);
+                if (args.Count > index && ReadNodeArgument(args[index]) is { Type: "KeyframeMarker" } marker
+                    && node.Children.Contains(marker)) TrySetParent(marker, DynValue.Nil);
+                return DynValue.Nil;
+            }));
         }
         if (node.Type == "Pose")
         {
@@ -6157,7 +6193,12 @@ public sealed class LuaXRuntime
             else if (callbackArgs[1].String == "Priority" && callbackArgs[2].Type == DataType.String && IsAnimationPriority(callbackArgs[2].String)) state.Priority = callbackArgs[2].String;
             else if (callbackArgs[2].Type == DataType.Number && double.IsFinite(callbackArgs[2].Number))
             {
-                if (callbackArgs[1].String == "TimePosition") state.TimePosition = (float)Math.Clamp(callbackArgs[2].Number, 0, clip.Length);
+                if (callbackArgs[1].String == "TimePosition")
+                {
+                    state.TimePosition = Math.Clamp(callbackArgs[2].Number, 0, clip.Length);
+                    state.IncludeInitialMarkers = false;
+                    state.PlaybackVersion++;
+                }
                 else if (callbackArgs[1].String == "Speed") state.Speed = (float)Math.Clamp(callbackArgs[2].Number, 0, 10);
                 else if (callbackArgs[1].String == "WeightTarget") SetAnimationWeight(state, (float)callbackArgs[2].Number, 0);
             }
@@ -6169,6 +6210,8 @@ public sealed class LuaXRuntime
             var callbackIndex = callbackArgs.Count > 0 && callbackArgs[0].Type == DataType.Table && ReferenceEquals(callbackArgs[0].Table, track) ? 1 : 0;
             if (state.Playing) StopAnimationTrack(state, fireEnded: false);
             state.TimePosition = 0;
+            state.IncludeInitialMarkers = true;
+            state.PlaybackVersion++;
             var targetWeight = callbackArgs.Count > callbackIndex + 1 && callbackArgs[callbackIndex + 1].Type == DataType.Number
                 && double.IsFinite(callbackArgs[callbackIndex + 1].Number) ? (float)Math.Clamp(callbackArgs[callbackIndex + 1].Number, 0, 1) : 1;
             var fadeTime = callbackArgs.Count > callbackIndex && callbackArgs[callbackIndex].Type == DataType.Number
@@ -6201,6 +6244,26 @@ public sealed class LuaXRuntime
             }
             return DynValue.Nil;
         }));
+        track.Set("GetMarkerReachedSignal", DynValue.NewCallback((_, args) =>
+        {
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, track) ? 1 : 0;
+            if (args.Count != index + 1 || args[index].Type != DataType.String) return DynValue.Nil;
+            var name = args[index].String;
+            if (!state.MarkerSignals.TryGetValue(name, out var signal))
+            {
+                signal = new Table(script);
+                runtimeTypeTags.Add(signal, new LuaXTypeTag("RBXScriptSignal"));
+                signal.Set("Connect", DynValue.NewCallback((_, connectArgs) =>
+                {
+                    var offset = connectArgs.Count > 0 && connectArgs[0].Type == DataType.Table && ReferenceEquals(connectArgs[0].Table, signal) ? 1 : 0;
+                    return connectArgs.Count == offset + 1
+                        ? ConnectScriptCallback(state.MarkerCallbacks, name, connectArgs[offset], $"AnimationTrack.Marker({name})")
+                        : DynValue.Nil;
+                }));
+                state.MarkerSignals[name] = signal;
+            }
+            return DynValue.NewTable(signal);
+        }));
         track.Set("Stopped", DynValue.NewTable(CreateAnimationTrackSignal(state, state.StoppedCallbacks)));
         track.Set("Ended", DynValue.NewTable(CreateAnimationTrackSignal(state, state.EndedCallbacks)));
         return DynValue.NewTable(track);
@@ -6228,9 +6291,11 @@ public sealed class LuaXRuntime
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("keyframes", out var keyframesElement) || keyframesElement.ValueKind != JsonValueKind.Array) return false;
             var keyframes = new List<AnimationKeyframe>();
+            var totalMarkers = 0;
             foreach (var keyframeElement in keyframesElement.EnumerateArray().Take(1025))
             {
-                if (!keyframeElement.TryGetProperty("time", out var timeElement) || !timeElement.TryGetSingle(out var time) || !float.IsFinite(time) || time < 0 || time > 60
+                if (keyframeElement.ValueKind != JsonValueKind.Object || !keyframeElement.TryGetProperty("time", out var timeElement)
+                    || timeElement.ValueKind != JsonValueKind.Number || !timeElement.TryGetSingle(out var time) || !float.IsFinite(time) || time < 0 || time > 60
                     || !keyframeElement.TryGetProperty("poses", out var posesElement) || posesElement.ValueKind != JsonValueKind.Object) return false;
                 var poses = new Dictionary<string, AnimationPose>(StringComparer.Ordinal);
                 foreach (var poseProperty in posesElement.EnumerateObject().Take(513))
@@ -6243,10 +6308,16 @@ public sealed class LuaXRuntime
                     var easingDirection = poseProperty.Value.TryGetProperty("easingDirection", out var directionElement) && directionElement.ValueKind == JsonValueKind.String && IsPoseEasingDirection(directionElement.GetString() ?? "") ? directionElement.GetString()! : "In";
                     poses[poseProperty.Name] = new AnimationPose(position, rotation, poseWeight, easingStyle, easingDirection);
                 }
-                keyframes.Add(new AnimationKeyframe(time, poses));
+                if (!AnimationMarkerJson.TryRead(keyframeElement, out var markers)
+                    || (totalMarkers += markers.Length) > AnimationMarkerJson.MaxMarkersPerClip)
+                {
+                    output?.Invoke($"Animation '{animation.Name}' has invalid keyframe markers.");
+                    return false;
+                }
+                keyframes.Add(new AnimationKeyframe(time, poses, markers));
             }
             if (keyframes.Count is < 1 or > 1024) return false;
-            keyframes.Sort((first, second) => first.Time.CompareTo(second.Time));
+            keyframes = keyframes.OrderBy(frame => frame.Time).ToList();
             var declaredLength = root.TryGetProperty("length", out var lengthElement) && lengthElement.TryGetSingle(out var length) && float.IsFinite(length) ? length : keyframes[^1].Time;
             var looped = root.TryGetProperty("looped", out var loopedElement) && loopedElement.ValueKind == JsonValueKind.True;
             var priority = root.TryGetProperty("priority", out var priorityElement) && priorityElement.ValueKind == JsonValueKind.String
@@ -6285,7 +6356,9 @@ public sealed class LuaXRuntime
                 }
             }
             AddPoses(keyframe.Children);
-            keyframes.Add(new AnimationKeyframe(keyframe.KeyframeTime, poses));
+            var markers = keyframe.Children.Where(node => node.Type == "KeyframeMarker")
+                .Select(node => new AnimationMarker(node.Name, node.KeyframeMarkerValue ?? string.Empty)).ToArray();
+            keyframes.Add(new AnimationKeyframe(keyframe.KeyframeTime, poses, markers));
         }
         if (keyframes.Count == 0) return false;
         keyframes.Sort((first, second) => first.Time.CompareTo(second.Time));
@@ -6323,6 +6396,7 @@ public sealed class LuaXRuntime
     {
         if (!state.Playing) return;
         state.Playing = false;
+        state.PlaybackVersion++;
         var modelId = FindAnimationModel(state.Controller)?.Id;
         foreach (var (jointId, pose) in state.OriginalTransforms)
             if (FindNode(jointId) is { Type: "Motor6D" or "Bone" } joint)
@@ -6353,6 +6427,30 @@ public sealed class LuaXRuntime
         if (fireEnded) foreach (var callback in state.EndedCallbacks.ToArray()) StartCallback(callback with { Name = "AnimationTrack.Ended" });
     }
 
+    private void DispatchAnimationMarkers(AnimationTrackState state, double from, double to, bool includeFrom, bool looped, int playbackVersion)
+    {
+        if (to <= from || state.MarkerCallbacks.Count == 0) return;
+        var length = (double)state.Clip.Length;
+        var lastLoop = looped ? (int)Math.Floor(to / length) : 0;
+        for (var loop = 0; loop <= lastLoop; loop++)
+        {
+            foreach (var frame in state.Clip.Keyframes)
+            {
+                var time = frame.Time + loop * length;
+                if (time > to || time < from || time == from && !includeFrom || frame.Markers is not { Length: > 0 } markers) continue;
+                foreach (var marker in markers)
+                {
+                    if (!state.MarkerCallbacks.TryGetValue(marker.Name, out var callbacks)) continue;
+                    foreach (var callback in callbacks.ToArray())
+                    {
+                        if (state.PlaybackVersion != playbackVersion) return;
+                        StartCallback(callback, DynValue.NewString(marker.Value));
+                    }
+                }
+            }
+        }
+    }
+
     private void AdvanceAnimationTracks(float elapsed)
     {
         foreach (var state in animationTracks.ToArray())
@@ -6361,9 +6459,17 @@ public sealed class LuaXRuntime
             state.WeightFadeElapsed = Math.Min(state.WeightFadeDuration, state.WeightFadeElapsed + elapsed);
             var weightAlpha = state.WeightFadeDuration <= 0 ? 1 : state.WeightFadeElapsed / state.WeightFadeDuration;
             state.WeightCurrent = state.WeightFadeStart + (state.WeightTarget - state.WeightFadeStart) * weightAlpha;
-            state.TimePosition += elapsed * state.Speed;
-            if (state.Looped && state.TimePosition >= state.Clip.Length) state.TimePosition %= state.Clip.Length;
-            else if (state.TimePosition >= state.Clip.Length)
+            var from = state.TimePosition;
+            var advanced = (double)from + elapsed * state.Speed;
+            var looped = state.Looped;
+            var end = looped ? advanced : Math.Min(advanced, state.Clip.Length);
+            var includeFrom = state.IncludeInitialMarkers;
+            if (advanced > from) state.IncludeInitialMarkers = false;
+            var playbackVersion = state.PlaybackVersion;
+            state.TimePosition = looped ? advanced % state.Clip.Length : end;
+            DispatchAnimationMarkers(state, from, end, includeFrom, looped, playbackVersion);
+            if (state.PlaybackVersion != playbackVersion) continue;
+            if (!looped && advanced >= state.Clip.Length)
             {
                 state.TimePosition = state.Clip.Length;
                 StopAnimationTrack(state, fireEnded: true);
@@ -6440,7 +6546,7 @@ public sealed class LuaXRuntime
         var pose = before.Poses.GetValueOrDefault(jointName) ?? after.Poses.GetValueOrDefault(jointName);
         if (pose is null) return null;
         var nextPose = after.Poses.GetValueOrDefault(jointName) ?? pose;
-        var alpha = after.Time <= before.Time ? 0 : Math.Clamp((state.TimePosition - before.Time) / (after.Time - before.Time), 0, 1);
+        var alpha = after.Time <= before.Time ? 0 : (float)Math.Clamp((state.TimePosition - before.Time) / (after.Time - before.Time), 0, 1);
         alpha = ApplyPoseEasing(alpha, pose.EasingStyle, pose.EasingDirection);
         return new AnimationPose(Vector3.Lerp(pose.Position, nextPose.Position, alpha), LerpDegrees(pose.Rotation, nextPose.Rotation, alpha), pose.Weight + (nextPose.Weight - pose.Weight) * alpha, pose.EasingStyle, pose.EasingDirection);
     }
@@ -7879,6 +7985,15 @@ public sealed class LuaXRuntime
                 var current = GetValueObjectValue(node);
                 NotifyPropertyChanged(node, "Value", current);
                 NotifyPropertyChanged(node, "ConstrainedValue", current);
+            }
+            return DynValue.Nil;
+        }
+        if (normalized == "value" && node.Type == "KeyframeMarker")
+        {
+            if (value.Type == DataType.String && (node.KeyframeMarkerValue ?? string.Empty) != value.String)
+            {
+                node.KeyframeMarkerValue = value.String;
+                NotifyPropertyChanged(node, "Value", value);
             }
             return DynValue.Nil;
         }
@@ -10139,6 +10254,7 @@ public sealed class LuaXRuntime
         "minvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MinValue),
         "maxvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MaxValue),
         "constrainedvalue" when ConstrainedValues.IsConstrained(node) => GetValueObjectValue(node),
+        "value" when node.Type == "KeyframeMarker" => DynValue.NewString(node.KeyframeMarkerValue ?? string.Empty),
         "value" => SceneNodeTypes.IsValueObject(node) ? GetValueObjectValue(node) : DynValue.Nil,
         "asset" => node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
         "meshid" => node.Type is "MeshPart" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
@@ -10202,6 +10318,27 @@ public sealed class LuaXRuntime
         };
     }
 
+    private readonly ConditionalWeakTable<Table, float[]> cframeComponents = new();
+
+    private DynValue MakeCFrame(float[] values)
+    {
+        var components = (float[])values.Clone();
+        var table = new Table(script);
+        runtimeTypeTags.Add(table, new LuaXTypeTag("CFrame"));
+        cframeComponents.Add(table, components);
+        table.Set("Position", VectorValue(components[..3]));
+        table.Set("X", DynValue.NewNumber(components[0]));
+        table.Set("Y", DynValue.NewNumber(components[1]));
+        table.Set("Z", DynValue.NewNumber(components[2]));
+        table.Set("RightVector", VectorValue([components[3], components[6], components[9]]));
+        table.Set("UpVector", VectorValue([components[4], components[7], components[10]]));
+        table.Set("LookVector", VectorValue([-components[5], -components[8], -components[11]]));
+        table.Set("GetComponents", DynValue.NewCallback((_, _) =>
+            DynValue.NewTuple(components.Select(x => DynValue.NewNumber(x)).ToArray())));
+        table.ReadOnly = true;
+        return DynValue.NewTable(table);
+    }
+
     private DynValue GetValueObjectValue(SceneNode node) => node.Type switch
     {
         "BoolValue" => DynValue.NewBoolean(node.BooleanValue),
@@ -10210,6 +10347,7 @@ public sealed class LuaXRuntime
         "StringValue" => DynValue.NewString(node.StringValueText),
         "Vector2Value" => Vector2Value(node.Vector2Value),
         "Vector3Value" => VectorValue(node.Vector3Value),
+        "CFrameValue" => MakeCFrame(node.CFrameValue ?? SceneNode.IdentityCFrame()),
         "Color3Value" => ColorValue(node.Color3Value),
         "ObjectValue" => GetObjectValueReference(node.ObjectValueId),
         _ => DynValue.Nil
@@ -10228,6 +10366,7 @@ public sealed class LuaXRuntime
         "IntConstrainedValue" or "DoubleConstrainedValue" => value.Type == DataType.Number && ConstrainedValues.IsValid(node, value.Number),
         "StringValue" => value.Type == DataType.String,
         "Vector2Value" => IsTypedValue(value, "Vector2") && TryReadVector2(value, out var vector2) && vector2.All(float.IsFinite),
+        "CFrameValue" => IsTypedValue(value, "CFrame") && cframeComponents.TryGetValue(value.Table, out _),
         "Vector3Value" => IsTypedValue(value, "Vector3") && ReadVector(value, [float.NaN, float.NaN, float.NaN]).All(float.IsFinite),
         "Color3Value" => IsTypedValue(value, "Color3") && new[] { "R", "G", "B" }.All(channel => value.Table.Get(channel).Type == DataType.Number && double.IsFinite(value.Table.Get(channel).Number)),
         "ObjectValue" => value.Type == DataType.Nil || value.Type == DataType.Table && ReadNodeArgument(value) is { } referenced
@@ -10275,6 +10414,10 @@ public sealed class LuaXRuntime
                 var vector = ReadVector(value, node.Vector3Value);
                 changed = !node.Vector3Value.SequenceEqual(vector);
                 node.Vector3Value = vector;
+                return true;
+            case "CFrameValue" when IsValidValueObjectValue(node, value) && cframeComponents.TryGetValue(value.Table, out var components):
+                changed = !(node.CFrameValue ?? SceneNode.IdentityCFrame()).SequenceEqual(components);
+                node.CFrameValue = (float[])components.Clone();
                 return true;
             case "Color3Value" when IsValidValueObjectValue(node, value):
                 var color = ReadColor(value, node.Color3Value);

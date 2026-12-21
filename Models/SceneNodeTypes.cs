@@ -96,7 +96,7 @@ public static class SceneNodeTypes
 
     public static bool IsValueObject(SceneNode? node) => IsValueObjectType(node?.Type);
 
-    public static bool IsValueObjectType(string? type) => type is "BoolValue" or "IntValue" or "NumberValue" or "StringValue" or "Vector2Value" or "Vector3Value" or "Color3Value" or "ObjectValue" or "IntConstrainedValue" or "DoubleConstrainedValue";
+    public static bool IsValueObjectType(string? type) => type is "BoolValue" or "IntValue" or "NumberValue" or "StringValue" or "Vector2Value" or "Vector3Value" or "CFrameValue" or "Color3Value" or "ObjectValue" or "IntConstrainedValue" or "DoubleConstrainedValue";
 
     public static bool IsBaseScript(SceneNode? node) => node?.Type is "Script" or "LocalScript";
 
