@@ -670,6 +670,8 @@ public static class GameProjectStore
             node.StringValueText ??= string.Empty;
             node.Vector2Value = EnsureVector(node.Vector2Value, [0, 0]);
             if (node.Type == "CFrameValue") node.CFrameValue = EnsureVector(node.CFrameValue, SceneNode.IdentityCFrame());
+            if (node.Type == "RayValue") node.RayValue = EnsureVector(node.RayValue, [0, 0, 0, 0, 0, 0]);
+            if (node.Type == "BrickColorValue") node.BrickColorNumber = BrickColorPalette.FromNumber(node.BrickColorNumber).Number;
             node.Vector3Value = EnsureVector(node.Vector3Value, [0, 0, 0]);
             if (node.Color3Value is null || !System.Text.RegularExpressions.Regex.IsMatch(node.Color3Value, "^#[0-9A-Fa-f]{6}$")) node.Color3Value = "#000000";
             node.ObjectValueId ??= string.Empty;

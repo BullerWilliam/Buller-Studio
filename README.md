@@ -318,8 +318,18 @@ Copy `BullerStudioPlayer.exe` next to a saved `game.buller.json` and its `assets
 
 ### Local animation markers
 
-Add a `KeyframeMarker` under a `Keyframe` in a local `KeyframeSequence`. Set its Name and string Value, then connect to `track:GetMarkerReachedSignal(name)` before playing. Duplicate names each deliver their own payload. Imported JSON clips may also specify a per-keyframe `"markers": [{"name": "Step", "value": "left"}]` array next to their `time` and `poses` fields. Omit `value` for an empty payload. The importer accepts up to 128 markers per keyframe and 2,048 per clip; invalid marker data rejects the clip.
+Add a `KeyframeMarker` under a `Keyframe` in a local `KeyframeSequence`. Set its Name and string Value, then connect to `track:GetMarkerReachedSignal(name)` before playing. Duplicate names each deliver their own payload. Imported JSON clips may also specify a per-keyframe `"markers": [{"name": "Step", "value": "left"}]` array next to their `time` and `poses` fields. Omit `value` for an empty payload. The importer accepts up to 128 markers per keyframe and 2,048 per clip; invalid marker data rejects the clip. To keep very fast loops responsive, each simulation update runs at most 1,024 marker callbacks per track and 4,096 total; excess callbacks for that update are skipped with a warning once per affected track.
 
 Run the focused Windows test: `dotnet run --project SmokeTests/MarkerSmoke/MarkerSmoke.csproj -c Release`.
 
 Run the portable animation marker parser test: `dotnet run --project SmokeTests/MarkerJsonSmoke/MarkerJsonSmoke.csproj -c Release`.
+
+### RayValue and Ray
+
+`RayValue` stores an origin and direction, appears in Add Instance, supports Lua X `Value` and `Changed`, and persists with a project. `Ray.new(origin, direction)` supports `Origin`, `Direction`, `Unit`, `ClosestPoint`, and `Distance`. This does not add old workspace raycast methods. Run `dotnet run --project SmokeTests/RayMathSmoke/RayMathSmoke.csproj -c Release` for portable geometry coverage and `dotnet run --project SmokeTests/RaySmoke/RaySmoke.csproj -c Release` on Windows for Lua and save coverage.
+
+### BrickColorValue
+
+BrickColorValue stores a documented BrickColor ID, exposes editable Value in the editor, and supports typed Lua X assignment and Changed. The runtime includes all 208 documented colors and the 128-entry Studio palette. Lookup by numeric ID preserves colors that share a name; ambiguous name and nearest-color ties use the first official table row. This does not add BrickColor properties to parts or teams.
+
+Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.

@@ -1,0 +1,6 @@
+BrickColors.tsv transcribes the color names, numbers, palette indices and RGB
+facts from Roblox Creator Hub, BrickColor, revision ee698cc691486d4f20a726559c1bcf5b1940e3ef.
+Source: https://github.com/Roblox/creator-docs/blob/ee698cc691486d4f20a726559c1bcf5b1940e3ef/content/en-us/reference/engine/datatypes/BrickColor.yaml
+Roblox creator-docs license: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The HTML table was converted to tab-separated rows with hexadecimal RGB.

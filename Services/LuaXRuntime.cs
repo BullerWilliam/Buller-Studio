@@ -134,6 +134,9 @@ public sealed class LuaXRuntime
         public bool Playing { get; set; }
         public int PlaybackVersion { get; set; }
         public bool IncludeInitialMarkers { get; set; }
+        public TimedAnimationMarker[] Markers { get; } = clip.Keyframes
+            .SelectMany(frame => (frame.Markers ?? []).Select(marker => new TimedAnimationMarker(frame.Time, marker))).ToArray();
+        public bool MarkerBudgetWarningIssued { get; set; }
         public Dictionary<string, List<ScriptCallback>> MarkerCallbacks { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, Table> MarkerSignals { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, AnimationPose> OriginalTransforms { get; } = new(StringComparer.Ordinal);
@@ -206,7 +209,7 @@ public sealed class LuaXRuntime
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
         "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "Pose", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
-        "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "Color3Value", "ObjectValue",
+        "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
@@ -958,6 +961,11 @@ public sealed class LuaXRuntime
         vector3.Set("zero", VectorValue([0, 0, 0]));
         vector3.Set("one", VectorValue([1, 1, 1]));
         script.Globals.Set("Vector3", DynValue.NewTable(vector3));
+        var ray = new Table(script);
+        ray.Set("new", DynValue.NewCallback((_, args) =>
+            args.Count == 2 && TryReadRayVector(args[0], out var origin) && TryReadRayVector(args[1], out var direction)
+                ? MakeRay(new RayGeometry(origin, direction)) : DynValue.Nil));
+        script.Globals.Set("Ray", DynValue.NewTable(ray));
         var cframe = new Table(script);
         cframe.Set("identity", MakeCFrame(SceneNode.IdentityCFrame()));
         cframe.Set("new", DynValue.NewCallback((_, args) =>
@@ -1007,6 +1015,45 @@ public sealed class LuaXRuntime
             return ColorValue(hex.Length > 0 && !hex.StartsWith('#') ? $"#{hex}" : hex);
         }));
         script.Globals.Set("Color3", DynValue.NewTable(color3));
+        var brickColor = new Table(script);
+        var brickColorNew = DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) return MakeBrickColor(BrickColorPalette.FromNumber(BrickColorPalette.DefaultNumber));
+            if (args.Count == 1 && args[0].Type == DataType.String)
+                return MakeBrickColor(BrickColorPalette.FromName(args[0].String));
+            if (args.Count == 1 && args[0].Type == DataType.Number)
+            {
+                var number = args[0].Number;
+                return MakeBrickColor(BrickColorPalette.FromNumber(
+                    double.IsFinite(number) && number == Math.Truncate(number) && number is >= int.MinValue and <= int.MaxValue
+                        ? (int)number : BrickColorPalette.DefaultNumber));
+            }
+            if (args.Count == 1 && IsTypedValue(args[0], "Color3"))
+                return MakeBrickColor(BrickColorPalette.Closest(args[0].Table.Get("R").Number,
+                    args[0].Table.Get("G").Number, args[0].Table.Get("B").Number));
+            if (args.Count == 3 && args[0].Type == DataType.Number && args[1].Type == DataType.Number && args[2].Type == DataType.Number)
+                return MakeBrickColor(BrickColorPalette.Closest(args[0].Number, args[1].Number, args[2].Number));
+            throw new ScriptRuntimeException("BrickColor.new expects a number, name, Color3, or three RGB components.");
+        });
+        brickColor.Set("new", brickColorNew);
+        brickColor.Set("New", brickColorNew);
+        brickColor.Set("palette", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || args[0].Type != DataType.Number || !double.IsFinite(args[0].Number)
+                || args[0].Number != Math.Truncate(args[0].Number) || args[0].Number < 0 || args[0].Number >= BrickColorPalette.PaletteCount)
+                throw new ScriptRuntimeException("BrickColor.palette expects an integer from 0 to 127.");
+            return MakeBrickColor(BrickColorPalette.FromPalette((int)args[0].Number));
+        }));
+        var brickColorRandom = DynValue.NewCallback((_, _) => MakeBrickColor(BrickColorPalette.RandomColor()));
+        brickColor.Set("random", brickColorRandom);
+        brickColor.Set("Random", brickColorRandom);
+        foreach (var (member, name) in new (string, string)[]
+        {
+            ("White", "White"), ("Gray", "Medium stone grey"), ("DarkGray", "Dark stone grey"), ("Black", "Black"),
+            ("Red", "Bright red"), ("Yellow", "Bright yellow"), ("Green", "Dark green"), ("Blue", "Bright blue")
+        })
+            brickColor.Set(member, DynValue.NewCallback((_, _) => MakeBrickColor(BrickColorPalette.FromName(name))));
+        script.Globals.Set("BrickColor", DynValue.NewTable(brickColor));
         var physicalProperties = new Table(script);
         physicalProperties.Set("new", DynValue.NewCallback((_, args) => CreatePhysicalProperties(args)));
         script.Globals.Set("PhysicalProperties", DynValue.NewTable(physicalProperties));
@@ -2557,7 +2604,7 @@ public sealed class LuaXRuntime
                 : DynValue.Nil;
         }));
         instance.Set("Changed", DynValue.NewTable(changed));
-        if (ConstrainedValues.IsConstrained(node)) instance.Set("changed", DynValue.NewTable(changed));
+        if (node.Type == "BrickColorValue" || ConstrainedValues.IsConstrained(node)) instance.Set("changed", DynValue.NewTable(changed));
         if (node.Type == "BindableEvent") InstallBindableEvent(node, instance);
         if (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") InstallRemoteEvent(node, instance);
         if (node.Type == "BindableFunction")
@@ -6378,7 +6425,7 @@ public sealed class LuaXRuntime
             keyframes.Add(new AnimationKeyframe(time, poses, markers));
         }
         if (keyframes.Count == 0) return false;
-        keyframes.Sort((first, second) => first.Time.CompareTo(second.Time));
+        keyframes = keyframes.OrderBy(frame => frame.Time).ToList();
         var priority = IsAnimationPriority(sequencePriority) ? sequencePriority : "Core";
         clip = new AnimationClip(Math.Clamp(Math.Max(.001f, keyframes[^1].Time), .001f, 60), looped, keyframes, priority);
         return true;
@@ -6444,32 +6491,38 @@ public sealed class LuaXRuntime
         if (fireEnded) foreach (var callback in state.EndedCallbacks.ToArray()) StartCallback(callback with { Name = "AnimationTrack.Ended" });
     }
 
-    private void DispatchAnimationMarkers(AnimationTrackState state, double from, double to, bool includeFrom, bool looped, int playbackVersion)
+    private void DispatchAnimationMarkers(AnimationTrackState state, double from, double to, bool includeFrom, bool looped,
+        int playbackVersion, ref int updateRemaining)
     {
-        if (to <= from || state.MarkerCallbacks.Count == 0) return;
-        var length = (double)state.Clip.Length;
-        var lastLoop = looped ? (int)Math.Floor(to / length) : 0;
-        for (var loop = 0; loop <= lastLoop; loop++)
+        if (to <= from || state.MarkerCallbacks.Count == 0
+            || !state.Markers.Any(marker => state.MarkerCallbacks.ContainsKey(marker.Marker.Name))) return;
+        var trackRemaining = AnimationMarkerTimeline.PerTrackCallbackLimit;
+        foreach (var marker in AnimationMarkerTimeline.Crossed(state.Markers, state.Clip.Length, from, to, includeFrom, looped))
         {
-            foreach (var frame in state.Clip.Keyframes)
+            if (state.PlaybackVersion != playbackVersion) return;
+            if (!state.MarkerCallbacks.TryGetValue(marker.Name, out var callbacks)) continue;
+            foreach (var callback in callbacks.ToArray())
             {
-                var time = frame.Time + loop * length;
-                if (time > to || time < from || time == from && !includeFrom || frame.Markers is not { Length: > 0 } markers) continue;
-                foreach (var marker in markers)
+                if (state.PlaybackVersion != playbackVersion) return;
+                if (callback.Connection is { } connection && !connection.Get("Connected").CastToBool()) continue;
+                if (!AnimationMarkerTimeline.TrySpend(ref trackRemaining, ref updateRemaining))
                 {
-                    if (!state.MarkerCallbacks.TryGetValue(marker.Name, out var callbacks)) continue;
-                    foreach (var callback in callbacks.ToArray())
+                    if (!state.MarkerBudgetWarningIssued)
                     {
-                        if (state.PlaybackVersion != playbackVersion) return;
-                        StartCallback(callback, DynValue.NewString(marker.Value));
+                        state.MarkerBudgetWarningIssued = true;
+                        output?.Invoke("Animation marker callback limit reached; remaining markers for this update were skipped.");
                     }
+                    return;
                 }
+                StartCallback(callback, DynValue.NewString(marker.Value));
             }
         }
     }
 
     private void AdvanceAnimationTracks(float elapsed)
     {
+        if (!float.IsFinite(elapsed) || elapsed <= 0) return;
+        var updateRemaining = AnimationMarkerTimeline.PerUpdateCallbackLimit;
         foreach (var state in animationTracks.ToArray())
         {
             if (!state.Playing) continue;
@@ -6484,13 +6537,13 @@ public sealed class LuaXRuntime
             if (advanced > from) state.IncludeInitialMarkers = false;
             var playbackVersion = state.PlaybackVersion;
             state.TimePosition = looped ? advanced % state.Clip.Length : end;
-            DispatchAnimationMarkers(state, from, end, includeFrom, looped, playbackVersion);
+            DispatchAnimationMarkers(state, from, end, includeFrom, looped, playbackVersion, ref updateRemaining);
             if (state.PlaybackVersion != playbackVersion) continue;
             if (!looped && advanced >= state.Clip.Length)
             {
                 state.TimePosition = state.Clip.Length;
-                StopAnimationTrack(state, fireEnded: true);
                 animationTracks.Remove(state);
+                StopAnimationTrack(state, fireEnded: true);
                 continue;
             }
         }
@@ -8025,7 +8078,7 @@ public sealed class LuaXRuntime
                 var currentValue = GetValueObjectValue(node);
                 NotifyPropertyChanged(node, "Value", currentValue);
                 if (ConstrainedValues.IsConstrained(node)) NotifyPropertyChanged(node, "ConstrainedValue", currentValue);
-                else if (node.Type != "CFrameValue") FireValueChanged(node, currentValue);
+                else if (!UsesVirtualValue(node)) FireValueChanged(node, currentValue);
             }
             return DynValue.Nil;
         }
@@ -10357,7 +10410,77 @@ public sealed class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
-    private static bool UsesVirtualValue(SceneNode node) => node.Type is "CFrameValue" or "KeyframeMarker" || ConstrainedValues.IsConstrained(node);
+    private static bool UsesVirtualValue(SceneNode node) => node.Type is "CFrameValue" or "KeyframeMarker" or "RayValue" or "BrickColorValue" || ConstrainedValues.IsConstrained(node);
+
+    private sealed record RayData(RayGeometry Geometry);
+    private readonly ConditionalWeakTable<Table, RayData> rayData = new();
+
+    private bool TryReadRayVector(DynValue value, out Vector3 result)
+    {
+        result = default;
+        if (!IsTypedValue(value, "Vector3")) return false;
+        var vector = ReadVector(value, [float.NaN, float.NaN, float.NaN]);
+        if (!vector.All(float.IsFinite)) return false;
+        result = new Vector3(vector[0], vector[1], vector[2]);
+        return true;
+    }
+
+    private DynValue MakeRay(RayGeometry geometry)
+    {
+        var table = new Table(script);
+        runtimeTypeTags.Add(table, new LuaXTypeTag("Ray"));
+        rayData.Add(table, new RayData(geometry));
+        table.Set("Origin", VectorValue(VectorArray(geometry.Origin)));
+        table.Set("Direction", VectorValue(VectorArray(geometry.Direction)));
+        var metaTable = new Table(script);
+        metaTable.Set("__index", DynValue.NewCallback((_, args) =>
+            args.Count == 2 && args[1].Type == DataType.String && args[1].String == "Unit"
+                ? MakeRay(geometry.Unit) : DynValue.Nil));
+        table.MetaTable = metaTable;
+        table.Set("ClosestPoint", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetVectorMethodArgumentIndex(table, args);
+            return args.Count == index + 1 && TryReadRayVector(args[index], out var point)
+                ? VectorValue(VectorArray(geometry.ClosestPoint(point))) : DynValue.Nil;
+        }));
+        table.Set("Distance", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetVectorMethodArgumentIndex(table, args);
+            return args.Count == index + 1 && TryReadRayVector(args[index], out var point)
+                ? DynValue.NewNumber(geometry.Distance(point)) : DynValue.Nil;
+        }));
+        table.ReadOnly = true;
+        return DynValue.NewTable(table);
+    }
+
+    private static RayGeometry ReadStoredRay(SceneNode node)
+    {
+        var components = node.RayValue;
+        return components is not { Length: 6 } ? default
+            : new RayGeometry(new Vector3(components[0], components[1], components[2]),
+                new Vector3(components[3], components[4], components[5]));
+    }
+
+
+    private readonly Dictionary<int, Table> brickColorTables = new();
+
+    private DynValue MakeBrickColor(BrickColorEntry color)
+    {
+        if (brickColorTables.TryGetValue(color.Number, out var cached)) return DynValue.NewTable(cached);
+        var table = new Table(script);
+        runtimeTypeTags.Add(table, new LuaXTypeTag("BrickColor"));
+        table.Set("Name", DynValue.NewString(color.Name));
+        table.Set("name", DynValue.NewString(color.Name));
+        table.Set("Number", DynValue.NewNumber(color.Number));
+        table.Set("number", DynValue.NewNumber(color.Number));
+        table.Set("Color", ColorValue("#" + color.Hex));
+        table.Set("r", DynValue.NewNumber(color.Red / 255d));
+        table.Set("g", DynValue.NewNumber(color.Green / 255d));
+        table.Set("b", DynValue.NewNumber(color.Blue / 255d));
+        table.ReadOnly = true;
+        brickColorTables.Add(color.Number, table);
+        return DynValue.NewTable(table);
+    }
 
     private DynValue GetValueObjectValue(SceneNode node) => node.Type switch
     {
@@ -10368,6 +10491,8 @@ public sealed class LuaXRuntime
         "Vector2Value" => Vector2Value(node.Vector2Value),
         "Vector3Value" => VectorValue(node.Vector3Value),
         "CFrameValue" => MakeCFrame(node.CFrameValue ?? SceneNode.IdentityCFrame()),
+        "RayValue" => MakeRay(ReadStoredRay(node)),
+        "BrickColorValue" => MakeBrickColor(BrickColorPalette.FromNumber(node.BrickColorNumber)),
         "Color3Value" => ColorValue(node.Color3Value),
         "ObjectValue" => GetObjectValueReference(node.ObjectValueId),
         _ => DynValue.Nil
@@ -10386,6 +10511,8 @@ public sealed class LuaXRuntime
         "IntConstrainedValue" or "DoubleConstrainedValue" => value.Type == DataType.Number && ConstrainedValues.IsValid(node, value.Number),
         "StringValue" => value.Type == DataType.String,
         "Vector2Value" => IsTypedValue(value, "Vector2") && TryReadVector2(value, out var vector2) && vector2.All(float.IsFinite),
+        "RayValue" => IsTypedValue(value, "Ray") && rayData.TryGetValue(value.Table, out _),
+        "BrickColorValue" => IsTypedValue(value, "BrickColor"),
         "CFrameValue" => IsTypedValue(value, "CFrame") && cframeComponents.TryGetValue(value.Table, out _),
         "Vector3Value" => IsTypedValue(value, "Vector3") && ReadVector(value, [float.NaN, float.NaN, float.NaN]).All(float.IsFinite),
         "Color3Value" => IsTypedValue(value, "Color3") && new[] { "R", "G", "B" }.All(channel => value.Table.Get(channel).Type == DataType.Number && double.IsFinite(value.Table.Get(channel).Number)),
@@ -10438,6 +10565,17 @@ public sealed class LuaXRuntime
             case "CFrameValue" when IsValidValueObjectValue(node, value) && cframeComponents.TryGetValue(value.Table, out var components):
                 changed = !(node.CFrameValue ?? SceneNode.IdentityCFrame()).SequenceEqual(components);
                 node.CFrameValue = (float[])components.Clone();
+                return true;
+            case "RayValue" when IsValidValueObjectValue(node, value) && rayData.TryGetValue(value.Table, out var ray):
+                changed = ReadStoredRay(node) != ray.Geometry;
+                var origin = ray.Geometry.Origin;
+                var direction = ray.Geometry.Direction;
+                node.RayValue = [origin.X, origin.Y, origin.Z, direction.X, direction.Y, direction.Z];
+                return true;
+            case "BrickColorValue" when IsValidValueObjectValue(node, value):
+                var number = (int)value.Table.Get("Number").Number;
+                changed = BrickColorPalette.FromNumber(node.BrickColorNumber).Number != number;
+                node.BrickColorNumber = number;
                 return true;
             case "Color3Value" when IsValidValueObjectValue(node, value):
                 var color = ReadColor(value, node.Color3Value);

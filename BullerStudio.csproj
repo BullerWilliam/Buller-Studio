@@ -18,6 +18,7 @@
   </Target>
   <ItemGroup>
     <Compile Remove="SmokeTests/**/*.cs" />
+    <EmbeddedResource Include="Data/BrickColors.tsv" LogicalName="BullerStudio.BrickColors.tsv" />
     <Compile Remove="tools/ExportSmoke/**/*.cs" />
     <Compile Remove="tools/WindowsExportPlayback/**/*.cs" />
     <Compile Remove="tools/WindowsPlayerExact/**/*.cs" />

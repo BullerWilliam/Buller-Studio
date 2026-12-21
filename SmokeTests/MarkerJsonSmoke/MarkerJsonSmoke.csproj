@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Services/AnimationMarkerJson.cs" Link="AnimationMarkerJson.cs" />
+    <Compile Include="../../Services/AnimationMarkerTimeline.cs" Link="AnimationMarkerTimeline.cs" />
   </ItemGroup>
 </Project>

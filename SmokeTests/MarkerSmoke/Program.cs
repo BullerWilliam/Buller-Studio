@@ -94,7 +94,12 @@ static void CheckImportedMarkers()
                 local track = animator:LoadAnimation(animation)
                 assert(track and track.Length == 0.25)
                 track:GetMarkerReachedSignal("Hit"):Connect(function(value) print("imported-marker", "[" .. value .. "]") end)
-                track.Ended:Connect(function() print("imported-ended") end)
+                local ended = 0
+                track.Ended:Connect(function()
+                    ended = ended + 1
+                    print("imported-ended")
+                    if ended == 1 then track:Play() end
+                end)
                 track:Play()
                 """
         };
@@ -104,8 +109,11 @@ static void CheckImportedMarkers()
         runtime.Run(lua.Id);
         runtime.UpdateBeforePhysics(.125f);
         runtime.UpdateBeforePhysics(.125f);
+        runtime.UpdateBeforePhysics(.125f);
+        runtime.UpdateBeforePhysics(.125f);
         var actual = logs.Where(line => line.StartsWith("imported-", StringComparison.Ordinal)).ToArray();
-        string[] expected = ["imported-marker\t[imported]", "imported-marker\t[]", "imported-marker\t[end]", "imported-ended"];
+        string[] cycle = ["imported-marker\t[imported]", "imported-marker\t[]", "imported-marker\t[end]", "imported-ended"];
+        var expected = cycle.Concat(cycle);
         if (!actual.SequenceEqual(expected))
             throw new Exception(string.Join(Environment.NewLine, logs));
     }

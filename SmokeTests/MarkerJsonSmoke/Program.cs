@@ -16,7 +16,33 @@ Reject("""{"markers":[{"name":"Step","value":null}]}""");
 Reject(JsonSerializer.Serialize(new { markers = new[] { new { name = new string('n', 129) } } }));
 Reject(JsonSerializer.Serialize(new { markers = new[] { new { name = "Step", value = new string('x', 4097) } } }));
 Reject(JsonSerializer.Serialize(new { markers = Enumerable.Repeat(new { name = "Step" }, 129) }));
-Console.WriteLine("Animation marker JSON parser passed.");
+TimedAnimationMarker[] timeline =
+[
+    new(0, new("Start", "")), new(.125, new("Step", "a")),
+    new(.125, new("Step", "b")), new(.25, new("End", ""))
+];
+var wrapped = AnimationMarkerTimeline.Crossed(timeline, .25, 0, .25, true, true).ToArray();
+if (!wrapped.SequenceEqual(new AnimationMarker[] { new("Start", ""), new("Step", "a"), new("Step", "b"), new("End", ""), new("Start", "") }))
+    throw new Exception("Equal-time order or loop boundary ordering changed.");
+if (AnimationMarkerTimeline.Crossed(timeline, .25, .125, .125, false, false).Any()
+    || AnimationMarkerTimeline.Crossed(timeline, .25, .125, .2, false, false).Any()
+    || AnimationMarkerTimeline.Crossed(timeline, .25, 0, double.PositiveInfinity, true, true).Any()
+    || AnimationMarkerTimeline.Crossed(timeline, .25, 1000000000, 1000000001, true, true).Any())
+    throw new Exception("A pause, seek boundary or invalid interval produced events.");
+
+var remaining = AnimationMarkerTimeline.PerUpdateCallbackLimit;
+for (var track = 0; track < 5; track++)
+{
+    var local = AnimationMarkerTimeline.PerTrackCallbackLimit;
+    var dispatched = 0;
+    foreach (var _ in AnimationMarkerTimeline.Crossed([new(0, new("Rapid", ""))], .001f, 0, 1_000_000, true, true))
+    {
+        if (!AnimationMarkerTimeline.TrySpend(ref local, ref remaining)) break;
+        dispatched++;
+    }
+    if (dispatched != (track < 4 ? 1024 : 0)) throw new Exception("Per-track or per-update dispatch budget failed.");
+}
+Console.WriteLine("Animation marker JSON parser and timeline passed.");
 
 static AnimationMarker[] Read(string json)
 {
