@@ -31,7 +31,7 @@ internal static class Program
         var temp = Directory.CreateTempSubdirectory("buller-playback-");
         try
         {
-            var project = new GameProject { Name = FixtureName, ProjectPath = Path.Combine(temp.FullName, "source") };
+            var project = new GameProject { Name = FixtureName, ProjectPath = Path.Combine(temp.FullName, "Kilde Øvelse 世界") };
             project.Workspace.Children.Add(new SceneNode { Id = "fixture-part", Name = "FixturePart", Type = "Part", Anchored = true });
             project.ServerScriptService.Children.Add(new SceneNode { Id = "fixture-script", Name = "FixtureScript", Type = "Script" });
             project.Scripts.Add(new GameScript { Id = "fixture-script", Name = "FixtureScript", Source = $"print('{Marker}')" });
@@ -41,8 +41,8 @@ internal static class Program
             File.WriteAllText(asset, "export fixture asset");
             var exportMethod = typeof(GameBuildService).GetMethod("ExportWithTemplate", BindingFlags.Static | BindingFlags.NonPublic)
                 ?? throw new MissingMethodException("GameBuildService.ExportWithTemplate");
-            var output = Path.Combine(temp.FullName, "export");
-            var player = (string)exportMethod.Invoke(null, [project.ProjectPath, output, "ExportedFixture", executable])!;
+            var output = Path.Combine(temp.FullName, "Eksport Øvelse 世界");
+            var player = (string)exportMethod.Invoke(null, [project.ProjectPath, output, "Øvelse-世界", executable])!;
             var start = new ProcessStartInfo(player)
             {
                 WorkingDirectory = output, UseShellExecute = false, CreateNoWindow = true,
