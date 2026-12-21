@@ -77,6 +77,30 @@
           "Workspace parenting rule and project serialization round trip"
         ]
       }
+    },
+    {
+      "id": "vector3-curve",
+      "platform": "windows",
+      "project": "SmokeTests/Vector3CurveSmoke/Vector3CurveSmoke.csproj",
+      "source": "SmokeTests/Vector3CurveSmoke/Program.cs",
+      "coverage": {
+        "Vector3Curve": [
+          "Lazy axis identity, sparse indexed sampling, and deferred reparent replacement",
+          "Project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "euler-rotation-curve",
+      "platform": "windows",
+      "project": "SmokeTests/EulerRotationCurveSmoke/EulerRotationCurveSmoke.csproj",
+      "source": "SmokeTests/EulerRotationCurveSmoke/Program.cs",
+      "coverage": {
+        "EulerRotationCurve": [
+          "Lazy axis access, sparse indexed angles, and selected radian CFrame samples",
+          "RotationOrder typed writes and property signal; order and axis keys survive project serialization"
+        ]
+      }
     }
   ]
 }

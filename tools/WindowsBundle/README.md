@@ -12,11 +12,11 @@ The bundle includes `Third-Party-Notices.zip`. Its index records the official me
 
 ## Produce a verified release receipt
 
-On a checkout that contains the release commit, supply independently trusted commit, tree and archive SHA-256 values:
+On a checkout that contains the release commit, set `zip_path` to an existing ZIP and set `commit`, `tree` and `archive_sha256` to independently trusted values. Then run:
 
 ```bash
-python3 tools/WindowsBundle/receipt.py /path/to/BullerStudio-win-x64.zip \
-    --commit <commit> --tree <tree> --archive-sha256 <archive-sha256>
+python3 tools/WindowsBundle/receipt.py "$zip_path" \
+    --commit "$commit" --tree "$tree" --archive-sha256 "$archive_sha256"
 ```
 
 This checks the archive against the trusted digest, verifies the source archive against a new Git archive from the specified commit, verifies source revision metadata and records both EXE member lengths and SHA-256 values. The receipt is written beside the ZIP as `.zip.json`. It never rewrites the ZIP or overwrites a previous receipt. Receipt hashes are evidence of identity, not proof of authenticity unless the input digest and commit are independently trusted.
@@ -33,4 +33,10 @@ The staging directory is removed on exit. The ZIP is staged in its destination d
 
 The outer ZIP and notice ZIP use fixed timestamps, fixed entry permissions and sorted paths. Identical inputs produce identical container bytes under the same ZIP tooling. This does not guarantee that separate SDK restores or compilations produce identical inputs; toolchain or compression implementation changes can also alter bytes.
 
-Set `BULLER_BUNDLE_BUILD_METADATA=1` when you need an adjacent `.zip.build.json` with the selected .NET SDK, Roslyn version, source commit/tree, and the resolved Windows runtime packs and packages with runtime assets. It contains only version/ID fields, not package cache paths or NuGet source configuration. The default ZIP and its receipt format are unchanged. Metadata assembly errors stop the build before ZIP creation. If a separate metadata publication error occurs after the ZIP succeeds, the valid ZIP is left in place rather than overwriting either output.
+For a new build, set `new_zip` to a ZIP path that does not exist. To also write adjacent toolchain metadata, run:
+
+```bash
+BULLER_BUNDLE_BUILD_METADATA=1 bash tools/WindowsBundle/build.sh "$new_zip"
+```
+
+The `.zip.build.json` records the selected .NET SDK, Roslyn version, source commit/tree, and the resolved Windows runtime packs and packages with runtime assets. It contains only version/ID fields, not package cache paths or NuGet source configuration. The default ZIP and its receipt format are unchanged. Metadata assembly errors stop the build before ZIP creation. If a separate metadata publication error occurs after the ZIP succeeds, the valid ZIP is left in place rather than overwriting either output.

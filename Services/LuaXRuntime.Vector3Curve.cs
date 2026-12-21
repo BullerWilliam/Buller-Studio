@@ -7,7 +7,7 @@ public sealed partial class LuaXRuntime
 {
     private static readonly string[] VectorCurveAxes = ["X", "Y", "Z"];
 
-    private void InstallVector3Curve(SceneNode node, Table instance)
+    private void InstallChannelCurve(SceneNode node, Table instance)
     {
         SceneNode? FindAxis(string axis) => node.Children.FirstOrDefault(child => child.Type == "FloatCurve"
             && ReadPendingAnimationString(child, "Name", child.Name) == axis
@@ -33,16 +33,28 @@ public sealed partial class LuaXRuntime
                 return DynValue.NewTable(table);
             }));
         }
-        instance.Set("GetValueAtTime", DynValue.NewCallback((_, args) =>
+        double? SampleAxis(int axis, double time) => FindAxis(VectorCurveAxes[axis])?.FloatCurveKeys is { } keys
+            ? FloatCurveEvaluator.Sample(keys, time) : null;
+
+        var angles = node.Type == "EulerRotationCurve";
+        instance.Set(angles ? "GetAnglesAtTime" : "GetValueAtTime", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(node, args);
             var result = new Table(script);
             if (args.Count > index && args[index].Type == DataType.Number)
                 for (var axis = 0; axis < VectorCurveAxes.Length; axis++)
-                    if (FindAxis(VectorCurveAxes[axis])?.FloatCurveKeys is { } keys
-                        && FloatCurveEvaluator.Sample(keys, args[index].Number) is double value)
+                    if (SampleAxis(axis, args[index].Number) is double value)
                         result.Set(axis + 1, DynValue.NewNumber(value));
             return DynValue.NewTable(result);
+        }));
+        if (angles) instance.Set("GetRotationAtTime", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetInstanceMethodArgumentIndex(node, args);
+            if (args.Count != index + 1 || args[index].Type != DataType.Number || !double.IsFinite(args[index].Number))
+                return DynValue.Nil;
+            var time = args[index].Number;
+            return MakeCFrame(EulerCurveRotation.Compose(SampleAxis(0, time) ?? 0, SampleAxis(1, time) ?? 0,
+                SampleAxis(2, time) ?? 0, node.EulerCurveOrder));
         }));
     }
 }

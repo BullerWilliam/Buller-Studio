@@ -1,0 +1,41 @@
+using BullerStudio.Models;
+using BullerStudio.Services;
+
+double x = .23, y = -.54, z = 1.17;
+var signatures = new HashSet<string>();
+foreach (var order in Enum.GetValues<CurveRotationOrder>())
+{
+    var m = EulerCurveRotation.Compose(x, y, z, order);
+    signatures.Add(string.Join(",", m));
+    if (m.Length != 12 || m.Take(3).Any(n => n != 0)) throw new Exception("Invalid CFrame origin.");
+    for (var i = 0; i < 3; i++)
+    {
+        (double A, double B, double C) v = (i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0);
+        foreach (var axis in order.ToString().Reverse())
+        {
+            var (a, b, c) = v;
+            v = axis switch
+            {
+                'X' => (a, b * Math.Cos(x) - c * Math.Sin(x), b * Math.Sin(x) + c * Math.Cos(x)),
+                'Y' => (a * Math.Cos(y) + c * Math.Sin(y), b, -a * Math.Sin(y) + c * Math.Cos(y)),
+                _ => (a * Math.Cos(z) - b * Math.Sin(z), a * Math.Sin(z) + b * Math.Cos(z), c)
+            };
+        }
+        Check(m[3 + i], v.A);
+        Check(m[6 + i], v.B);
+        Check(m[9 + i], v.C);
+    }
+}
+if (signatures.Count != 6) throw new Exception("Noncommuting rotations did not distinguish all orders.");
+Check(EulerCurveRotation.Compose(0, 0, Math.PI / 2, CurveRotationOrder.XYZ)[6], 1);
+var quarterTurn = Math.PI / 2;
+var example = EulerCurveRotation.Compose(quarterTurn, quarterTurn, quarterTurn, CurveRotationOrder.XYZ);
+double[] expectedExample = [0, 0, 0, 0, 0, 1, 0, -1, 0, 1, 0, 0];
+for (var index = 0; index < expectedExample.Length; index++) Check(example[index], expectedExample[index]);
+if (!EulerCurveRotation.Compose(double.MaxValue, 0, 0, CurveRotationOrder.XYZ).All(float.IsFinite))
+    throw new Exception("Large finite angles must produce a finite rotation.");
+Console.WriteLine("Euler curve composition passed for all six rotation orders.");
+static void Check(float actual, double expected)
+{
+    if (!float.IsFinite(actual) || Math.Abs(actual - expected) > 1e-6) throw new Exception($"Expected {expected}, got {actual}.");
+}

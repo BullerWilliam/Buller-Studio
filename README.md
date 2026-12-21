@@ -276,7 +276,9 @@ With automatic character management off, scripts control that character's moveme
 
 ## Build games
 
-Choose **Included** to embed the project and its assets into the game executable, or **Excluded** to place `game.buller.json` and an `assets/` folder beside the executable. Build output is placed in a named subfolder in Downloads. Builds use `dotnet publish` for a self-contained Windows x64 single-file executable; the .NET SDK and a network connection may be needed on the first build to restore the Windows runtime pack.
+On **Home**, in the **Build** group, choose **Excluded** and click **Build**. When `PlayerTemplate/BullerStudioPlayer.exe` is beside the editor under the `PlayerTemplate` folder, export does not require the .NET SDK. The build goes into a new folder in Downloads. Keep `game.buller.json` and any `assets/` folder beside the exported game EXE.
+
+**Included** embeds the project and assets. It uses `dotnet publish`, as does **Excluded** when the player template is missing. Both SDK paths require the editor's source project, and the first restore may need a network connection.
 
 ## Engine capabilities
 
@@ -356,3 +358,7 @@ Run `dotnet run --project SmokeTests/MarkerCurveMathSmoke/MarkerCurveMathSmoke.c
 ### Vector3Curve
 
 Use real FloatCurve children named X, Y, and Z to group three axes. The Lua X methods `X()`, `Y()`, and `Z()` return the first matching child, creating an empty one only when needed. `GetValueAtTime(time)` samples without creating children and returns indexed numbers in X/Y/Z order; missing or empty channels read as nil (sparse results). Axis key data persists with the project. In Buller Studio a Vector3Curve holds FloatCurve children only; use the two-argument Instance.new or SetProperty for an immediate Lua reparent instead of a deferred raw Parent write. This is standalone sampling, not CurveAnimation playback. Run `dotnet run --project SmokeTests/Vector3CurveSmoke/Vector3CurveSmoke.csproj -c Release` on Windows for Lua and save tests.
+
+### EulerRotationCurve
+
+Group three optional FloatCurve axes, storing radians. X(), Y(), and Z() find or create real FloatCurve children. GetAnglesAtTime follows the method reference's indexed array with nil holes rather than the class overview's conflicting Vector3 wording. GetRotationAtTime returns a position-zero CFrame, treating missing axes as zero. Lua X RotationOrder uses the six Enum.RotationOrder items and saves the chosen order; new Buller Studio curves default to XYZ. This is standalone sampling and does not play CurveAnimation assets. Run EulerCurveMathSmoke for portable verification of all six orders, or EulerRotationCurveSmoke on Windows for Lua and persistence.
