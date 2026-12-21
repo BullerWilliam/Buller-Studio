@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "tests": [
+    {
+      "id": "constrained-values",
+      "platform": "windows",
+      "project": "SmokeTests/SmokeTests.csproj",
+      "source": "SmokeTests/Program.cs",
+      "args": ["--constrained-values-only"],
+      "coverage": {
+        "IntConstrainedValue": ["Lua property updates, bounds, and change signals", "Project serialization round trip"],
+        "DoubleConstrainedValue": ["Lua fractional value and maximum bound updates", "Project serialization round trip"]
+      }
+    },
+    {
+      "id": "cframe-value",
+      "platform": "windows",
+      "project": "SmokeTests/CFrameSmoke/CFrameSmoke.csproj",
+      "source": "SmokeTests/CFrameSmoke/Program.cs",
+      "coverage": {
+        "CFrameValue": ["Typed value assignment and change payload", "Project serialization round trip"]
+      }
+    },
+    {
+      "id": "animation-markers",
+      "platform": "windows",
+      "project": "SmokeTests/MarkerSmoke/MarkerSmoke.csproj",
+      "source": "SmokeTests/MarkerSmoke/Program.cs",
+      "coverage": {
+        "KeyframeMarker": ["Local and imported playback payloads", "Duplicate names, marker removal, and looping", "Project serialization round trip"]
+      }
+    }
+  ]
+}

@@ -296,8 +296,11 @@ and save it as `API-Dump.json` outside the repository. Then run:
 ```powershell
 python tools/instance_coverage.py ../API-Dump.json
 python tools/instance_coverage.py ../API-Dump.json --json
+python tools/instance_coverage.py ../API-Dump.json --under ValueBase --json
 python -m unittest discover -s tools/tests
 ```
+
+Use `--under CLASS` to see registration gaps for an exact API class and its descendants. This uses the pinned dump’s inheritance and creatability metadata; it does not verify behavior. Globally unknown class names are only shown in the unfiltered report.
 
 The report includes the snapshot SHA-256, separates services and classes marked
 `NotCreatable`, `NotScriptable` or `Abstract` from the denominator, and lists registered
@@ -333,3 +336,7 @@ Run the portable animation marker parser test: `dotnet run --project SmokeTests/
 BrickColorValue stores a documented BrickColor ID, exposes editable Value in the editor, and supports typed Lua X assignment and Changed. The runtime includes all 208 documented colors and the 128-entry Studio palette. Lookup by numeric ID preserves colors that share a name; ambiguous name and nearest-color ties use the first official table row. This does not add BrickColor properties to parts or teams.
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
+
+## Find a compatibility test by class
+
+Run `python tools/instance_test_matrix.py ../API-Dump.json --class CFrameValue` to find the test command, platform, source file and covered behavior for a class. Omit `--class` for the whole matrix. The registry status and test mapping are separate: this tool never runs tests and does not infer a pass or full Roblox compatibility. The curated mappings are in `tools/instance_test_evidence.json`; unmapped classes may still be exercised by other tests.

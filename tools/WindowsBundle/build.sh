@@ -33,6 +33,7 @@ args=(-c Release -r win-x64 --self-contained true
 "$dotnet_bin" publish "$root/player-src/BullerStudio.csproj" "${args[@]}" \
     -p:GamePlayerTemplate=true -p:AssemblyName=BullerStudioPlayer -o "$bundle/PlayerTemplate"
 cp -- "$root/editor-src/LICENSE" "$bundle/LICENSE.txt"
+python3 "$root/editor-src/tools/WindowsBundle/notices.py" "$root/editor-src/obj/project.assets.json" "$root/player-src/obj/project.assets.json" "$bundle/Third-Party-Notices.zip"
 
 cat > "$bundle/Start here.txt" <<TXT
 Buller Studio for Windows x64
@@ -45,7 +46,7 @@ then click Build. Buller Studio creates a new Downloads folder with a game EXE,
 game.buller.json and any assets. Keep those files together when moving or
 sharing the exported game. Included mode still uses the SDK.
 
-The corresponding source and license are included.
+The corresponding source, license and third-party notice inventory are included.
 TXT
 
 python3 "$root/editor-src/tools/WindowsBundle/package.py" "$bundle" "$output"

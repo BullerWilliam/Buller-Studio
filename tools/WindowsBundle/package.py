@@ -28,7 +28,7 @@ def verify_pe(exe):
 
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
-    required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt"}
+    required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
     actual = {file.relative_to(root).as_posix() for file in root.rglob("*") if file.is_file()}
     require(actual == required, f"Unexpected package contents: {actual ^ required}")
     for name in executables:
@@ -36,6 +36,9 @@ def main(root, output):
     with ZipFile(root / "Source.zip") as source:
         require(source.testzip() is None, "Source archive failed CRC verification")
         require("Buller-Studio-source/BullerStudio.csproj" in source.namelist(), "Source project missing")
+    with ZipFile(root / "Third-Party-Notices.zip") as notices:
+        require(notices.testzip() is None, "Notice archive failed CRC verification")
+        require("INDEX.txt" in notices.namelist(), "Notice index missing")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".buller-bundle-", dir=output.parent) as temp:
         stage = Path(temp) / "bundle.zip"

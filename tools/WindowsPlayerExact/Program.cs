@@ -22,7 +22,9 @@ internal static class Program
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error.Message);
+            Console.Error.WriteLine(error is Win32Exception native
+                ? $"{native.Message} (Win32 {native.NativeErrorCode}: {new Win32Exception(native.NativeErrorCode).Message})"
+                : error.Message);
             return 1;
         }
     }
@@ -96,6 +98,7 @@ internal static class Program
                 if (WaitForSingleObject(child, 0) == 0)
                     throw new InvalidOperationException("The exact player exited before reporting its startup marker.");
 
+                Marshal.SetLastPInvokeError(0);
                 bool completed = EnumDesktopWindows(desktop, (window, _) =>
                 {
                     GetWindowThreadProcessId(window, out uint windowProcess);
@@ -106,7 +109,11 @@ internal static class Program
                         verifiedWindow = window;
                     return true;
                 }, 0);
-                if (!completed) throw NativeError("Could not inspect the isolated desktop");
+                if (!completed)
+                {
+                    int error = Marshal.GetLastPInvokeError();
+                    if (error != 0) throw new Win32Exception(error, "Could not inspect the isolated desktop");
+                }
                 if (verifiedWindow != 0) return;
                 Thread.Sleep(100);
             }
