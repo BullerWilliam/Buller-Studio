@@ -12,7 +12,7 @@ class NoticeLayoutTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.archive = Path(work.name) / "notices.zip"
 
-    def make_archive(self, *, omit=None, mismatch=False, alias=False):
+    def make_archive(self, *, omit=None, mismatch=False, alias=False, extra_member=None):
         rows = []
         with ZipFile(self.archive, "w") as archive:
             for package_name, required in package.RUNTIME_PACKS.items():
@@ -28,6 +28,9 @@ class NoticeLayoutTest(unittest.TestCase):
                 member = "packages/microsoft.netcore.app.runtime.win-x64/8.0.23/LICENSE.TXT"
                 rows.append(f"  Included: {member}")
                 archive.writestr(member, "case alias")
+            if extra_member is not None:
+                rows.append(f"  Included: {extra_member}")
+                archive.writestr(extra_member, "fixture notice")
             if mismatch:
                 rows.append("  Included: packages/extra/1.0/NOTICES")
             archive.writestr("INDEX.txt", "\n".join(rows))
@@ -52,6 +55,13 @@ class NoticeLayoutTest(unittest.TestCase):
         self.make_archive(alias=True)
         with self.assertRaisesRegex(ValueError, "Case-insensitive member collision"):
             package.verify_notices(self.archive)
+
+    def test_noncanonical_notice_member_rejected(self):
+        for member in ("packages/extra/1.0/./NOTICE", "packages/extra/1.0//NOTICE"):
+            with self.subTest(member=member):
+                self.make_archive(extra_member=member)
+                with self.assertRaisesRegex(ValueError, "Noncanonical notice member"):
+                    package.verify_notices(self.archive)
 
     def test_complete_runtime_pairs_pass(self):
         self.make_archive()

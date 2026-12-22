@@ -44,6 +44,14 @@ def verify_notices(path):
         require(len(members) == len({name.casefold() for name in members}), "Case-insensitive member collision in notice archive")
         require(archive.testzip() is None, "Notice archive failed CRC verification")
         require("INDEX.txt" in members, "Notice index missing")
+        for name in members:
+            if name == "INDEX.txt":
+                continue
+            components = name.split("/")
+            require(len(components) >= 4 and components[0] == "packages"
+                    and all(part and not part.endswith((".", " ")) and "\\" not in part and ":" not in part
+                            for part in components),
+                    f"Noncanonical notice member: {name}")
         index = archive.read("INDEX.txt").decode("utf-8").splitlines()
         recorded = [line.removeprefix("  Included: ") for line in index if line.startswith("  Included: ")]
         require(len(recorded) == len(set(recorded)) and set(recorded) == set(members) - {"INDEX.txt"},
