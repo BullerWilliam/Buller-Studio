@@ -7962,35 +7962,11 @@ public partial class MainWindow : Window
             if (!float.TryParse(parts[index], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out result[index]) || !float.IsFinite(result[index])) return null;
         return result;
     }
-    private static float[]? ParseGuiUDim2(string value)
-    {
-        var parts = value.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length is not (2 or 4)) return null;
-        var result = new float[4];
-        if (parts.Length == 2)
-        {
-            if (!float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out result[1])
-                || !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out result[3])
-                || !float.IsFinite(result[1]) || !float.IsFinite(result[3])) return null;
-            return result;
-        }
-        for (var index = 0; index < 4; index++)
-            if (!float.TryParse(parts[index], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out result[index]) || !float.IsFinite(result[index])) return null;
-        return result;
-    }
-    private static float[]? ParseGuiUDim(string value)
-    {
-        var parts = value.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length is not (1 or 2)) return null;
-        var result = new float[2];
-        for (var index = 0; index < parts.Length; index++)
-            if (!float.TryParse(parts[index], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) || !float.IsFinite(number)) return null;
-            else result[parts.Length == 1 ? 1 : index] = number;
-        return result;
-    }
+    private static float[]? ParseGuiUDim2(string value) => GuiUDimEditorText.ParseGuiUDim2(value);
+    private static float[]? ParseGuiUDim(string value) => GuiUDimEditorText.ParseGuiUDim(value);
     private static string VectorText(float[] value) => string.Join(", ", value.Select(number => number.ToString("G9", System.Globalization.CultureInfo.InvariantCulture)));
-    private static string GuiUDimText(float[] value) => string.Join(", ", value.Select(number => number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
-    private static string GuiUDim2Text(float[] offset, float[] scale) => string.Join(", ", new[] { scale[0], offset[0], scale[1], offset[1] }.Select(number => number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+    private static string GuiUDimText(float[] value) => GuiUDimEditorText.GuiUDimText(value);
+    private static string GuiUDim2Text(float[] offset, float[] scale) => GuiUDimEditorText.GuiUDim2Text(offset, scale);
     private void SetStatus(string message) => Dispatcher.Invoke(() => StatusText.Text = message);
     private void ShowError(Exception exception) => StudioDialog.Show(this, "Buller Studio", exception.Message, StudioDialogKind.Error);
 
