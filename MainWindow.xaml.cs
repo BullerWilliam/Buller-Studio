@@ -5330,6 +5330,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.RaycastFilterType") return ["Exclude", "Include"];
         if (receiver == "RaycastParams") return ["new"];
         if (receiver == "OverlapParams") return ["new"];
+        if (receiver == "CFrame") return LuaXCFrameCompletion.Constructors;
         if (receiver == "Vector3") return ["new", "one", "zero"];
         if (receiver == "Vector2") return ["new", "zero", "one"];
         if (receiver is "NumberRange" or "NumberSequence" or "ColorSequence" or "NumberSequenceKeypoint" or "ColorSequenceKeypoint") return ["new"];
@@ -5343,6 +5344,8 @@ public partial class MainWindow : Window
         if (node is null)
         {
             var inferredType = InferLuaXReceiverType(receiver, editor);
+            if (inferredType == "CFrameConstructor") return LuaXCFrameCompletion.Constructors;
+            if (inferredType == "CFrame") return LuaXCFrameCompletion.Members;
             if (inferredType == "Vector3") return ["Cross", "Dot", "Lerp", "Angle", "FuzzyEq", "Abs", "Ceil", "Floor", "Sign", "Min", "Max", "ClampMagnitude", "Magnitude", "Unit", "X", "Y", "Z"];
             if (inferredType == "Vector2") return ["X", "Y", "Magnitude", "Unit", "Perpendicular"];
             if (inferredType == "NumberRange") return ["Min", "Max"];
@@ -5570,6 +5573,8 @@ public partial class MainWindow : Window
         var inferredType = InferLuaXReceiverType(receiver, editor);
         var receiverNode = ResolveLuaXNode(receiver) ?? ResolveLuaXReceiverNode(receiver, editor);
         if (inferredType is "Vector3Constructor" or "Vector2Constructor" or "NumberRangeConstructor" or "NumberSequenceConstructor" or "ColorSequenceConstructor" or "Color3Constructor" or "UDimConstructor" or "UDim2Constructor" or "RaycastParamsConstructor" or "OverlapParamsConstructor" or "RaycastParams" or "OverlapParams" or "RaycastResult" or "UDim" or "UDim2" or "NumberRange" or "NumberSequence" or "ColorSequence") return [];
+        if (inferredType == "CFrameConstructor") return [];
+        if (inferredType == "CFrame") return LuaXCFrameCompletion.Methods;
         if (inferredType == "Vector3") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Vector2") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Color3") return ["Lerp", "ToHex", "ToHSV"];
@@ -5598,6 +5603,7 @@ public partial class MainWindow : Window
 
     private string? InferLuaXReceiverType(string receiver, TextEditor editor, HashSet<string>? visited = null)
     {
+        if (receiver == "CFrame") return "CFrameConstructor";
         if (receiver == "Vector3") return "Vector3Constructor";
         if (receiver == "Vector2") return "Vector2Constructor";
         if (receiver == "NumberRange") return "NumberRangeConstructor";
@@ -5612,6 +5618,7 @@ public partial class MainWindow : Window
         if (receiver == "RaycastParams") return "RaycastParamsConstructor";
         if (receiver == "OverlapParams") return "OverlapParamsConstructor";
         var directExpression = StripExpressionParentheses(receiver);
+        if (LuaXCFrameCompletion.InferExpression(directExpression) is { } cframeType) return cframeType;
         if (Regex.IsMatch(directExpression, @"^Vector3\s*\.\s*new\s*\(", RegexOptions.CultureInvariant)) return "Vector3";
         if (Regex.IsMatch(directExpression, @"^Vector2\s*\.\s*new\s*\(", RegexOptions.CultureInvariant)) return "Vector2";
         if (Regex.IsMatch(directExpression, @"^NumberRange\s*\.\s*new\s*\(", RegexOptions.CultureInvariant)) return "NumberRange";
@@ -5994,6 +6001,7 @@ public partial class MainWindow : Window
             if (propertyType is not null) return propertyType;
         }
 
+        if (LuaXCFrameCompletion.InferMember(receiverType, member) is { } cframeMemberType) return cframeMemberType;
         return (receiverType, member.ToLowerInvariant()) switch
         {
             ("PathfindingService", "createpath") => "Path",
@@ -6291,7 +6299,7 @@ public partial class MainWindow : Window
     [
         "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
         "assert", "collectgarbage", "error", "getmetatable", "ipairs", "next", "pairs", "pcall", "print", "require", "warn", "rawequal", "rawget", "rawlen", "rawset", "select", "setmetatable", "tonumber", "tostring", "type", "typeof", "unpack", "xpcall",
-        "math", "string", "table", "coroutine", "utf8", "task", "wait", "game", "workspace", "script", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Instance", "Enum", "Vector3", "Vector2", "Rect", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "Color3", "PhysicalProperties", "UDim", "UDim2", "RaycastParams", "OverlapParams", "TweenInfo", "TweenService",
+        "math", "string", "table", "coroutine", "utf8", "task", "wait", "game", "workspace", "script", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Instance", "Enum", "CFrame", "Vector3", "Vector2", "Rect", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "Color3", "PhysicalProperties", "UDim", "UDim2", "RaycastParams", "OverlapParams", "TweenInfo", "TweenService",
         "SetProperty", "GetProperty", "GetPropertyChangedSignal", "WaitForChild", "GetAssetPath", "ConnectTouched", "LookAtRotation", "Sit"
     ];
 

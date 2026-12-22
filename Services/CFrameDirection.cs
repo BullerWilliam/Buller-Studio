@@ -60,6 +60,30 @@ internal static class CFrameDirection
         return true;
     }
 
+    internal static bool TryCompose(float[] frame, float[] other, bool objectSpace, out float[] result)
+    {
+        result = [];
+        if (!IsRigid(frame) || !IsRigid(other)) return false;
+        var origin = new Vector3(other[0], other[1], other[2]);
+        Vector3 position;
+        if (!(objectSpace ? TryToObjectRigid(frame, origin, true, out position) : TryPointToWorld(frame, origin, out position)))
+            return false;
+        float[] composed = [position.X, position.Y, position.Z, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (var column = 0; column < 3; column++)
+        {
+            var axis = new Vector3(other[3 + column], other[6 + column], other[9 + column]);
+            Vector3 transformed;
+            if (!(objectSpace ? TryToObjectRigid(frame, axis, false, out transformed) : TryToWorld(frame, axis, out transformed)))
+                return false;
+            composed[3 + column] = transformed.X;
+            composed[6 + column] = transformed.Y;
+            composed[9 + column] = transformed.Z;
+        }
+        if (!IsRigid(composed)) return false;
+        result = composed;
+        return true;
+    }
+
     internal static bool TryFromMatrix(Vector3 position, Vector3 x, Vector3 y, Vector3? z, out float[] frame)
     {
         if (!z.HasValue)

@@ -64,6 +64,27 @@ float[] huge = [float.MaxValue, float.MaxValue, 0, halfDiagonal, -halfDiagonal, 
 if (CFrameDirection.TryInverse(huge, out _) || CFrameDirection.TryInverse(reflection, out _)
     || CFrameDirection.TryInverse(scale, out _) || CFrameDirection.TryInverse([], out _))
     throw new Exception("Invalid or unrepresentable rigid inverse was accepted.");
+float[] localFrame = [2, 3, 4, 0, -1, 0, 1, 0, 0, 0, 0, 1];
+float[] expectedComposed = [11, -9, 16, 0, 0, 1, 0, -1, 0, 1, 0, 0];
+if (!CFrameDirection.TryCompose(cyclic, localFrame, false, out var composed) || !composed.SequenceEqual(expectedComposed)
+    || !CFrameDirection.TryCompose(cyclic, composed, true, out var relative) || !relative.SequenceEqual(localFrame))
+    throw new Exception("Mixed-axis CFrame world/object composition mismatch.");
+if (!CFrameDirection.TryCompose(huge, huge, true, out var hugeRelative) || hugeRelative.Take(3).Any(x => x != 0))
+    throw new Exception("Relative translation should cancel before converting to float.");
+float[] maxOrigin = [float.MaxValue, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+if (CFrameDirection.TryCompose(maxOrigin, maxOrigin, false, out _)
+    || CFrameDirection.TryCompose(maxOrigin, overflowInverse, true, out _)
+    || CFrameDirection.TryCompose(reflection, localFrame, false, out _)
+    || CFrameDirection.TryCompose(localFrame, scale, true, out _)
+    || CFrameDirection.TryCompose([], localFrame, false, out _))
+    throw new Exception("Invalid or unrepresentable CFrame composition was accepted.");
+var nearScale = 1f + 4e-6f;
+float[] nearRigid = [0, 0, 0, nearScale, 0, 0, 0, nearScale, 0, 0, 0, nearScale];
+if (!CFrameDirection.IsRigid(nearRigid)
+    || CFrameDirection.TryCompose(nearRigid, nearRigid, false, out var nonRigidWorld) || nonRigidWorld.Length != 0
+    || CFrameDirection.TryCompose(nearRigid, nearRigid, true, out var nonRigidObject) || nonRigidObject.Length != 0)
+    throw new Exception("Near-rigid inputs must not produce an out-of-tolerance frame.");
+
 Console.WriteLine("CFrame world-direction math passed.");
 
 static void Check(float[] frame, Vector3 local, Vector3 expected)

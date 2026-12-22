@@ -10494,6 +10494,22 @@ public sealed partial class LuaXRuntime
         }
         table.Set("VectorToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, false)));
         table.Set("PointToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, true)));
+        DynValue ComposeFrames(CallbackArguments args, bool objectSpace)
+        {
+            if (args.Count < 2 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table))
+                return DynValue.Nil;
+            var results = new DynValue[args.Count - 1];
+            for (var index = 1; index < args.Count; index++)
+            {
+                if (!IsTypedValue(args[index], "CFrame") || !cframeComponents.TryGetValue(args[index].Table, out var other)
+                    || !CFrameDirection.TryCompose(components, other, objectSpace, out var result))
+                    return DynValue.Nil;
+                results[index - 1] = MakeCFrame(result);
+            }
+            return results.Length == 1 ? results[0] : DynValue.NewTuple(results);
+        }
+        table.Set("ToWorldSpace", DynValue.NewCallback((_, args) => ComposeFrames(args, false)));
+        table.Set("ToObjectSpace", DynValue.NewCallback((_, args) => ComposeFrames(args, true)));
         table.Set("Inverse", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 1 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)

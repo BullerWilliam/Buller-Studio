@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Services/LuaXCurveCompletion.cs" Link="LuaXCurveCompletion.cs" />
+    <Compile Include="../../Services/LuaXCFrameCompletion.cs" Link="LuaXCFrameCompletion.cs" />
   </ItemGroup>
 </Project>

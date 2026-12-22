@@ -343,6 +343,10 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 `CFrame:Inverse()` transposes the rotation basis and transforms the negated translation into that basis. Buller Studio returns nil for nonrigid frames or inverse positions outside the finite float32 range.
 
+### CFrame space composition
+
+`CFrame:ToWorldSpace(...)` and `CFrame:ToObjectSpace(...)` transform one or more CFrames, preserving their order and orientation. Buller Studio requires rigid finite frames and returns nil for invalid arguments or nonrepresentable translations.
+
 ### CFrame axis-angle decomposition
 
 `CFrame:ToAxisAngle()` returns a unit Vector3 axis and an angle in radians, ignoring translation. Buller Studio uses the principal angle in [0, π], returns the +X axis for identity, and rejects nonrigid frames. At a half-turn either axis sign represents the same rotation.

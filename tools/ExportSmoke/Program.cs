@@ -55,7 +55,48 @@ File.Delete(templatePath);
 await Expect<FileNotFoundException>(() => service.BuildAsync(project, false, null), "BullerStudio.csproj");
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "fallback leaves no partial output");
 
-Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template rejection, cleanup and SDK fallback selection.");
+await File.WriteAllTextAsync(Path.Combine(root, "BullerStudio.csproj"), "<Project />");
+var fakeSdk = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "no-tools")).FullName, "dotnet");
+await File.WriteAllTextAsync(fakeSdk, """
+#!/bin/sh
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--output" ]; then out="$2"; shift; fi
+    shift
+done
+printf 'partial SDK output' > "$out/partial.txt"
+if [ "$BULLER_TEST_PUBLISH" = "fail" ]; then exit 9; fi
+if [ "$BULLER_TEST_PUBLISH" = "noexe" ]; then exit 0; fi
+printf 'synthetic executable' > "$out/Export-Fixture.exe"
+""");
+File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+var fakeService = new GameBuildService(fakeSdk);
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "fail");
+reports.Clear();
+await Expect<InvalidOperationException>(() => fakeService.BuildAsync(project, true, reports.Add), "exit code 9");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "failed SDK publish leaves no output");
+Require(!reports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), "failed SDK publish not reported ready");
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "noexe");
+await Expect<FileNotFoundException>(() => fakeService.BuildAsync(project, true, null), "game executable");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "missing SDK executable leaves no output");
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "success");
+File.CreateSymbolicLink(assetFile, projectFile);
+await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, false, null));
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK external asset failure leaves no output");
+File.Delete(assetFile);
+await File.WriteAllBytesAsync(assetFile, asset);
+var sdkExport = await fakeService.BuildAsync(project, false, reports.Add);
+Require(!Path.GetDirectoryName(sdkExport)!.Contains(".buller-export-", StringComparison.Ordinal), "SDK reports final path");
+Require(reports.Last() == $"Build ready: {sdkExport}", "SDK final ready report");
+Equal(sdkExport, System.Text.Encoding.UTF8.GetBytes("synthetic executable"));
+Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, GameProjectStore.GameFileName), GameProjectStore.FixtureBytes);
+Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, "assets", "textures", "sample.bin"), asset);
+var sdkIncluded = await fakeService.BuildAsync(project, true, null);
+Require(File.Exists(sdkIncluded), "included SDK executable published");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 4, "only completed SDK output folders remain");
+Equal(first, template);
+Equal(second, template);
+
+Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template rejection, SDK fallback and transactional cleanup.");
 
 static byte[] PlayerFixture()
 {

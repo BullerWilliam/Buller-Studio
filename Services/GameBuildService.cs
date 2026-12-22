@@ -9,6 +9,15 @@ namespace BullerStudio.Services;
 
 public sealed class GameBuildService
 {
+    private readonly string dotnetCommand;
+
+    public GameBuildService() : this("dotnet") { }
+
+    internal GameBuildService(string dotnetCommand)
+    {
+        this.dotnetCommand = dotnetCommand;
+    }
+
     public async Task<string> BuildAsync(GameProject project, bool included, Action<string>? report)
     {
         await GameProjectStore.SaveAsync(project);
@@ -27,37 +36,47 @@ public sealed class GameBuildService
         }
 
         var projectFile = FindProjectFile();
-        Directory.CreateDirectory(output);
-        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetDirectoryName(projectFile)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        foreach (var argument in new[]
+        var staging = Path.Combine(downloads, $".buller-export-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(staging);
+        try
         {
-            "publish", projectFile, "--configuration", "Release", "--runtime", "win-x64", "--self-contained", "true",
-            "--output", output,
-            $"-p:GameProjectPath={Path.Combine(project.ProjectPath, GameProjectStore.GameFileName)}",
-            $"-p:GameAssetsPath={Path.Combine(project.ProjectPath, "assets")}",
-            $"-p:GameBuildMode={(included ? "Included" : "Excluded")}",
-            $"-p:AssemblyName={assemblyName}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"
-        }) start.ArgumentList.Add(argument);
-        using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
-        var outputLog = new List<string>();
-        process.OutputDataReceived += (_, eventArgs) => { if (eventArgs.Data is { Length: > 0 } line) { lock (outputLog) outputLog.Add(line); report?.Invoke(line); } };
-        process.ErrorDataReceived += (_, eventArgs) => { if (eventArgs.Data is { Length: > 0 } line) { lock (outputLog) outputLog.Add(line); report?.Invoke(line); } };
-        report?.Invoke($"Publishing {project.Name} ({(included ? "assets included" : "external assets")})…");
-        process.Start(); process.BeginOutputReadLine(); process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        if (process.ExitCode != 0)
-        {
-            string details; lock (outputLog) details = string.Join(Environment.NewLine, outputLog.TakeLast(30));
-            throw new InvalidOperationException($"dotnet publish failed with exit code {process.ExitCode}.{Environment.NewLine}{details}");
+            var start = new ProcessStartInfo(dotnetCommand) { WorkingDirectory = Path.GetDirectoryName(projectFile)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+            foreach (var argument in new[]
+            {
+                "publish", projectFile, "--configuration", "Release", "--runtime", "win-x64", "--self-contained", "true",
+                "--output", staging,
+                $"-p:GameProjectPath={Path.Combine(project.ProjectPath, GameProjectStore.GameFileName)}",
+                $"-p:GameAssetsPath={Path.Combine(project.ProjectPath, "assets")}",
+                $"-p:GameBuildMode={(included ? "Included" : "Excluded")}",
+                $"-p:AssemblyName={assemblyName}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"
+            }) start.ArgumentList.Add(argument);
+            using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
+            var outputLog = new List<string>();
+            process.OutputDataReceived += (_, eventArgs) => { if (eventArgs.Data is { Length: > 0 } line) { lock (outputLog) outputLog.Add(line); report?.Invoke(line); } };
+            process.ErrorDataReceived += (_, eventArgs) => { if (eventArgs.Data is { Length: > 0 } line) { lock (outputLog) outputLog.Add(line); report?.Invoke(line); } };
+            report?.Invoke($"Publishing {project.Name} ({(included ? "assets included" : "external assets")})…");
+            process.Start(); process.BeginOutputReadLine(); process.BeginErrorReadLine();
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+            {
+                string details; lock (outputLog) details = string.Join(Environment.NewLine, outputLog.TakeLast(30));
+                throw new InvalidOperationException($"dotnet publish failed with exit code {process.ExitCode}.{Environment.NewLine}{details}");
+            }
+            var executable = Path.Combine(staging, $"{assemblyName}.exe");
+            if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
+            if (!included)
+            {
+                await Task.Run(() => CopyExternalProject(project.ProjectPath, staging));
+            }
+            Directory.Move(staging, output);
+            var finalExecutable = Path.Combine(output, $"{assemblyName}.exe");
+            report?.Invoke($"Build ready: {finalExecutable}");
+            return finalExecutable;
         }
-        var executable = Path.Combine(output, $"{assemblyName}.exe");
-        if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
-        if (!included)
+        finally
         {
-            await Task.Run(() => CopyExternalProject(project.ProjectPath, output));
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
-        report?.Invoke($"Build ready: {executable}");
-        return executable;
     }
 
     private static string ExportWithTemplate(string projectFolder, string output, string assemblyName, string template)
