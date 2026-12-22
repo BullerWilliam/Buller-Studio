@@ -39,7 +39,32 @@ if (LuaXCFrameCompletion.InferMember("CFrameConstructor", "identity") != "CFrame
     || LuaXCFrameCompletion.InferMember("CFrame", "Y") != "number"
     || LuaXCFrameCompletion.InferMember("CFrame", "Rotation") is not null)
     throw new Exception("CFrame member type inference mismatch.");
-Console.WriteLine("Curve and CFrame completion portable tests passed.");
+Check(["new"], LuaXValueCompletion.GetMembers("RayConstructor")!, "Ray constructor");
+Check(["Origin", "Direction", "Unit", "ClosestPoint", "Distance"], LuaXValueCompletion.GetMembers("Ray")!, "Ray members");
+Check(["ClosestPoint", "Distance"], LuaXValueCompletion.GetMethods("Ray")!, "Ray methods");
+Check(["new", "New", "palette", "random", "Random", "White", "Gray", "DarkGray", "Black", "Red", "Yellow", "Green", "Blue"], LuaXValueCompletion.GetMembers("BrickColorConstructor")!, "BrickColor constructor");
+Check(["Name", "name", "Number", "number", "Color", "r", "g", "b"], LuaXValueCompletion.GetMembers("BrickColor")!, "BrickColor members");
+Check([], LuaXValueCompletion.GetMethods("BrickColor")!, "BrickColor methods");
+Check([], LuaXValueCompletion.GetMethods("RayConstructor")!, "Ray constructor methods");
+if (LuaXValueCompletion.InferExpression("Ray.new(Vector3.zero, Vector3.one)") != "Ray"
+    || LuaXValueCompletion.InferExpression("BrickColor.New(\"Bright red\")") != "BrickColor"
+    || LuaXValueCompletion.InferExpression("BrickColor.random()") != "BrickColor"
+    || LuaXValueCompletion.InferExpression("BrickColor.new(\"a)b\")") != "BrickColor"
+    || LuaXValueCompletion.InferExpression("Ray.new(a,b).Unit") is not null
+    || LuaXValueCompletion.InferExpression("Ray.new(a,b):ClosestPoint(p)") is not null
+    || LuaXValueCompletion.InferExpression("Ray.fake()") is not null
+    || LuaXValueCompletion.InferExpression("BrickColor.new(") is not null)
+    throw new Exception("Ray/BrickColor constructor inference mismatch.");
+if (LuaXValueCompletion.InferMember("RayValue", "Value") != "Ray"
+    || LuaXValueCompletion.InferMember("BrickColorValue", "Value") != "BrickColor"
+    || LuaXValueCompletion.InferMember("Ray", "Unit") != "Ray"
+    || LuaXValueCompletion.InferMember("Ray", "Direction") != "Vector3"
+    || LuaXValueCompletion.InferMember("BrickColor", "Color") != "Color3"
+    || LuaXValueCompletion.InferMember("BrickColor", "Number") != "number"
+    || LuaXValueCompletion.GetMembers("Part") is not null
+    || LuaXValueCompletion.GetMethods("Part") is not null)
+    throw new Exception("Ray/BrickColor member inference mismatch.");
+Console.WriteLine("Curve, CFrame, Ray and BrickColor completion portable tests passed.");
 
 static void Check(IEnumerable<string> expected, IEnumerable<string> actual, string context)
 {

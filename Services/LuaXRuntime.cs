@@ -2505,6 +2505,15 @@ public sealed partial class LuaXRuntime
         }
         instance.Set("WaitForChild", script.Globals.Get("WaitForChild"));
         instance.Set("waitforchild", script.Globals.Get("waitforchild"));
+        instance.Set("FindFirstDescendant", DynValue.NewCallback((_, args) =>
+        {
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
+            if (args.Count <= index || args[index].Type != DataType.String) return DynValue.Nil;
+            foreach (var descendant in GameProjectStore.Flatten(node.Children))
+                if (descendant.Name == args[index].String && instances.TryGetValue(descendant.Id, out var descendantInstance))
+                    return DynValue.NewTable(descendantInstance);
+            return DynValue.Nil;
+        }));
         instance.Set("FindFirstChild", DynValue.NewCallback((_, args) => FindFirstChild(node, args)));
         instance.Set("FindFirstChildWhichIsA", DynValue.NewCallback((_, args) =>
         {
@@ -2535,6 +2544,16 @@ public sealed partial class LuaXRuntime
         instance.Set("FindFirstAncestor", DynValue.NewCallback((_, args) => FindFirstAncestorByName(node, args)));
         instance.Set("FindFirstAncestorOfClass", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, args, false)));
         instance.Set("FindFirstAncestorWhichIsA", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, args, true)));
+        instance.Set("IsAncestorOf", DynValue.NewCallback((_, args) =>
+        {
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
+            if (args.Count <= index || args[index].Type != DataType.Table || ReadNodeArgument(args[index]) is not { } descendant
+                || !instances.TryGetValue(descendant.Id, out var descendantInstance) || !ReferenceEquals(descendantInstance, args[index].Table))
+                return DynValue.NewBoolean(false);
+            for (var parent = FindParentNode(descendant); parent is not null; parent = FindParentNode(parent))
+                if (parent.Id == node.Id) return DynValue.NewBoolean(true);
+            return DynValue.NewBoolean(false);
+        }));
         instance.Set("IsDescendantOf", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(node, args);

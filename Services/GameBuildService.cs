@@ -40,13 +40,18 @@ public sealed class GameBuildService
         Directory.CreateDirectory(staging);
         try
         {
+            var input = Path.Combine(staging, "input");
+            var published = Path.Combine(staging, "output");
+            Directory.CreateDirectory(input);
+            Directory.CreateDirectory(published);
+            await Task.Run(() => CopyExternalProject(project.ProjectPath, input));
             var start = new ProcessStartInfo(dotnetCommand) { WorkingDirectory = Path.GetDirectoryName(projectFile)!, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
             foreach (var argument in new[]
             {
                 "publish", projectFile, "--configuration", "Release", "--runtime", "win-x64", "--self-contained", "true",
-                "--output", staging,
-                $"-p:GameProjectPath={Path.Combine(project.ProjectPath, GameProjectStore.GameFileName)}",
-                $"-p:GameAssetsPath={Path.Combine(project.ProjectPath, "assets")}",
+                "--output", published,
+                $"-p:GameProjectPath={Path.Combine(input, GameProjectStore.GameFileName)}",
+                $"-p:GameAssetsPath={Path.Combine(input, "assets")}",
                 $"-p:GameBuildMode={(included ? "Included" : "Excluded")}",
                 $"-p:AssemblyName={assemblyName}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"
             }) start.ArgumentList.Add(argument);
@@ -62,13 +67,13 @@ public sealed class GameBuildService
                 string details; lock (outputLog) details = string.Join(Environment.NewLine, outputLog.TakeLast(30));
                 throw new InvalidOperationException($"dotnet publish failed with exit code {process.ExitCode}.{Environment.NewLine}{details}");
             }
-            var executable = Path.Combine(staging, $"{assemblyName}.exe");
+            var executable = Path.Combine(published, $"{assemblyName}.exe");
             if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
             if (!included)
             {
-                await Task.Run(() => CopyExternalProject(project.ProjectPath, staging));
+                await Task.Run(() => CopyExternalProject(input, published));
             }
-            Directory.Move(staging, output);
+            Directory.Move(published, output);
             var finalExecutable = Path.Combine(output, $"{assemblyName}.exe");
             report?.Invoke($"Build ready: {finalExecutable}");
             return finalExecutable;

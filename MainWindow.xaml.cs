@@ -4771,6 +4771,8 @@ public partial class MainWindow : Window
         ["connecttouched"] = new("ConnectTouched", ["object: BasePart", "callback: (other: BasePart) -> ()"]),
         ["waitforchild"] = new("WaitForChild", ["name: string", "timeout: number?"]),
         ["findfirstchild"] = new("FindFirstChild", ["name: string", "recursive: boolean?"]),
+        ["findfirstdescendant"] = new("FindFirstDescendant", ["name: string"]),
+        ["isancestorof"] = new("IsAncestorOf", ["descendant: Instance"]),
         ["getchildren"] = new("GetChildren", []),
         ["isa"] = new("IsA", ["className: string"]),
         ["vector3.new"] = new("Vector3.new", ["x: number", "y: number", "z: number"]),
@@ -5287,7 +5289,7 @@ public partial class MainWindow : Window
         if (receiver is "game.ProximityPromptService" or "ProximityPromptService") return ["Name", "ClassName", "Enabled", "PromptTriggered"];
         if (receiver is "game.UserInputService" or "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
         if (receiver is "game.ContextActionService" or "ContextActionService") return ["Name", "ClassName", "BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
-        if (receiver == "game.SoundService") return ["Name", "ClassName", "Volume", "Children", "GetChildren", "FindFirstChild", "WaitForChild"];
+        if (receiver == "game.SoundService") return ["Name", "ClassName", "Volume", "Children", "GetChildren", "FindFirstChild", "FindFirstDescendant", "WaitForChild"];
         if (receiver == "game.Debris") return ["Name", "ClassName", "AddItem"];
         if (receiver == "game.CollectionService") return ["Name", "ClassName", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
         if (receiver == "game.RunService") return ["Name", "ClassName", "IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "PreSimulation", "Stepped", "PostSimulation", "Heartbeat", "PreRender", "RenderStepped", "BindToRenderStep", "UnbindFromRenderStep"];
@@ -5330,6 +5332,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.RaycastFilterType") return ["Exclude", "Include"];
         if (receiver == "RaycastParams") return ["new"];
         if (receiver == "OverlapParams") return ["new"];
+        if (LuaXValueCompletion.GetMembers(LuaXValueCompletion.ConstructorType(receiver)) is { } valueConstructorMembers) return valueConstructorMembers;
         if (receiver == "CFrame") return LuaXCFrameCompletion.Constructors;
         if (receiver == "Vector3") return ["new", "one", "zero"];
         if (receiver == "Vector2") return ["new", "zero", "one"];
@@ -5344,6 +5347,7 @@ public partial class MainWindow : Window
         if (node is null)
         {
             var inferredType = InferLuaXReceiverType(receiver, editor);
+            if (LuaXValueCompletion.GetMembers(inferredType) is { } valueMembers) return valueMembers;
             if (inferredType == "CFrameConstructor") return LuaXCFrameCompletion.Constructors;
             if (inferredType == "CFrame") return LuaXCFrameCompletion.Members;
             if (inferredType == "Vector3") return ["Cross", "Dot", "Lerp", "Angle", "FuzzyEq", "Abs", "Ceil", "Floor", "Sign", "Min", "Max", "ClampMagnitude", "Magnitude", "Unit", "X", "Y", "Z"];
@@ -5378,7 +5382,7 @@ public partial class MainWindow : Window
             if (node is null) return LuaXMemberCompletions;
         }
 
-        var members = new List<string> { "Name", "Parent", "Archivable", "ClassName", "Id", "Children", "Changed", "SetProperty", "GetProperty", "GetPropertyChangedSignal", "WaitForChild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AttributeChanged", "AddTag", "RemoveTag", "HasTag", "GetTags" };
+        var members = new List<string> { "Name", "Parent", "Archivable", "ClassName", "Id", "Children", "Changed", "SetProperty", "GetProperty", "GetPropertyChangedSignal", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AttributeChanged", "AddTag", "RemoveTag", "HasTag", "GetTags" };
         if (node.Type == "Tween") members.AddRange(["Instance", "PlaybackState", "Completed", "Play", "Pause", "Cancel"]);
         if (node.Type == "TweenInfo") members.AddRange(["Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime"]);
         if (node.Type == "TweenService") members.Add("Create");
@@ -5556,7 +5560,7 @@ public partial class MainWindow : Window
         if (receiver is "game.PathfindingService" or "PathfindingService") return ["CreatePath"];
         if (receiver.EndsWith(".InputChanged", StringComparison.OrdinalIgnoreCase)) return ["Connect"];
         if (receiver == "TweenInfo") return ["new"];
-        if (receiver == "workspace" || receiver == "game.Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "ClearAllChildren"];
+        if (receiver == "workspace" || receiver == "game.Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "ClearAllChildren"];
         if (receiver.Equals("Touched", StringComparison.OrdinalIgnoreCase) || receiver.EndsWith(".Touched", StringComparison.OrdinalIgnoreCase)
             || receiver.EndsWith(".Activated", StringComparison.OrdinalIgnoreCase) || receiver.EndsWith(".MouseButton1Click", StringComparison.OrdinalIgnoreCase)
             || receiver.EndsWith(".MouseButton1Down", StringComparison.OrdinalIgnoreCase) || receiver.EndsWith(".MouseButton1Up", StringComparison.OrdinalIgnoreCase)
@@ -5574,6 +5578,7 @@ public partial class MainWindow : Window
         var receiverNode = ResolveLuaXNode(receiver) ?? ResolveLuaXReceiverNode(receiver, editor);
         if (inferredType is "Vector3Constructor" or "Vector2Constructor" or "NumberRangeConstructor" or "NumberSequenceConstructor" or "ColorSequenceConstructor" or "Color3Constructor" or "UDimConstructor" or "UDim2Constructor" or "RaycastParamsConstructor" or "OverlapParamsConstructor" or "RaycastParams" or "OverlapParams" or "RaycastResult" or "UDim" or "UDim2" or "NumberRange" or "NumberSequence" or "ColorSequence") return [];
         if (inferredType == "CFrameConstructor") return [];
+        if (LuaXValueCompletion.GetMethods(inferredType) is { } valueMethods) return valueMethods;
         if (inferredType == "CFrame") return LuaXCFrameCompletion.Methods;
         if (inferredType == "Vector3") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Vector2") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
@@ -5587,15 +5592,15 @@ public partial class MainWindow : Window
         if (inferredType == "PathfindingService") return ["CreatePath"];
         if (inferredType == "Path") return ["ComputeAsync", "GetWaypoints", "CheckOcclusionAsync", "Destroy"];
         if (inferredType == "Tween") return ["Play", "Pause", "Cancel"];
-        if (inferredType == "Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "ClearAllChildren"];
-        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "RotateTo", "GetExtentsSize", "GetScale", "ScaleTo"];
+        if (inferredType == "Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "ClearAllChildren"];
+        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "RotateTo", "GetExtentsSize", "GetScale", "ScaleTo"];
         if (inferredType is "number" or "string" or "boolean" or "table") return [];
         if (inferredType is "Seat" or "VehicleSeat" || receiverNode?.Type is "Seat" or "VehicleSeat") return ["Sit"];
-        if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy"];
-        if (inferredType == "Sound" || receiverNode?.Type == "Sound") return ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Play", "Pause", "Resume", "Stop"];
-        if (inferredType == "ParticleEmitter" || receiverNode?.Type == "ParticleEmitter") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Emit", "Clear"];
-        if (inferredType == "Trail" || receiverNode?.Type == "Trail") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Clear"];
-        string[] instanceMethods = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "Clone", "Destroy", "ClearAllChildren"];
+        if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy"];
+        if (inferredType == "Sound" || receiverNode?.Type == "Sound") return ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy", "Play", "Pause", "Resume", "Stop"];
+        if (inferredType == "ParticleEmitter" || receiverNode?.Type == "ParticleEmitter") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy", "Emit", "Clear"];
+        if (inferredType == "Trail" || receiverNode?.Type == "Trail") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy", "Clear"];
+        string[] instanceMethods = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren"];
         if (LuaXCurveCompletion.GetMethods(receiverNode?.Type, inferredType, instanceMethods) is { } curveMethods)
             return curveMethods;
         return LuaXInstanceTypes.Contains(inferredType ?? string.Empty) || receiverNode is not null ? instanceMethods : LuaXMethodCompletions;
@@ -5606,6 +5611,7 @@ public partial class MainWindow : Window
         if (receiver == "CFrame") return "CFrameConstructor";
         if (receiver == "Vector3") return "Vector3Constructor";
         if (receiver == "Vector2") return "Vector2Constructor";
+        if (LuaXValueCompletion.ConstructorType(receiver) is { } valueConstructorType) return valueConstructorType;
         if (receiver == "NumberRange") return "NumberRangeConstructor";
         if (receiver == "NumberSequence") return "NumberSequenceConstructor";
         if (receiver == "NumberSequenceKeypoint") return "NumberSequenceKeypointConstructor";
@@ -5618,6 +5624,7 @@ public partial class MainWindow : Window
         if (receiver == "RaycastParams") return "RaycastParamsConstructor";
         if (receiver == "OverlapParams") return "OverlapParamsConstructor";
         var directExpression = StripExpressionParentheses(receiver);
+        if (LuaXValueCompletion.InferExpression(directExpression) is { } valueType) return valueType;
         if (LuaXCFrameCompletion.InferExpression(directExpression) is { } cframeType) return cframeType;
         if (Regex.IsMatch(directExpression, @"^Vector3\s*\.\s*new\s*\(", RegexOptions.CultureInvariant)) return "Vector3";
         if (Regex.IsMatch(directExpression, @"^Vector2\s*\.\s*new\s*\(", RegexOptions.CultureInvariant)) return "Vector2";
@@ -6001,6 +6008,7 @@ public partial class MainWindow : Window
             if (propertyType is not null) return propertyType;
         }
 
+        if (LuaXValueCompletion.InferMember(receiverType, member) is { } valueMemberType) return valueMemberType;
         if (LuaXCFrameCompletion.InferMember(receiverType, member) is { } cframeMemberType) return cframeMemberType;
         return (receiverType, member.ToLowerInvariant()) switch
         {
@@ -6299,7 +6307,7 @@ public partial class MainWindow : Window
     [
         "and", "break", "continue", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
         "assert", "collectgarbage", "error", "getmetatable", "ipairs", "next", "pairs", "pcall", "print", "require", "warn", "rawequal", "rawget", "rawlen", "rawset", "select", "setmetatable", "tonumber", "tostring", "type", "typeof", "unpack", "xpcall",
-        "math", "string", "table", "coroutine", "utf8", "task", "wait", "game", "workspace", "script", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Instance", "Enum", "CFrame", "Vector3", "Vector2", "Rect", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "Color3", "PhysicalProperties", "UDim", "UDim2", "RaycastParams", "OverlapParams", "TweenInfo", "TweenService",
+        "math", "string", "table", "coroutine", "utf8", "task", "wait", "game", "workspace", "script", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Instance", "Enum", "CFrame", "Ray", "BrickColor", "Vector3", "Vector2", "Rect", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "Color3", "PhysicalProperties", "UDim", "UDim2", "RaycastParams", "OverlapParams", "TweenInfo", "TweenService",
         "SetProperty", "GetProperty", "GetPropertyChangedSignal", "WaitForChild", "GetAssetPath", "ConnectTouched", "LookAtRotation", "Sit"
     ];
 
@@ -8049,6 +8057,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["FindFirstAncestorWhichIsA"] = "FindFirstAncestorWhichIsA(className: string): Instance? — Finds the closest ancestor that matches a class or subclass.",
         ["GetFullName"] = "GetFullName(): string — Returns the instance path from game, joined with periods.",
         ["IsDescendantOf"] = "IsDescendantOf(ancestor: Instance): boolean — Returns whether this instance is below the given ancestor.",
+        ["IsAncestorOf"] = "IsAncestorOf(descendant: Instance): boolean — Returns whether the given instance is below this instance.",
         ["ClearAllChildren"] = "ClearAllChildren(): () — Destroys all direct children and their descendants.",
         ["MoveTo"] = "MoveTo(position: Vector3): () — On a Model, moves its pivot to the target. On a Humanoid, moves its root toward the target, jumps toward higher ground when needed, and fires MoveToFinished on arrival or after eight seconds.",
         ["RotateTo"] = "RotateTo(rotation: Vector3): () — Rotates every part in a Model around its pivot using degree-based Rotation.",
@@ -8188,6 +8197,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["Destroy"] = "Destroy(): () — Removes this object and its descendants from the running game.",
         ["WaitForChild"] = "WaitForChild(name: string, timeout: number?): Instance? — Yields until a direct child is available; returns nil on timeout.",
         ["FindFirstChild"] = "FindFirstChild(name: string, recursive: boolean?): Instance? — Finds a direct child, or searches descendants when recursive is true.",
+        ["FindFirstDescendant"] = "FindFirstDescendant(name: string): Instance? — Finds a descendant by name, or returns nil.",
         ["GetChildren"] = "GetChildren(): {Instance} — Returns this object's direct children.",
         ["IsA"] = "IsA(className: string): boolean — Tests the object's class or supported base class.",
         ["SetProperty"] = "SetProperty(object: Instance, propertyName: string, value: any) — Sets a supported Lua X property.",

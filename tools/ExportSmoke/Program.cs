@@ -61,11 +61,17 @@ await File.WriteAllTextAsync(fakeSdk, """
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
     if [ "$1" = "--output" ]; then out="$2"; shift; fi
+    case "$1" in
+        -p:GameProjectPath=*) game="${1#*=}" ;;
+        -p:GameAssetsPath=*) assets="${1#*=}" ;;
+    esac
     shift
 done
 printf 'partial SDK output' > "$out/partial.txt"
 if [ "$BULLER_TEST_PUBLISH" = "fail" ]; then exit 9; fi
 if [ "$BULLER_TEST_PUBLISH" = "noexe" ]; then exit 0; fi
+if [ "$game" != "${out%/output}/input/game.buller.json" ] || [ "$assets" != "${out%/output}/input/assets" ]; then exit 22; fi
+if [ ! -f "$game" ] || [ ! -f "$assets/textures/sample.bin" ] || [ -L "$assets/textures/sample.bin" ]; then exit 23; fi
 printf 'synthetic executable' > "$out/Export-Fixture.exe"
 """);
 File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -78,8 +84,13 @@ Require(!reports.Any(report => report.StartsWith("Build ready:", StringCompariso
 Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "noexe");
 await Expect<FileNotFoundException>(() => fakeService.BuildAsync(project, true, null), "game executable");
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "missing SDK executable leaves no output");
-Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "success");
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "fail");
 File.CreateSymbolicLink(assetFile, projectFile);
+reports.Clear();
+await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, true, reports.Add), "symbolic links");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK included asset link leaves no output");
+Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison.Ordinal)), "SDK included asset link rejected before publishing");
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "success");
 await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK external asset failure leaves no output");
 File.Delete(assetFile);
@@ -92,6 +103,10 @@ Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, GameProjectStore.GameFileN
 Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, "assets", "textures", "sample.bin"), asset);
 var sdkIncluded = await fakeService.BuildAsync(project, true, null);
 Require(File.Exists(sdkIncluded), "included SDK executable published");
+Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(sdkExport)!, "input")), "external SDK input snapshot not distributed");
+Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(sdkIncluded)!, "input")), "included SDK input snapshot not distributed");
+Require(!File.Exists(Path.Combine(Path.GetDirectoryName(sdkIncluded)!, GameProjectStore.GameFileName)), "included SDK has no external game json");
+Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(sdkIncluded)!, "assets")), "included SDK has no external assets");
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 4, "only completed SDK output folders remain");
 Equal(first, template);
 Equal(second, template);
