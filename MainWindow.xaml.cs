@@ -708,6 +708,11 @@ public partial class MainWindow : Window
             AddTextField("GripPosition", VectorText(selected.GripPosition));
             AddTextField("GripRotation", VectorText(selected.GripRotation));
         }
+        if (selected.Type == "Seat")
+        {
+            propertyTarget = AddPropertySection("Seat");
+            AddCheckField("Disabled", selected.VehicleSeatDisabled);
+        }
         if (selected.Type == "VehicleSeat")
         {
             propertyTarget = AddPropertySection("Vehicle");
@@ -1203,7 +1208,7 @@ public partial class MainWindow : Window
                 AddTextField("Lifetime", VectorText(selected.LifetimeRange));
                 AddTextField("SpreadAngle", VectorText(selected.SpreadAngle));
                 AddComboField("EmissionDirection", ["Top", "Bottom", "Front", "Back", "Left", "Right"], selected.EmissionDirection);
-                AddTextField("Transparency", ParticleSequenceService.FormatNumber(selected.TransparencySequence, selected.Transparency));
+                AddTextField("Transparency", TransparencySequenceEditor.Format(selected));
                 AddLabel("Sequences: time:value[, time:value]. Number values may also use time:value:envelope.", "Size");
             }
             AddLabel("Emits a visual effect from the parent part or Attachment.", "Enabled");
@@ -1265,7 +1270,7 @@ public partial class MainWindow : Window
             AddTextField("MaxLength", selected.TrailMaxLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("WidthScale", ParticleSequenceService.FormatNumber(selected.TrailWidthSequence, selected.TrailWidth));
             AddTextField("Color", ParticleSequenceService.FormatColor(selected.ColorSequence, selected.Color));
-            AddTextField("Transparency", ParticleSequenceService.FormatNumber(selected.TransparencySequence, selected.Transparency));
+            AddTextField("Transparency", TransparencySequenceEditor.Format(selected));
             AddTextField("Texture", selected.Texture);
             AddComboField("TextureMode", ["Stretch", "Wrap", "Static"], selected.TextureMode);
             AddTextField("TextureLength", selected.TextureLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -2000,7 +2005,7 @@ public partial class MainWindow : Window
         {
             propertyTarget = AddPropertySection("Gradient");
             AddTextField("Color", ParticleSequenceService.FormatColor(node.ColorSequence.Count > 0 ? node.ColorSequence : [new(0, node.StartColor), new(1, node.EndColor)], node.StartColor));
-            AddTextField("Transparency", ParticleSequenceService.FormatNumber(node.TransparencySequence.Count > 0 ? node.TransparencySequence : [new(0, 0), new(1, 0)], 0));
+            AddTextField("Transparency", TransparencySequenceEditor.Format(node));
             AddTextField("Offset", VectorText(node.GradientOffset));
             AddTextField("StartColor", node.StartColor);
             AddTextField("EndColor", node.EndColor);
@@ -2946,45 +2951,20 @@ public partial class MainWindow : Window
         else if (target.Type == "UIGradient" && property == "EndColor") { target.EndColor = text; target.ColorSequence = []; }
         else if (property == "FillColor" && target.Type == "Highlight") target.FillColor = text;
         else if (property == "OutlineColor" && target.Type == "Highlight") target.OutlineColor = text;
-        else if (property == "Transparency" && target.Type == "UIGradient")
+        else if (TransparencySequenceEditor.IsSequenceProperty(target, property))
         {
-            if (text.Contains(':'))
-            {
-                if (!ParticleSequenceService.TryParseNumberText(text, 0, 1, out var gradientTransparency))
-                {
-                    SetStatus("Use transparency keypoints such as 0:0, 1:1.");
-                    box.Text = ParticleSequenceService.FormatNumber(target.TransparencySequence.Count > 0 ? target.TransparencySequence : [new(0, 0), new(1, 0)], 0);
-                    return;
-                }
-                target.TransparencySequence = gradientTransparency;
-                target.Transparency = gradientTransparency[0].Value;
-            }
-            else if (float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var uniformTransparency) && float.IsFinite(uniformTransparency))
-            {
-                target.Transparency = Math.Clamp(uniformTransparency, 0, 1);
-                target.TransparencySequence = [];
-            }
-            else
+            if (!TransparencySequenceEditor.TryApply(target, text, out var changed))
             {
                 SetStatus("Enter a NumberSequence such as 0:0, 1:1 or a number from 0 to 1.");
+                box.Text = TransparencySequenceEditor.Format(target);
                 return;
             }
-        }
-        else if (property == "Transparency" && target.Type is ("ParticleEmitter" or "Trail") && text.Contains(':'))
-        {
-            if (!ParticleSequenceService.TryParseNumberText(text, 0, 1, out var points))
-            {
-                SetStatus("Use transparency keypoints such as 0:0, 1:1.");
-                box.Text = ParticleSequenceService.FormatNumber(target.TransparencySequence, target.Transparency);
-                return;
-            }
-            target.TransparencySequence = points;
-            target.Transparency = points[0].Value;
+            box.Text = TransparencySequenceEditor.Format(target);
+            if (!changed) return;
         }
         else if (property == "Transparency" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var transparency) && float.IsFinite(transparency))
         {
             target.Transparency = Math.Clamp(transparency, 0, 1);
-            if (target.Type is "ParticleEmitter" or "Trail") target.TransparencySequence = [];
         }
         else if (property == "Reflectance" && SceneNodeTypes.IsBasePart(target)
             && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var reflectance)
@@ -3470,7 +3450,7 @@ public partial class MainWindow : Window
             "CustomElasticityWeight" => node.CustomPhysicalProperties?.ElasticityWeight,
             "CustomAcousticAbsorption" => node.CustomPhysicalProperties?.AcousticAbsorption,
             "FieldOfView" => node.FieldOfView,
-            "Transparency" => node.Transparency,
+            "Transparency" => TransparencySequenceEditor.IsSequenceProperty(node, property) ? (float?)null : node.Transparency,
             "BackgroundTransparency" => node.BackgroundTransparency,
             "GroupTransparency" => node.Type == "UICanvasGroup" ? node.GroupTransparency : (float?)null,
             "TextTransparency" => node.TextTransparency,
@@ -3690,7 +3670,7 @@ public partial class MainWindow : Window
         if (property == "RequiresHandle" && target.Type == "Tool") target.RequiresHandle = box.IsChecked == true;
         if (property == "CanBeDropped" && target.Type == "Tool") target.CanBeDropped = box.IsChecked == true;
         if (property == "ManualActivationOnly" && target.Type == "Tool") target.ManualActivationOnly = box.IsChecked == true;
-        if (property == "Disabled" && target.Type == "VehicleSeat") target.VehicleSeatDisabled = box.IsChecked == true;
+        if (property == "Disabled" && target.Type is ("Seat" or "VehicleSeat")) target.VehicleSeatDisabled = box.IsChecked == true;
         if (property == "HeadsUpDisplay" && target.Type == "VehicleSeat") target.VehicleSeatHeadsUpDisplay = box.IsChecked == true;
         if (property == "AutoAssignable" && target.Type == "Team") target.AutoAssignable = box.IsChecked == true;
         if (property == "Neutral" && target.Type == "SpawnLocation") target.Neutral = box.IsChecked == true;
@@ -5399,7 +5379,7 @@ public partial class MainWindow : Window
         else if (node.Type is "BlockMesh" or "CylinderMesh") members.AddRange(["Scale", "Offset", "VertexColor"]);
         else if (node.Type is "DataModelMesh" or "BevelMesh") members.AddRange(["Scale", "Offset", "VertexColor"]);
         if (node.Type == "SpawnLocation") members.Add("Enabled");
-        if (node.Type == "Seat") members.Add("Occupant");
+        if (node.Type == "Seat") members.AddRange(["Occupant", "Disabled", "Sit"]);
         if (node.Type == "VehicleSeat") members.AddRange(["Occupant", "Disabled", "HeadsUpDisplay", "MaxSpeed", "Torque", "TurnSpeed", "ThrottleFloat", "SteerFloat", "AreHingesDetected"]);
         if (node.Type == "Humanoid") members.AddRange(["Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "Animator", "LoadAnimation", "TakeDamage"]);
         if (node.Type == "Animator") members.AddRange(["LoadAnimation", "GetPlayingAnimationTracks"]);
@@ -6023,7 +6003,8 @@ public partial class MainWindow : Window
             ("Tool", "tooltip") => "string",
             ("Tool", "requireshandle" or "canbedropped" or "manualactivationonly") => "boolean",
             ("Tool", "gripposition" or "griprotation") => "Vector3",
-            ("VehicleSeat", "occupant") => "Humanoid?",
+            ("Seat" or "VehicleSeat", "occupant") => "Humanoid?",
+            ("Seat", "disabled") => "boolean",
             ("VehicleSeat", "disabled" or "headsupdisplay") => "boolean",
             ("VehicleSeat", "maxspeed" or "torque" or "turnspeed" or "throttlefloat" or "steerfloat" or "arehingesdetected") => "number",
             ("ParticleEmitter", "color") => "ColorSequence",

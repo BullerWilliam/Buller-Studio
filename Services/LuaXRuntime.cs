@@ -3031,6 +3031,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (node.Type == "Seat" && name == "Disabled") return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3061,6 +3062,14 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
+        if (node.Type == "Seat")
+            instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (args[1].String == "Disabled") return SetPropertyValue(node, "Disabled", args[2]);
+                instance.Set(args[1].String, args[2]);
+                return DynValue.Nil;
+            }));
         if (node.Type == "EulerRotationCurve")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
@@ -3355,6 +3364,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
+        || node.Type == "Seat" && name == "Disabled"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
@@ -7000,7 +7010,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if (normalizedProperty == "value" && UsesVirtualValue(node)) return;
+        if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled") return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -7374,6 +7384,13 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Seat" && normalized == "disabled")
+        {
+            if (value.Type != DataType.Boolean || node.VehicleSeatDisabled == value.Boolean) return DynValue.Nil;
+            node.VehicleSeatDisabled = value.Boolean;
+            NotifyPropertyChanged(node, "Disabled", value);
+            return DynValue.Nil;
+        }
         if (node.Type == "UIStroke" && normalized == "thickness")
         {
             if (value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
@@ -10372,7 +10389,7 @@ public sealed partial class LuaXRuntime
         "allowteamchangeontouch" => node.Type == "SpawnLocation" ? DynValue.NewBoolean(node.AllowTeamChangeOnTouch) : DynValue.Nil,
         "duration" => node.Type == "SpawnLocation" ? DynValue.NewNumber(node.Duration) : DynValue.Nil,
         "occupant" => node.Type is "Seat" or "VehicleSeat" ? GetOccupantValue(node) : DynValue.Nil,
-        "disabled" => node.Type == "VehicleSeat" ? DynValue.NewBoolean(node.VehicleSeatDisabled) : DynValue.Nil,
+        "disabled" => node.Type is "Seat" or "VehicleSeat" ? DynValue.NewBoolean(node.VehicleSeatDisabled) : DynValue.Nil,
         "headsupdisplay" => node.Type == "VehicleSeat" ? DynValue.NewBoolean(node.VehicleSeatHeadsUpDisplay) : DynValue.Nil,
         "maxspeed" => node.Type == "VehicleSeat" ? DynValue.NewNumber(node.VehicleSeatMaxSpeed) : DynValue.Nil,
         "torque" => node.Type == "VehicleSeat" ? DynValue.NewNumber(node.VehicleSeatTorque) : node.Type == "Torque" ? VectorValue(node.TorqueTarget) : DynValue.Nil,

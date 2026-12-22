@@ -2,8 +2,10 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -78,9 +80,12 @@ def verify(archive, repo, commit, tree, sha256):
 def write_receipt(archive, repo, commit, tree, sha256):
     result = verify(archive, repo, commit, tree, sha256)
     output = archive.with_suffix(archive.suffix + ".json")
-    with output.open("x", encoding="utf-8", newline="\n") as file:
-        json.dump(result, file, indent=2, sort_keys=True)
-        file.write("\n")
+    with tempfile.TemporaryDirectory(prefix=".buller-receipt-", dir=output.parent) as temp:
+        stage = Path(temp) / "receipt.json"
+        with stage.open("x", encoding="utf-8", newline="\n") as file:
+            json.dump(result, file, indent=2, sort_keys=True)
+            file.write("\n")
+        os.link(stage, output)
     return output
 
 

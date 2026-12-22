@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import warnings
 from zipfile import ZipFile
 
@@ -57,6 +58,20 @@ class ReceiptTest(unittest.TestCase):
             self.write()
         self.assertEqual(output.read_bytes(), first)
         self.assertEqual(hashlib.sha256(self.archive.read_bytes()).hexdigest(), self.sha)
+
+    def test_interrupted_receipt_write_can_retry(self):
+        def fail_after_partial_write(value, file, **kwargs):
+            file.write('{"incomplete":')
+            raise OSError("simulated full disk")
+
+        output = self.archive.with_suffix(".zip.json")
+        with patch.object(receipt.json, "dump", side_effect=fail_after_partial_write):
+            with self.assertRaisesRegex(OSError, "simulated full disk"):
+                self.write()
+        self.assertFalse(output.exists())
+        self.assertEqual(list(self.root.glob(".buller-receipt-*")), [])
+        self.assertEqual(self.write(), output)
+        self.assertEqual(json.loads(output.read_text())["archive"]["sha256"], self.sha)
 
     def test_mismatched_trusted_values(self):
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
