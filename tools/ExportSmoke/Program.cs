@@ -39,6 +39,28 @@ Require(!File.Exists(Path.Combine(secondDirectory, "assets", "textures", "sample
 Equal(Path.Combine(firstDirectory, "assets", "textures", "sample.bin"), asset);
 Equal(projectFile, GameProjectStore.FixtureBytes);
 
+foreach (var invalidName in new[] { "NUL.txt", "COM¹.bin", "LPT9", "texture.", "texture ", "asset:stream" })
+{
+    var invalidAsset = Path.Combine(assetDirectory, invalidName);
+    await File.WriteAllBytesAsync(invalidAsset, asset);
+    await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null), "not supported on Windows");
+    Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "invalid asset leaves no output");
+    File.Delete(invalidAsset);
+}
+var invalidFolder = Directory.CreateDirectory(Path.Combine(assetDirectory, "AUX.data")).FullName;
+await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null), "not supported on Windows");
+Directory.Delete(invalidFolder);
+var collisionFile = Path.Combine(assetDirectory, "Case.bin");
+var collisionFolder = Path.Combine(assetDirectory, "case.bin");
+await File.WriteAllBytesAsync(collisionFile, asset);
+Directory.CreateDirectory(collisionFolder);
+await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null), "case-insensitive name collision");
+File.Delete(collisionFile);
+Directory.Delete(collisionFolder);
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "invalid folder and collision leave no output");
+Equal(first, template);
+Equal(second, template);
+
 File.CreateSymbolicLink(assetFile, projectFile);
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "staging cleanup");
@@ -94,6 +116,13 @@ Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "success");
 await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK external asset failure leaves no output");
 File.Delete(assetFile);
+var sdkInvalid = Path.Combine(assetDirectory, "PRN.txt");
+await File.WriteAllBytesAsync(sdkInvalid, asset);
+reports.Clear();
+await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, true, reports.Add), "not supported on Windows");
+Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison.Ordinal)), "SDK invalid asset rejected before publishing");
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK invalid asset leaves no output");
+File.Delete(sdkInvalid);
 await File.WriteAllBytesAsync(assetFile, asset);
 var sdkExport = await fakeService.BuildAsync(project, false, reports.Add);
 Require(!Path.GetDirectoryName(sdkExport)!.Contains(".buller-export-", StringComparison.Ordinal), "SDK reports final path");

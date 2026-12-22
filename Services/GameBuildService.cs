@@ -144,14 +144,36 @@ public sealed class GameBuildService
         if (!sourceInfo.Exists) return;
         if ((sourceInfo.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Build assets cannot include symbolic links or junctions.");
+        var files = Directory.GetFiles(source);
+        var folders = Directory.GetDirectories(source);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in files.Concat(folders))
+        {
+            var name = Path.GetFileName(entry);
+            if (!IsWindowsAssetName(name))
+                throw new InvalidDataException($"Build asset name is not supported on Windows: {name}");
+            if (!names.Add(name))
+                throw new InvalidDataException($"Build assets contain a case-insensitive name collision: {name}");
+        }
         Directory.CreateDirectory(destination);
-        foreach (var file in Directory.EnumerateFiles(source))
+        foreach (var file in files)
         {
             if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException("Build assets cannot include symbolic links or junctions.");
             File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), true);
         }
-        foreach (var folder in Directory.EnumerateDirectories(source)) CopyDirectory(folder, Path.Combine(destination, Path.GetFileName(folder)));
+        foreach (var folder in folders) CopyDirectory(folder, Path.Combine(destination, Path.GetFileName(folder)));
+    }
+
+    private static bool IsWindowsAssetName(string name)
+    {
+        if (name.Length == 0 || name.EndsWith(' ') || name.EndsWith('.') ||
+            name.Any(character => character < 32 || "<>:\\\"/|?*".Contains(character)))
+            return false;
+        var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL") return false;
+        return !(stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
+            "123456789¹²³".Contains(stem[3]));
     }
 
     private static string FindProjectFile()

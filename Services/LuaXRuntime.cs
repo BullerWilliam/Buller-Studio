@@ -751,38 +751,48 @@ public sealed partial class LuaXRuntime
         game.Set("PhysicsService", DynValue.NewTable(physicsService));
         game.Set("PathfindingService", DynValue.NewTable(pathfindingService));
         game.Set("ProximityPromptService", DynValue.NewTable(proximityPromptService));
+        DynValue ResolveService(string? serviceName) => serviceName switch
+        {
+            "Workspace" => DynValue.NewTable(workspace),
+            "Players" => DynValue.NewTable(players),
+            "Teams" => DynValue.NewTable(teams),
+            "Lighting" => DynValue.NewTable(lighting),
+            "SoundService" => DynValue.NewTable(soundService),
+            "ReplicatedStorage" => DynValue.NewTable(replicatedStorage),
+            "ReplicatedFirst" => DynValue.NewTable(replicatedFirst),
+            "ServerScriptService" => DynValue.NewTable(serverScriptService),
+            "ServerStorage" => DynValue.NewTable(serverStorage),
+            "StarterPack" => DynValue.NewTable(starterPack),
+            "StarterPlayer" => DynValue.NewTable(starterPlayer),
+            "Gui" => DynValue.NewTable(gui),
+            "StarterGui" => DynValue.NewTable(gui),
+            "Debris" => DynValue.NewTable(debris),
+            "CollectionService" => DynValue.NewTable(collectionService),
+            "RunService" => DynValue.NewTable(runService),
+            "UserInputService" => DynValue.NewTable(userInputService),
+            "ContextActionService" => DynValue.NewTable(contextActionService),
+            "TweenService" => DynValue.NewTable(tweenService),
+            "HttpService" => DynValue.NewTable(httpService),
+            "PhysicsService" => DynValue.NewTable(physicsService),
+            "PathfindingService" => DynValue.NewTable(pathfindingService),
+            "ProximityPromptService" => DynValue.NewTable(proximityPromptService),
+            _ => DynValue.Nil
+        };
         game.Set("GetService", DynValue.NewCallback((_, args) =>
         {
             var serviceName = args.Count > 1 ? args[1].CastToString() : args.Count == 1 ? args[0].CastToString() : null;
-            return serviceName switch
-            {
-                "Workspace" => DynValue.NewTable(workspace),
-                "Players" => DynValue.NewTable(players),
-                "Teams" => DynValue.NewTable(teams),
-                "Lighting" => DynValue.NewTable(lighting),
-                "SoundService" => DynValue.NewTable(soundService),
-                "ReplicatedStorage" => DynValue.NewTable(replicatedStorage),
-                "ReplicatedFirst" => DynValue.NewTable(replicatedFirst),
-                "ServerScriptService" => DynValue.NewTable(serverScriptService),
-                "ServerStorage" => DynValue.NewTable(serverStorage),
-                "StarterPack" => DynValue.NewTable(starterPack),
-                "StarterPlayer" => DynValue.NewTable(starterPlayer),
-                "Gui" => DynValue.NewTable(gui),
-                "StarterGui" => DynValue.NewTable(gui),
-                "Debris" => DynValue.NewTable(debris),
-                "CollectionService" => DynValue.NewTable(collectionService),
-                "RunService" => DynValue.NewTable(runService),
-                "UserInputService" => DynValue.NewTable(userInputService),
-                "ContextActionService" => DynValue.NewTable(contextActionService),
-                "TweenService" => DynValue.NewTable(tweenService),
-                "HttpService" => DynValue.NewTable(httpService),
-                "PhysicsService" => DynValue.NewTable(physicsService),
-                "PathfindingService" => DynValue.NewTable(pathfindingService),
-                "ProximityPromptService" => DynValue.NewTable(proximityPromptService),
-                _ => throw new ScriptRuntimeException(string.IsNullOrWhiteSpace(serviceName)
-                    ? "GetService expects a valid service name."
-                    : $"GetService does not recognize service '{serviceName}'.")
-            };
+            var service = ResolveService(serviceName);
+            if (service.Type != DataType.Nil) return service;
+            throw new ScriptRuntimeException(string.IsNullOrWhiteSpace(serviceName)
+                ? "GetService expects a valid service name."
+                : $"GetService does not recognize service '{serviceName}'.");
+        }));
+        game.Set("FindService", DynValue.NewCallback((_, args) =>
+        {
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, game) ? 1 : 0;
+            if (args.Count <= index || args[index].Type != DataType.String)
+                throw new ScriptRuntimeException("FindService expects a service name.");
+            return ResolveService(args[index].String);
         }));
         script.Globals.Set("game", DynValue.NewTable(game));
         script.Globals.Set("workspace", DynValue.NewTable(workspace));

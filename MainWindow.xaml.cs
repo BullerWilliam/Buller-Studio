@@ -2234,8 +2234,7 @@ public partial class MainWindow : Window
             return;
         }
         var text = box.Text.Trim();
-        if (property == "Label" && target.Type == "PathfindingModifier") target.PathfindingModifierLabel = text;
-        if (property == "Label" && target.Type == "PathfindingLink") target.PathfindingLinkLabel = text;
+        if (property == "Label" && PathfindingLabelEditor.TryApply(target, box.Text, RecordEdit)) return;
         if ((property is "ImageRectOffset" or "ImageRectSize") && (target.Type is "ImageLabel" or "ImageButton"))
         {
             var imageRect = ParsePair(text);
@@ -4759,6 +4758,7 @@ public partial class MainWindow : Window
     private static readonly IReadOnlyDictionary<string, LuaXSignatureDefinition> LuaXSignatures = new Dictionary<string, LuaXSignatureDefinition>(StringComparer.OrdinalIgnoreCase)
     {
         ["game.getservice"] = new("GetService", ["name: string"]),
+        ["game.findservice"] = new("FindService", ["name: string"]),
         ["instance.new"] = new("Instance.new", ["className: string", "parent: Instance?"]),
         ["task.wait"] = new("task.wait", ["duration: number?"]),
         ["task.spawn"] = new("task.spawn", ["callback: function", "...: any"]),
@@ -4881,7 +4881,7 @@ public partial class MainWindow : Window
             var imageAssetContext = Regex.IsMatch(source, @"\b(?:Texture|Skybox(?:Front|Back|Left|Right|Top|Bottom))\s*=\s*(?:GetAssetPath\s*\(\s*)?(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase);
             return GetLuaXAssetPathCompletions(imageAssetContext);
         }
-        if (Regex.IsMatch(source, @"\bgame:GetService\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Workspace", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "Gui", "StarterGui", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
+        if (Regex.IsMatch(source, @"\bgame:(?:GetService|FindService)\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Workspace", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "Gui", "StarterGui", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
         if (Regex.IsMatch(source, @"\bInstance\.new\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXCreatableClassNameCompletions;
         if (Regex.IsMatch(source, @"\bCameraMode\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Custom", "Subject"];
         if (Regex.IsMatch(source, @"\bMaterial\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return SceneNodeTypes.Materials.ToArray();
@@ -5284,7 +5284,7 @@ public partial class MainWindow : Window
         if (receiver.EndsWith(".UIDragDetector", StringComparison.Ordinal) || receiver == "UIDragDetector") return ["Name", "ClassName", "Enabled", "DragStart", "DragContinue", "DragEnd"];
         if (receiver.EndsWith(".Animator", StringComparison.Ordinal) || receiver == "Animator") return ["Name", "ClassName", "LoadAnimation", "GetPlayingAnimationTracks"];
         if (receiver.EndsWith(".AnimationTrack", StringComparison.Ordinal) || receiver == "AnimationTrack") return ["Name", "ClassName", "Length", "Looped", "TimePosition", "Speed", "WeightCurrent", "WeightTarget", "Priority", "IsPlaying", "Play", "Stop", "AdjustSpeed", "AdjustWeight", "Stopped", "Ended"];
-        if (receiver == "game") return ["GetService", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Workspace", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
+        if (receiver == "game") return ["GetService", "FindService", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Workspace", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
         if (receiver is "game.PhysicsService" or "PhysicsService") return ["Name", "ClassName", "RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup", "CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "IsCollisionGroupRegistered", "GetMaxCollisionGroups", "GetCollisionGroups", "GetRegisteredCollisionGroups"];
         if (receiver is "game.ProximityPromptService" or "ProximityPromptService") return ["Name", "ClassName", "Enabled", "PromptTriggered"];
         if (receiver is "game.UserInputService" or "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
@@ -5552,7 +5552,7 @@ public partial class MainWindow : Window
 
     private string[] GetLuaXMethods(string receiver, TextEditor editor)
     {
-        if (receiver == "game") return ["GetService"];
+        if (receiver == "game") return ["GetService", "FindService"];
         if (receiver is "game.UserInputService" or "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
         if (receiver is "game.ContextActionService" or "ContextActionService") return ["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
         if (receiver == "game.RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];
@@ -8031,6 +8031,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["table.insert"] = "insert(list: table, value: any): () — Appends a value to a list.",
         ["coroutine.yield"] = "yield(...: any): (...any) — Suspends the current Lua X script until the runtime resumes it.",
         ["GetService"] = "GetService(name: string): Instance — Returns a built-in service such as Workspace, Players, UserInputService, Debris, CollectionService, RunService, HttpService, PathfindingService, PhysicsService, or ProximityPromptService. Unknown names raise an error.",
+        ["FindService"] = "FindService(name: string): Instance? — Returns an existing built-in service, or nil if it is unavailable.",
         ["CreatePath"] = "CreatePath(agentParameters?): Path — Creates a path using AgentRadius, AgentHeight, AgentCanJump, WaypointSpacing, and Costs label weights.",
         ["ComputeAsync"] = "ComputeAsync(start: Vector3, finish: Vector3): () — Computes a walkable route through collidable Workspace parts.",
         ["GetWaypoints"] = "GetWaypoints(): {PathWaypoint} — Returns path positions and Walk or Jump actions.",
