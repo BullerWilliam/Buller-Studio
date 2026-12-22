@@ -10494,6 +10494,13 @@ public sealed partial class LuaXRuntime
         }
         table.Set("VectorToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, false)));
         table.Set("PointToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, true)));
+        table.Set("Inverse", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)
+                || !CFrameDirection.TryInverse(components, out var inverse))
+                return DynValue.Nil;
+            return MakeCFrame(inverse);
+        }));
         table.Set("ToAxisAngle", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 1 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)

@@ -28,7 +28,12 @@ def verify_pe(exe):
         require(len(offset) == 4, f"Truncated DOS header: {exe.name}")
         stream.seek(struct.unpack("<I", offset)[0])
         require(stream.read(6) == b"PE\0\0\x64\x86", f"Not a Windows x64 executable: {exe.name}")
-        stream.seek(18, os.SEEK_CUR)
+        stream.seek(16, os.SEEK_CUR)
+        flags = stream.read(2)
+        require(len(flags) == 2, f"Truncated COFF header: {exe.name}")
+        characteristics = struct.unpack("<H", flags)[0]
+        require(characteristics & 0x0002 and not characteristics & 0x2000,
+                f"Not a runnable Windows executable image: {exe.name}")
         require(stream.read(2) == b"\x0b\x02", f"Not PE32+: {exe.name}")
 
 

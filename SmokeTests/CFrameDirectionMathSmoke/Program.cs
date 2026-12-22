@@ -53,6 +53,17 @@ if (CFrameDirection.TryFromMatrix(matrixOrigin, matrixX, matrixX, null, out _)
     || CFrameDirection.TryFromMatrix(matrixOrigin, matrixX, matrixY, -matrixZ, out _)
     || CFrameDirection.TryFromMatrix(new(float.NaN, 0, 0), matrixX, matrixY, matrixZ, out _))
     throw new Exception("CFrame.fromMatrix accepted collinear, scaled, reflected, or non-finite data.");
+float[] cyclic = [7, -11, 13, 0, 0, 1, 1, 0, 0, 0, 1, 0];
+float[] expectedInverse = [11, -13, -7, 0, 1, 0, 0, 0, 1, 1, 0, 0];
+if (!CFrameDirection.TryInverse(cyclic, out var inverted) || !inverted.SequenceEqual(expectedInverse)
+    || !CFrameDirection.TryInverse(inverted, out var restored) || !restored.SequenceEqual(cyclic))
+    throw new Exception("Rigid inverse translation, basis, or involution mismatch.");
+CheckPoint(inverted, new(11, -9, 16), new(2, 3, 4));
+Check(inverted, new(4, 2, 3), new(2, 3, 4));
+float[] huge = [float.MaxValue, float.MaxValue, 0, halfDiagonal, -halfDiagonal, 0, halfDiagonal, halfDiagonal, 0, 0, 0, 1];
+if (CFrameDirection.TryInverse(huge, out _) || CFrameDirection.TryInverse(reflection, out _)
+    || CFrameDirection.TryInverse(scale, out _) || CFrameDirection.TryInverse([], out _))
+    throw new Exception("Invalid or unrepresentable rigid inverse was accepted.");
 Console.WriteLine("CFrame world-direction math passed.");
 
 static void Check(float[] frame, Vector3 local, Vector3 expected)

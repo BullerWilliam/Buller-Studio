@@ -48,6 +48,18 @@ internal static class CFrameDirection
         return float.IsFinite(local.X) && float.IsFinite(local.Y) && float.IsFinite(local.Z);
     }
 
+    internal static bool TryInverse(float[] frame, out float[] inverse)
+    {
+        inverse = [];
+        if (!IsRigid(frame) || !TryToObjectRigid(frame, Vector3.Zero, true, out var position))
+            return false;
+        inverse = [position.X, position.Y, position.Z,
+            frame[3], frame[6], frame[9],
+            frame[4], frame[7], frame[10],
+            frame[5], frame[8], frame[11]];
+        return true;
+    }
+
     internal static bool TryFromMatrix(Vector3 position, Vector3 x, Vector3 y, Vector3? z, out float[] frame)
     {
         if (!z.HasValue)

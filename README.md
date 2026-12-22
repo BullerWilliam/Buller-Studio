@@ -339,6 +339,10 @@ BrickColorValue stores a documented BrickColor ID, exposes editable Value in the
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
 
+### CFrame rigid inverse
+
+`CFrame:Inverse()` transposes the rotation basis and transforms the negated translation into that basis. Buller Studio returns nil for nonrigid frames or inverse positions outside the finite float32 range.
+
 ### CFrame axis-angle decomposition
 
 `CFrame:ToAxisAngle()` returns a unit Vector3 axis and an angle in radians, ignoring translation. Buller Studio uses the principal angle in [0, π], returns the +X axis for identity, and rejects nonrigid frames. At a half-turn either axis sign represents the same rotation.

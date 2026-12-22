@@ -39,6 +39,7 @@ class ZipMetadataTest(unittest.TestCase):
         image[:2] = b"MZ"
         struct.pack_into("<I", image, 60, 64)
         image[64:70] = b"PE\0\0\x64\x86"
+        struct.pack_into("<H", image, 86, 0x22)
         image[88:90] = b"\x0b\x02"
         source = io.BytesIO()
         with ZipFile(source, "w") as archive:

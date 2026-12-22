@@ -77,6 +77,7 @@ class BuildSidecarRecoveryTest(unittest.TestCase):
                 "image[:2] = b'MZ'\n"
                 "struct.pack_into('<I', image, 60, 64)\n"
                 "image[64:70] = b'PE\\0\\0\\x64\\x86'\n"
+                "struct.pack_into('<H', image, 86, 0x22)\n"
                 "image[88:90] = b'\\x0b\\x02'\n"
                 "name = 'BullerStudioPlayer.exe' if '-p:GamePlayerTemplate=true' in sys.argv else 'BullerStudio.exe'\n"
                 "(Path(sys.argv[-1]) / name).write_bytes(image)\n"

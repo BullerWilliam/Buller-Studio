@@ -33,6 +33,19 @@ var lua = new GameScript
         end
         oneNil(f:VectorToObjectSpace(v,42,zero))
         oneNil(f:PointToObjectSpace(p,42,zero))
+        local inv = f:Inverse()
+        assert(typeof(inv) == "CFrame")
+        check(inv.Position,11,-13,-7)
+        check(inv.RightVector,0,0,1)
+        check(inv.UpVector,1,0,0)
+        check(inv.LookVector,0,-1,0)
+        check(inv:PointToWorldSpace(p),2,3,4)
+        check(inv:VectorToWorldSpace(v),2,3,4)
+        check(inv:Inverse().Position,7,-11,13)
+        check(inv:Inverse().RightVector,0,1,0)
+        oneNil(f.Inverse({}))
+        oneNil(f:Inverse(42))
+        oneNil(CFrame.new(0,0,0,-1,0,0,0,1,0,0,0,1):Inverse())
         print("CFRAME_OBJECT_SPACE_OK")
         """
 };
