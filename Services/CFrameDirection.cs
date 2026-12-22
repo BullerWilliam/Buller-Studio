@@ -1,0 +1,69 @@
+using System.Numerics;
+
+namespace BullerStudio.Services;
+
+internal static class CFrameDirection
+{
+    internal static bool TryToWorld(float[] frame, Vector3 local, out Vector3 world)
+    {
+        world = new Vector3(
+            (float)((double)frame[3] * local.X + (double)frame[4] * local.Y + (double)frame[5] * local.Z),
+            (float)((double)frame[6] * local.X + (double)frame[7] * local.Y + (double)frame[8] * local.Z),
+            (float)((double)frame[9] * local.X + (double)frame[10] * local.Y + (double)frame[11] * local.Z));
+        return float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z);
+    }
+
+    internal static bool TryPointToWorld(float[] frame, Vector3 local, out Vector3 world)
+    {
+        world = new Vector3(
+            (float)((double)frame[3] * local.X + (double)frame[4] * local.Y + (double)frame[5] * local.Z + frame[0]),
+            (float)((double)frame[6] * local.X + (double)frame[7] * local.Y + (double)frame[8] * local.Z + frame[1]),
+            (float)((double)frame[9] * local.X + (double)frame[10] * local.Y + (double)frame[11] * local.Z + frame[2]));
+        return float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z);
+    }
+
+    internal static bool IsRigid(float[] frame)
+    {
+        if (frame.Length != 12 || !frame.All(float.IsFinite)) return false;
+        var x = new Vector3(frame[3], frame[6], frame[9]);
+        var y = new Vector3(frame[4], frame[7], frame[10]);
+        var z = new Vector3(frame[5], frame[8], frame[11]);
+        const float epsilon = .00001f;
+        return MathF.Abs(x.LengthSquared() - 1) <= epsilon
+            && MathF.Abs(y.LengthSquared() - 1) <= epsilon
+            && MathF.Abs(z.LengthSquared() - 1) <= epsilon
+            && MathF.Abs(Vector3.Dot(x, y)) <= epsilon
+            && Vector3.DistanceSquared(Vector3.Cross(x, y), z) <= epsilon * epsilon;
+    }
+
+    internal static bool TryToObjectRigid(float[] frame, Vector3 world, bool point, out Vector3 local)
+    {
+        var x = (double)world.X - (point ? frame[0] : 0);
+        var y = (double)world.Y - (point ? frame[1] : 0);
+        var z = (double)world.Z - (point ? frame[2] : 0);
+        local = new Vector3(
+            (float)(frame[3] * x + frame[6] * y + frame[9] * z),
+            (float)(frame[4] * x + frame[7] * y + frame[10] * z),
+            (float)(frame[5] * x + frame[8] * y + frame[11] * z));
+        return float.IsFinite(local.X) && float.IsFinite(local.Y) && float.IsFinite(local.Z);
+    }
+
+    internal static bool TryFromMatrix(Vector3 position, Vector3 x, Vector3 y, Vector3? z, out float[] frame)
+    {
+        if (!z.HasValue)
+        {
+            var cross = Vector3.Cross(x, y);
+            var length = cross.Length();
+            if (!(length > 0) || !float.IsFinite(length))
+            {
+                frame = [];
+                return false;
+            }
+            z = cross / length;
+        }
+        var third = z.Value;
+        frame = [position.X, position.Y, position.Z,
+            x.X, y.X, third.X, x.Y, y.Y, third.Y, x.Z, y.Z, third.Z];
+        return IsRigid(frame);
+    }
+}

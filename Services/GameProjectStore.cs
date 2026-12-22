@@ -675,6 +675,8 @@ public static class GameProjectStore
             if (node.Type == "BrickColorValue") node.BrickColorNumber = BrickColorPalette.FromNumber(node.BrickColorNumber).Number;
             if (node.Type == "EulerRotationCurve" && !Enum.IsDefined(node.EulerCurveOrder)) node.EulerCurveOrder = CurveRotationOrder.XYZ;
             if (node.Type == "FloatCurve" && node.FloatCurveKeys is not null) node.FloatCurveKeys = FloatCurveEvaluator.Normalize(node.FloatCurveKeys);
+            if (node.Type == "RotationCurve" && node.RotationCurveKeys is not null)
+                node.RotationCurveKeys = RotationCurveProjectData.Normalize(node.RotationCurveKeys);
             node.Vector3Value = EnsureVector(node.Vector3Value, [0, 0, 0]);
             if (node.Color3Value is null || !System.Text.RegularExpressions.Regex.IsMatch(node.Color3Value, "^#[0-9A-Fa-f]{6}$")) node.Color3Value = "#000000";
             node.ObjectValueId ??= string.Empty;
@@ -1070,7 +1072,7 @@ public static class GameProjectStore
         if (source.Type == "KeyframeSequence")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && source.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, source.Type));
-        if (source.Type is "FloatCurve" or "Vector3Curve" or "EulerRotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "KeyframeMarker") return destinationParent.Type == "Keyframe" && source.Children.Count == 0;
         if (source.Type == "Keyframe")
             return destinationParent.Type == "KeyframeSequence"
@@ -1187,7 +1189,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
-        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve")
+        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
@@ -1384,6 +1386,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.All(child => child.Type == "FloatCurve" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "FloatCurve") return (parentType is "Vector3Curve" or "EulerRotationCurve" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
+        if (node.Type == "RotationCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "MarkerCurve")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model"
                 && node.Children.Count == 0;

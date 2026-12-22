@@ -1,0 +1,4 @@
+upstream.patch -text -diff
+LICENSE -text
+NOTICE -text
+*.nupkg binary

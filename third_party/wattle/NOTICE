@@ -1,0 +1,7 @@
+Private test package; not an upstream release.
+Upstream: https://github.com/WattleScript/wattlescript
+Upstream commit: e3229a9fd05f91fe73c442b3f1c5796c6c5e4ac7
+Patched tree: ade102178ad6112aa34d06a39b939996dd172575
+Patch SHA256: 21bc8ef9f14f47dbb272931c3b1b79586b544cd45202ad2e482d230e87492910
+DLL SHA256: 63063d1ec920d351f80c3ef4cd88ec62cb9e258e2fcdf9175b53c507644c3ed1
+Original source build: SDK 8.0.417, Release, netstandard2.0, used as ProjectReference in isolated BullerStudio cross-compile.

@@ -85,7 +85,11 @@ def main(editor, player, output):
     with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
         for key in sorted(editor_packages):
             base, docs, description = notices(editor_folders | player_folders, key)
-            index.extend((key, f"  NuGet package: https://www.nuget.org/packages/{key}"))
+            if key == "wattlescript.interpreter.bullerstudio/1.0.0-buller.e3229a9.21bc8ef9":
+                index.extend((key, "  Private local package; not published on NuGet.org.",
+                              "  Upstream source: https://github.com/WattleScript/wattlescript/tree/e3229a9fd05f91fe73c442b3f1c5796c6c5e4ac7"))
+            else:
+                index.extend((key, f"  NuGet package: https://www.nuget.org/packages/{key}"))
             index.extend(f"  {line}" for line in description)
             copied = []
             for doc in docs:

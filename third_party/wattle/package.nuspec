@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+ <metadata>
+  <id>WattleScript.Interpreter.BullerStudio</id>
+  <version>1.0.0-buller.e3229a9.21bc8ef9</version>
+  <authors>WattleScript contributors; BullerStudio private test fork</authors>
+  <description>Private BullerStudio interpreter compatibility test asset.</description>
+  <license type="file">LICENSE</license>
+  <repository type="git" url="https://github.com/WattleScript/wattlescript" commit="e3229a9fd05f91fe73c442b3f1c5796c6c5e4ac7" />
+  <dependencies><group targetFramework=".NETStandard2.0" /></dependencies>
+ </metadata>
+ <files>
+  <file src="WattleScript.Interpreter.dll" target="lib/netstandard2.0"/>
+  <file src="LICENSE" target="LICENSE"/>
+  <file src="NOTICE" target="NOTICE"/>
+ </files>
+</package>

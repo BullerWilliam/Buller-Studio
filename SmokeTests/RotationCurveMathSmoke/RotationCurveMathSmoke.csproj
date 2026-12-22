@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Models/FloatCurveKeyData.cs" Link="FloatCurveKeyData.cs" />
+    <Compile Include="../../Services/RotationCurveSampler.cs" Link="RotationCurveSampler.cs" />
+    <Compile Include="../../Models/RotationCurveKeyData.cs" Link="RotationCurveKeyData.cs" />
+    <Compile Include="../../Services/RotationCurveProjectData.cs" Link="RotationCurveProjectData.cs" />
+  </ItemGroup>
+</Project>

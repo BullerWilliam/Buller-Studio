@@ -339,6 +339,10 @@ BrickColorValue stores a documented BrickColor ID, exposes editable Value in the
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
 
+### RotationCurve
+
+RotationCurve supports up to 4,096 rigid rotation keys. In Buller Studio, Lua key copies have editable Time, Value, and Interpolation fields. Editing a copy does not change the curve until the key is inserted or used in SetKeys. Detached key LeftTangent and RightTangent values can be edited and saved; unset values read as nil. RightTangent requires Cubic and is cleared by switching away. CurveAnimation playback is not supported. Cubic is retained as metadata and is the key constructor default, but sampling inside a cubic interval raises a Lua error. Finite queries outside the interval hold the nearest endpoint.
+
 ### FloatCurve
 
 FloatCurve can be inserted from Explorer and sampled in Lua X. Build its sorted key list with FloatCurveKey.new(time, value, Enum.KeyInterpolationMode.Cubic) and SetKeys or InsertKey. Constant, linear, and cubic Hermite segments are supported; uninitialized tangents use zero. Keys serialize with the project. Buller Studio policies: cap each curve at 4,096 keys, consider only the first 4,096 valid rows of a saved curve before sorting and removing duplicate times, reject non-finite key data, return nil for an empty sample or out-of-range key lookup, and hold the nearest endpoint outside the sampled time range. This adds explicit Lua sampling, not CurveAnimation playback or an editor keyframe graph.

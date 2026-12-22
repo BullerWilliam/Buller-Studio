@@ -1,0 +1,113 @@
+diff --git a/src/WattleScript.Interpreter/DataTypes/DynValue.cs b/src/WattleScript.Interpreter/DataTypes/DynValue.cs
+index f4c5366..5c5a627 100644
+--- a/src/WattleScript.Interpreter/DataTypes/DynValue.cs
++++ b/src/WattleScript.Interpreter/DataTypes/DynValue.cs
+@@ -362,6 +362,12 @@ namespace WattleScript.Interpreter
+ 		/// <summary>
+ 		/// Creates a new tuple initialized to the specified values.
+ 		/// </summary>
++        internal static DynValue EmptyVarArgs => new DynValue()
++        {
++            m_Object = Array.Empty<DynValue>(),
++            m_U64 = TYPE(DataType.Tuple)
++        };
++
+ 		public static DynValue NewTuple(params DynValue[] values)
+ 		{
+ 			if (values.Length == 0)
+diff --git a/src/WattleScript.Interpreter/Execution/VM/Processor/Processor_InstructionLoop.cs b/src/WattleScript.Interpreter/Execution/VM/Processor/Processor_InstructionLoop.cs
+index a75cb62..cb26c0c 100644
+--- a/src/WattleScript.Interpreter/Execution/VM/Processor/Processor_InstructionLoop.cs
++++ b/src/WattleScript.Interpreter/Execution/VM/Processor/Processor_InstructionLoop.cs
+@@ -186,8 +186,11 @@ namespace WattleScript.Interpreter.Execution.VM
+ 							if (instructionPtr == YIELD_SPECIAL_AWAIT) goto yield_to_await;
+ 							goto new_frame;
+ 						case OpCode.Scalar:
+-							m_ValueStack.Push(m_ValueStack.Pop().ToScalar());
++						{
++							var scalar = m_ValueStack.Pop().ToScalar();
++							m_ValueStack.Push(scalar.Type == DataType.Void ? DynValue.Nil : scalar);
+ 							break;
++						}
+ 						case OpCode.CloseUp:
+ 						{
+ 							if (currentFrame.OpenClosures == null) break;
+@@ -758,9 +761,11 @@ namespace WattleScript.Interpreter.Execution.VM
+ 			m_ValueStack.Push(DynValue.NewBoolean(result));
+ 		}
+ 
++		private static DynValue NormalizeEmptyTupleForCondition(DynValue value) => value.Type == DataType.Tuple && value.Tuple.Length == 0 ? DynValue.Nil : value;
++
+ 		private void ExecNot()
+ 		{
+-			m_ValueStack.Set(0, DynValue.NewBoolean(!m_ValueStack.Peek().CastToBool()));
++			m_ValueStack.Set(0, DynValue.NewBoolean(!NormalizeEmptyTupleForCondition(m_ValueStack.Peek()).CastToBool()));
+ 		}
+ 
+ 		private CallStackItem PopToBasePointer()
+@@ -779,7 +784,7 @@ namespace WattleScript.Interpreter.Execution.VM
+ 
+ 			DynValue lastParam = m_ValueStack.Peek(offsFromTop);
+ 
+-			if (lastParam.Type == DataType.Tuple && lastParam.Tuple.Length > 1)
++			if (lastParam.Type == DataType.Tuple && lastParam.Tuple.Length != 1)
+ 			{
+ 				List<DynValue> values = new List<DynValue>();
+ 
+@@ -832,7 +837,8 @@ namespace WattleScript.Interpreter.Execution.VM
+ 				if (argIdx >= argsList.Count) {
+ 					//Argument locals are stored in reverse order
+ 					//This is to do with some edge cases in argument naming
+-					m_ValueStack[stackframe.BasePointer + (I.NumVal - i - 1)] = DynValue.Nil;
++					m_ValueStack[stackframe.BasePointer + (I.NumVal - i - 1)] =
++                        i == I.NumVal - 1 && I.NumVal2 != 0 ? DynValue.EmptyVarArgs : DynValue.Nil;
+ 				}
+ 				//Make a tuple if the last argument is varargs
+ 				else if (i == I.NumVal - 1 && I.NumVal2 != 0)
+@@ -1097,7 +1103,7 @@ namespace WattleScript.Interpreter.Execution.VM
+ 		
+ 		private int JumpBool(Instruction i, bool expectedValueForJump, int instructionPtr)
+ 		{
+-			DynValue op = m_ValueStack.Pop();
++			DynValue op = NormalizeEmptyTupleForCondition(m_ValueStack.Pop());
+ 
+ 			return op.CastToBool() == expectedValueForJump ? i.NumVal : instructionPtr;
+ 		}
+@@ -1106,10 +1112,11 @@ namespace WattleScript.Interpreter.Execution.VM
+ 		{
+ 			bool expectedValToShortCircuit = i.OpCode == OpCode.JtOrPop;
+ 
+-			DynValue op = m_ValueStack.Peek();
++			DynValue op = NormalizeEmptyTupleForCondition(m_ValueStack.Peek());
+ 
+ 			if (op.CastToBool() == expectedValToShortCircuit)
+ 			{
++				m_ValueStack.Set(0, op);
+ 				return i.NumVal;
+ 			}
+ 
+diff --git a/src/WattleScript.Interpreter/Tree/Expressions/AdjustmentExpression.cs b/src/WattleScript.Interpreter/Tree/Expressions/AdjustmentExpression.cs
+index 4570240..1d53ec2 100644
+--- a/src/WattleScript.Interpreter/Tree/Expressions/AdjustmentExpression.cs
++++ b/src/WattleScript.Interpreter/Tree/Expressions/AdjustmentExpression.cs
+@@ -19,7 +19,7 @@ namespace WattleScript.Interpreter.Tree.Expressions
+ 		{
+ 			expression.Compile(bc);
+ 			//TODO: Add more tests, make sure this opt is 100% correct
+-			if (expression is FunctionCallExpression)
++			if (expression is FunctionCallExpression || (expression is SymbolRefExpression symbol && symbol.IsVarArgs))
+ 			{
+ 				bc.Emit_Scalar();
+ 			}
+diff --git a/src/WattleScript.Interpreter/Tree/Expressions/SymbolRefExpression.cs b/src/WattleScript.Interpreter/Tree/Expressions/SymbolRefExpression.cs
+index 77b0c7e..b70954a 100644
+--- a/src/WattleScript.Interpreter/Tree/Expressions/SymbolRefExpression.cs
++++ b/src/WattleScript.Interpreter/Tree/Expressions/SymbolRefExpression.cs
+@@ -17,6 +17,7 @@ namespace WattleScript.Interpreter.Tree.Expressions
+ 
+ 		public bool IsAssignment => inc || dec;
+ 		public SymbolRef Symbol => m_Ref;
++		internal bool IsVarArgs => T is { Type: TokenType.VarArgs };
+ 		
+ 		public bool ForceWrite { get; set; }
+ 

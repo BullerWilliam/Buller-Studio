@@ -1,0 +1,8 @@
+{
+  "WattleScript.Interpreter.BullerStudio.1.0.0-buller.e3229a9.21bc8ef9.nupkg": "c7b51f62c876d09b3932d9cb0f12dc0063e2029b04e7159939e5c4c608ff84d6",
+  "upstream.patch": "21bc8ef9f14f47dbb272931c3b1b79586b544cd45202ad2e482d230e87492910",
+  "LICENSE": "6a6fa388444b04f9cde109d3dc9adff6852e276b28a8ac5d279e8649b50d79c5",
+  "NOTICE": "2e3ef423132a069253355527c499b35f24283534891d77ec8d43cfde3d99cc55",
+  "package.nuspec": "884c877da73334d43753bc43f91736e898157a3662ca63b5ff3ee4a74abda286",
+  "WattleScript.Interpreter.dll": "63063d1ec920d351f80c3ef4cd88ec62cb9e258e2fcdf9175b53c507644c3ed1"
+}

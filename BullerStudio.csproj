@@ -28,7 +28,7 @@
     <PackageReference Include="HelixToolkit.SharpDX.Core.Wpf" Version="2.27.3" />
     <PackageReference Include="NAudio" Version="1.9.0" />
     <PackageReference Include="SoundTouch.Net.NAudioSupport" Version="2.3.2" />
-    <PackageReference Include="WattleScript.Interpreter" Version="1.0.0" />
+    <PackageReference Include="WattleScript.Interpreter.BullerStudio" Version="[1.0.0-buller.e3229a9.21bc8ef9]" />
   </ItemGroup>
   <ItemGroup Condition="'$(GameProjectPath)' != '' and '$(GameBuildMode)' == 'Included'">
     <EmbeddedResource Include="$(GameProjectPath)" LogicalName="BullerStudio.GameProject.json" />
