@@ -5,7 +5,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
@@ -94,7 +94,7 @@ def main():
     args = parser.parse_args()
     try:
         print(write_receipt(args.archive, args.repo, args.commit, args.tree, args.archive_sha256))
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, OSError, BadZipFile, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 
 

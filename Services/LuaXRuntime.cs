@@ -10494,6 +10494,13 @@ public sealed partial class LuaXRuntime
         }
         table.Set("VectorToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, false)));
         table.Set("PointToObjectSpace", DynValue.NewCallback((_, args) => ToObjectSpace(args, true)));
+        table.Set("ToAxisAngle", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)
+                || !CFrameAxisAngle.TryDecompose(components, out var axis, out var radians))
+                return DynValue.Nil;
+            return DynValue.NewTuple(VectorValue(VectorArray(axis)), DynValue.NewNumber(radians));
+        }));
         table.Set("GetComponents", DynValue.NewCallback((_, _) =>
             DynValue.NewTuple(components.Select(x => DynValue.NewNumber(x)).ToArray())));
         table.ReadOnly = true;

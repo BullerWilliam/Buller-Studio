@@ -2,6 +2,8 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 import warnings
@@ -78,6 +80,25 @@ class ReceiptTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Source archive bytes"):
             self.write()
 
+
+    def test_cli_reports_malformed_zip_without_creating_receipt(self):
+        for inner in (False, True):
+            with self.subTest(inner=inner):
+                if inner:
+                    self.make_package(source=b"not a source ZIP")
+                else:
+                    self.archive.write_bytes(b"not a release ZIP")
+                    self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                result = subprocess.run(
+                    [sys.executable, receipt.__file__, str(self.archive), "--repo", str(self.root),
+                     "--commit", self.commit, "--tree", self.tree, "--archive-sha256", self.sha],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("File is not a zip file", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
 
     def test_exact_package_layout(self):
         for extra in ("BullerStudio/extra.dll", "../outside.exe", "BullerStudio/../extra.exe"):

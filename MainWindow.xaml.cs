@@ -4891,7 +4891,7 @@ public partial class MainWindow : Window
         if (Regex.IsMatch(source, @"\bFlexMode\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["None", "Grow", "Shrink", "Fill", "Custom"];
         if (Regex.IsMatch(source, @"\bItemLineAlignment\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Automatic", "Start", "Center", "End", "Stretch"];
         if (Regex.IsMatch(source, @"\bFillDirection\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Horizontal", "Vertical"];
-        if (Regex.IsMatch(source, @"\bIsA\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXClassNameCompletions.Concat(["LocalScript", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "DataModelMesh", "BevelMesh"]).ToArray();
+        if (Regex.IsMatch(source, @"\bIsA\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXClassNameCompletions.Concat(LuaXCurveMethods.Keys).Concat(["LocalScript", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "DataModelMesh", "BevelMesh"]).ToArray();
         var propertyMatch = Regex.Match(source, @"(?:SetProperty|GetProperty)\s*\(\s*['""][^'""\r\n]*$", RegexOptions.IgnoreCase);
         if (propertyMatch.Success)
         {
@@ -5234,6 +5234,7 @@ public partial class MainWindow : Window
     static MainWindow()
     {
         LuaXInstanceTypes.UnionWith(["Clothing", "CharacterAppearance", "Shirt", "Pants", "ShirtGraphic", "ShirtTemplate", "PantsTemplate", "Graphic", "UIDragDetector", "Bone", "KeyframeSequence", "Keyframe", "MarkerCurve", "Pose"]);
+        LuaXInstanceTypes.UnionWith(LuaXCurveMethods.Keys);
     }
 
     private static IEnumerable<(string Name, string? Type)> GetLuaXFunctionParameters(string source)
@@ -5479,10 +5480,12 @@ public partial class MainWindow : Window
         if (node.Type == "RopeConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "Length", "CurrentLength", "Restitution", "WinchEnabled", "WinchForce", "WinchResponsiveness", "WinchSpeed", "WinchTarget"]);
         if (node.Type == "RodConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "CurrentDistance", "Length", "LimitAngle0", "LimitAngle1", "LimitsEnabled", "Thickness"]);
         if (SceneNodeTypes.IsAttachment(node)) members.AddRange(["Position", "Rotation", "Axis", "SecondaryAxis", "WorldPosition", "WorldRotation", "WorldAxis", "WorldSecondaryAxis", "GetAxis", "GetSecondaryAxis", "SetAxis", "SetSecondaryAxis", "GetConstraints"]);
-        if (node.Type == "EulerRotationCurve") members.AddRange(["X", "Y", "Z", "RotationOrder", "GetAnglesAtTime", "GetRotationAtTime"]);
-        if (node.Type == "Vector3Curve") members.AddRange(["X", "Y", "Z", "GetValueAtTime"]);
-        if (node.Type == "RotationCurve") members.AddRange(["Length", "GetKeys", "GetKeyAtIndex", "GetKeyIndicesAtTime", "InsertKey", "SetKeys", "RemoveKeyAtIndex", "GetValueAtTime"]);
-        if (node.Type == "MarkerCurve") members.AddRange(["Length", "GetMarkerAtIndex", "GetMarkers", "InsertMarkerAtTime", "RemoveMarkerAtIndex"]);
+        if (LuaXCurveMethods.TryGetValue(node.Type, out var curveMethods))
+        {
+            members.AddRange(curveMethods);
+            if (node.Type is "FloatCurve" or "RotationCurve" or "MarkerCurve") members.Add("Length");
+            if (node.Type == "EulerRotationCurve") members.Add("RotationOrder");
+        }
         if (node.Type == "KeyframeSequence") members.AddRange(["Loop", "Priority", "GetKeyframes", "AddKeyframe"]);
         if (node.Type == "Keyframe") members.AddRange(["Time", "GetPoses", "AddPose"]);
         if (node.Type == "Pose") members.AddRange(["Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose"]);
@@ -5545,6 +5548,15 @@ public partial class MainWindow : Window
         return members.Concat(node.Children.Select(child => child.Name)).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    private static readonly Dictionary<string, string[]> LuaXCurveMethods = new(StringComparer.Ordinal)
+    {
+        ["FloatCurve"] = ["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"],
+        ["RotationCurve"] = ["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"],
+        ["MarkerCurve"] = ["GetMarkerAtIndex", "GetMarkers", "InsertMarkerAtTime", "RemoveMarkerAtIndex"],
+        ["Vector3Curve"] = ["X", "Y", "Z", "GetValueAtTime"],
+        ["EulerRotationCurve"] = ["X", "Y", "Z", "GetAnglesAtTime", "GetRotationAtTime"],
+    };
+
     private string[] GetLuaXMethods(string receiver, TextEditor editor)
     {
         if (receiver == "game") return ["GetService"];
@@ -5592,9 +5604,10 @@ public partial class MainWindow : Window
         if (inferredType == "Sound" || receiverNode?.Type == "Sound") return ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Play", "Pause", "Resume", "Stop"];
         if (inferredType == "ParticleEmitter" || receiverNode?.Type == "ParticleEmitter") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Emit", "Clear"];
         if (inferredType == "Trail" || receiverNode?.Type == "Trail") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA", "Clone", "Destroy", "Clear"];
-        return LuaXInstanceTypes.Contains(inferredType ?? string.Empty) || receiverNode is not null
-            ? ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "Clone", "Destroy", "ClearAllChildren"]
-            : LuaXMethodCompletions;
+        string[] instanceMethods = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsA", "Clone", "Destroy", "ClearAllChildren"];
+        if (LuaXCurveMethods.TryGetValue(receiverNode?.Type ?? inferredType ?? string.Empty, out var curveMethods))
+            return instanceMethods.Concat(curveMethods).ToArray();
+        return LuaXInstanceTypes.Contains(inferredType ?? string.Empty) || receiverNode is not null ? instanceMethods : LuaXMethodCompletions;
     }
 
     private string? InferLuaXReceiverType(string receiver, TextEditor editor, HashSet<string>? visited = null)

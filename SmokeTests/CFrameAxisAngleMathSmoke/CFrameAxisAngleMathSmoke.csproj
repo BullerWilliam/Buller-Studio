@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Services/CFrameAxisAngle.cs" Link="CFrameAxisAngle.cs" />
+    <Compile Include="../../Services/CFrameDirection.cs" Link="CFrameDirection.cs" />
   </ItemGroup>
 </Project>

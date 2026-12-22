@@ -28,4 +28,24 @@ internal static class CFrameAxisAngle
         ];
         return true;
     }
+
+    internal static bool TryDecompose(float[] components, out Vector3 axis, out double radians)
+    {
+        axis = Vector3.UnitX;
+        radians = 0;
+        if (!CFrameDirection.IsRigid(components)) return false;
+        var q = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+            components[3], components[6], components[9], 0,
+            components[4], components[7], components[10], 0,
+            components[5], components[8], components[11], 0, 0, 0, 0, 1));
+        var x = (double)q.X;
+        var y = (double)q.Y;
+        var z = (double)q.Z;
+        var vectorLength = Math.Sqrt(x * x + y * y + z * z);
+        if (vectorLength == 0) return true;
+        var sign = q.W < 0 ? -1 : 1;
+        axis = new Vector3((float)(sign * x / vectorLength), (float)(sign * y / vectorLength), (float)(sign * z / vectorLength));
+        radians = 2 * Math.Atan2(vectorLength, Math.Abs((double)q.W));
+        return true;
+    }
 }

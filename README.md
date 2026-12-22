@@ -339,6 +339,10 @@ BrickColorValue stores a documented BrickColor ID, exposes editable Value in the
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
 
+### CFrame axis-angle decomposition
+
+`CFrame:ToAxisAngle()` returns a unit Vector3 axis and an angle in radians, ignoring translation. Buller Studio uses the principal angle in [0, π], returns the +X axis for identity, and rejects nonrigid frames. At a half-turn either axis sign represents the same rotation.
+
 ### RotationCurve
 
 RotationCurve supports up to 4,096 rigid rotation keys. In Buller Studio, Lua key copies have editable Time, Value, and Interpolation fields. Editing a copy does not change the curve until the key is inserted or used in SetKeys. Detached key LeftTangent and RightTangent values can be edited and saved; unset values read as nil. RightTangent requires Cubic and is cleared by switching away. CurveAnimation playback is not supported. Cubic is retained as metadata and is the key constructor default, but sampling inside a cubic interval raises a Lua error. Finite queries outside the interval hold the nearest endpoint.

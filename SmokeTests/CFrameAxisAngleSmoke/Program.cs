@@ -31,6 +31,20 @@ Run(scene, basis + "\n" + """
     value.Value = CFrame.fromAxisAngle(Vector3.new(1,1,1), 2*math.pi/3)
     check(value.Value)
     assert(count == 1)
+    local function decomposition(expectedAngle, ex, ey, ez, ...)
+        assert(select("#", ...) == 2)
+        local axis, angle = ...
+        assert(typeof(axis) == "Vector3" and type(angle) == "number")
+        assert(math.abs(axis.X-ex)<1e-6 and math.abs(axis.Y-ey)<1e-6 and math.abs(axis.Z-ez)<1e-6)
+        assert(math.abs(angle-expectedAngle)<1e-6)
+    end
+    local cyclic = CFrame.new(7,-11,13, 0,0,1, 1,0,0, 0,1,0)
+    local diagonal = 1/math.sqrt(3)
+    decomposition(2*math.pi/3, diagonal,diagonal,diagonal, cyclic:ToAxisAngle())
+    decomposition(math.pi/2, 0,-1,0, CFrame.fromAxisAngle(Vector3.new(0,1,0),-math.pi/2):ToAxisAngle())
+    decomposition(0, 1,0,0, CFrame.new(9,8,7):ToAxisAngle())
+    assert(cyclic.ToAxisAngle({}) == nil)
+    assert(CFrame.new(0,0,0, -1,0,0, 0,1,0, 0,0,1):ToAxisAngle() == nil)
     print("CFRAME_AXIS_ANGLE_WRITE_OK")
     """, "CFRAME_AXIS_ANGLE_WRITE_OK");
 var json = JsonSerializer.Serialize(scene, GameProjectStore.JsonOptions);
