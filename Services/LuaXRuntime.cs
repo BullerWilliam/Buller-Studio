@@ -230,7 +230,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -956,6 +956,7 @@ public sealed partial class LuaXRuntime
         tonemapperPresetEnum.Set("Default", DynValue.NewString("Default"));
         tonemapperPresetEnum.Set("Retro", DynValue.NewString("Retro"));
         enumTable.Set("TonemapperPreset", DynValue.NewTable(tonemapperPresetEnum));
+        InstallHapticEffectEnum(enumTable);
         InstallAudioSearchEnums(enumTable);
         InstallChatFontEnums(enumTable);
         InstallDialogEnums(enumTable);
@@ -1858,7 +1859,20 @@ public sealed partial class LuaXRuntime
 
     private static double RequireLuauNumber(CallbackArguments args, int index, string method)
     {
-        if (args.Count > index && args[index].CastToNumber() is { } number) return number;
+        if (args.Count > index)
+        {
+            var value = args[index];
+            if (value.CastToNumber() is { } number) return number;
+            if (value.Type == DataType.String)
+            {
+                var text = value.String.Trim(' ', '\t', '\r', '\n', '\v', '\f');
+                var negative = text.StartsWith('-');
+                if (negative || text.StartsWith('+')) text = text[1..];
+                if (text.Equals("nan", StringComparison.OrdinalIgnoreCase)) return double.NaN;
+                if (text.Equals("inf", StringComparison.OrdinalIgnoreCase) || text.Equals("infinity", StringComparison.OrdinalIgnoreCase))
+                    return negative ? double.NegativeInfinity : double.PositiveInfinity;
+            }
+        }
         throw new ScriptRuntimeException($"math.{method} expects a number at argument {index + 1}.");
     }
 
@@ -1930,17 +1944,22 @@ public sealed partial class LuaXRuntime
         math.Set("phi", DynValue.NewNumber((1 + Math.Sqrt(5)) / 2));
         math.Set("sqrt2", DynValue.NewNumber(Math.Sqrt(2)));
         math.Set("tau", DynValue.NewNumber(Math.Tau));
-        math.Set("atan2", DynValue.NewCallback((_, args) => args.Count >= 2 ? DynValue.NewNumber(Math.Atan2(args[0].Number, args[1].Number)) : DynValue.Nil));
+        math.Set("atan2", DynValue.NewCallback((_, args) =>
+            DynValue.NewNumber(Math.Atan2(RequireLuauNumber(args, 0, "atan2"), RequireLuauNumber(args, 1, "atan2")))));
         math.Set("clamp", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count < 3 || args[1].Number > args[2].Number) return DynValue.Nil;
-            return DynValue.NewNumber(Math.Clamp(args[0].Number, args[1].Number, args[2].Number));
+            var number = RequireLuauNumber(args, 0, "clamp");
+            var minimum = RequireLuauNumber(args, 1, "clamp");
+            var maximum = RequireLuauNumber(args, 2, "clamp");
+            if (!(minimum <= maximum))
+                throw new ScriptRuntimeException("math.clamp maximum must be greater than or equal to minimum.");
+            return DynValue.NewNumber(number < minimum ? minimum : number > maximum ? maximum : number);
         }));
-        math.Set("round", DynValue.NewCallback((_, args) => args.Count > 0 ? DynValue.NewNumber(Math.Round(args[0].Number, MidpointRounding.AwayFromZero)) : DynValue.Nil));
+        math.Set("round", DynValue.NewCallback((_, args) =>
+            DynValue.NewNumber(Math.Round(RequireLuauNumber(args, 0, "round"), MidpointRounding.AwayFromZero))));
         math.Set("sign", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count == 0) return DynValue.Nil;
-            var number = args[0].Number;
+            var number = RequireLuauNumber(args, 0, "sign");
             return DynValue.NewNumber(number > 0 ? 1 : number < 0 ? -1 : 0);
         }));
     }
@@ -3624,6 +3643,7 @@ public sealed partial class LuaXRuntime
         if (SceneNodeTypes.IsDataStoreMetadataOption(node)) InstallDataStoreMetadataOptions(node, instance);
         if (node.Type == "TeleportOptions") InstallTeleportOptions(node, instance);
         if (node.Type == "DataStoreOptions") InstallDataStoreReadOptions(node, instance);
+        if (node.Type == "HapticEffect") InstallHapticEffect(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
@@ -3636,6 +3656,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)) return GetPropertyValue(node, name);
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (HapticEffectProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (FaceControlProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AudioSearchProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (TextBoundsProperty(node, name) is not null) return GetPropertyValue(node, name);
@@ -3685,11 +3706,12 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type == "HapticEffect" || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (HapticEffectProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (FaceControlProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AudioSearchProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (TextBoundsProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
@@ -4082,6 +4104,8 @@ public sealed partial class LuaXRuntime
         || LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)
         || DataStoreReadOptionProperty(node, name) is not null
         || node.Type == "DataStoreOptions" && name == "SetExperimentalFeatures"
+        || HapticEffectProperty(node, name) is not null
+        || node.Type == "HapticEffect" && name is ("GetWaveformKeys" or "SetWaveformKeys")
         || FaceControlProperty(node, name) is not null
         || AudioSearchProperty(node, name) is not null
         || TextBoundsProperty(node, name) is not null
@@ -8524,6 +8548,7 @@ public sealed partial class LuaXRuntime
             return DynValue.Nil;
         }
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return SetDataStoreReadOption(node, optionName, value);
+        if (HapticEffectProperty(node, property) is { } hapticName) return SetHapticEffectProperty(node, hapticName, value);
         if (FaceControlProperty(node, property) is { } faceName) return SetFaceControlProperty(node, faceName, value);
         if (AudioSearchProperty(node, property) is { } audioName) return SetAudioSearchProperty(node, audioName, value);
         if (TextBoundsProperty(node, property) is { } boundsName) return SetTextBoundsProperty(node, boundsName, value);
@@ -11027,6 +11052,7 @@ public sealed partial class LuaXRuntime
     {
         if (LegacyAnnouncementService.IsAnnouncement(node) && property.Equals("Text", StringComparison.OrdinalIgnoreCase)) return DynValue.NewString(node.LegacyAnnouncementText ?? string.Empty);
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
+        if (HapticEffectProperty(node, property) is { } hapticName) return GetHapticEffectProperty(node, hapticName);
         if (FaceControlProperty(node, property) is { } faceName) return DynValue.NewNumber((node.FaceControls ?? new FaceControlsData()).Get(faceName));
         if (AudioSearchProperty(node, property) is { } audioName) return GetAudioSearchProperty(node, audioName);
         if (TextBoundsProperty(node, property) is { } boundsName) return GetTextBoundsProperty(node, boundsName);

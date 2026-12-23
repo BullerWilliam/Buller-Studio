@@ -1065,6 +1065,17 @@ public partial class MainWindow : Window
             foreach (var name in FaceControlsData.Names) AddTextField(name, controls.Get(name).ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddLabel("Facial control values from 0 to 1. Dynamic facial mesh deformation is not supported.");
         }
+        if (selected.Type == "HapticEffect")
+        {
+            propertyTarget = AddPropertySection("HapticEffect");
+            var effect = selected.HapticEffect ?? new HapticEffectData();
+            AddCheckField("Looped", effect.Looped);
+            AddComboField("Type", HapticEffectData.Types, effect.Type);
+            AddTextField("Position", VectorText(effect.Position));
+            AddTextField("Radius", effect.Radius.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddLabel($"Waveform keys: {effect.Keys.Count}. Edit using Lua X SetWaveformKeys.");
+            AddLabel("Local waveform authoring. HapticEffect device playback is not supported.");
+        }
         if (selected.Type == "AudioSearchParams")
         {
             propertyTarget = AddPropertySection("AudioSearchParams");
@@ -2468,6 +2479,25 @@ public partial class MainWindow : Window
                 box.Text = chat.BackgroundTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             target.ChatMessageProperties = chat;
+            RecordEdit();
+            return;
+        }
+        if (target.Type == "HapticEffect" && property is ("Position" or "Radius"))
+        {
+            var effect = target.HapticEffect ?? new HapticEffectData();
+            if (property == "Position")
+            {
+                if (ParseVector(box.Text) is not { } position) { box.Text = VectorText(effect.Position); return; }
+                effect.Position = position;
+            }
+            else
+            {
+                if (!double.TryParse(box.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var radius)
+                    || !HapticEffectData.ValidRadius(radius))
+                { box.Text = effect.Radius.ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+                effect.Radius = (float)radius;
+            }
+            target.HapticEffect = effect;
             RecordEdit();
             return;
         }
@@ -3945,7 +3975,8 @@ public partial class MainWindow : Window
         if (property == "RigidityEnabled" && target.Type == "AlignOrientation") target.RigidityEnabled = box.IsChecked == true;
         if (property == "ReactionTorqueEnabled" && target.Type == "AlignOrientation") target.ReactionTorqueEnabled = box.IsChecked == true;
         if (property == "ReactionTorqueEnabled" && target.Type == "AngularVelocity") target.ReactionTorqueEnabled = box.IsChecked == true;
-        if (property == "Looped") target.Looped = box.IsChecked == true;
+        if (property == "Looped" && target.Type == "HapticEffect") (target.HapticEffect ??= new HapticEffectData()).Looped = box.IsChecked == true;
+        else if (property == "Looped") target.Looped = box.IsChecked == true;
         if (property == "Playing") target.Playing = box.IsChecked == true;
         if (property == "AutoManageCharacter" && target.Type == "Workspace") target.AutoManageCharacter = box.IsChecked == true;
         if (property == "TouchesUseCollisionGroups" && target.Type == "Workspace") target.TouchesUseCollisionGroups = box.IsChecked == true;
@@ -4015,6 +4046,7 @@ public partial class MainWindow : Window
         if (property == "Style" && target.Type == "ProximityPrompt" && value is ("Default" or "Custom")) target.PromptStyle = value;
         if (property == "EmissionDirection" && target.Type == "ParticleEmitter" && SceneNodeTypes.IsFace(value)) target.EmissionDirection = value;
         if (property == "TextureMode" && target.Type == "Trail" && value is ("Stretch" or "Wrap" or "Static")) target.TextureMode = value;
+        if (target.Type == "HapticEffect" && property == "Type" && HapticEffectData.Types.Contains(value)) (target.HapticEffect ??= new HapticEffectData()).Type = value;
         if (target.Type == "AudioSearchParams" && property is ("AudioSubType" or "SortType"))
         {
             var audio = target.AudioSearchOptions ?? new AudioSearchOptionsData();
@@ -4433,7 +4465,7 @@ public partial class MainWindow : Window
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("TextChatMessageProperties", "TextChatMessageProperties"), ("BubbleChatMessageProperties", "BubbleChatMessageProperties"), ("FaceControls", "FaceControls"), ("CustomFaceControls", "CustomFaceControls") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
-        choices = choices.Concat(new (string Type, string Name)[] { ("GetTextBoundsParams", "GetTextBoundsParams") })
+        choices = choices.Concat(new (string Type, string Name)[] { ("GetTextBoundsParams", "GetTextBoundsParams"), ("HapticEffect", "HapticEffect") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -5746,6 +5778,7 @@ public partial class MainWindow : Window
         if (SceneNodeTypes.IsValueObject(node) || node.Type == "ValueBase") members.AddRange(["Value", "Changed"]);
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
+        if (node.Type == "HapticEffect") members.AddRange(["Looped", "Position", "Radius", "Type", "GetWaveformKeys", "SetWaveformKeys"]);
         if (FaceControlsData.IsFaceControls(node)) members.AddRange(FaceControlsData.Names);
         if (node.Type == "GetTextBoundsParams") members.AddRange(["Text", "RichText", "Size", "Width", "Font"]);
         if (node.Type == "AudioSearchParams") members.AddRange(AudioSearchOptionsData.TextProperties.Concat(AudioSearchOptionsData.NumberProperties).Concat(["AudioSubType", "AudioSubtype", "SortType"]));
@@ -6666,7 +6699,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],

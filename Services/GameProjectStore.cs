@@ -1035,6 +1035,8 @@ public static class GameProjectStore
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
         if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
+        if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
+        if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1177,6 +1179,8 @@ public static class GameProjectStore
     {
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "Terrain") return false;
+        if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
+        if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1359,8 +1363,13 @@ public static class GameProjectStore
 
     private static bool IsGuiComponent(string type) => type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem";
 
+    private static bool CanParentHapticEffect(SceneNode node, string? parentType) => node.Children.Count == 0 &&
+        (parentType is ("Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterGui" or "PlayerGui")
+            || parentType is not null && (SceneNodeTypes.IsBasePartType(parentType) || IsGuiContainer(parentType)));
+
     private static bool IsGuiSubtreeCompatible(SceneNode node, bool isGuiServiceChild, string? destinationType = null)
     {
+        if (node.Type == "HapticEffect") return isGuiServiceChild ? node.Children.Count == 0 : CanParentHapticEffect(node, destinationType);
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))
             return IsViewportFrameChildCompatible(node);
         if (node.Type == "ScreenGui") return isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "ScreenGui"));
@@ -1398,6 +1407,8 @@ public static class GameProjectStore
         if (node.Type == "Model" && (node.Children.Count(child => child.Type == "Humanoid") > 1
             || node.Children.Count(child => child.Type == "AnimationController") > 1
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
+        if (node.Type == "HapticEffect") return CanParentHapticEffect(node, parentType);
+        if (parentType == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(node)) return parentType == "MeshPart" && node.Children.Count == 0;
         if (parentType is "FaceControls" or "CustomFaceControls") return false;
         if (node.Type == "MeshPart" && node.Children.Count(FaceControlsData.IsFaceControls) > 1) return false;

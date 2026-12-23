@@ -1355,6 +1355,17 @@
           "Typed local five text bounds parameters, defensive Font values, validation, change signals, clone and persisted reload; no actual text measurement"
         ]
       }
+    },
+    {
+      "id": "haptic-effect-headless",
+      "platform": "headless",
+      "project": "SmokeTests/HapticEffectSmoke/HapticEffectSmoke.csproj",
+      "source": "SmokeTests/HapticEffectSmoke/Program.cs",
+      "coverage": {
+        "HapticEffect": [
+          "Typed local waveform authoring, validation, defensive key copying, hierarchy, clone and persisted reload; no motor playback"
+        ]
+      }
     }
   ]
 }
