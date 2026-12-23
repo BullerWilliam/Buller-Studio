@@ -1378,6 +1378,7 @@ public static class GameProjectStore
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))
             return IsViewportFrameChildCompatible(node);
         if (node.Type == "ScreenGui") return isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "ScreenGui"));
+        if (node.Type == "Path2D") return destinationType is not null && (IsGuiObject(destinationType) || destinationType is "ScreenGui" or "BillboardGui" or "SurfaceGui") && node.Children.Count == 0;
         if (node.Type == "UIDragDetector") return destinationType is not null && IsGuiObject(destinationType) && node.Children.Count == 0;
         if (node.Type is "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript") return node.Children.All(child => IsGuiSubtreeCompatible(child, false, node.Type));
         if (node.Type is "Script" or "LocalScript") return node.Children.Count == 0;

@@ -48,7 +48,7 @@ internal static class InstanceClassHierarchy
         "GuiButton" => node.Type is "ImageButton" or "TextButton",
         "GuiLabel" => node.Type is "GuiLabel" or "ImageLabel" or "TextLabel",
         "SurfaceGuiBase" => node.Type == "SurfaceGui",
-        "GuiBase" => IsA(node, "GuiBase2d") || IsA(node, "GuiBase3d"),
+        "GuiBase" => node.Type == "Path2D" || IsA(node, "GuiBase2d") || IsA(node, "GuiBase3d"),
         "LuaSourceContainer" => node.Type is "Script" or "LocalScript" or "ModuleScript",
         "BaseScript" => node.Type is "Script" or "LocalScript",
         "Script" => node.Type is "Script" or "LocalScript",

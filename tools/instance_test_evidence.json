@@ -1435,6 +1435,28 @@
           "Typed local R6 appearance metadata, exact asset ID and URI aliases, change signals, clone and persisted reload; no native rendering or platform assets"
         ]
       }
+    },
+    {
+      "id": "path2d-headless",
+      "platform": "headless",
+      "project": "SmokeTests/Path2DSmoke/Path2DSmoke.csproj",
+      "source": "SmokeTests/Path2DSmoke/Program.cs",
+      "coverage": {
+        "Path2D": [
+          "Typed local control points, cubic parameter-space sampling, property edits/events, clone and persisted reload; no native curve rendering or screen arc length"
+        ]
+      }
+    },
+    {
+      "id": "localization-entry-identity-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalizationEntryIdentitySmoke/LocalizationEntryIdentitySmoke.csproj",
+      "source": "SmokeTests/LocalizationEntryIdentitySmoke/Program.cs",
+      "coverage": {
+        "LocalizationTable": [
+          "Three local identity setters and ambiguity validation, live translator, clone/reload"
+        ]
+      }
     }
   ]
 }
