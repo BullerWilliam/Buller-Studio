@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 import package
+from pe_fixture import pe_fixture
 
 
 class PeValidationTest(unittest.TestCase):
@@ -20,11 +21,7 @@ class PeValidationTest(unittest.TestCase):
 
 
     def test_requires_executable_image_and_rejects_dll(self):
-        image = bytearray(96)
-        image[:2] = b"MZ"
-        struct.pack_into("<I", image, 60, 64)
-        image[64:70] = b"PE\0\0\x64\x86"
-        image[88:90] = b"\x0b\x02"
+        image = bytearray(pe_fixture())
         fixture = SimpleNamespace(name="BullerStudioPlayer.exe", open=lambda mode: BytesIO(image))
         struct.pack_into("<H", image, 86, 0x22)
         package.verify_pe(fixture)
@@ -33,3 +30,24 @@ class PeValidationTest(unittest.TestCase):
                 struct.pack_into("<H", image, 86, flags)
                 with self.assertRaisesRegex(ValueError, "Not a runnable Windows executable image: BullerStudioPlayer.exe"):
                     package.verify_pe(fixture)
+
+    def test_rejects_truncated_headers_and_payload(self):
+        image = pe_fixture()
+        for data, reason in ((image[:90], "Truncated optional header"),
+                             (image[:340], "Truncated section table"),
+                             (image[:600], "Truncated section payload")):
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(data), "Player.exe")
+
+    def test_requires_backed_executable_entry_point(self):
+        for offset, value, reason in (
+            (70, 0, "Invalid PE section count"),
+            (88 + 16, 0x3000, "Entry point"),
+            (328 + 36, 0x40000040, "Entry point"),
+        ):
+            with self.subTest(reason=reason):
+                image = bytearray(pe_fixture())
+                struct.pack_into("<H" if offset == 70 else "<I", image, offset, value)
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(image), "Player.exe")

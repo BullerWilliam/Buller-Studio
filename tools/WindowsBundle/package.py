@@ -25,15 +25,39 @@ def verify_pe_stream(stream, name):
     stream.seek(60)
     offset = stream.read(4)
     require(len(offset) == 4, f"Truncated DOS header: {name}")
-    stream.seek(struct.unpack("<I", offset)[0])
+    pe_offset = struct.unpack("<I", offset)[0]
+    require(pe_offset >= 64, f"Invalid PE header offset: {name}")
+    stream.seek(pe_offset)
     require(stream.read(6) == b"PE\0\0\x64\x86", f"Not a Windows x64 executable: {name}")
-    stream.seek(16, os.SEEK_CUR)
-    flags = stream.read(2)
-    require(len(flags) == 2, f"Truncated COFF header: {name}")
-    characteristics = struct.unpack("<H", flags)[0]
+    coff = stream.read(18)
+    require(len(coff) == 18, f"Truncated COFF header: {name}")
+    sections, _, _, _, optional_size, characteristics = struct.unpack("<HIIIHH", coff)
     require(characteristics & 0x0002 and not characteristics & 0x2000,
             f"Not a runnable Windows executable image: {name}")
-    require(stream.read(2) == b"\x0b\x02", f"Not PE32+: {name}")
+    require(1 <= sections <= 96, f"Invalid PE section count: {name}")
+    require(optional_size >= 112, f"Invalid PE32+ optional header size: {name}")
+    optional = stream.read(optional_size)
+    require(len(optional) == optional_size, f"Truncated optional header: {name}")
+    require(optional[:2] == b"\x0b\x02", f"Not PE32+: {name}")
+    entry = struct.unpack_from("<I", optional, 16)[0]
+    header_size = struct.unpack_from("<I", optional, 60)[0]
+    table = stream.read(sections * 40)
+    require(len(table) == sections * 40, f"Truncated section table: {name}")
+    require(header_size >= stream.tell(), f"Invalid PE header size: {name}")
+    stream.seek(0, os.SEEK_END)
+    length = stream.tell()
+    require(header_size <= length, f"Truncated PE headers: {name}")
+    entry_backed = False
+    for i in range(sections):
+        _, virtual_size, virtual_address, raw_size, raw_offset, _, _, _, _, flags = struct.unpack_from(
+            "<8sIIIIIIHHI", table, i * 40)
+        if raw_size:
+            require(raw_offset >= header_size, f"Invalid section payload offset: {name}")
+            require(raw_offset + raw_size <= length, f"Truncated section payload: {name}")
+        if (flags & 0x20000000 and entry
+                and 0 <= entry - virtual_address < min(virtual_size or raw_size, raw_size)):
+            entry_backed = True
+    require(entry_backed, f"Entry point is not backed by executable section data: {name}")
 
 
 def verify_pe(exe):

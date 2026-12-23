@@ -2601,6 +2601,9 @@ public sealed partial class LuaXRuntime
         }));
         instance.Set("Destroy", DynValue.NewCallback((_, _) => DestroyInstance(node)));
         instance.Set("Clone", DynValue.NewCallback((_, _) => CloneInstance(node)));
+        if (node.Type == "Model" || SceneNodeTypes.IsBasePart(node))
+            instance.Set("GetPivot", DynValue.NewCallback((_, _) =>
+                SceneModelService.TryGetPivotFrame(node, out var pivot) ? MakeCFrame(pivot) : DynValue.Nil));
         if (node.Type == "Model")
         {
             instance.Set("GetExtentsSize", DynValue.NewCallback((_, _) => SceneModelService.TryGetBoundingBox(node, out _, out var size) ? VectorValue(size) : DynValue.Nil));
@@ -3388,6 +3391,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize")
+        || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name == "GetPivot"
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
         || IsSoundPlaybackStateMember(node, name)

@@ -1,12 +1,12 @@
 import io
 import os
-import struct
 from pathlib import Path
 import tempfile
 import unittest
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 import package
+from pe_fixture import pe_fixture
 from zip_metadata import write_bytes, write_file
 
 
@@ -35,12 +35,7 @@ class ZipMetadataTest(unittest.TestCase):
                 self.assertEqual(*outputs)
 
     def test_outer_bundle_order_is_independent_of_directory_creation_order(self):
-        image = bytearray(96)
-        image[:2] = b"MZ"
-        struct.pack_into("<I", image, 60, 64)
-        image[64:70] = b"PE\0\0\x64\x86"
-        struct.pack_into("<H", image, 86, 0x22)
-        image[88:90] = b"\x0b\x02"
+        image = pe_fixture()
         source = io.BytesIO()
         with ZipFile(source, "w") as archive:
             archive.writestr("Buller-Studio-source/BullerStudio.csproj", "<Project/>")

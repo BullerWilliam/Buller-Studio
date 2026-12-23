@@ -2293,18 +2293,18 @@ public partial class MainWindow : Window
             RecordEdit();
             return;
         }
-        if (property is "GripPosition" or "GripRotation" && target.Type == "Tool")
+        if (MechanicalPropertyEditor.Format(target, property) is not null)
         {
-            var vector = ParseVector(text);
-            if (vector is null)
+            var valid = MechanicalPropertyEditor.TryApply(target, property, box.Text, out var changed);
+            box.Text = MechanicalPropertyEditor.Format(target, property)!;
+            if (!valid)
             {
-                SetStatus("Enter three comma-separated numbers.");
-                box.Text = VectorText(property == "GripPosition" ? target.GripPosition : target.GripRotation);
+                SetStatus($"Enter a valid value for {property}.");
                 return;
             }
-            if (property == "GripPosition") target.GripPosition = vector;
-            else target.GripRotation = vector.Select(value => Math.Clamp(value, -360000, 360000)).ToArray();
-            renderer?.Refresh(project);
+            if (!changed) return;
+            if (target.Type == "Tool") renderer?.Refresh(project);
+            else renderer?.UpdateNode(target, project);
             RecordEdit();
             return;
         }
@@ -2326,21 +2326,6 @@ public partial class MainWindow : Window
             return;
         }
         if (property == "ToolTip" && target.Type == "Tool") { target.ToolTip = box.Text; RecordEdit(); return; }
-        if (target.Type == "VehicleSeat" && property is "MaxSpeed" or "Torque" or "TurnSpeed")
-        {
-            if (!float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var vehicleNumber) || !float.IsFinite(vehicleNumber))
-            {
-                SetStatus($"Enter a valid number for {property}.");
-                box.Text = (property == "MaxSpeed" ? target.VehicleSeatMaxSpeed : property == "Torque" ? target.VehicleSeatTorque : target.VehicleSeatTurnSpeed).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                return;
-            }
-            if (property == "MaxSpeed") target.VehicleSeatMaxSpeed = Math.Clamp(vehicleNumber, 0, 10000);
-            else if (property == "Torque") target.VehicleSeatTorque = Math.Clamp(vehicleNumber, 0, 1000000);
-            else target.VehicleSeatTurnSpeed = Math.Clamp(vehicleNumber, 0, 1000);
-            renderer?.UpdateNode(target, project);
-            RecordEdit();
-            return;
-        }
         if (ParticleSizeSequenceEditor.Handles(target, property))
         {
             var valid = ParticleSizeSequenceEditor.TryApply(target, text, out var changed);

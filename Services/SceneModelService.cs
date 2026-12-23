@@ -62,6 +62,21 @@ public static class SceneModelService
         ];
     }
 
+    public static bool TryGetPivotFrame(SceneNode node, out float[] frame)
+    {
+        frame = [];
+        if (SceneNodeTypes.IsBasePart(node))
+            return InstancePivotMath.TryFrame(node.Position, node.Rotation, out frame);
+        if (node.Type != "Model") return false;
+        var primary = GameProjectStore.Flatten(node.Children)
+            .FirstOrDefault(part => part.Id == node.PrimaryPart && SceneNodeTypes.IsBasePart(part));
+        if (primary is not null)
+            return InstancePivotMath.TryFrame(primary.Position, primary.Rotation, out frame);
+        if (node.HasModelPivot)
+            return InstancePivotMath.TryFrame(node.Position, node.Rotation, out frame);
+        return TryGetBoundingBox(node, out frame, out _);
+    }
+
     public static bool TryGetBoundingBox(SceneNode model, out float[] frame, out float[] size)
     {
         frame = [];

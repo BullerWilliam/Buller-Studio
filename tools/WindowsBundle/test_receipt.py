@@ -12,6 +12,7 @@ import warnings
 from zipfile import ZipFile
 
 import receipt
+from pe_fixture import pe_fixture
 from notices import RUNTIME_PACKS
 
 
@@ -33,14 +34,7 @@ class ReceiptTest(unittest.TestCase):
 
     @staticmethod
     def pe_fixture(name):
-        image = bytearray(96)
-        image[:2] = b"MZ"
-        struct.pack_into("<I", image, 60, 64)
-        image[64:70] = b"PE\0\0\x64\x86"
-        struct.pack_into("<H", image, 86, 0x22)
-        image[88:90] = b"\x0b\x02"
-        image += name.encode()
-        return bytes(image)
+        return pe_fixture() + name.encode()
 
     def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False, license_bytes=b"fixture license", bad_player=None):
         with ZipFile(self.archive, "w") as archive:
