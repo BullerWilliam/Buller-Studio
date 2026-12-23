@@ -4128,17 +4128,23 @@ public partial class MainWindow : Window
 
     private async void ImportAssets_Click(object sender, RoutedEventArgs e)
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         var picker = new OpenFileDialog { Multiselect = true, Title = "Upload game assets", Filter = "All files|*.*" };
         if (picker.ShowDialog(this) != true) return;
         pendingProjectOperations++;
         try
         {
+            IsEnabled = false;
+            CommitScriptEditor();
             await GameProjectStore.ImportAssetsAsync(project, picker.FileNames, assetManagerFolder);
             ShowAssets(); SetStatus($"Imported {picker.FileNames.Length} asset(s)");
         }
-        catch (Exception exception) { ShowError(exception); }
-        finally { pendingProjectOperations--; }
+        catch (Exception exception)
+        {
+            IsEnabled = true;
+            ShowError(exception);
+        }
+        finally { IsEnabled = true; pendingProjectOperations--; }
     }
 
     private void CreateAssetFolder_Click(object sender, RoutedEventArgs e)

@@ -992,6 +992,12 @@ public sealed partial class LuaXRuntime
             }
             else if (args.Count == 2 && TryReadRayVector(args[0], out var origin) && TryReadRayVector(args[1], out var target))
                 return CFrameDirection.TryLook(origin, target, Vector3.UnitY, true, out var look) ? MakeCFrame(look) : DynValue.Nil;
+            else if (args.Count == 7)
+            {
+                if (!Enumerable.Range(0, 7).All(i => args[i].Type == DataType.Number)) return DynValue.Nil;
+                return EulerCurveRotation.TryQuaternion(args[0].Number, args[1].Number, args[2].Number, args[3].Number,
+                    args[4].Number, args[5].Number, args[6].Number, out var quaternionFrame) ? MakeCFrame(quaternionFrame) : DynValue.Nil;
+            }
             else if (args.Count is 3 or 12)
             {
                 for (var index = 0; index < args.Count; index++)
@@ -1030,6 +1036,26 @@ public sealed partial class LuaXRuntime
                 var up = Vector3.UnitY;
                 if (args.Count == 3 && !TryReadRayVector(args[2], out up)) return DynValue.Nil;
                 return CFrameDirection.TryLook(position, direction, up, usesTarget, out var look) ? MakeCFrame(look) : DynValue.Nil;
+            }));
+        }
+        foreach (var name in new[] { "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation" })
+        {
+            var explicitOrder = name == "fromEulerAngles";
+            var defaultOrder = name is "fromEulerAnglesYXZ" or "fromOrientation" ? CurveRotationOrder.YXZ : CurveRotationOrder.XYZ;
+            cframe.Set(name, DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count != 3 && !(explicitOrder && args.Count == 4)) return DynValue.Nil;
+                if (!Enumerable.Range(0, 3).All(i => args[i].Type == DataType.Number)) return DynValue.Nil;
+                var order = defaultOrder;
+                if (args.Count == 4)
+                {
+                    if (args[3].Type != DataType.Table) return DynValue.Nil;
+                    var match = curveRotationItems.FirstOrDefault(pair => ReferenceEquals(pair.Value, args[3].Table));
+                    if (match.Value is null) return DynValue.Nil;
+                    order = match.Key;
+                }
+                return EulerCurveRotation.TryCompose(args[0].Number, args[1].Number, args[2].Number, order, out var frame)
+                    ? MakeCFrame(frame) : DynValue.Nil;
             }));
         }
         script.Globals.Set("CFrame", DynValue.NewTable(cframe));

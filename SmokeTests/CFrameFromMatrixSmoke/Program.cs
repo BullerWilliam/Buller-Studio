@@ -41,6 +41,21 @@ var lua = new GameScript
         vec(CFrame.lookAlong(origin,Vector3.new(0,0,-1),Vector3.new(1,0,0)).UpVector,1,0,0)
         vec(CFrame.lookAlong(origin,Vector3.new(0,1,0)).LookVector,0,1,0)
         assert(CFrame.lookAt(origin,origin) == nil)
+        local function equal(a,b)
+            local ca,cb = {a:GetComponents()},{b:GetComponents()}
+            assert(#ca == 12 and #cb == 12)
+            for i = 1,12 do assert(math.abs(ca[i] - cb[i]) < 0.00001) end
+        end
+        local rx,ry,rz = .23,-.54,1.17
+        equal(CFrame.Angles(rx,ry,rz),CFrame.fromEulerAnglesXYZ(rx,ry,rz))
+        equal(CFrame.fromOrientation(rx,ry,rz),CFrame.fromEulerAnglesYXZ(rx,ry,rz))
+        equal(CFrame.fromEulerAngles(rx,ry,rz),CFrame.Angles(rx,ry,rz))
+        equal(CFrame.fromEulerAngles(rx,ry,rz,Enum.RotationOrder.YXZ),CFrame.fromOrientation(rx,ry,rz))
+        local q = CFrame.new(0,0,0,0,0,1,1)
+        equal(q,CFrame.Angles(0,0,math.pi/2))
+        vec(CFrame.new(3,4,5,0,0,0,1).Position,3,4,5)
+        assert(CFrame.new(0,0,0,0,0,0,0) == nil)
+        assert(CFrame.fromEulerAngles(0,0,0,{}) == nil)
         print("CFRAME_FROM_MATRIX_OK")
         """
 };

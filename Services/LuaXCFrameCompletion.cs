@@ -4,14 +4,14 @@ namespace BullerStudio.Services;
 
 internal static class LuaXCFrameCompletion
 {
-    internal static string[] Constructors => ["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong"];
+    internal static string[] Constructors => ["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation"];
     internal static string[] Methods => ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
     internal static string[] Members => ["Position", "X", "Y", "Z", "RightVector", "UpVector", "LookVector", .. Methods];
 
     internal static string? InferExpression(string expression)
     {
         if (Regex.IsMatch(expression, @"^CFrame\s*\.\s*identity\s*$", RegexOptions.CultureInvariant)) return "CFrame";
-        var match = Regex.Match(expression, @"^CFrame\s*\.\s*(?:new|fromAxisAngle|fromMatrix|lookAt|lookAlong)\s*\(", RegexOptions.CultureInvariant);
+        var match = Regex.Match(expression, @"^CFrame\s*\.\s*(?:new|fromAxisAngle|fromMatrix|lookAt|lookAlong|fromEulerAngles|fromEulerAnglesXYZ|Angles|fromEulerAnglesYXZ|fromOrientation)\s*\(", RegexOptions.CultureInvariant);
         if (!match.Success) return null;
         var depth = 1;
         char quote = '\0';

@@ -34,6 +34,24 @@ double[] expectedExample = [0, 0, 0, 0, 0, 1, 0, -1, 0, 1, 0, 0];
 for (var index = 0; index < expectedExample.Length; index++) Check(example[index], expectedExample[index]);
 if (!EulerCurveRotation.Compose(double.MaxValue, 0, 0, CurveRotationOrder.XYZ).All(float.IsFinite))
     throw new Exception("Large finite angles must produce a finite rotation.");
+foreach (var order in Enum.GetValues<CurveRotationOrder>())
+{
+    if (!EulerCurveRotation.TryCompose(x, y, z, order, out var valid) || !valid.SequenceEqual(EulerCurveRotation.Compose(x, y, z, order)))
+        throw new Exception("Invalid Euler constructor result.");
+}
+if (EulerCurveRotation.TryCompose(double.NaN, 0, 0, CurveRotationOrder.XYZ, out _) ||
+    EulerCurveRotation.TryCompose(0, 0, 0, (CurveRotationOrder)9, out _))
+    throw new Exception("Invalid angles or order accepted.");
+foreach (var scale in new[] { 1.0, 1e-300, 1e300, -1.0 })
+{
+    if (!EulerCurveRotation.TryQuaternion(3,-4,5,0,0,scale,scale,out var q)) throw new Exception("Quaternion rejected.");
+    double[] expected = [3,-4,5,0,-1,0,1,0,0,0,0,1];
+    for (var index = 0; index < expected.Length; index++) Check(q[index], expected[index]);
+}
+if (EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,0,out _) ||
+    EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,double.PositiveInfinity,out _) ||
+    EulerCurveRotation.TryQuaternion(double.MaxValue,0,0,0,0,0,1,out _))
+    throw new Exception("Invalid quaternion accepted.");
 Console.WriteLine("Euler curve composition passed for all six rotation orders.");
 static void Check(float actual, double expected)
 {

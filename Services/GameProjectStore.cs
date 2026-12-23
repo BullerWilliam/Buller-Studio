@@ -123,27 +123,7 @@ public static class GameProjectStore
         var folderPart = (relativeFolder ?? string.Empty).Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
         var fullAssetsFolder = Path.GetFullPath(Path.Combine(project.ProjectPath, "assets"));
         var targetFolder = EnsureAssetsDirectory(project, folderPart);
-        var imported = new List<ProjectAsset>();
-        foreach (var source in sourceFiles)
-        {
-            var name = Path.GetFileName(source);
-            var destination = Path.Combine(targetFolder, name);
-            var suffix = 2;
-            while (File.Exists(destination))
-            {
-                var extension = Path.GetExtension(name);
-                destination = Path.Combine(targetFolder, $"{Path.GetFileNameWithoutExtension(name)}-{suffix++}{extension}");
-            }
-            await using (var input = File.OpenRead(source))
-            await using (var output = File.Create(destination)) await input.CopyToAsync(output);
-            var info = new FileInfo(destination);
-            var relativeAssetPath = Path.Combine("assets", Path.GetRelativePath(fullAssetsFolder, destination));
-            var asset = new ProjectAsset { Name = info.Name, RelativePath = relativeAssetPath, Type = info.Extension.TrimStart('.').ToLowerInvariant(), Size = info.Length };
-            project.Assets.Add(asset);
-            imported.Add(asset);
-        }
-        await SaveAsync(project);
-        return imported;
+        return await AssetImportTransaction.ImportAsync(project, sourceFiles, fullAssetsFolder, targetFolder, () => SaveAsync(project));
     }
 
     public static async Task MoveAssetAsync(GameProject project, ProjectAsset asset, string relativeFolder)
