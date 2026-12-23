@@ -229,7 +229,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -705,6 +705,7 @@ public sealed partial class LuaXRuntime
         InstallLuauUtf8();
         InstallLuauBuffer();
         InstallLuauVector();
+        InstallLuauTableFreeze();
         InstallVector3Metatable();
         color3Metatable = new Table(script);
         color3Metatable.Set("__eq", DynValue.NewCallback((_, args) =>
@@ -889,11 +890,7 @@ public sealed partial class LuaXRuntime
                 throw new ScriptRuntimeException("FindService expects a service name.");
             return ResolveService(args[index].String);
         }));
-        game.Set("IsAncestorOf", DynValue.NewCallback((_, args) =>
-        {
-            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, game) ? 1 : 0;
-            return DynValue.NewBoolean(args.Count > index && ReadLiveInstance(args[index]) is { } node && IsAttached(node));
-        }));
+        InstallDataModelHierarchy(game);
         script.Globals.Set("game", DynValue.NewTable(game));
         script.Globals.Set("workspace", DynValue.NewTable(workspace));
         script.Globals.Set("Players", DynValue.NewTable(players));
@@ -939,6 +936,7 @@ public sealed partial class LuaXRuntime
         tonemapperPresetEnum.Set("Default", DynValue.NewString("Default"));
         tonemapperPresetEnum.Set("Retro", DynValue.NewString("Retro"));
         enumTable.Set("TonemapperPreset", DynValue.NewTable(tonemapperPresetEnum));
+        InstallAudioSearchEnums(enumTable);
         InstallDialogEnums(enumTable);
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
@@ -3611,6 +3609,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)) return GetPropertyValue(node, name);
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (AudioSearchProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (DialogProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
@@ -3656,11 +3655,12 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type is "Dialog" or "DialogChoice" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type is "Dialog" or "DialogChoice" or "AudioSearchParams" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (AudioSearchProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DataStoreReadOptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DialogProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
@@ -4049,6 +4049,7 @@ public sealed partial class LuaXRuntime
         || LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)
         || DataStoreReadOptionProperty(node, name) is not null
         || node.Type == "DataStoreOptions" && name == "SetExperimentalFeatures"
+        || AudioSearchProperty(node, name) is not null
         || DialogProperty(node, name) is not null
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"
         || node.Type == "TextBox" && name == "IsFocused"
@@ -8495,6 +8496,7 @@ public sealed partial class LuaXRuntime
             return DynValue.Nil;
         }
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return SetDataStoreReadOption(node, optionName, value);
+        if (AudioSearchProperty(node, property) is { } audioName) return SetAudioSearchProperty(node, audioName, value);
         if (DialogProperty(node, property) is { } dialogName) return SetDialogProperty(node, dialogName, value);
         if (node.Type == "ColorGradingEffect" && normalized == "tonemapperpreset")
         {
@@ -10994,6 +10996,7 @@ public sealed partial class LuaXRuntime
     {
         if (LegacyAnnouncementService.IsAnnouncement(node) && property.Equals("Text", StringComparison.OrdinalIgnoreCase)) return DynValue.NewString(node.LegacyAnnouncementText ?? string.Empty);
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
+        if (AudioSearchProperty(node, property) is { } audioName) return GetAudioSearchProperty(node, audioName);
         if (DialogProperty(node, property) is { } dialogName) return GetDialogProperty(node, dialogName);
         if (node.Type == "ColorGradingEffect" && property.Equals("TonemapperPreset", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewString(node.ColorGradingTonemapperPreset ?? "Default");

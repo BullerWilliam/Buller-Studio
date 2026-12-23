@@ -161,6 +161,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? DataStoreUseCache { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool DataStoreAllScopes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DataStoreExperimentalFeaturesJson { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AudioSearchOptionsData? AudioSearchOptions { get; set; }
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;
     public float ModelScale { get; set; } = 1;

@@ -1305,6 +1305,17 @@
           "Message inheritance, typed Text, scoped display and persisted reload; native visual not tested"
         ]
       }
+    },
+    {
+      "id": "audio-search-params-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AudioSearchParamsSmoke/AudioSearchParamsSmoke.csproj",
+      "source": "SmokeTests/AudioSearchParamsSmoke/Program.cs",
+      "coverage": {
+        "AudioSearchParams": [
+          "Local typed catalog search configuration, validation, change signals, clone and persisted reload; no asset catalog backend"
+        ]
+      }
     }
   ]
 }
