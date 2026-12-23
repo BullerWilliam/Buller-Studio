@@ -1155,6 +1155,20 @@
           "Explicit and direct property writes dispatch Changed exactly once; reentrant disconnect suppresses stale callbacks, same value no event and destroyed signals reject registration"
         ]
       }
+    },
+    {
+      "id": "animation-track-connections-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationTrackConnectionSmoke/AnimationTrackConnectionSmoke.csproj",
+      "source": "SmokeTests/AnimationTrackConnectionSmoke/Program.cs",
+      "coverage": {
+        "AnimationController": [
+          "Logical Animator-loaded track Stop and natural end replay, typed connections, zero-argument dispatch and reentrant disconnect; no fade timing/render claim"
+        ],
+        "Animator": [
+          "Loaded track Stopped and Ended connection lifecycle and replay"
+        ]
+      }
     }
   ]
 }

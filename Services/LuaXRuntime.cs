@@ -112,6 +112,9 @@ public sealed partial class LuaXRuntime
     private Table colorSequenceKeypointMetatable = null!;
     private Table numberRangeMetatable = null!;
     private Table rectMetatable = null!;
+    private Table axesMetatable = null!;
+    private Table facesMetatable = null!;
+    private Table tweenInfoMetatable = null!;
     private Table physicalPropertiesMetatable = null!;
     private Table udimMetatable = null!;
     private Table udim2Metatable = null!;
@@ -698,6 +701,9 @@ public sealed partial class LuaXRuntime
         colorSequenceKeypointMetatable = CreateColorSequenceEqualityMetatable("ColorSequenceKeypoint");
         numberRangeMetatable = CreateComponentEqualityMetatable("NumberRange");
         rectMetatable = CreateComponentEqualityMetatable("Rect");
+        axesMetatable = CreateTypedFieldEqualityMetatable("Axes", AxisFaceGeometry.AxisNames);
+        facesMetatable = CreateTypedFieldEqualityMetatable("Faces", AxisFaceGeometry.FaceNames);
+        tweenInfoMetatable = CreateTypedFieldEqualityMetatable("TweenInfo", ["Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime"]);
         physicalPropertiesMetatable = new Table(script);
         physicalPropertiesMetatable.Set("__eq", DynValue.NewCallback((_, args) =>
             DynValue.NewBoolean(args.Count == 2 && TryReadPhysicalProperties(args[0], out var first)
@@ -5041,6 +5047,7 @@ public sealed partial class LuaXRuntime
             ? (float)Math.Clamp(args[index + 5].Number, 0, 86400) : 0;
         var info = new Table(script);
         runtimeTypeTags.Add(info, new LuaXTypeTag("TweenInfo"));
+        info.MetaTable = tweenInfoMetatable;
         info.Set("Time", DynValue.NewNumber(time));
         info.Set("EasingStyle", DynValue.NewString(style));
         info.Set("EasingDirection", DynValue.NewString(direction));
@@ -6948,9 +6955,20 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, signal) ? 1 : 0;
-            if (currentGameScript is null || args.Count <= index || args[index].Type != DataType.Function) return DynValue.Nil;
-            callbacks.Add(new ScriptCallback(currentGameScript, args[index], "AnimationTrack"));
-            return DynValue.Nil;
+            if (currentGameScript is null || args.Count != index + 1 || args[index].Type != DataType.Function) return DynValue.Nil;
+            var connection = new Table(script);
+            runtimeTypeTags.Add(connection, new LuaXTypeTag("RBXScriptConnection"));
+            var callback = new ScriptCallback(currentGameScript, args[index], "AnimationTrack", connection);
+            callbacks.Add(callback);
+            connection.Set("Connected", DynValue.NewBoolean(true));
+            connection.Set("Disconnect", DynValue.NewCallback((_, _) =>
+            {
+                if (!connection.Get("Connected").CastToBool()) return DynValue.Nil;
+                connection.Set("Connected", DynValue.NewBoolean(false));
+                callbacks.Remove(callback);
+                return DynValue.Nil;
+            }));
+            return DynValue.NewTable(connection);
         }));
         return signal;
     }
@@ -6986,8 +7004,8 @@ public sealed partial class LuaXRuntime
                 }
             }
         state.OriginalTransforms.Clear();
-        foreach (var callback in state.StoppedCallbacks.ToArray()) StartCallback(callback with { Name = "AnimationTrack.Stopped" });
-        if (fireEnded) foreach (var callback in state.EndedCallbacks.ToArray()) StartCallback(callback with { Name = "AnimationTrack.Ended" });
+        foreach (var callback in state.StoppedCallbacks.ToArray()) StartConnectedInteractionCallback(callback with { Name = "AnimationTrack.Stopped" });
+        if (fireEnded) foreach (var callback in state.EndedCallbacks.ToArray()) StartConnectedInteractionCallback(callback with { Name = "AnimationTrack.Ended" });
     }
 
     private void DispatchAnimationMarkers(AnimationTrackState state, double from, double to, bool includeFrom, bool looped,
@@ -13864,6 +13882,24 @@ public sealed partial class LuaXRuntime
 
     private static float[] ReadVector2(Table value) => [(float)value.Get("X").Number, (float)value.Get("Y").Number];
 
+    private Table CreateTypedFieldEqualityMetatable(string type, string[] fields)
+    {
+        static bool EqualField(DynValue left, DynValue right) => left.Type == right.Type && left.Type switch
+        {
+            DataType.Boolean => left.Boolean == right.Boolean,
+            DataType.Number => left.Number == right.Number,
+            DataType.String => string.Equals(left.String, right.String, StringComparison.Ordinal),
+            _ => false
+        };
+
+        var meta = new Table(script);
+        meta.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && IsTypedValue(args[0], type) && IsTypedValue(args[1], type)
+                && fields.All(field => EqualField(args[0].Table.Get(field), args[1].Table.Get(field))))));
+        meta.ReadOnly = true;
+        return meta;
+    }
+
     private Table CreateComponentEqualityMetatable(string type)
     {
         var meta = new Table(script);
@@ -14138,6 +14174,7 @@ public sealed partial class LuaXRuntime
         if (!AxisFaceGeometry.TryMask(names, axes, out var mask)) return DynValue.Nil;
         var value = new Table(script);
         runtimeTypeTags.Add(value, new LuaXTypeTag(axes ? "Axes" : "Faces"));
+        value.MetaTable = axes ? axesMetatable : facesMetatable;
         if (axes)
             for (var index = 0; index < AxisFaceGeometry.AxisNames.Length; index++)
                 value.Set(AxisFaceGeometry.AxisNames[index], DynValue.NewBoolean((mask & (1 << index)) != 0));
