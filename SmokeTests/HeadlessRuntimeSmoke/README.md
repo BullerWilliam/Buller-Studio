@@ -9,6 +9,7 @@ bash SmokeTests/HeadlessRuntimeSmoke/run.sh --extended
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --values
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --authoring
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --lifecycle
+bash SmokeTests/HeadlessRuntimeSmoke/run.sh --services
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --list
 ```
 
@@ -23,3 +24,7 @@ The optional values suite exercises CFrame constructors, vector/point transforms
 The optional authoring suite exercises FloatCurve, MarkerCurve, Vector3Curve, CompositeValueCurve and CurveAnimation authoring and persistence; animation-marker callbacks for local and imported synthetic data; TextBox focus through simulated host callbacks; TextColor3 logical byte-channel properties; disabled-seat interaction, and adornment visibility, hidden ForceField protection and Folder-only metadata through the actual model services. It does not verify graphics, native focus or physical keyboard input, or visual animation rendering.
 
 The optional lifecycle suite exercises BindableEvent asynchronous callbacks and disconnects, yielding BindableFunction return tuples and callback replacement, ModuleScript caching/concurrent yielding require/recursion, constrained value data and persistence, and the local simulation of RemoteEvent and UnreliableRemoteEvent dispatch and target filtering. These fixtures run actual production Lua code; the remote tests do not test networked multiplayer, transport reliability, or external sessions.
+
+The optional services suite exercises CollectionService tag normalization, persistence, detached and attached tag queries and signals; RunService frame phases around actual model physics steps and script connection lifetime; and simulated UserInputService/ContextActionService dispatch, repeat suppression and priority. It does not drive real keyboard, mouse, gamepad or display hardware.
+
+The services group also exercises tween interpolation, pause/resume, cancellation/completion replay, and inactive owner/target guards. These are logical runtime tests, not rendered animation.

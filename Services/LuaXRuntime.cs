@@ -3250,6 +3250,7 @@ public sealed partial class LuaXRuntime
             if (name == "AssemblyRootPart" && SceneNodeTypes.IsBasePart(node)) return GetAssemblyRootPartValue(node);
             if (node.Type == "RemoteFunction" && name is "OnServerInvoke" or "OnClientInvoke")
                 return remoteFunctionCallbacks.TryGetValue((node.Id, name), out var invokeCallback) ? invokeCallback.Function : DynValue.Nil;
+            if (SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame")) return GetAttachmentFrameValue(node, name == "WorldCFrame");
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldPosition") return GetAttachmentWorldTransformValue(node, false);
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldRotation") return GetAttachmentWorldTransformValue(node, true);
             if (SceneNodeTypes.IsAttachment(node) && name == "Axis") return GetAttachmentLocalAxisValue(node, Vector3.UnitX);
@@ -3316,6 +3317,8 @@ public sealed partial class LuaXRuntime
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (args[1].String is "CFrame" or "WorldCFrame")
+                    return SetAttachmentFrameValue(node, args[2], args[1].String == "WorldCFrame");
                 if (args[1].String is "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
                     SetAttachmentAxisValue(node, instance, args[2], args[1].String is "Axis" or "WorldAxis" ? Vector3.UnitX : Vector3.UnitY, args[1].String.StartsWith("World", StringComparison.Ordinal));
                 else instance.Set(args[1], args[2]);
@@ -3623,6 +3626,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
+        || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame")
         || node.Type == "Player" && name == "DistanceFromCharacter"
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
@@ -5048,7 +5052,7 @@ public sealed partial class LuaXRuntime
 
     private void PlayTween(TweenState state)
     {
-        if (state.Playing) return;
+        if (state.Playing || !IsTaskOwnerActive(state.Owner) || !instances.ContainsKey(state.Target.Id)) return;
         foreach (var conflictingTween in activeTweens.ToArray())
         {
             if (ReferenceEquals(conflictingTween, state)
@@ -5064,6 +5068,7 @@ public sealed partial class LuaXRuntime
                 .Where(pair => pair.value.Type != DataType.Nil).ToDictionary(pair => pair.property, pair => pair.value, StringComparer.Ordinal);
         }
         if (state.Starts.Count == 0) return;
+        if (!activeTweens.Contains(state)) activeTweens.Add(state);
         state.Playing = true;
         SetTweenPlaybackState(state, "Playing");
     }
@@ -7729,6 +7734,8 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
+            return SetAttachmentFrameValue(node, value, normalized == "worldcframe");
         if (node.Type == "Lighting" && normalized is ("clocktime" or "timeofday"))
         {
             if (instances.TryGetValue(node.Id, out var clockInstance) && IsLiveInstance(node, clockInstance))
@@ -10176,6 +10183,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (SceneNodeTypes.IsAttachment(node) && (property.Equals("CFrame", StringComparison.OrdinalIgnoreCase) || property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase)))
+            return GetAttachmentFrameValue(node, property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase));
         if (node.Type == "Lighting" && property.Equals("ClockTime", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewNumber(LightingClock.Hours(node.ClockTime));
         if (node.Type == "Lighting" && property.Equals("TimeOfDay", StringComparison.OrdinalIgnoreCase))
@@ -11452,6 +11461,53 @@ public sealed partial class LuaXRuntime
 
     private bool HasRotationProperty(SceneNode node) =>
         IsBasePart(node) || SceneNodeTypes.IsAttachment(node) || node.Type is "Model" or "Camera" or "Pose" or "AlignOrientation" || IsGuiObject(node);
+
+    private bool TryReadLiveAttachmentFrame(SceneNode node, out float[] frame)
+    {
+        frame = [];
+        if (!instances.TryGetValue(node.Id, out var instance) || !IsLiveInstance(node, instance)) return false;
+        var position = TryReadVector3(instance.Get("Position"), out var pendingPosition) ? VectorArray(pendingPosition) : node.Position;
+        var rotation = TryReadVector3(instance.Get("Rotation"), out var pendingRotation) ? VectorArray(pendingRotation) : node.Rotation;
+        return InstancePivotMath.TryFrame(position, rotation, out frame);
+    }
+
+    private bool TryReadAttachmentAncestorFrame(SceneNode node, out float[] frame)
+    {
+        if (IsBasePart(node)) return TryReadLiveAttachmentFrame(node, out frame);
+        if (node.Type == "Model") return SceneModelService.TryGetPivotFrame(node, out frame);
+        frame = [];
+        return false;
+    }
+
+    private DynValue GetAttachmentFrameValue(SceneNode node, bool worldSpace)
+    {
+        var success = worldSpace
+            ? AttachmentFrameMath.TryWorld(node, FindParentNode, TryReadLiveAttachmentFrame, TryReadAttachmentAncestorFrame, out var frame)
+            : TryReadLiveAttachmentFrame(node, out frame);
+        return success ? MakeCFrame(frame) : DynValue.Nil;
+    }
+
+    private DynValue SetAttachmentFrameValue(SceneNode node, DynValue value, bool worldSpace)
+    {
+        if (!IsTypedValue(value, "CFrame") || !cframeComponents.TryGetValue(value.Table, out var target)
+            || !instances.TryGetValue(node.Id, out var instance) || !IsLiveInstance(node, instance)
+            || !AttachmentFrameMath.TryLocal(node, target, worldSpace, FindParentNode, TryReadLiveAttachmentFrame,
+                TryReadAttachmentAncestorFrame, out var position, out var rotation)) return DynValue.Nil;
+        var positionChanged = !node.Position.SequenceEqual(position);
+        var rotationChanged = !node.Rotation.SequenceEqual(rotation);
+        node.Position = position;
+        node.Rotation = rotation;
+        instance.Set("Position", VectorValue(position));
+        instance.Set("Rotation", VectorValue(rotation));
+        if (positionChanged) NotifyPropertyChanged(node, "Position", VectorValue(position));
+        if (rotationChanged) NotifyPropertyChanged(node, "Rotation", VectorValue(rotation));
+        if (positionChanged || rotationChanged)
+        {
+            NotifyPropertyChanged(node, "CFrame", GetAttachmentFrameValue(node, false));
+            NotifyPropertyChanged(node, "WorldCFrame", GetAttachmentFrameValue(node, true));
+        }
+        return DynValue.Nil;
+    }
 
     private bool TryGetAttachmentWorldTransform(SceneNode attachment, out Vector3 position, out float[] rotation)
     {

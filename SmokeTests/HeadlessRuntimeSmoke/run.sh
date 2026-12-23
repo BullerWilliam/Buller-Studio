@@ -6,7 +6,8 @@ extended=(InstanceHierarchySmoke ServiceLookupSmoke Region3Smoke RaySmoke ModelB
 values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke ColorSequenceEqualitySmoke ComponentEqualitySmoke)
 authoring=(FloatCurveSmoke MarkerCurveSmoke Vector3CurveSmoke CompositeCurveSmoke CurveAnimationSmoke MarkerSmoke TextBoxFocusSmoke TextColor3Smoke SeatDisabledSmoke AdornmentVisibleSmoke AdornmentMetadataSmoke)
 lifecycle=(BindableLifecycleSmoke ModuleLifecycleSmoke ConstrainedValuesRuntimeSmoke RemoteEventRuntimeSmoke)
-allowed=("${core[@]}" "${extended[@]}" "${values[@]}" "${authoring[@]}" "${lifecycle[@]}")
+services=(CollectionTagLifecycleSmoke RunServiceFrameSmoke SimulatedInputSmoke TweenLifecycleSmoke AttachmentFrameSmoke)
+allowed=("${core[@]}" "${extended[@]}" "${values[@]}" "${authoring[@]}" "${lifecycle[@]}" "${services[@]}")
 if (( $# == 1 )) && [[ "$1" == "--list" ]]; then
     printf '%s\n' "${allowed[@]}"
     exit 0
@@ -21,6 +22,8 @@ elif (( $# == 1 )) && [[ "$1" == "--authoring" ]]; then
     set -- "${authoring[@]}"
 elif (( $# == 1 )) && [[ "$1" == "--lifecycle" ]]; then
     set -- "${lifecycle[@]}"
+elif (( $# == 1 )) && [[ "$1" == "--services" ]]; then
+    set -- "${services[@]}"
 fi
 for fixture in "$@"; do
     valid=false

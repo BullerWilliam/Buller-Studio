@@ -888,6 +888,56 @@
           "UDim2 Position equality, arithmetic and typed attributes"
         ]
       }
+    },
+    {
+      "id": "collection-tags-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CollectionTagLifecycleSmoke/CollectionTagLifecycleSmoke.csproj",
+      "source": "SmokeTests/CollectionTagLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "CollectionService and instance tag queries, duplicate normalization, added/removed signals, attachment/detachment, destruction, clone and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "runservice-frame-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RunServiceFrameSmoke/RunServiceFrameSmoke.csproj",
+      "source": "SmokeTests/RunServiceFrameSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Logical pre-simulation velocity update and post-physics position, frame callback order"
+        ],
+        "Script": [
+          "Frame signal subscription, disconnection and inactive owner suppression; no native visual verification"
+        ]
+      }
+    },
+    {
+      "id": "tween-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TweenLifecycleSmoke/TweenLifecycleSmoke.csproj",
+      "source": "SmokeTests/TweenLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Tweened position interpolation, pause/resume, completion and cancellation, replay and invalid owner/target rejection"
+        ]
+      }
+    },
+    {
+      "id": "attachment-frame-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AttachmentFrameSmoke/AttachmentFrameSmoke.csproj",
+      "source": "SmokeTests/AttachmentFrameSmoke/Program.cs",
+      "coverage": {
+        "Attachment": [
+          "Local and world CFrame read and write, rotated parent composition, pending position, nested/detached transforms, clone and persisted reload"
+        ],
+        "Bone": [
+          "Reference frame composition through valid MeshPart/Bone hierarchy; no animated bone rendering"
+        ]
+      }
     }
   ]
 }

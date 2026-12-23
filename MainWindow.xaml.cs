@@ -5518,7 +5518,7 @@ public partial class MainWindow : Window
         if (node.Type == "PlaneConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1"]);
         if (node.Type == "RopeConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "Length", "CurrentLength", "Restitution", "WinchEnabled", "WinchForce", "WinchResponsiveness", "WinchSpeed", "WinchTarget"]);
         if (node.Type == "RodConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "CurrentDistance", "Length", "LimitAngle0", "LimitAngle1", "LimitsEnabled", "Thickness"]);
-        if (SceneNodeTypes.IsAttachment(node)) members.AddRange(["Position", "Rotation", "Axis", "SecondaryAxis", "WorldPosition", "WorldRotation", "WorldAxis", "WorldSecondaryAxis", "GetAxis", "GetSecondaryAxis", "SetAxis", "SetSecondaryAxis", "GetConstraints"]);
+        if (SceneNodeTypes.IsAttachment(node)) members.AddRange(["Position", "Rotation", "CFrame", "WorldCFrame", "Axis", "SecondaryAxis", "WorldPosition", "WorldRotation", "WorldAxis", "WorldSecondaryAxis", "GetAxis", "GetSecondaryAxis", "SetAxis", "SetSecondaryAxis", "GetConstraints"]);
         members.AddRange(LuaXCurveCompletion.GetMembers(node.Type));
         if (node.Type == "CurveAnimation") members.AddRange(["Loop", "Priority", "Length"]);
         if (node.Type == "KeyframeSequence") members.AddRange(["Loop", "Priority", "GetKeyframes", "AddKeyframe"]);
@@ -8264,6 +8264,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["Sit"] = "Sit(humanoid: Humanoid): () — Seats the humanoid in this Seat or VehicleSeat.",
         ["Position"] = "Vector3 for 3D objects; UDim2 for GUI objects.",
         ["Rotation"] = "Vector3 — Rotation in degrees; GUI objects use the Z component.",
+        ["WorldCFrame"] = "CFrame — An Attachment's world-space frame relative to its ancestral transform.",
         ["WorldPosition"] = "Vector3 — An Attachment's current world-space position, computed from its parent part's Position and Rotation.",
         ["WorldRotation"] = "Vector3 — An Attachment's current world-space rotation in degrees, computed from its parent part's Rotation.",
         ["WorldAxis"] = "Vector3 — The Attachment's unit X axis in world space.",
