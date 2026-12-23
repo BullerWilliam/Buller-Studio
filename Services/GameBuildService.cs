@@ -23,9 +23,12 @@ public sealed class GameBuildService
         await GameProjectStore.SaveAsync(project);
         var downloads = GetDownloadsFolder();
         Directory.CreateDirectory(downloads);
-        var buildFolderName = $"{GameProjectStore.SanitizeName(project.Name)}-Build-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
+        var safeProjectName = GameProjectStore.SanitizeName(project.Name);
+        if (IsWindowsDeviceName(safeProjectName)) safeProjectName = "_" + safeProjectName;
+        var buildFolderName = $"{safeProjectName}-Build-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
         var output = Path.Combine(downloads, buildFolderName);
-        var assemblyName = GameProjectStore.SanitizeName(project.Name).Replace(' ', '-');
+        var assemblyName = safeProjectName.Replace(' ', '-');
+        if (IsWindowsDeviceName(assemblyName)) assemblyName = "_" + assemblyName;
         var template = Path.Combine(AppContext.BaseDirectory, "PlayerTemplate", "BullerStudioPlayer.exe");
         if (!included && File.Exists(template))
         {
@@ -207,10 +210,15 @@ public sealed class GameBuildService
         if (name.Length == 0 || name.EndsWith(' ') || name.EndsWith('.') ||
             name.Any(character => character < 32 || "<>:\\\"/|?*".Contains(character)))
             return false;
+        return !IsWindowsDeviceName(name);
+    }
+
+    private static bool IsWindowsDeviceName(string name)
+    {
         var stem = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
-        if (stem is "CON" or "PRN" or "AUX" or "NUL") return false;
-        return !(stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
-            "123456789¹²³".Contains(stem[3]));
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") return true;
+        return stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
+            "123456789¹²³".Contains(stem[3]);
     }
 
     private static string FindProjectFile()

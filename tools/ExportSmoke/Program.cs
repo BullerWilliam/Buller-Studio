@@ -62,7 +62,7 @@ Require(!File.Exists(Path.Combine(secondDirectory, "assets", "textures", "sample
 Equal(Path.Combine(firstDirectory, "assets", "textures", "sample.bin"), asset);
 Equal(projectFile, GameProjectStore.FixtureBytes);
 
-foreach (var invalidName in new[] { "NUL.txt", "COM¹.bin", "LPT9", "texture.", "texture ", "asset:stream" })
+foreach (var invalidName in new[] { "CONIN$.txt", "CONOUT$", "NUL.txt", "COM¹.bin", "LPT9", "texture.", "texture ", "asset:stream" })
 {
     var invalidAsset = Path.Combine(assetDirectory, invalidName);
     await File.WriteAllBytesAsync(invalidAsset, asset);
@@ -253,6 +253,25 @@ Equal(Path.Combine(Path.GetDirectoryName(noAssets)!, GameProjectStore.GameFileNa
 Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(noAssets)!, "assets")), "missing optional assets directory remains valid");
 Directory.Move(originalAssetRoot, assetRoot);
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 7, "assetless export is the only additional output");
+
+foreach (var reserved in new[] { "CON", "nul.txt", "COM¹", "CONIN$", "CONOUT$.game" })
+{
+    var reservedProject = new GameProject(reserved, projectDirectory);
+    var reservedExport = await service.BuildAsync(reservedProject, false, null);
+    Require(Path.GetFileName(reservedExport) == "_" + reserved + ".exe", "reserved project name uses a safe executable name");
+    Require(Path.GetFileName(Path.GetDirectoryName(reservedExport)!).StartsWith("_" + reserved + "-Build-", StringComparison.Ordinal), "reserved project title uses a safe output directory");
+    Equal(reservedExport, template);
+    File.Delete(templatePath);
+    foreach (var included in new[] { true, false })
+    {
+        var sdkReserved = await fakeService.BuildAsync(reservedProject, included, null);
+        Require(Path.GetFileName(sdkReserved) == "_" + reserved + ".exe", "SDK reserved project name uses a safe executable name");
+        Require(Path.GetFileName(Path.GetDirectoryName(sdkReserved)!).StartsWith("_" + reserved + "-Build-", StringComparison.Ordinal), "SDK reserved project title uses a safe output directory");
+        Equal(sdkReserved, template);
+    }
+    await File.WriteAllBytesAsync(templatePath, template);
+}
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 22, "all reserved-name exports completed");
 
 Console.WriteLine("Passed: byte preservation, nested assets, independent exports, malformed asset-root and link rejection, optional missing assets, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
 

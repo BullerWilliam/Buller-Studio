@@ -664,6 +664,7 @@ public static class GameProjectStore
             if (node.Type == "BrickColorValue") node.BrickColorNumber = BrickColorPalette.FromNumber(node.BrickColorNumber).Number;
             if (node.Type == "CompositeValueCurve" && !Enum.IsDefined(node.CompositeCurveType)) node.CompositeCurveType = CompositeCurveType.ColorRGB;
             if (node.Type == "EulerRotationCurve" && !Enum.IsDefined(node.EulerCurveOrder)) node.EulerCurveOrder = CurveRotationOrder.XYZ;
+            if (node.Type == "ValueCurve" && node.ValueCurveKeys is not null) node.ValueCurveKeys = ValueCurveData.Normalize(node.ValueCurveKeys);
             if (node.Type == "FloatCurve" && node.FloatCurveKeys is not null) node.FloatCurveKeys = FloatCurveEvaluator.Normalize(node.FloatCurveKeys);
             if (node.Type == "RotationCurve" && node.RotationCurveKeys is not null)
                 node.RotationCurveKeys = RotationCurveProjectData.Normalize(node.RotationCurveKeys);
@@ -1075,7 +1076,7 @@ public static class GameProjectStore
         if (source.Type == "KeyframeSequence")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && source.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, source.Type));
-        if (source.Type is "CurveAnimation" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "ValueCurve" or "CurveAnimation" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "KeyframeMarker") return destinationParent.Type == "Keyframe" && source.Children.Count == 0;
         if (source.Type == "Keyframe")
             return destinationParent.Type == "KeyframeSequence"
@@ -1209,6 +1210,7 @@ public static class GameProjectStore
         if (source.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (SceneNodeTypes.IsDataStoreMetadataOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (SceneNodeTypes.IsDataStoreReadOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "ValueCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions" or "CurveAnimation" or "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
@@ -1434,6 +1436,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.All(child => child.Type == "FloatCurve" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "FloatCurve") return (parentType is "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
+        if (node.Type == "ValueCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "RotationCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "MarkerCurve")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model"

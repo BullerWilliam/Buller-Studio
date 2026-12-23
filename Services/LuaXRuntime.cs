@@ -230,7 +230,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -361,6 +361,7 @@ public sealed partial class LuaXRuntime
         DisconnectTweenListeners();
         activeTweens.Clear();
         animationTracks.Clear();
+        registeredLocalAnimations.Clear();
         bindableInvocationScopes.Clear();
         activeScripts.Clear();
         scheduledTasks.Clear();
@@ -719,6 +720,7 @@ public sealed partial class LuaXRuntime
         InstallLuauVector();
         InstallLuauTableFreeze();
         InstallLuauEnvironment();
+        InstallRobloxRandom();
         InstallVector3Metatable();
         color3Metatable = new Table(script);
         color3Metatable.Set("__eq", DynValue.NewCallback((_, args) =>
@@ -804,6 +806,8 @@ public sealed partial class LuaXRuntime
         var httpService = CreateHttpService();
         var physicsService = CreatePhysicsService();
         var pathfindingService = CreatePathfindingService();
+        var animationClipProvider = CreateLocalAnimationProvider(false);
+        var keyframeSequenceProvider = CreateLocalAnimationProvider(true);
         proximityPromptService = new Table(script);
         runtimeTypeTags.Add(proximityPromptService, new LuaXTypeTag("ProximityPromptService"));
         proximityPromptService.Set("Name", DynValue.NewString("ProximityPromptService"));
@@ -858,6 +862,8 @@ public sealed partial class LuaXRuntime
         game.Set("HttpService", DynValue.NewTable(httpService));
         game.Set("PhysicsService", DynValue.NewTable(physicsService));
         game.Set("PathfindingService", DynValue.NewTable(pathfindingService));
+        game.Set("AnimationClipProvider", DynValue.NewTable(animationClipProvider));
+        game.Set("KeyframeSequenceProvider", DynValue.NewTable(keyframeSequenceProvider));
         game.Set("ProximityPromptService", DynValue.NewTable(proximityPromptService));
         game.Set("Stats", DynValue.NewTable(statsService));
         statsVirtualRootCount = CountLocalStatsVirtualRoots(game);
@@ -893,6 +899,8 @@ public sealed partial class LuaXRuntime
             "HttpService" => DynValue.NewTable(httpService),
             "PhysicsService" => DynValue.NewTable(physicsService),
             "PathfindingService" => DynValue.NewTable(pathfindingService),
+            "AnimationClipProvider" => DynValue.NewTable(animationClipProvider),
+            "KeyframeSequenceProvider" => DynValue.NewTable(keyframeSequenceProvider),
             "ProximityPromptService" => DynValue.NewTable(proximityPromptService),
             _ => DynValue.Nil
         };
@@ -1087,6 +1095,7 @@ public sealed partial class LuaXRuntime
         foreach (var mode in new[] { "Vector", "Line", "Plane" }) velocityConstraintModeEnum.Set(mode, DynValue.NewString(mode));
         enumTable.Set("VelocityConstraintMode", DynValue.NewTable(velocityConstraintModeEnum));
         InstallFloatCurveTypes(enumTable);
+        InstallValueCurveTypes();
         InstallRotationKeyType();
         InstallCurveRotationOrders(enumTable);
         InstallCompositeCurveTypes(enumTable);
@@ -2508,6 +2517,7 @@ public sealed partial class LuaXRuntime
         }
         if (node.Type == "Workspace")
         {
+            InstallLocalServerClock(node, instance);
             instance.Set("Gravity", DynValue.NewNumber(node.Gravity));
             instance.Set("FallenPartsDestroyHeight", DynValue.NewNumber(node.FallenPartsDestroyHeight));
             instance.Set("AutoManageCharacter", DynValue.NewBoolean(node.AutoManageCharacter));
@@ -3657,6 +3667,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "DataStoreOptions") InstallDataStoreReadOptions(node, instance);
         if (node.Type == "HapticEffect") InstallHapticEffect(node, instance);
         if (node.Type == "AccessoryDescription") InstallAccessoryDescriptionMethods(node, instance);
+        if (node.Type == "ValueCurve") InstallValueCurve(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
@@ -3687,6 +3698,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay")) return GetPropertyValue(node, name);
             if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
+            if (node.Type == "ValueCurve" && name is ("Length" or "ValueType")) return GetValueCurveProperty(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type is ("RotationCurve" or "CurveAnimation") && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3763,6 +3775,12 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (args[1].String == "RotationOrder") return SetEulerCurveOrder(node, args[2]);
                 instance.Set(args[1].String, args[2]);
+                return DynValue.Nil;
+            }));
+        if (node.Type == "ValueCurve")
+            instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count >= 3 && args[1].Type == DataType.String && args[1].String is not ("Length" or "ValueType")) instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
         if (node.Type is "FloatCurve" or "RotationCurve" or "CurveAnimation")
@@ -4099,6 +4117,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "Player" && name == "DistanceFromCharacter"
+        || node.Type == "Workspace" && name == "GetServerTimeNow"
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
@@ -4110,7 +4129,7 @@ public sealed partial class LuaXRuntime
         || IsSoundAssetMember(node, name)
         || IsTextColorMember(node, name)
         || IsNumberPoseMember(node, name)
-        || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale" or "GetTranslator")
+        || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale" or "GetTranslator" or "RemoveEntry" or "RemoveEntryValue" or "SetEntryExample")
         || node.Type == "LocalizationService" && name is ("RobloxLocaleId" or "SystemLocaleId" or "GetTranslatorForLocaleAsync")
         || IsExperienceInviteMember(node, name)
         || SceneNodeTypes.IsDataStoreMetadataOption(node) && name is ("GetMetadata" or "SetMetadata")
@@ -4136,6 +4155,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "CompositeValueCurve" && name is ("CurveType" or "GetComponentCurves" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
         || node.Type == "CurveAnimation" && name == "Length"
+        || node.Type == "ValueCurve" && name is ("Length" or "ValueType" or "GetKeys" or "GetKeyAtIndex" or "GetKeyIndicesAtTime" or "InsertKey" or "InsertKeyValue" or "SetKeys" or "RemoveKeyAtIndex" or "GetValueAtTime")
         || node.Type == "RotationCurve" && name is ("Length" or "GetKeys" or "GetKeyAtIndex" or "GetKeyIndicesAtTime" or "InsertKey" or "SetKeys" or "RemoveKeyAtIndex" or "GetValueAtTime");
 
     private void SetBindableFunctionCallback(SceneNode node, DynValue value)
@@ -4665,6 +4685,7 @@ public sealed partial class LuaXRuntime
                 entry.Values.Remove(locale);
             return DynValue.Nil;
         }));
+        InstallLocalizationEntryEdits(node, instance);
     }
 
     private Table CreateLogService()
@@ -7550,6 +7571,7 @@ public sealed partial class LuaXRuntime
     {
         clip = new AnimationClip(0, false, []);
         var animationId = ReadPendingAnimationString(animation, "AnimationId", animation.AnimationId);
+        if (animationId.StartsWith(LocalAnimationIdPrefix, StringComparison.Ordinal)) return TryGetRegisteredLocalClip(animationId, out clip);
         var sequence = KnownNodes().FirstOrDefault(node => node.Type == "KeyframeSequence"
             && (string.Equals(node.Id, animationId, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(ReadPendingAnimationString(node, "Name", node.Name), animationId, StringComparison.OrdinalIgnoreCase)));
@@ -8553,6 +8575,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "ValueCurve" && normalized is ("length" or "valuetype")) return DynValue.Nil;
         if (LegacyAnnouncementService.IsAnnouncement(node) && normalized == "text")
         {
             if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
@@ -11068,6 +11091,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "ValueCurve" && property.Equals("Length", StringComparison.OrdinalIgnoreCase)) return GetValueCurveProperty(node, "Length");
+        if (node.Type == "ValueCurve" && property.Equals("ValueType", StringComparison.OrdinalIgnoreCase)) return GetValueCurveProperty(node, "ValueType");
         if (LegacyAnnouncementService.IsAnnouncement(node) && property.Equals("Text", StringComparison.OrdinalIgnoreCase)) return DynValue.NewString(node.LegacyAnnouncementText ?? string.Empty);
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
         if (HapticEffectProperty(node, property) is { } hapticName) return GetHapticEffectProperty(node, hapticName);

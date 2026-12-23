@@ -1380,6 +1380,28 @@
           "Typed local body part settings, instance reference lifecycle/remapping, clone and reload; no avatar application or rendering"
         ]
       }
+    },
+    {
+      "id": "value-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ValueCurveSmoke/ValueCurveSmoke.csproj",
+      "source": "SmokeTests/ValueCurveSmoke/Program.cs",
+      "coverage": {
+        "ValueCurve": [
+          "Local bounded variant keys, sorted CRUD and interpolation, clip length authoring, clone and persisted reload; no full variant or playback support"
+        ]
+      }
+    },
+    {
+      "id": "localization-entry-edits-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalizationEntryEditsSmoke/LocalizationEntryEditsSmoke.csproj",
+      "source": "SmokeTests/LocalizationEntryEditsSmoke/Program.cs",
+      "coverage": {
+        "LocalizationTable": [
+          "Three local granular edits, locale and source context validation, live local translator, clone and reload"
+        ]
+      }
     }
   ]
 }

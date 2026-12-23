@@ -636,6 +636,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? KeyframeMarkerValue { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CompositeCurveType CompositeCurveType { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CurveRotationOrder EulerCurveOrder { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ValueCurveKeyData>? ValueCurveKeys { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<FloatCurveKeyData>? FloatCurveKeys { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<RotationCurveKeyData>? RotationCurveKeys { get; set; }
     public float KeyframeTime { get; set; }
