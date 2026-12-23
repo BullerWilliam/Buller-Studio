@@ -6,7 +6,7 @@ extended=(InstanceHierarchySmoke ServiceLookupSmoke Region3Smoke RaySmoke ModelB
 values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke ColorSequenceEqualitySmoke ComponentEqualitySmoke)
 authoring=(FloatCurveSmoke MarkerCurveSmoke Vector3CurveSmoke CompositeCurveSmoke CurveAnimationSmoke MarkerSmoke TextBoxFocusSmoke TextColor3Smoke SeatDisabledSmoke AdornmentVisibleSmoke AdornmentMetadataSmoke)
 lifecycle=(BindableLifecycleSmoke ModuleLifecycleSmoke ConstrainedValuesRuntimeSmoke RemoteEventRuntimeSmoke)
-services=(CollectionTagLifecycleSmoke RunServiceFrameSmoke SimulatedInputSmoke TweenLifecycleSmoke AttachmentFrameSmoke)
+services=(CollectionTagLifecycleSmoke RunServiceFrameSmoke SimulatedInputSmoke TweenLifecycleSmoke AttachmentFrameSmoke AttachmentLegacyFrameSmoke WorldRaycastSmoke PathfindingRuntimeSmoke TaskSchedulerSmoke OverlapQuerySmoke)
 allowed=("${core[@]}" "${extended[@]}" "${values[@]}" "${authoring[@]}" "${lifecycle[@]}" "${services[@]}")
 if (( $# == 1 )) && [[ "$1" == "--list" ]]; then
     printf '%s\n' "${allowed[@]}"

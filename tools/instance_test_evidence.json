@@ -6,10 +6,18 @@
       "platform": "windows",
       "project": "SmokeTests/SmokeTests.csproj",
       "source": "SmokeTests/Program.cs",
-      "args": ["--constrained-values-only"],
+      "args": [
+        "--constrained-values-only"
+      ],
       "coverage": {
-        "IntConstrainedValue": ["Lua property updates, bounds, and change signals", "Project serialization round trip"],
-        "DoubleConstrainedValue": ["Lua fractional value and maximum bound updates", "Project serialization round trip"]
+        "IntConstrainedValue": [
+          "Lua property updates, bounds, and change signals",
+          "Project serialization round trip"
+        ],
+        "DoubleConstrainedValue": [
+          "Lua fractional value and maximum bound updates",
+          "Project serialization round trip"
+        ]
       }
     },
     {
@@ -18,7 +26,10 @@
       "project": "SmokeTests/CFrameSmoke/CFrameSmoke.csproj",
       "source": "SmokeTests/CFrameSmoke/Program.cs",
       "coverage": {
-        "CFrameValue": ["Typed value assignment and change payload", "Project serialization round trip"]
+        "CFrameValue": [
+          "Typed value assignment and change payload",
+          "Project serialization round trip"
+        ]
       }
     },
     {
@@ -27,7 +38,11 @@
       "project": "SmokeTests/MarkerSmoke/MarkerSmoke.csproj",
       "source": "SmokeTests/MarkerSmoke/Program.cs",
       "coverage": {
-        "KeyframeMarker": ["Local and imported playback payloads", "Duplicate names, marker removal, and looping", "Project serialization round trip"]
+        "KeyframeMarker": [
+          "Local and imported playback payloads",
+          "Duplicate names, marker removal, and looping",
+          "Project serialization round trip"
+        ]
       }
     },
     {
@@ -936,6 +951,61 @@
         ],
         "Bone": [
           "Reference frame composition through valid MeshPart/Bone hierarchy; no animated bone rendering"
+        ]
+      }
+    },
+    {
+      "id": "attachment-legacy-frame-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AttachmentLegacyFrameSmoke/AttachmentLegacyFrameSmoke.csproj",
+      "source": "SmokeTests/AttachmentLegacyFrameSmoke/Program.cs",
+      "coverage": {
+        "Attachment": [
+          "Legacy WorldPosition, WorldRotation, Orientation and WorldOrientation reads and writes consistent with reference frames; live pending parent/local transforms; axis projection and invalid-input rejection; nesting and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "world-raycast-headless",
+      "platform": "headless",
+      "project": "SmokeTests/WorldRaycastSmoke/WorldRaycastSmoke.csproj",
+      "source": "SmokeTests/WorldRaycastSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Rotated ray hit, descendant filters, CanQuery and persisted round trip"
+        ]
+      }
+    },
+    {
+      "id": "pathfinding-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/PathfindingRuntimeSmoke/PathfindingRuntimeSmoke.csproj",
+      "source": "SmokeTests/PathfindingRuntimeSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Flat-floor route and no-path case after floor destruction; logical pathfinding only"
+        ]
+      }
+    },
+    {
+      "id": "task-scheduler-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TaskSchedulerSmoke/TaskSchedulerSmoke.csproj",
+      "source": "SmokeTests/TaskSchedulerSmoke/Program.cs",
+      "coverage": {
+        "Script": [
+          "Local task spawn/defer/delay/wait order, nil-containing argument tuple and waiting/delayed task cancellation"
+        ]
+      }
+    },
+    {
+      "id": "overlap-query-headless",
+      "platform": "headless",
+      "project": "SmokeTests/OverlapQuerySmoke/OverlapQuerySmoke.csproj",
+      "source": "SmokeTests/OverlapQuerySmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Oriented CFrame bounds overlap, legacy vector query, radius/part queries, descendant filters, local query/collision flags and invalid inputs"
         ]
       }
     }

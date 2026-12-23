@@ -28,3 +28,9 @@ The optional lifecycle suite exercises BindableEvent asynchronous callbacks and 
 The optional services suite exercises CollectionService tag normalization, persistence, detached and attached tag queries and signals; RunService frame phases around actual model physics steps and script connection lifetime; and simulated UserInputService/ContextActionService dispatch, repeat suppression and priority. It does not drive real keyboard, mouse, gamepad or display hardware.
 
 The services group also exercises tween interpolation, pause/resume, cancellation/completion replay, and inactive owner/target guards. These are logical runtime tests, not rendered animation.
+
+The services group also covers world raycast filtering and CanQuery persistence, basic flat-route pathfinding with no-path and cleanup cases, and task scheduling order, nil-containing argument tuples and cancellation of waiting/deferred work. These are local model/runtime fixtures, not Roblox networking or native visual tests.
+
+The attachment legacy fixture validates consistent local/world position, orientation and axis access through the same reference transform, including writes and a persisted reload. It does not validate native scene rendering or animated bone pose.
+
+The overlap query fixture exercises rigid CFrame box orientation, the legacy vector query form, radius and part queries, descendant filters, MaxParts and local query/collision flags.

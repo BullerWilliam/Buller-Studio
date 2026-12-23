@@ -5518,7 +5518,7 @@ public partial class MainWindow : Window
         if (node.Type == "PlaneConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1"]);
         if (node.Type == "RopeConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "Length", "CurrentLength", "Restitution", "WinchEnabled", "WinchForce", "WinchResponsiveness", "WinchSpeed", "WinchTarget"]);
         if (node.Type == "RodConstraint") members.AddRange(["Enabled", "Attachment0", "Attachment1", "CurrentDistance", "Length", "LimitAngle0", "LimitAngle1", "LimitsEnabled", "Thickness"]);
-        if (SceneNodeTypes.IsAttachment(node)) members.AddRange(["Position", "Rotation", "CFrame", "WorldCFrame", "Axis", "SecondaryAxis", "WorldPosition", "WorldRotation", "WorldAxis", "WorldSecondaryAxis", "GetAxis", "GetSecondaryAxis", "SetAxis", "SetSecondaryAxis", "GetConstraints"]);
+        if (SceneNodeTypes.IsAttachment(node)) members.AddRange(["Position", "Rotation", "Orientation", "CFrame", "WorldCFrame", "Axis", "SecondaryAxis", "WorldPosition", "WorldRotation", "WorldOrientation", "WorldAxis", "WorldSecondaryAxis", "GetAxis", "GetSecondaryAxis", "SetAxis", "SetSecondaryAxis", "GetConstraints"]);
         members.AddRange(LuaXCurveCompletion.GetMembers(node.Type));
         if (node.Type == "CurveAnimation") members.AddRange(["Loop", "Priority", "Length"]);
         if (node.Type == "KeyframeSequence") members.AddRange(["Loop", "Priority", "GetKeyframes", "AddKeyframe"]);

@@ -3252,7 +3252,8 @@ public sealed partial class LuaXRuntime
                 return remoteFunctionCallbacks.TryGetValue((node.Id, name), out var invokeCallback) ? invokeCallback.Function : DynValue.Nil;
             if (SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame")) return GetAttachmentFrameValue(node, name == "WorldCFrame");
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldPosition") return GetAttachmentWorldTransformValue(node, false);
-            if (SceneNodeTypes.IsAttachment(node) && name == "WorldRotation") return GetAttachmentWorldTransformValue(node, true);
+            if (SceneNodeTypes.IsAttachment(node) && name is ("WorldRotation" or "WorldOrientation")) return GetAttachmentWorldTransformValue(node, true);
+            if (SceneNodeTypes.IsAttachment(node) && name == "Orientation") return GetAttachmentOrientationValue(node);
             if (SceneNodeTypes.IsAttachment(node) && name == "Axis") return GetAttachmentLocalAxisValue(node, Vector3.UnitX);
             if (SceneNodeTypes.IsAttachment(node) && name == "SecondaryAxis") return GetAttachmentLocalAxisValue(node, Vector3.UnitY);
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldAxis") return GetAttachmentWorldAxisValue(node, Vector3.UnitX);
@@ -3319,9 +3320,11 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (args[1].String is "CFrame" or "WorldCFrame")
                     return SetAttachmentFrameValue(node, args[2], args[1].String == "WorldCFrame");
+                if (args[1].String is "WorldPosition" or "Orientation" or "WorldOrientation" or "WorldRotation")
+                    return SetAttachmentLegacyTransformValue(node, args[2], args[1].String);
                 if (args[1].String is "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
-                    SetAttachmentAxisValue(node, instance, args[2], args[1].String is "Axis" or "WorldAxis" ? Vector3.UnitX : Vector3.UnitY, args[1].String.StartsWith("World", StringComparison.Ordinal));
-                else instance.Set(args[1], args[2]);
+                    return SetAttachmentAxisValue(node, instance, args[2], args[1].String is "Axis" or "WorldAxis" ? Vector3.UnitX : Vector3.UnitY, args[1].String.StartsWith("World", StringComparison.Ordinal));
+                instance.Set(args[1], args[2]);
                 return DynValue.Nil;
             }));
         if (node.Type == "Humanoid")
@@ -3626,7 +3629,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
-        || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame")
+        || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "Player" && name == "DistanceFromCharacter"
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
@@ -6038,8 +6041,19 @@ public sealed partial class LuaXRuntime
     private DynValue GetPartBoundsInBox(SceneNode workspace, CallbackArguments args)
     {
         var index = GetInstanceMethodArgumentIndex(workspace, args);
-        if (args.Count < index + 2 || !TryReadVector3(args[index], out var position) || !TryReadVector3(args[index + 1], out var size)
+        if (args.Count < index + 2 || !TryReadVector3(args[index + 1], out var size)
             || size.X < 0 || size.Y < 0 || size.Z < 0) return EmptyArray();
+        if (IsTypedValue(args[index], "CFrame"))
+        {
+            if (args.Count > index + 3 || !cframeComponents.TryGetValue(args[index].Table, out var frame)
+                || !CFrameDirection.IsRigid(frame)) return EmptyArray();
+            var frameParams = args.Count > index + 2 ? args[index + 2] : DynValue.Nil;
+            if (!TryReadOverlapOptions(frameParams, out var frameOptions)) return EmptyArray();
+            var center = new Vector3(frame[0], frame[1], frame[2]);
+            Vector3[] axes = [new(frame[3],frame[6],frame[9]), new(frame[4],frame[7],frame[10]), new(frame[5],frame[8],frame[11])];
+            return QueryParts(workspace, null, part => CollisionGeometry.BoundsIntersect(center, size, axes, part), frameOptions);
+        }
+        if (!TryReadVector3(args[index], out var position)) return EmptyArray();
         var rotation = new Vector3(0, 0, 0);
         var paramsIndex = index + 2;
         if (args.Count > index + 2)
@@ -7736,6 +7750,12 @@ public sealed partial class LuaXRuntime
         var normalized = property.ToLowerInvariant();
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
             return SetAttachmentFrameValue(node, value, normalized == "worldcframe");
+        if (SceneNodeTypes.IsAttachment(node) && normalized is ("worldposition" or "orientation" or "worldorientation" or "worldrotation"))
+            return SetAttachmentLegacyTransformValue(node, value, property);
+        if (SceneNodeTypes.IsAttachment(node) && normalized is ("axis" or "secondaryaxis" or "worldaxis" or "worldsecondaryaxis"))
+            return instances.TryGetValue(node.Id, out var axisInstance)
+                ? SetAttachmentAxisValue(node, axisInstance, value, normalized is "axis" or "worldaxis" ? Vector3.UnitX : Vector3.UnitY, normalized.StartsWith("world", StringComparison.Ordinal))
+                : DynValue.Nil;
         if (node.Type == "Lighting" && normalized is ("clocktime" or "timeofday"))
         {
             if (instances.TryGetValue(node.Id, out var clockInstance) && IsLiveInstance(node, clockInstance))
@@ -10636,7 +10656,8 @@ public sealed partial class LuaXRuntime
         "scale" => node.Type == "UIGradient" ? DynValue.NewNumber(node.GradientScale) : node.Type == "UIScale" ? DynValue.NewNumber(node.Scale) : SceneNodeTypes.IsSpecialMesh(node) ? VectorValue(node.SpecialMeshScale) : DynValue.Nil,
         "tilemode" => node.Type == "UIGradient" ? DynValue.NewString(node.GradientTileMode) : DynValue.Nil,
         "worldposition" => GetAttachmentWorldTransformValue(node, false),
-        "worldrotation" => GetAttachmentWorldTransformValue(node, true),
+        "worldrotation" or "worldorientation" => GetAttachmentWorldTransformValue(node, true),
+        "orientation" => SceneNodeTypes.IsAttachment(node) ? GetAttachmentOrientationValue(node) : DynValue.Nil,
         "worldaxis" => GetAttachmentWorldAxisValue(node, Vector3.UnitX),
         "worldsecondaryaxis" => GetAttachmentWorldAxisValue(node, Vector3.UnitY),
         "size" => !HasSizeProperty(node) ? DynValue.Nil : SceneNodeTypes.IsSizedParticleEffect(node) || SceneNodeTypes.IsPostEffect(node) ? DynValue.NewNumber(node.EffectSize) : IsGuiObject(node) || node.Type == "BillboardGui" ? CreateUDim2Value(node.SizeScale, node.Size) : VectorValue(node.Size),
@@ -11509,63 +11530,43 @@ public sealed partial class LuaXRuntime
         return DynValue.Nil;
     }
 
-    private bool TryGetAttachmentWorldTransform(SceneNode attachment, out Vector3 position, out float[] rotation)
-    {
-        position = default;
-        rotation = [0, 0, 0];
-        var parent = FindParentNode(attachment);
-        if (!SceneNodeTypes.IsAttachment(attachment)) return false;
-        if (parent is null)
-        {
-            position = new Vector3(attachment.Position[0], attachment.Position[1], attachment.Position[2]);
-            rotation = [.. attachment.Rotation];
-            return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z) && rotation.All(float.IsFinite);
-        }
-        Vector3 parentPosition;
-        Matrix4x4 parentRotation;
-        if (IsBasePart(parent))
-        {
-            parentPosition = new Vector3(parent.Position[0], parent.Position[1], parent.Position[2]);
-            parentRotation = RotationMath.FromDegrees(parent.Rotation);
-        }
-        else if (parent.Type == "Model")
-        {
-            var pivot = SceneModelService.GetPivot(parent);
-            parentPosition = new Vector3(pivot[0], pivot[1], pivot[2]);
-            parentRotation = RotationMath.FromDegrees(parent.Rotation);
-        }
-        else if (SceneNodeTypes.IsAttachment(parent) && TryGetAttachmentWorldTransform(parent, out var attachmentPosition, out var attachmentRotation))
-        {
-            parentPosition = attachmentPosition;
-            parentRotation = RotationMath.FromDegrees(attachmentRotation);
-        }
-        else return false;
-        var localPosition = new Vector3(attachment.Position[0], attachment.Position[1], attachment.Position[2]);
-        position = parentPosition
-            + Vector3.Transform(localPosition, parentRotation);
-        rotation = RotationMath.ToDegrees(RotationMath.FromDegrees(attachment.Rotation) * parentRotation);
-        return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z) && rotation.All(float.IsFinite);
-    }
+    private bool TryGetAttachmentWorldFrame(SceneNode attachment, out float[] frame) =>
+        AttachmentFrameMath.TryWorld(attachment, FindParentNode, TryReadLiveAttachmentFrame, TryReadAttachmentAncestorFrame, out frame);
 
     private DynValue GetAttachmentWorldTransformValue(SceneNode attachment, bool getRotation)
     {
-        if (!TryGetAttachmentWorldTransform(attachment, out var position, out var rotation)) return DynValue.Nil;
-        return VectorValue(getRotation ? rotation : [position.X, position.Y, position.Z]);
+        if (!TryGetAttachmentWorldFrame(attachment, out var frame)) return DynValue.Nil;
+        return VectorValue(getRotation ? PivotToMath.Degrees(frame) : frame[..3]);
+    }
+
+    private DynValue GetAttachmentOrientationValue(SceneNode attachment)
+    {
+        if (!instances.TryGetValue(attachment.Id, out var instance) || !IsLiveInstance(attachment, instance)) return DynValue.Nil;
+        return TryReadVector3(instance.Get("Rotation"), out var requested) ? VectorValue(VectorArray(requested)) : VectorValue(attachment.Rotation);
+    }
+
+    private DynValue SetAttachmentLegacyTransformValue(SceneNode attachment, DynValue value, string property)
+    {
+        if (!TryReadVector3(value, out var requested)) return DynValue.Nil;
+        var normalized = property.ToLowerInvariant();
+        var world = normalized != "orientation";
+        if (!(world ? TryGetAttachmentWorldFrame(attachment, out var frame) : TryReadLiveAttachmentFrame(attachment, out frame))) return DynValue.Nil;
+        if (normalized == "worldposition")
+            VectorArray(requested).CopyTo(frame, 0);
+        else if (!InstancePivotMath.TryFrame(frame[..3], VectorArray(requested), out frame)) return DynValue.Nil;
+        return SetAttachmentFrameValue(attachment, MakeCFrame(frame), world);
     }
 
     private DynValue GetAttachmentWorldAxisValue(SceneNode attachment, Vector3 localAxis)
     {
-        if (!TryGetAttachmentWorldTransform(attachment, out _, out var rotation)) return DynValue.Nil;
-        var axis = Vector3.Normalize(Vector3.TransformNormal(localAxis, RotationMath.FromDegrees(rotation)));
-        return float.IsFinite(axis.X) && float.IsFinite(axis.Y) && float.IsFinite(axis.Z)
-            ? VectorValue([axis.X, axis.Y, axis.Z]) : DynValue.Nil;
+        return TryGetAttachmentWorldFrame(attachment, out var frame) && AttachmentFrameMath.TryAxis(frame, localAxis == Vector3.UnitY, out var axis)
+            ? VectorValue(VectorArray(axis)) : DynValue.Nil;
     }
 
     private DynValue GetAttachmentLocalAxisValue(SceneNode attachment, Vector3 localAxis)
     {
-        var axis = Vector3.Normalize(Vector3.TransformNormal(localAxis, RotationMath.FromDegrees(attachment.Rotation)));
-        return float.IsFinite(axis.X) && float.IsFinite(axis.Y) && float.IsFinite(axis.Z)
-            ? VectorValue([axis.X, axis.Y, axis.Z]) : DynValue.Nil;
+        return TryReadLiveAttachmentFrame(attachment, out var frame) && AttachmentFrameMath.TryAxis(frame, localAxis == Vector3.UnitY, out var axis)
+            ? VectorValue(VectorArray(axis)) : DynValue.Nil;
     }
 
     private DynValue GetAttachmentConstraints(SceneNode attachment, CallbackArguments args)
@@ -11597,79 +11598,22 @@ public sealed partial class LuaXRuntime
 
     private DynValue SetAttachmentAxisValue(SceneNode attachment, Table instance, DynValue value, Vector3 localAxis, bool worldSpace = false)
     {
-        if (!IsTypedValue(value, "Vector3")) return DynValue.Nil;
-        var requested = ReadVector(value, [float.NaN, float.NaN, float.NaN]);
-        if (!requested.All(float.IsFinite)) return DynValue.Nil;
-        var axis = new Vector3(requested[0], requested[1], requested[2]);
-        if (worldSpace)
-        {
-            if (!TryGetAttachmentParentWorldRotation(attachment, out var parentRotation)) return DynValue.Nil;
-            axis = Vector3.TransformNormal(axis, Matrix4x4.Transpose(parentRotation));
-        }
-        if (!TrySetAttachmentAxis(attachment, axis, localAxis == Vector3.UnitY)) return DynValue.Nil;
-        instance.Set("Rotation", VectorValue(attachment.Rotation));
-        FirePropertyChangedSignal(attachment, localAxis == Vector3.UnitY ? "SecondaryAxis" : "Axis");
+        if (!IsLiveInstance(attachment, instance) || !TryReadVector3(value, out var axis)
+            || !TryReadLiveAttachmentFrame(attachment, out var frame)) return DynValue.Nil;
+        if (worldSpace && (!AttachmentFrameMath.TryParentWorld(attachment, FindParentNode, TryReadLiveAttachmentFrame, TryReadAttachmentAncestorFrame, out var parent)
+            || !CFrameDirection.TryToObjectRigid(parent, axis, false, out axis))) return DynValue.Nil;
+        if (!AttachmentFrameMath.TryWithAxis(frame, axis, localAxis == Vector3.UnitY, out var target)) return DynValue.Nil;
+        var rotation = PivotToMath.Degrees(target);
+        if (!rotation.All(float.IsFinite)) return DynValue.Nil;
+        attachment.Rotation = rotation;
+        instance.Set("Rotation", VectorValue(rotation));
+        FirePropertyChangedSignal(attachment, "Axis");
         FirePropertyChangedSignal(attachment, "SecondaryAxis");
         FirePropertyChangedSignal(attachment, "WorldAxis");
         FirePropertyChangedSignal(attachment, "WorldSecondaryAxis");
         FirePropertyChangedSignal(attachment, "WorldRotation");
-        NotifyPropertyChanged(attachment, "Rotation", VectorValue(attachment.Rotation));
+        NotifyPropertyChanged(attachment, "Rotation", VectorValue(rotation));
         return DynValue.Nil;
-    }
-
-    private bool TryGetAttachmentParentWorldRotation(SceneNode attachment, out Matrix4x4 rotation)
-    {
-        rotation = Matrix4x4.Identity;
-        var parent = FindParentNode(attachment);
-        if (parent is null) return true;
-        if (IsBasePart(parent) || parent.Type == "Model")
-        {
-            rotation = RotationMath.FromDegrees(parent.Rotation);
-            return true;
-        }
-        if (SceneNodeTypes.IsAttachment(parent) && TryGetAttachmentWorldTransform(parent, out _, out var parentRotation))
-        {
-            rotation = RotationMath.FromDegrees(parentRotation);
-            return true;
-        }
-        return false;
-    }
-
-    private static bool TrySetAttachmentAxis(SceneNode attachment, Vector3 requested, bool isSecondary)
-    {
-        var requestedLength = requested.Length();
-        if (!float.IsFinite(requestedLength) || requestedLength < .00001f) return false;
-        requested /= requestedLength;
-        var currentRotation = RotationMath.FromDegrees(attachment.Rotation);
-        var xAxis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, currentRotation));
-        var yAxis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, currentRotation));
-        if (isSecondary)
-        {
-            yAxis = requested;
-            xAxis -= Vector3.Dot(xAxis, yAxis) * yAxis;
-            if (xAxis.LengthSquared() < .000001f)
-                xAxis = (Math.Abs(yAxis.X) < .9f ? Vector3.UnitX : Vector3.UnitZ) - Vector3.Dot(Math.Abs(yAxis.X) < .9f ? Vector3.UnitX : Vector3.UnitZ, yAxis) * yAxis;
-            xAxis = Vector3.Normalize(xAxis);
-        }
-        else
-        {
-            xAxis = requested;
-            yAxis -= Vector3.Dot(yAxis, xAxis) * xAxis;
-            if (yAxis.LengthSquared() < .000001f)
-                yAxis = (Math.Abs(xAxis.Y) < .9f ? Vector3.UnitY : Vector3.UnitZ) - Vector3.Dot(Math.Abs(xAxis.Y) < .9f ? Vector3.UnitY : Vector3.UnitZ, xAxis) * xAxis;
-            yAxis = Vector3.Normalize(yAxis);
-        }
-        var zAxis = Vector3.Normalize(Vector3.Cross(xAxis, yAxis));
-        yAxis = Vector3.Normalize(Vector3.Cross(zAxis, xAxis));
-        var matrix = new Matrix4x4(
-            xAxis.X, xAxis.Y, xAxis.Z, 0,
-            yAxis.X, yAxis.Y, yAxis.Z, 0,
-            zAxis.X, zAxis.Y, zAxis.Z, 0,
-            0, 0, 0, 1);
-        var rotation = RotationMath.ToDegrees(matrix);
-        if (!rotation.All(float.IsFinite)) return false;
-        attachment.Rotation = rotation;
-        return true;
     }
 
     private bool HasSizeProperty(SceneNode node) =>

@@ -196,6 +196,9 @@ internal static class CollisionGeometry
     public static bool BoundsIntersect(SceneNode first, SceneNode second)
         => BoxesIntersect(new Box(first), new Box(second));
 
+    internal static bool BoundsIntersect(Vector3 center, Vector3 size, Vector3[] axes, SceneNode other)
+        => BoxesIntersect(new Box(center, size, axes), new Box(other));
+
     public static bool BoundsIntersectSphere(SceneNode node, Vector3 center, float radius)
     {
         var box = new Box(node);
@@ -1018,6 +1021,13 @@ internal static class CollisionGeometry
         public Vector3 Center { get; }
         public Vector3[] Axes { get; }
         public Vector3 HalfSize { get; }
+
+        public Box(Vector3 center, Vector3 size, Vector3[] axes)
+        {
+            Center = center;
+            HalfSize = size * .5f;
+            Axes = axes;
+        }
 
         public Box(SceneNode node)
         {
