@@ -7664,8 +7664,9 @@ public partial class MainWindow : Window
             || SceneNodeTypes.IsLight(node) || FindParentNode(node) is null)) return false;
         var parent = FindParentNode(roots[0]);
         var prospectiveModel = new SceneNode { Type = "Model", Name = "Model" };
-        return parent is not null && roots.All(node => ReferenceEquals(FindParentNode(node), parent)
-            && GameProjectStore.CanParentDetachedNode(node, prospectiveModel));
+        return parent is not null && GameProjectStore.CanParentNode(project, prospectiveModel, parent)
+            && roots.All(node => ReferenceEquals(FindParentNode(node), parent)
+                && GameProjectStore.CanParentDetachedNode(node, prospectiveModel));
     }
 
     private void GroupSelected()
@@ -7674,25 +7675,15 @@ public partial class MainWindow : Window
         var sources = GetSelectedRoots();
         var parent = FindParentNode(sources[0]);
         if (parent is null) return;
-        var index = sources.Min(parent.Children.IndexOf);
-        if (index < 0) return;
-        var originalSiblings = parent.Children.ToArray();
         var modelName = sources.Count == 1 ? sources[0].Name + " Model" : "Model";
         var model = new SceneNode { Type = "Model", Name = modelName };
-        parent.Children.Insert(index, model);
-        if (sources.Any(source => !GameProjectStore.CanParentNode(project, source, model)))
+        if (!ModelGroupEditor.TryGroup(parent, sources, model,
+            (child, destination) => GameProjectStore.CanParentNode(project, child, destination)))
         {
-            parent.Children.Remove(model);
+            SetStatus("Cannot group: one or more objects cannot be moved into the model.");
             return;
         }
-        foreach (var source in sources.OrderBy(parent.Children.IndexOf).ToArray())
-            if (!GameProjectStore.MoveNodeToParent(project, source, model))
-            {
-                parent.Children.Clear();
-                parent.Children.AddRange(originalSiblings);
-                model.Children.Clear();
-                return;
-            }
+        GameProjectStore.NormalizeModelPrimaryParts(project);
         selected = model;
         selectedObjectIds.Clear();
         selectedObjectIds.Add(model.Id);

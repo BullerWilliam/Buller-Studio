@@ -3004,25 +3004,22 @@ public sealed partial class LuaXRuntime
         {
             instance.Set("GetKeyframes", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "Keyframe")));
             instance.Set("AddKeyframe", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "Keyframe")));
+            instance.Set("RemoveKeyframe", DynValue.NewCallback((_, args) => RemoveAnimationChild(node, args, "Keyframe")));
         }
         if (node.Type == "Keyframe")
         {
             instance.Set("GetPoses", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "Pose")));
             instance.Set("AddPose", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "Pose")));
+            instance.Set("RemovePose", DynValue.NewCallback((_, args) => RemoveAnimationChild(node, args, "Pose")));
             instance.Set("GetMarkers", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "KeyframeMarker")));
             instance.Set("AddMarker", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "KeyframeMarker")));
-            instance.Set("RemoveMarker", DynValue.NewCallback((_, args) =>
-            {
-                var index = GetInstanceMethodArgumentIndex(node, args);
-                if (args.Count > index && ReadNodeArgument(args[index]) is { Type: "KeyframeMarker" } marker
-                    && node.Children.Contains(marker)) TrySetParent(marker, DynValue.Nil);
-                return DynValue.Nil;
-            }));
+            instance.Set("RemoveMarker", DynValue.NewCallback((_, args) => RemoveAnimationChild(node, args, "KeyframeMarker")));
         }
         if (node.Type == "Pose")
         {
             instance.Set("GetSubPoses", DynValue.NewCallback((_, _) => GetChildrenOfType(node, "Pose")));
             instance.Set("AddSubPose", DynValue.NewCallback((_, args) => AddAnimationChild(node, args, "Pose")));
+            instance.Set("RemoveSubPose", DynValue.NewCallback((_, args) => RemoveAnimationChild(node, args, "Pose")));
         }
         if (SceneNodeTypes.IsAttachment(node))
         {
@@ -3418,6 +3415,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
+        || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
@@ -11065,6 +11063,15 @@ public sealed partial class LuaXRuntime
     {
         var index = args.Count > 0 && args[0].Type == DataType.Table && instances.TryGetValue(parent.Id, out var receiver) && ReferenceEquals(args[0].Table, receiver) ? 1 : 0;
         if (args.Count <= index || ReadNodeArgument(args[index]) is not { } child || (child.Type != type && !(type == "Pose" && child.Type == "NumberPose")) || !TrySetParent(child, DynValue.NewTable(instances[parent.Id]))) return DynValue.Nil;
+        return DynValue.Nil;
+    }
+
+    private DynValue RemoveAnimationChild(SceneNode parent, CallbackArguments args, string type)
+    {
+        var index = GetInstanceMethodArgumentIndex(parent, args);
+        if (args.Count > index && ReadNodeArgument(args[index]) is { } child
+            && AnimationHierarchyMethods.CanRemove(parent, child, type))
+            TrySetParent(child, DynValue.Nil);
         return DynValue.Nil;
     }
 
