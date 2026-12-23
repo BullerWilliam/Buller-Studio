@@ -87,21 +87,23 @@ await File.WriteAllTextAsync(fakeSdk, """
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
     if [ "$1" = "--output" ]; then out="$2"; shift; fi
+    case "$1" in -p:AssemblyName=*) assembly="${1#*=}";; esac
     case "$1" in
         -p:GameProjectPath=*) game="${1#*=}" ;;
         -p:GameAssetsPath=*) assets="${1#*=}" ;;
     esac
     shift
 done
+case "$assembly" in *[\,\;\%]*) exit 24;; esac
 printf 'partial SDK output' > "$out/partial.txt"
 if [ "$BULLER_TEST_PUBLISH" = "fail" ]; then exit 9; fi
 if [ "$BULLER_TEST_PUBLISH" = "noexe" ]; then exit 0; fi
 if [ "$game" != "${out%/output}/input/game.buller.json" ] || [ "$assets" != "${out%/output}/input/assets" ]; then exit 22; fi
 if [ ! -f "$game" ] || [ ! -f "$assets/textures/sample.bin" ] || [ -L "$assets/textures/sample.bin" ]; then exit 23; fi
-if [ "$BULLER_TEST_PUBLISH" = "badexe" ]; then printf 'synthetic executable' > "$out/Export-Fixture.exe"; exit 0; fi
-if [ "$BULLER_TEST_PUBLISH" = "truncated" ]; then /bin/cp "$BULLER_TEST_PE.truncated" "$out/Export-Fixture.exe"; exit 0; fi
-if [ "$BULLER_TEST_PUBLISH" = "linkexe" ]; then /bin/ln -s "$BULLER_TEST_PE" "$out/Export-Fixture.exe"; exit 0; fi
-/bin/cp "$BULLER_TEST_PE" "$out/Export-Fixture.exe"
+if [ "$BULLER_TEST_PUBLISH" = "badexe" ]; then printf 'synthetic executable' > "$out/$assembly.exe"; exit 0; fi
+if [ "$BULLER_TEST_PUBLISH" = "truncated" ]; then /bin/cp "$BULLER_TEST_PE.truncated" "$out/$assembly.exe"; exit 0; fi
+if [ "$BULLER_TEST_PUBLISH" = "linkexe" ]; then /bin/ln -s "$BULLER_TEST_PE" "$out/$assembly.exe"; exit 0; fi
+/bin/cp "$BULLER_TEST_PE" "$out/$assembly.exe"
 """);
 File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 var fakeService = new GameBuildService(fakeSdk);
@@ -159,7 +161,19 @@ Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 4, "
 Equal(first, template);
 Equal(second, template);
 
-Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template and SDK executable rejection, SDK fallback and transactional cleanup.");
+var specialProject = new GameProject("My, Demo; 100%", projectDirectory);
+foreach (var included in new[] { true, false })
+{
+    reports.Clear();
+    var specialExport = await fakeService.BuildAsync(specialProject, included, reports.Add);
+    Require(Path.GetFileName(specialExport) == "My,-Demo;-100%.exe", "display filename preserves valid punctuation");
+    Equal(specialExport, template);
+    Require(!File.Exists(Path.Combine(Path.GetDirectoryName(specialExport)!, "BullerStudioGame.exe")), "internal compiler filename not distributed");
+    Require(reports.Last() == $"Build ready: {specialExport}", "special project final ready report");
+}
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 6, "special project completed exports only");
+
+Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
 
 static byte[] PlayerFixture()
 {

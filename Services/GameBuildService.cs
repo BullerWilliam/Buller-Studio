@@ -36,6 +36,7 @@ public sealed class GameBuildService
         }
 
         var projectFile = FindProjectFile();
+        var compilerAssemblyName = assemblyName.IndexOfAny(['%', ',', ';']) >= 0 ? "BullerStudioGame" : assemblyName;
         var staging = Path.Combine(downloads, $".buller-export-{Guid.NewGuid():N}");
         Directory.CreateDirectory(staging);
         try
@@ -53,7 +54,7 @@ public sealed class GameBuildService
                 $"-p:GameProjectPath={Path.Combine(input, GameProjectStore.GameFileName)}",
                 $"-p:GameAssetsPath={Path.Combine(input, "assets")}",
                 $"-p:GameBuildMode={(included ? "Included" : "Excluded")}",
-                $"-p:AssemblyName={assemblyName}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"
+                $"-p:AssemblyName={compilerAssemblyName}", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true"
             }) start.ArgumentList.Add(argument);
             using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
             var outputLog = new List<string>();
@@ -67,7 +68,7 @@ public sealed class GameBuildService
                 string details; lock (outputLog) details = string.Join(Environment.NewLine, outputLog.TakeLast(30));
                 throw new InvalidOperationException($"dotnet publish failed with exit code {process.ExitCode}.{Environment.NewLine}{details}");
             }
-            var executable = Path.Combine(published, $"{assemblyName}.exe");
+            var executable = Path.Combine(published, $"{compilerAssemblyName}.exe");
             if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
             if ((File.GetAttributes(executable) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException("The published game executable cannot be a symbolic link.");
@@ -77,6 +78,8 @@ public sealed class GameBuildService
             {
                 await Task.Run(() => CopyExternalProject(input, published));
             }
+            if (compilerAssemblyName != assemblyName)
+                File.Move(executable, Path.Combine(published, $"{assemblyName}.exe"));
             Directory.Move(published, output);
             var finalExecutable = Path.Combine(output, $"{assemblyName}.exe");
             report?.Invoke($"Build ready: {finalExecutable}");

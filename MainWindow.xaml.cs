@@ -7651,6 +7651,7 @@ public partial class MainWindow : Window
         }
         if (removedNodes.Count == 0) return;
         var removedIds = removedNodes.Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        EditorDeleteReferences.Clear(GameProjectStore.Flatten(project), removedIds);
         foreach (var player in GameProjectStore.Flatten(project.Players.Children).Where(node => node.Type == "Player" && removedIds.Contains(node.Team))) player.Team = string.Empty;
         foreach (var weld in GameProjectStore.Flatten(project).Where(node => node.Type is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint"))
         {

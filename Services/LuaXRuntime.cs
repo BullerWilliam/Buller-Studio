@@ -1084,6 +1084,17 @@ public sealed partial class LuaXRuntime
             return DynValue.Nil;
         }));
         script.Globals.Set("Rect", DynValue.NewTable(rect));
+        var region3 = new Table(script);
+        region3.Set("new", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count > 2) return DynValue.Nil;
+            var min = Vector3.Zero;
+            var max = Vector3.Zero;
+            if (args.Count > 0 && args[0].Type != DataType.Nil && !TryReadVector3(args[0], out min)) return DynValue.Nil;
+            if (args.Count > 1 && args[1].Type != DataType.Nil && !TryReadVector3(args[1], out max)) return DynValue.Nil;
+            return MakeRegion3(new Region3Geometry(min, max));
+        }));
+        script.Globals.Set("Region3", DynValue.NewTable(region3));
         script.Globals.Set("LookAtRotation", DynValue.NewCallback((_, args) => CreateLookAtRotation(args)));
         var color3 = new Table(script);
         color3.Set("new", DynValue.NewCallback((_, args) => CreateColor(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2))));
@@ -13498,6 +13509,27 @@ public sealed partial class LuaXRuntime
                 : Vector2Value(values.Select(value => (float)(value / magnitude * limit)).ToArray());
         }));
         table.MetaTable = vector2Metatable;
+        table.ReadOnly = true;
+        return DynValue.NewTable(table);
+    }
+
+    private DynValue MakeRegion3(Region3Geometry region)
+    {
+        if (!region.TryGetProperties(out var center, out var size)) return DynValue.Nil;
+        var table = new Table(script);
+        runtimeTypeTags.Add(table, new LuaXTypeTag("Region3"));
+        var frame = SceneNode.IdentityCFrame();
+        frame[0] = center.X;
+        frame[1] = center.Y;
+        frame[2] = center.Z;
+        table.Set("CFrame", MakeCFrame(frame));
+        table.Set("Size", VectorValue(VectorArray(size)));
+        table.Set("ExpandToGrid", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetVectorMethodArgumentIndex(table, args);
+            if (args.Count != index + 1 || args[index].Type != DataType.Number) return DynValue.Nil;
+            return region.TryExpand(args[index].Number, out var expanded) ? MakeRegion3(expanded) : DynValue.Nil;
+        }));
         table.ReadOnly = true;
         return DynValue.NewTable(table);
     }
