@@ -1040,6 +1040,7 @@ public static class GameProjectStore
         if (source.Id == project.Workspace.Id || source.Id == project.Players.Id || source.Id == project.Teams.Id || source.Id == project.Lighting.Id || source.Id == project.SoundService.Id || source.Id == project.ReplicatedStorage.Id || source.Id == project.ReplicatedFirst.Id || source.Id == project.ServerScriptService.Id || source.Id == project.ServerStorage.Id || source.Id == project.StarterPack.Id || source.Id == project.StarterPlayer.Id || source.Id == project.Gui.Id || source.Type == "Terrain" || source.Id == destinationParent.Id) return false;
         if (!IsNodeInTree(project.Workspace, destinationParent.Id) && !IsNodeInTree(project.Players, destinationParent.Id) && !IsNodeInTree(project.Teams, destinationParent.Id) && !IsNodeInTree(project.Lighting, destinationParent.Id) && !IsNodeInTree(project.SoundService, destinationParent.Id) && !IsNodeInTree(project.ReplicatedStorage, destinationParent.Id) && !IsNodeInTree(project.ReplicatedFirst, destinationParent.Id) && !IsNodeInTree(project.ServerScriptService, destinationParent.Id) && !IsNodeInTree(project.ServerStorage, destinationParent.Id) && !IsNodeInTree(project.StarterPack, destinationParent.Id) && !IsNodeInTree(project.StarterPlayer, destinationParent.Id) && !IsNodeInTree(project.Gui, destinationParent.Id)) return false;
         if (Flatten(source.Children).Any(node => node.Id == destinationParent.Id)) return false;
+        if (destinationParent.Type == "NumberPose") return false;
         if (destinationParent.Type == "Terrain") return source.Type == "Clouds" && source.Children.Count == 0
             || SceneNodeTypes.IsBasePart(source) && IsWorkspaceSubtreeCompatible(source, "Terrain");
         if (source.Type == "Humanoid")
@@ -1076,10 +1077,11 @@ public static class GameProjectStore
         if (source.Type == "KeyframeMarker") return destinationParent.Type == "Keyframe" && source.Children.Count == 0;
         if (source.Type == "Keyframe")
             return destinationParent.Type == "KeyframeSequence"
-                && source.Children.All(child => (child.Type is "Pose" or "KeyframeMarker") && IsWorkspaceSubtreeCompatible(child, source.Type));
+                && source.Children.All(child => (child.Type is "Pose" or "NumberPose" or "KeyframeMarker") && IsWorkspaceSubtreeCompatible(child, source.Type));
+        if (source.Type == "NumberPose") return destinationParent.Type is ("Keyframe" or "Pose") && source.Children.Count == 0;
         if (source.Type == "Pose")
             return destinationParent.Type is "Keyframe" or "Pose"
-                && source.Children.All(child => child.Type == "Pose" && IsWorkspaceSubtreeCompatible(child, source.Type));
+                && source.Children.All(child => (child.Type is "Pose" or "NumberPose") && IsWorkspaceSubtreeCompatible(child, source.Type));
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
                 && source.Children.Count == 0;
@@ -1189,7 +1191,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
-        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve")
+        if (source.Type is "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
@@ -1392,9 +1394,10 @@ public static class GameProjectStore
                 && node.Children.Count == 0;
         if (node.Type == "KeyframeMarker") return parentType == "Keyframe" && node.Children.Count == 0;
         if (node.Type == "Keyframe")
-            return parentType == "KeyframeSequence" && node.Children.All(child => (child.Type is "Pose" or "KeyframeMarker") && IsWorkspaceSubtreeCompatible(child, node.Type));
+            return parentType == "KeyframeSequence" && node.Children.All(child => (child.Type is "Pose" or "NumberPose" or "KeyframeMarker") && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (node.Type == "NumberPose") return parentType is ("Keyframe" or "Pose") && node.Children.Count == 0;
         if (node.Type == "Pose")
-            return (parentType is "Keyframe" or "Pose") && node.Children.All(child => child.Type == "Pose" && IsWorkspaceSubtreeCompatible(child, node.Type));
+            return (parentType is "Keyframe" or "Pose") && node.Children.All(child => (child.Type is "Pose" or "NumberPose") && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (SceneNodeTypes.IsSurfaceAppearance(node)) return parentType == "MeshPart" && node.Children.Count == 0;
         if (SceneNodeTypes.IsSpecialMesh(node)) return parentType == "Part" && node.Children.Count == 0;
         if (node.Type == "MeshPart" && node.Children.Count(SceneNodeTypes.IsSurfaceAppearance) > 1) return false;

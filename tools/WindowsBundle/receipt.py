@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from package import verify_notices
+from package import verify_notices, verify_pe_stream
 
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
@@ -79,6 +79,8 @@ def verify(archive, repo, commit, tree, sha256):
             binaries = {}
             for name, member in EXECUTABLES.items():
                 with package.open(member) as executable:
+                    verify_pe_stream(executable, Path(member).name)
+                    executable.seek(0)
                     binaries[name] = {"path": member, "size_bytes": package.getinfo(member).file_size, "sha256": digest(executable)}
 
     return {"schema_version": 1, "source": {"commit": commit, "tree": tree},

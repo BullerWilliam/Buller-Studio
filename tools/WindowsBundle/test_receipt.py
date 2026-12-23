@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -30,7 +31,18 @@ class ReceiptTest(unittest.TestCase):
         self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
         self.make_package()
 
-    def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False, license_bytes=b"fixture license"):
+    @staticmethod
+    def pe_fixture(name):
+        image = bytearray(96)
+        image[:2] = b"MZ"
+        struct.pack_into("<I", image, 60, 64)
+        image[64:70] = b"PE\0\0\x64\x86"
+        struct.pack_into("<H", image, 86, 0x22)
+        image[88:90] = b"\x0b\x02"
+        image += name.encode()
+        return bytes(image)
+
+    def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False, license_bytes=b"fixture license", bad_player=None):
         with ZipFile(self.archive, "w") as archive:
             archive.writestr(receipt.SOURCE, self.source if source is None else source)
             archive.writestr(receipt.START, f"Source revision: {revision or self.commit}\n")
@@ -40,7 +52,7 @@ class ReceiptTest(unittest.TestCase):
             if extra:
                 archive.writestr(extra, "unexpected file")
             for name, path in receipt.EXECUTABLES.items():
-                archive.writestr(path, name)
+                archive.writestr(path, bad_player if name == "player" and bad_player is not None else self.pe_fixture(name))
             if duplicate:
                 archive.writestr(receipt.SOURCE, self.source)
         self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
@@ -78,12 +90,24 @@ class ReceiptTest(unittest.TestCase):
         value = json.loads(first)
         self.assertEqual(value["source"], {"commit": self.commit, "tree": self.tree})
         self.assertEqual(value["archive"]["sha256"], self.sha)
-        self.assertEqual(value["binaries"]["player"]["sha256"], hashlib.sha256(b"player").hexdigest())
-        self.assertEqual(value["binaries"]["editor"]["size_bytes"], 6)
+        self.assertEqual(value["binaries"]["player"]["sha256"], hashlib.sha256(self.pe_fixture("player")).hexdigest())
+        self.assertEqual(value["binaries"]["editor"]["size_bytes"], len(self.pe_fixture("editor")))
         with self.assertRaises(FileExistsError):
             self.write()
         self.assertEqual(output.read_bytes(), first)
         self.assertEqual(hashlib.sha256(self.archive.read_bytes()).hexdigest(), self.sha)
+
+    def test_receipt_rejects_non_executable_player(self):
+        image = bytearray(self.pe_fixture("player"))
+        struct.pack_into("<H", image, 86, 0x2022)
+        for data, message in [(b"not an executable", "Missing MZ signature"), (bytes(image), "Not a runnable Windows executable image")]:
+            with self.subTest(message=message):
+                self.make_package(bad_player=data)
+                with self.assertRaisesRegex(ValueError, message + ": BullerStudioPlayer.exe"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package()
+        self.assertTrue(self.write().is_file())
 
     def test_interrupted_receipt_write_can_retry(self):
         def fail_after_partial_write(value, file, **kwargs):

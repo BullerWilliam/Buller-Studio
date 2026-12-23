@@ -212,6 +212,17 @@
           "Simulated host focus gain, switch, late loss, detachment, and destruction; IsFocused method and service lookup"
         ]
       }
+    },
+    {
+      "id": "number-pose",
+      "platform": "windows",
+      "project": "SmokeTests/NumberPoseSmoke/NumberPoseSmoke.csproj",
+      "source": "SmokeTests/NumberPoseSmoke/Program.cs",
+      "coverage": {
+        "NumberPose": [
+          "Scalar pose data creation, legal hierarchy, Lua reads and writes, clone and persisted authoring data; no animation evaluation"
+        ]
+      }
     }
   ]
 }

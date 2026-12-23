@@ -589,7 +589,7 @@ public partial class MainWindow : Window
         var dataSection = AddPropertySection("Data");
         propertyTarget = dataSection;
         AddLabel($"Class: {selected.Type}", "Class");
-        if (selected.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui") AddLabel($"Name: {selected.Name}");
+        if (!LiteralInstanceNameEditor.IsEditable(selected)) AddLabel($"Name: {selected.Name}");
         else AddTextField("Name", selected.Name);
         if (selected.Type is not ("Players" or "Teams" or "SoundService" or "StarterGui" or "Terrain")) AddObjectReferenceField("Parent", selected, FindParentNode(selected));
         if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui")) AddCheckField("Archivable", selected.Archivable);
@@ -1006,6 +1006,15 @@ public partial class MainWindow : Window
         {
             propertyTarget = AddPropertySection("FloatCurve");
             AddLabel($"Keys: {selected.FloatCurveKeys?.Count ?? 0}. Edit via Lua X FloatCurveKey.", "Length");
+        }
+        if (selected.Type == "NumberPose")
+        {
+            propertyTarget = AddPropertySection("NumberPose");
+            AddTextField("Value", selected.NumberValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("Weight", selected.PoseWeight.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddComboField("EasingStyle", ["Linear", "Sine", "Back", "Bounce", "Quad", "Quart", "Quint", "Elastic", "Exponential", "Circular", "Cubic"], selected.PoseEasingStyle);
+            AddComboField("EasingDirection", ["In", "Out", "InOut"], selected.PoseEasingDirection);
+            AddLabel("Numeric pose data; facial animation playback is not supported.", "Value");
         }
         if (selected.Type == "Pose")
         {
@@ -2376,7 +2385,7 @@ public partial class MainWindow : Window
             RecordEdit();
             return;
         }
-        else if (property == "Value" && target.Type == "NumberValue")
+        else if (property == "Value" && target.Type is ("NumberValue" or "NumberPose"))
         {
             if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var numberValue) || !double.IsFinite(numberValue))
             {
@@ -3317,7 +3326,7 @@ public partial class MainWindow : Window
         else if (property == "AnimationId" && target.Type == "Animation") target.AnimationId = text;
         else if (property == "Value" && target.Type == "KeyframeMarker") target.KeyframeMarkerValue = box.Text;
         else if (property == "Time" && target.Type == "Keyframe" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var keyframeTime) && float.IsFinite(keyframeTime)) target.KeyframeTime = Math.Clamp(keyframeTime, 0, 60);
-        else if (property == "Weight" && target.Type == "Pose" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var poseWeight) && float.IsFinite(poseWeight)) target.PoseWeight = Math.Clamp(poseWeight, 0, 1);
+        else if (property == "Weight" && target.Type is ("Pose" or "NumberPose") && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var poseWeight) && float.IsFinite(poseWeight)) target.PoseWeight = Math.Clamp(poseWeight, 0, 1);
         else if (property == "ShirtTemplate" && target.Type == "Shirt") target.ShirtTemplate = text;
         else if (property == "PantsTemplate" && target.Type == "Pants") target.PantsTemplate = text;
         else if (property == "Graphic" && target.Type == "ShirtGraphic") target.Graphic = text;
@@ -3368,19 +3377,17 @@ public partial class MainWindow : Window
             }
             renderer?.Refresh(project);
         }
-        else if (property == "Name" && target.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui") && !string.IsNullOrWhiteSpace(text))
+        else if (property == "Name")
         {
-            target.Name = text;
-            if (target.Type is "Script" or "LocalScript" or "ModuleScript")
+            if (!LiteralInstanceNameEditor.TryApply(project, target, box.Text, out var changedName, out var gameScript))
             {
-                var gameScript = project.Scripts.FirstOrDefault(script => script.Id == target.Id);
-                if (gameScript is not null)
-                {
-                    gameScript.Name = text;
-                    foreach (var document in DockManager.Layout.Descendents().OfType<LayoutDocument>().Where(document => document.ContentId == gameScript.Id))
-                        document.Title = gameScript.Name;
-                }
+                box.Text = target.Name;
+                return;
             }
+            if (!changedName) return;
+            if (gameScript is not null)
+                foreach (var document in DockManager.Layout.Descendents().OfType<LayoutDocument>().Where(document => document.ContentId == gameScript.Id))
+                    document.Title = gameScript.Name;
         }
         else return;
         if (currentNumber is not null) box.Text = NumericPropertyText(target, property) ?? box.Text;
@@ -3685,8 +3692,8 @@ public partial class MainWindow : Window
         if (property == "Mode" && target.Type == "Camera") target.CameraMode = value;
         if (property == "RunContext" && target.Type == "Script" && value is ("Legacy" or "Server" or "Client" or "Plugin")) target.RunContext = value;
         if (property == "Priority" && target.Type == "KeyframeSequence" && value is ("Core" or "Idle" or "Movement" or "Action" or "Action2" or "Action3" or "Action4")) target.KeyframeSequencePriority = value;
-        if (property == "EasingStyle" && target.Type == "Pose" && value is ("Linear" or "Sine" or "Back" or "Bounce" or "Quad" or "Quart" or "Quint" or "Elastic" or "Exponential" or "Circular" or "Cubic")) target.PoseEasingStyle = value;
-        if (property == "EasingDirection" && target.Type == "Pose" && value is ("In" or "Out" or "InOut")) target.PoseEasingDirection = value;
+        if (property == "EasingStyle" && target.Type is ("Pose" or "NumberPose") && value is ("Linear" or "Sine" or "Back" or "Bounce" or "Quad" or "Quart" or "Quint" or "Elastic" or "Exponential" or "Circular" or "Cubic")) target.PoseEasingStyle = value;
+        if (property == "EasingDirection" && target.Type is ("Pose" or "NumberPose") && value is ("In" or "Out" or "InOut")) target.PoseEasingDirection = value;
         if (property == "RollOffMode" && target.Type == "Sound" && SceneNodeTypes.RollOffModes.Contains(value, StringComparer.Ordinal)) target.RollOffMode = value;
         if (property == "Mode" && target.Type == "AlignPosition" && value is ("OneAttachment" or "TwoAttachment")) target.AlignmentMode = value;
         if (property == "Mode" && target.Type == "AlignOrientation" && value is ("OneAttachment" or "TwoAttachment")) target.AlignmentMode = value;
@@ -4084,7 +4091,7 @@ public partial class MainWindow : Window
             : new (string Type, string Name)[] { ("Part", "Part"), ("Ball", "Ball"), ("Cylinder", "Cylinder"), ("WedgePart", "WedgePart"), ("CornerWedgePart", "CornerWedgePart"), ("TrussPart", "TrussPart"), ("SpawnLocation", "SpawnLocation"), ("Seat", "Seat"), ("VehicleSeat", "VehicleSeat"), ("MeshPart", "MeshPart"), ("UnionOperation", "UnionOperation"), ("Camera", "Camera"), ("Attachment", "Attachment"), ("SpecialMesh", "SpecialMesh"), ("BlockMesh", "BlockMesh"), ("CylinderMesh", "CylinderMesh"), ("FileMesh", "FileMesh"), ("Beam", "Beam"), ("Trail", "Trail"), ("BodyForce", "BodyForce"), ("BodyThrust", "BodyThrust"), ("BodyVelocity", "BodyVelocity"), ("BodyPosition", "BodyPosition"), ("BodyGyro", "BodyGyro"), ("BodyAngularVelocity", "BodyAngularVelocity"), ("RocketPropulsion", "RocketPropulsion"), ("VectorForce", "VectorForce"), ("LineForce", "LineForce"), ("Torque", "Torque"), ("SpringConstraint", "SpringConstraint"), ("TorsionSpringConstraint", "TorsionSpringConstraint"), ("RopeConstraint", "RopeConstraint"), ("RodConstraint", "RodConstraint"), ("BallSocketConstraint", "BallSocketConstraint"), ("HingeConstraint", "HingeConstraint"), ("PrismaticConstraint", "PrismaticConstraint"), ("CylindricalConstraint", "CylindricalConstraint"), ("PlaneConstraint", "PlaneConstraint"), ("UniversalConstraint", "UniversalConstraint"), ("RigidConstraint", "RigidConstraint"), ("LinearVelocity", "LinearVelocity"), ("AlignPosition", "AlignPosition"), ("PointLight", "PointLight"), ("SpotLight", "SpotLight"), ("SurfaceLight", "SurfaceLight"), ("Decal", "Decal"), ("Texture", "Texture"), ("Sound", "Sound"), ("ProximityPrompt", "ProximityPrompt"), ("ClickDetector", "ClickDetector"), ("Highlight", "Highlight"), ("SelectionBox", "SelectionBox"), ("SelectionSphere", "SelectionSphere"), ("ForceField", "ForceField"), ("Explosion", "Explosion"), ("WeldConstraint", "WeldConstraint"), ("Weld", "Weld"), ("Motor6D", "Motor6D"), ("NoCollisionConstraint", "NoCollisionConstraint"), ("Humanoid", "Humanoid"), ("ImageLabel", "ImageLabel"), ("Model", "Model"), ("Folder", "Folder"), ("Tool", "Tool"), ("Accessory", "Accessory"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") };
         choices = choices.Concat(new (string Type, string Name)[] { ("Team", "Team"), ("Animation", "Animation"), ("AnimationController", "AnimationController"), ("Animator", "Animator"), ("BodyColors", "BodyColors"), ("PathfindingModifier", "PathfindingModifier"), ("PathfindingLink", "PathfindingLink"), ("Configuration", "Configuration"), ("BindableEvent", "BindableEvent"), ("BindableFunction", "BindableFunction"), ("RemoteEvent", "RemoteEvent"), ("UnreliableRemoteEvent", "UnreliableRemoteEvent"), ("RemoteFunction", "RemoteFunction"), ("AlignOrientation", "AlignOrientation"), ("AngularVelocity", "AngularVelocity"), ("SoundGroup", "SoundGroup"), ("PitchShiftSoundEffect", "PitchShiftSoundEffect"), ("DistortionSoundEffect", "DistortionSoundEffect"), ("EqualizerSoundEffect", "EqualizerSoundEffect"), ("ChorusSoundEffect", "ChorusSoundEffect"), ("CompressorSoundEffect", "CompressorSoundEffect"), ("EchoSoundEffect", "EchoSoundEffect"), ("FlangeSoundEffect", "FlangeSoundEffect"), ("TremoloSoundEffect", "TremoloSoundEffect"), ("ReverbSoundEffect", "ReverbSoundEffect"), ("ModuleScript", $"ModuleScript{project.Scripts.Count + 1}"), ("Vector2Value", "Vector2Value"), ("Vector3Value", "Vector3Value"), ("CFrameValue", "CFrameValue"), ("RayValue", "RayValue"), ("BrickColorValue", "BrickColorValue"), ("Color3Value", "Color3Value"), ("ObjectValue", "ObjectValue"), ("IntConstrainedValue", "IntConstrainedValue"), ("DoubleConstrainedValue", "DoubleConstrainedValue"), ("Sky", "Sky"), ("Atmosphere", "Atmosphere"), ("Clouds", "Clouds"), ("BloomEffect", "BloomEffect"), ("BlurEffect", "BlurEffect"), ("ColorCorrectionEffect", "ColorCorrectionEffect"), ("SurfaceAppearance", "SurfaceAppearance"), ("Fire", "Fire"), ("Smoke", "Smoke"), ("Sparkles", "Sparkles"), ("ParticleEmitter", "ParticleEmitter"), ("BillboardGui", "BillboardGui"), ("SurfaceGui", "SurfaceGui") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type is "Ball" or "Cylinder" ? "Part" : choice.Type, Name = choice.Name }, parent)).ToArray();
-        choices = choices.Concat(new (string Type, string Name)[] { ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("EulerRotationCurve", "EulerRotationCurve") })
+        choices = choices.Concat(new (string Type, string Name)[] { ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("NumberPose", "NumberPose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("EulerRotationCurve", "EulerRotationCurve") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -4862,7 +4869,7 @@ public partial class MainWindow : Window
         if (Regex.IsMatch(source, @"\bFlexMode\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["None", "Grow", "Shrink", "Fill", "Custom"];
         if (Regex.IsMatch(source, @"\bItemLineAlignment\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Automatic", "Start", "Center", "End", "Stretch"];
         if (Regex.IsMatch(source, @"\bFillDirection\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Horizontal", "Vertical"];
-        if (Regex.IsMatch(source, @"\bIsA\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXClassNameCompletions.Concat(LuaXCurveCompletion.ClassNames).Concat(["LocalScript", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "DataModelMesh", "BevelMesh"]).ToArray();
+        if (Regex.IsMatch(source, @"\bIsA\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXClassNameCompletions.Concat(LuaXCurveCompletion.ClassNames).Concat(["LocalScript", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "DataModelMesh", "BevelMesh", "NumberPose", "PoseBase"]).ToArray();
         var propertyMatch = Regex.Match(source, @"(?:SetProperty|GetProperty)\s*\(\s*['""][^'""\r\n]*$", RegexOptions.IgnoreCase);
         if (propertyMatch.Success)
         {
@@ -5204,7 +5211,7 @@ public partial class MainWindow : Window
     private static readonly HashSet<string> LuaXInstanceTypes = new(["Instance", "BasePart", "PVInstance", "Constraint", "BodyMover", "DataModelMesh", "BevelMesh", "PartOperation", "Part", "MeshPart", "UnionOperation", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "WedgePart", "CornerWedgePart", "SpawnLocation", "TrussPart", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "AnimationTrack", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "Animation", "SoundGroup", "SoundEffect", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Model", "WorldModel", "WorldRoot", "Camera", "Workspace", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "DataModel", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Tween", "TweenInfo", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LocalScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"], StringComparer.Ordinal);
     static MainWindow()
     {
-        LuaXInstanceTypes.UnionWith(["Clothing", "CharacterAppearance", "Shirt", "Pants", "ShirtGraphic", "ShirtTemplate", "PantsTemplate", "Graphic", "UIDragDetector", "Bone", "KeyframeSequence", "Keyframe", "MarkerCurve", "Pose"]);
+        LuaXInstanceTypes.UnionWith(["Clothing", "CharacterAppearance", "Shirt", "Pants", "ShirtGraphic", "ShirtTemplate", "PantsTemplate", "Graphic", "UIDragDetector", "Bone", "KeyframeSequence", "Keyframe", "MarkerCurve", "Pose", "NumberPose", "PoseBase"]);
         LuaXInstanceTypes.UnionWith(LuaXCurveCompletion.ClassNames);
     }
 
@@ -5459,6 +5466,7 @@ public partial class MainWindow : Window
         members.AddRange(LuaXCurveCompletion.GetMembers(node.Type));
         if (node.Type == "KeyframeSequence") members.AddRange(["Loop", "Priority", "GetKeyframes", "AddKeyframe"]);
         if (node.Type == "Keyframe") members.AddRange(["Time", "GetPoses", "AddPose"]);
+        if (node.Type == "NumberPose") members.AddRange(["Value", "Weight", "EasingStyle", "EasingDirection"]);
         if (node.Type == "Pose") members.AddRange(["Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose"]);
         if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation"]);
         if (node.Type == "ViewportFrame") members.Add("CurrentCamera");

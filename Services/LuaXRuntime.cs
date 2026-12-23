@@ -208,7 +208,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -3031,7 +3031,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
-            if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name)) return GetPropertyValue(node, name);
+            if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3062,13 +3062,13 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3"))
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type == "NumberPose")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
-                if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
@@ -3364,6 +3364,8 @@ public sealed partial class LuaXRuntime
 
     private static bool UsesVirtualVisible(SceneNode node) => node.Type is "SelectionBox" or "SelectionSphere" or "ForceField";
 
+    private static bool IsNumberPoseMember(SceneNode node, string name) => node.Type == "NumberPose" && name is ("Value" or "Weight" or "EasingStyle" or "EasingDirection");
+
     private static bool IsTextColorMember(SceneNode node, string name) => node.Type is ("TextLabel" or "TextButton" or "TextBox") && name is ("TextColor" or "TextColor3");
 
     private static bool IsSoundAssetMember(SceneNode node, string name) => node.Type == "Sound" && name is ("Asset" or "SoundId");
@@ -3385,6 +3387,7 @@ public sealed partial class LuaXRuntime
         || IsSoundPlaybackStateMember(node, name)
         || IsSoundAssetMember(node, name)
         || IsTextColorMember(node, name)
+        || IsNumberPoseMember(node, name)
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
@@ -7052,7 +7055,8 @@ public sealed partial class LuaXRuntime
         if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
             || UsesVirtualVisible(node) && normalizedProperty == "visible"
             || node.Type == "Sound" && normalizedProperty is ("asset" or "soundid")
-            || IsTextColorMember(node, "TextColor3") && normalizedProperty is ("textcolor" or "textcolor3")) return;
+            || IsTextColorMember(node, "TextColor3") && normalizedProperty is ("textcolor" or "textcolor3")
+            || node.Type == "NumberPose" && normalizedProperty is ("value" or "weight" or "easingstyle" or "easingdirection")) return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -7428,6 +7432,24 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "NumberPose" && normalized is ("value" or "weight" or "easingstyle" or "easingdirection"))
+        {
+            switch (normalized)
+            {
+                case "value" when value.Type == DataType.Number && double.IsFinite(value.Number) && node.NumberValue != value.Number:
+                    node.NumberValue = value.Number; NotifyPropertyChanged(node, "Value", value); break;
+                case "weight" when value.Type == DataType.Number && double.IsFinite(value.Number):
+                    var weight = (float)Math.Clamp(value.Number, 0, 1);
+                    if (node.PoseWeight != weight) { node.PoseWeight = weight; NotifyPropertyChanged(node, "Weight", DynValue.NewNumber(weight)); }
+                    break;
+                case "easingstyle" when value.Type == DataType.String && IsPoseEasingStyle(value.String) && node.PoseEasingStyle != value.String:
+                    node.PoseEasingStyle = value.String; NotifyPropertyChanged(node, "EasingStyle", value); break;
+                case "easingdirection" when value.Type == DataType.String && IsPoseEasingDirection(value.String) && node.PoseEasingDirection != value.String:
+                    node.PoseEasingDirection = value.String; NotifyPropertyChanged(node, "EasingDirection", value); break;
+            }
+            return DynValue.Nil;
+        }
+
         if (IsTextColorMember(node, "TextColor3") && normalized is ("textcolor" or "textcolor3"))
         {
             if (normalized == "textcolor3" && (!IsTypedValue(value, "Color3") || !new[] { "R", "G", "B" }.All(channel => value.Table.Get(channel).Type == DataType.Number && double.IsFinite(value.Table.Get(channel).Number)))) return DynValue.Nil;
@@ -10411,9 +10433,9 @@ public sealed partial class LuaXRuntime
         "length" when node.Type == "RotationCurve" => DynValue.NewNumber(node.RotationCurveKeys?.Count ?? 0),
         "length" when node.Type == "MarkerCurve" => DynValue.NewNumber(node.MarkerCurvePoints?.Count ?? 0),
         "time" => node.Type == "Keyframe" ? DynValue.NewNumber(node.KeyframeTime) : DynValue.Nil,
-        "weight" => node.Type == "Pose" ? DynValue.NewNumber(node.PoseWeight) : DynValue.Nil,
-        "easingstyle" => node.Type == "Pose" ? DynValue.NewString(node.PoseEasingStyle) : DynValue.Nil,
-        "easingdirection" => node.Type == "Pose" ? DynValue.NewString(node.PoseEasingDirection) : DynValue.Nil,
+        "weight" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewNumber(node.PoseWeight) : DynValue.Nil,
+        "easingstyle" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingStyle) : DynValue.Nil,
+        "easingdirection" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingDirection) : DynValue.Nil,
         "playing" => node.Type is "Sound" or "VideoFrame" ? DynValue.NewBoolean(node.Playing && (node.Type != "Sound" || !node.SoundPaused)) : DynValue.Nil,
         "rolloffmindistance" => node.Type == "Sound" ? DynValue.NewNumber(node.RollOffMinDistance) : DynValue.Nil,
         "rolloffmaxdistance" => node.Type == "Sound" ? DynValue.NewNumber(node.RollOffMaxDistance) : DynValue.Nil,
@@ -10495,6 +10517,7 @@ public sealed partial class LuaXRuntime
         "minvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MinValue),
         "maxvalue" when ConstrainedValues.IsConstrained(node) => DynValue.NewNumber(node.MaxValue),
         "constrainedvalue" when ConstrainedValues.IsConstrained(node) => GetValueObjectValue(node),
+        "value" when node.Type == "NumberPose" => DynValue.NewNumber(node.NumberValue),
         "value" when node.Type == "KeyframeMarker" => DynValue.NewString(node.KeyframeMarkerValue ?? string.Empty),
         "value" => SceneNodeTypes.IsValueObject(node) ? GetValueObjectValue(node) : DynValue.Nil,
         "soundid" => node.Type == "Sound" ? DynValue.NewString(node.Asset) : DynValue.Nil,
@@ -10973,7 +10996,7 @@ public sealed partial class LuaXRuntime
     {
         var children = new Table(script);
         var index = 1;
-        foreach (var child in node.Children.Where(child => child.Type == type))
+        foreach (var child in node.Children.Where(child => child.Type == type || type == "Pose" && child.Type == "NumberPose"))
             if (instances.TryGetValue(child.Id, out var instance)) children.Set(index++, DynValue.NewTable(instance));
         return DynValue.NewTable(children);
     }
@@ -10981,7 +11004,7 @@ public sealed partial class LuaXRuntime
     private DynValue AddAnimationChild(SceneNode parent, CallbackArguments args, string type)
     {
         var index = args.Count > 0 && args[0].Type == DataType.Table && instances.TryGetValue(parent.Id, out var receiver) && ReferenceEquals(args[0].Table, receiver) ? 1 : 0;
-        if (args.Count <= index || ReadNodeArgument(args[index]) is not { } child || child.Type != type || !TrySetParent(child, DynValue.NewTable(instances[parent.Id]))) return DynValue.Nil;
+        if (args.Count <= index || ReadNodeArgument(args[index]) is not { } child || (child.Type != type && !(type == "Pose" && child.Type == "NumberPose")) || !TrySetParent(child, DynValue.NewTable(instances[parent.Id]))) return DynValue.Nil;
         return DynValue.Nil;
     }
 
@@ -11007,6 +11030,7 @@ public sealed partial class LuaXRuntime
         "Light" => SceneNodeTypes.IsLight(node),
         "PostEffect" => SceneNodeTypes.IsPostEffectClass(node),
         "SoundEffect" => node.Type is "PitchShiftSoundEffect" or "DistortionSoundEffect" or "EqualizerSoundEffect" or "ChorusSoundEffect" or "CompressorSoundEffect" or "EchoSoundEffect" or "FlangeSoundEffect" or "TremoloSoundEffect" or "ReverbSoundEffect",
+        "PoseBase" => node.Type is "Pose" or "NumberPose",
         "ValueBase" => SceneNodeTypes.IsValueObject(node),
         "GuiBase3d" => node.Type is "SelectionBox" or "SelectionSphere",
         "BasePlayerGui" => node.Type == "PlayerGui",
