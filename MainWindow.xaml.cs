@@ -1068,6 +1068,26 @@ public partial class MainWindow : Window
             AddComboField("SortType", AudioSearchOptionsData.SortTypes, audio.SortType);
             AddLabel("Local audio search configuration. Roblox asset catalog requests are not supported.");
         }
+        if (selected.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties")
+        {
+            propertyTarget = AddPropertySection(selected.Type);
+            var chat = selected.ChatMessageProperties ?? new ChatMessagePropertiesData();
+            AddTextField("Text", chat.Text);
+            AddTextField("PrefixText", chat.PrefixText);
+            AddTextField("Translation", chat.Translation);
+            if (selected.Type == "BubbleChatMessageProperties")
+            {
+                AddTextField("BackgroundColor3", VectorText(chat.BackgroundColor));
+                AddTextField("TextColor3", VectorText(chat.TextColor));
+                AddTextField("BackgroundTransparency", chat.BackgroundTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddTextField("TextSize", chat.TextSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddCheckField("TailVisible", chat.TailVisible);
+                AddTextField("FontFamily", chat.FontFace.Family);
+                AddComboField("FontWeight", LocalFontFaceData.Weights, chat.FontFace.Weight);
+                AddComboField("FontStyle", LocalFontFaceData.Styles, chat.FontFace.Style);
+            }
+            AddLabel("Local chat message override authoring. Roblox chat delivery and bubble rendering are not supported.");
+        }
         if (selected.Type == "ExperienceInviteOptions")
         {
             propertyTarget = AddPropertySection("ExperienceInviteOptions");
@@ -2372,6 +2392,42 @@ public partial class MainWindow : Window
         if (property.StartsWith("Attribute:", StringComparison.Ordinal))
         {
             ApplyAttributeText(target, property[10..], box);
+            return;
+        }
+        if (target.Type is ("TextChatMessageProperties" or "BubbleChatMessageProperties") &&
+            property is ("Text" or "PrefixText" or "Translation" or "BackgroundColor3" or "TextColor3" or "BackgroundTransparency" or "TextSize" or "FontFamily"))
+        {
+            var chat = target.ChatMessageProperties ?? new ChatMessagePropertiesData();
+            if (property == "Text") chat.Text = box.Text;
+            else if (property == "PrefixText") chat.PrefixText = box.Text;
+            else if (property == "Translation") chat.Translation = box.Text;
+            else if (property == "FontFamily")
+            {
+                if (!LocalFontFaceData.IsFamilyValid(box.Text.Trim())) { box.Text = chat.FontFace.Family; return; }
+                chat.FontFace = chat.FontFace with { Family = box.Text.Trim() };
+            }
+            else if (property is "BackgroundColor3" or "TextColor3")
+            {
+                if (ParseVector(box.Text) is not { } channels || channels.Any(value => value < 0 || value > 1))
+                { box.Text = VectorText(property == "BackgroundColor3" ? chat.BackgroundColor : chat.TextColor); return; }
+                if (property == "BackgroundColor3") chat.BackgroundColor = channels;
+                else chat.TextColor = channels;
+            }
+            else if (property == "TextSize")
+            {
+                if (!long.TryParse(box.Text, out var size) || !ChatMessagePropertiesData.ValidTextSize(size))
+                { box.Text = chat.TextSize.ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+                chat.TextSize = size;
+            }
+            else
+            {
+                if (!double.TryParse(box.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var alpha) || !double.IsFinite(alpha))
+                { box.Text = chat.BackgroundTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+                chat.BackgroundTransparency = Math.Clamp(alpha, 0, 1);
+                box.Text = chat.BackgroundTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            target.ChatMessageProperties = chat;
+            RecordEdit();
             return;
         }
         if (LiteralTextPropertyEditor.TryApply(target, property, box.Text, out var changedText))
@@ -3793,6 +3849,7 @@ public partial class MainWindow : Window
         if (property == "Massless" && SceneNodeTypes.IsBasePart(target)) target.Massless = box.IsChecked == true;
         if (property == "CustomPhysicalPropertiesEnabled" && SceneNodeTypes.IsBasePart(target))
             target.CustomPhysicalProperties = box.IsChecked == true ? target.CustomPhysicalProperties ?? PhysicalPropertiesService.GetMaterialDefaults(target.Material) : null;
+        if (property == "TailVisible" && target.Type == "BubbleChatMessageProperties") (target.ChatMessageProperties ??= new ChatMessagePropertiesData()).TailVisible = box.IsChecked == true;
         if (property == "UseCache" && target.Type == "DataStoreGetOptions") target.DataStoreUseCache = box.IsChecked == true;
         if (property == "AllScopes" && target.Type == "DataStoreOptions") target.DataStoreAllScopes = box.IsChecked == true;
         if (property == "CanCollide") target.CanCollide = box.IsChecked == true;
@@ -3911,6 +3968,12 @@ public partial class MainWindow : Window
         {
             var audio = target.AudioSearchOptions ?? new AudioSearchOptionsData();
             if (audio.TrySetText(property, value)) target.AudioSearchOptions = audio;
+        }
+        if (target.Type == "BubbleChatMessageProperties" && property is ("FontWeight" or "FontStyle"))
+        {
+            var chat = target.ChatMessageProperties ??= new ChatMessagePropertiesData();
+            if (property == "FontWeight" && LocalFontFaceData.Weights.Contains(value)) chat.FontFace = chat.FontFace with { Weight = value };
+            if (property == "FontStyle" && LocalFontFaceData.Styles.Contains(value)) chat.FontFace = chat.FontFace with { Style = value };
         }
         if (target.Type == "Dialog")
         {
@@ -4310,6 +4373,8 @@ public partial class MainWindow : Window
         choices = choices.Concat(new (string Type, string Name)[] { ("Dialog", "Dialog"), ("DialogChoice", "DialogChoice"), ("Message", "Message"), ("Hint", "Hint") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("AudioSearchParams", "AudioSearchParams") })
+            .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
+        choices = choices.Concat(new (string Type, string Name)[] { ("TextChatMessageProperties", "TextChatMessageProperties"), ("BubbleChatMessageProperties", "BubbleChatMessageProperties") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -5623,6 +5688,8 @@ public partial class MainWindow : Window
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
         if (node.Type == "AudioSearchParams") members.AddRange(AudioSearchOptionsData.TextProperties.Concat(AudioSearchOptionsData.NumberProperties).Concat(["AudioSubType", "AudioSubtype", "SortType"]));
+        if (node.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties") members.AddRange(["Text", "PrefixText", "Translation"]);
+        if (node.Type == "BubbleChatMessageProperties") members.AddRange(["BackgroundColor3", "BackgroundTransparency", "FontFace", "TailVisible", "TextColor3", "TextSize"]);
         if (node.Type == "Dialog") members.AddRange(["InitialPrompt", "GoodbyeDialog", "GoodbyeChoiceActive", "BehaviorType", "Purpose", "Tone", "ConversationDistance", "TriggerDistance", "TriggerOffset"]);
         if (node.Type == "DialogChoice") members.AddRange(["UserDialog", "ResponseDialog", "GoodbyeDialog", "GoodbyeChoiceActive"]);
         if (LegacyAnnouncementService.IsAnnouncement(node)) members.Add("Text");
@@ -6538,7 +6605,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],

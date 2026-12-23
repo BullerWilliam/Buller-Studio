@@ -8,6 +8,7 @@ internal static class InstanceClassHierarchy
     {
         "Instance" => true,
         "Message" => node.Type is "Message" or "Hint",
+        "TextChatMessageProperties" => node.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties",
         "AnimationClip" => node.Type is "KeyframeSequence" or "CurveAnimation",
         "WorldRoot" => node.Type is "Workspace" or "WorldModel",
         "Model" => node.Type is "Workspace" or "Model" or "WorldModel",

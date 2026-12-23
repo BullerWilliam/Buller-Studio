@@ -1196,6 +1196,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
         if (source.Type == "AudioSearchParams") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (SceneNodeTypes.IsDataStoreMetadataOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (SceneNodeTypes.IsDataStoreReadOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions" or "CurveAnimation" or "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve")
@@ -1397,7 +1398,7 @@ public static class GameProjectStore
         if (node.Type == "DialogChoice")
             return (parentType is "Dialog" or "DialogChoice") && node.Children.All(child => child.Type == "DialogChoice" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "Dialog" or "DialogChoice") return false;
-        if (node.Type == "AudioSearchParams" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
+        if (node.Type is "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;
         if (node.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions")

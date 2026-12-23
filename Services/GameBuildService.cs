@@ -164,7 +164,15 @@ public sealed class GameBuildService
             throw new InvalidDataException("The project file cannot be a symbolic link.");
         File.Copy(source, Path.Combine(output, GameProjectStore.GameFileName));
         var sourceAssets = Path.Combine(projectFolder, "assets");
-        if (Directory.Exists(sourceAssets)) CopyDirectory(sourceAssets, Path.Combine(output, "assets"));
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(sourceAssets); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Build assets cannot include symbolic links or junctions.");
+        if ((attributes & FileAttributes.Directory) == 0)
+            throw new InvalidDataException("The project's assets path must be a directory.");
+        CopyDirectory(sourceAssets, Path.Combine(output, "assets"));
     }
 
     private static void CopyDirectory(string source, string destination)

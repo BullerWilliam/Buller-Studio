@@ -1316,6 +1316,20 @@
           "Local typed catalog search configuration, validation, change signals, clone and persisted reload; no asset catalog backend"
         ]
       }
+    },
+    {
+      "id": "chat-message-properties-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ChatMessagePropertiesSmoke/ChatMessagePropertiesSmoke.csproj",
+      "source": "SmokeTests/ChatMessagePropertiesSmoke/Program.cs",
+      "coverage": {
+        "TextChatMessageProperties": [
+          "Typed local text/prefix/translation authoring, signals, clone and persisted reload; no chat delivery"
+        ],
+        "BubbleChatMessageProperties": [
+          "Inherited typed data, local Font and Color3 values, clone and persisted reload; no native bubble rendering"
+        ]
+      }
     }
   ]
 }

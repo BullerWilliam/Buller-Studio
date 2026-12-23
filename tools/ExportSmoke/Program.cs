@@ -84,6 +84,21 @@ Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "
 Equal(first, template);
 Equal(second, template);
 
+var assetRoot = Path.Combine(projectDirectory, "assets");
+var originalAssetRoot = Path.Combine(projectDirectory, "asset-root-backup");
+Directory.Move(assetRoot, originalAssetRoot);
+foreach (var malformed in new[] { "dangling-link", "file" })
+{
+    if (malformed == "file") await File.WriteAllBytesAsync(assetRoot, asset);
+    else Directory.CreateSymbolicLink(assetRoot, Path.Combine(projectDirectory, "absent-assets-target"));
+    var malformedReports = new List<string>();
+    await Expect<InvalidDataException>(() => service.BuildAsync(project, false, malformedReports.Add), "assets");
+    Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, malformed + " asset root leaves no output");
+    Require(!malformedReports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), malformed + " asset root not reported ready");
+    File.Delete(assetRoot);
+}
+Directory.Move(originalAssetRoot, assetRoot);
+
 File.CreateSymbolicLink(assetFile, projectFile);
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "staging cleanup");
@@ -149,6 +164,21 @@ if [ -f "$BULLER_TEST_PE.$BULLER_TEST_PUBLISH" ]; then /bin/cp "$BULLER_TEST_PE.
 """);
 File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 var fakeService = new GameBuildService(fakeSdk);
+Directory.Move(assetRoot, originalAssetRoot);
+foreach (var malformed in new[] { "file", "dangling-link" })
+{
+    if (malformed == "file") await File.WriteAllBytesAsync(assetRoot, asset);
+    else Directory.CreateSymbolicLink(assetRoot, Path.Combine(projectDirectory, "absent-assets-target"));
+    foreach (var included in new[] { true, false })
+    {
+        reports.Clear();
+        await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, included, reports.Add), "assets");
+        Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK malformed asset root leaves no output");
+        Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison.Ordinal)), "SDK malformed asset root rejected before publishing");
+    }
+    File.Delete(assetRoot);
+}
+Directory.Move(originalAssetRoot, assetRoot);
 Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "fail");
 reports.Clear();
 await Expect<InvalidOperationException>(() => fakeService.BuildAsync(project, true, reports.Add), "exit code 9");
@@ -215,7 +245,16 @@ foreach (var included in new[] { true, false })
 }
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 6, "special project completed exports only");
 
-Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
+await File.WriteAllBytesAsync(templatePath, template);
+Directory.Move(assetRoot, originalAssetRoot);
+var noAssets = await service.BuildAsync(project, false, null);
+Equal(noAssets, template);
+Equal(Path.Combine(Path.GetDirectoryName(noAssets)!, GameProjectStore.GameFileName), GameProjectStore.FixtureBytes);
+Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(noAssets)!, "assets")), "missing optional assets directory remains valid");
+Directory.Move(originalAssetRoot, assetRoot);
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 7, "assetless export is the only additional output");
+
+Console.WriteLine("Passed: byte preservation, nested assets, independent exports, malformed asset-root and link rejection, optional missing assets, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
 
 static byte[] PlayerFixture()
 {

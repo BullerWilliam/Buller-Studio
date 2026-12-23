@@ -222,14 +222,15 @@ public sealed partial class LuaXRuntime
         public GameScript Owner { get; } = owner;
         public Table Instance { get; } = instance;
         public Dictionary<string, DynValue> Starts { get; set; } = new(StringComparer.Ordinal);
-        public List<ScriptCallback> CompletedCallbacks { get; } = [];
+        public List<BindableConnection> CompletedCallbacks { get; } = [];
+        public List<BindableConnection> PlaybackCallbacks { get; } = [];
         public float Elapsed { get; set; }
         public bool Playing { get; set; }
         public string PlaybackState { get; set; } = "Begin";
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -354,6 +355,7 @@ public sealed partial class LuaXRuntime
         detonatedExplosions.Clear();
         activeExplosions.Clear();
         debrisItems.Clear();
+        DisconnectTweenListeners();
         activeTweens.Clear();
         animationTracks.Clear();
         bindableInvocationScopes.Clear();
@@ -703,6 +705,7 @@ public sealed partial class LuaXRuntime
         InstallLuauString();
         InstallLuauStringPack();
         InstallLuauUtf8();
+        InstallLuauDebug();
         InstallLuauBuffer();
         InstallLuauVector();
         InstallLuauTableFreeze();
@@ -937,6 +940,7 @@ public sealed partial class LuaXRuntime
         tonemapperPresetEnum.Set("Retro", DynValue.NewString("Retro"));
         enumTable.Set("TonemapperPreset", DynValue.NewTable(tonemapperPresetEnum));
         InstallAudioSearchEnums(enumTable);
+        InstallChatFontEnums(enumTable);
         InstallDialogEnums(enumTable);
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
@@ -1243,6 +1247,7 @@ public sealed partial class LuaXRuntime
             return DynValue.NewTuple(DynValue.NewNumber(hsv[0]), DynValue.NewNumber(hsv[1]), DynValue.NewNumber(hsv[2]));
         }));
         script.Globals.Set("Color3", DynValue.NewTable(color3));
+        InstallChatFont();
         var brickColor = new Table(script);
         var brickColorNew = DynValue.NewCallback((_, args) =>
         {
@@ -1623,7 +1628,7 @@ public sealed partial class LuaXRuntime
     {
         foreach (var scheduled in scheduledTasks.Where(item => item.Deferred).Take(64).ToArray())
         {
-            if (!scheduledTasks.Remove(scheduled)) continue;
+            if (!scheduledTasks.Remove(scheduled) || !TweenSignalStillConnected(scheduled)) continue;
             StartScheduledTask(scheduled);
         }
     }
@@ -3610,6 +3615,7 @@ public sealed partial class LuaXRuntime
             if (LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)) return GetPropertyValue(node, name);
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AudioSearchProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (ChatMessageProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (DialogProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
@@ -3655,12 +3661,13 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type is "Dialog" or "DialogChoice" or "AudioSearchParams" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type is "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AudioSearchProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
+                if (ChatMessageProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DataStoreReadOptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DialogProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
@@ -4050,6 +4057,7 @@ public sealed partial class LuaXRuntime
         || DataStoreReadOptionProperty(node, name) is not null
         || node.Type == "DataStoreOptions" && name == "SetExperimentalFeatures"
         || AudioSearchProperty(node, name) is not null
+        || ChatMessageProperty(node, name) is not null
         || DialogProperty(node, name) is not null
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"
         || node.Type == "TextBox" && name == "IsFocused"
@@ -5661,6 +5669,7 @@ public sealed partial class LuaXRuntime
         service.Set("Name", DynValue.NewString("TweenService"));
         service.Set("ClassName", DynValue.NewString("TweenService"));
         service.Set("Create", DynValue.NewCallback((_, args) => CreateTween(args)));
+        service.Set("GetValue", DynValue.NewCallback((_, args) => GetTweenEasingValue(service, args)));
         return service;
     }
 
@@ -5719,21 +5728,11 @@ public sealed partial class LuaXRuntime
         var state = new TweenState(target, info, goals, owner, tween);
         tween.Set("Name", DynValue.NewString("Tween"));
         tween.Set("ClassName", DynValue.NewString("Tween"));
-        tween.Set("Instance", DynValue.NewTable(targetInstance));
-        tween.Set("PlaybackState", DynValue.NewString(state.PlaybackState));
-        var completed = new Table(script);
-        runtimeTypeTags.Add(completed, new LuaXTypeTag("RBXScriptSignal"));
-        completed.Set("Connect", DynValue.NewCallback((_, callbackArgs) =>
-        {
-            var callbackIndex = callbackArgs.Count > 0 && callbackArgs[0].Type == DataType.Table && ReferenceEquals(callbackArgs[0].Table, completed) ? 1 : 0;
-            if (currentGameScript is not { } callbackOwner || callbackArgs.Count <= callbackIndex || callbackArgs[callbackIndex].Type != DataType.Function) return DynValue.Nil;
-            state.CompletedCallbacks.Add(new ScriptCallback(callbackOwner, callbackArgs[callbackIndex], "Tween.Completed"));
-            return DynValue.Nil;
-        }));
-        tween.Set("Completed", DynValue.NewTable(completed));
+        InstallTweenMetadata(state, infoTable, targetInstance);
         tween.Set("Play", DynValue.NewCallback((_, _) => { PlayTween(state); return DynValue.Nil; }));
         tween.Set("Pause", DynValue.NewCallback((_, _) => { PauseTween(state); return DynValue.Nil; }));
         tween.Set("Cancel", DynValue.NewCallback((_, _) => { CancelTween(state); return DynValue.Nil; }));
+        tween.ReadOnly = true;
         activeTweens.Add(state);
         return DynValue.NewTable(tween);
     }
@@ -5777,12 +5776,12 @@ public sealed partial class LuaXRuntime
         if (state.Starts.Count == 0) return;
         if (!activeTweens.Contains(state)) activeTweens.Add(state);
         state.Playing = true;
-        SetTweenPlaybackState(state, "Playing");
+        SetTweenPlaybackState(state, state.Elapsed < state.Info.DelayTime ? "Delayed" : "Playing");
     }
 
     private void PauseTween(TweenState state)
     {
-        if (!state.Playing) return;
+        if (!state.Playing || state.PlaybackState != "Playing") return;
         state.Playing = false;
         SetTweenPlaybackState(state, "Paused");
     }
@@ -5795,10 +5794,11 @@ public sealed partial class LuaXRuntime
         FireTweenCompleted(state, "Cancelled");
     }
 
-    private static void SetTweenPlaybackState(TweenState state, string playbackState)
+    private void SetTweenPlaybackState(TweenState state, string playbackState)
     {
+        if (state.PlaybackState == playbackState) return;
         state.PlaybackState = playbackState;
-        state.Instance.Set("PlaybackState", DynValue.NewString(playbackState));
+        QueueTweenSignal(state.PlaybackCallbacks);
     }
 
     private void AdvanceTweens(float elapsed)
@@ -5813,6 +5813,7 @@ public sealed partial class LuaXRuntime
             }
             state.Elapsed += elapsed;
             if (state.Elapsed < state.Info.DelayTime) continue;
+            if (state.PlaybackState == "Delayed") SetTweenPlaybackState(state, "Playing");
             var activeTime = state.Elapsed - state.Info.DelayTime;
             var duration = Math.Max(.000001f, state.Info.Time);
             var cycleDuration = duration * (state.Info.Reverses ? 2 : 1);
@@ -5869,9 +5870,7 @@ public sealed partial class LuaXRuntime
 
     private void FireTweenCompleted(TweenState state, string playbackState)
     {
-        foreach (var callback in state.CompletedCallbacks.ToArray())
-            if (IsTaskOwnerActive(callback.GameScript))
-                scheduledTasks.Add(new ScheduledTask(callback.GameScript, script.CreateCoroutine(callback.Function), [DynValue.NewString(playbackState)], 0, true));
+        QueueTweenSignal(state.CompletedCallbacks, DynValue.NewString(playbackState));
     }
 
     private static float ApplyTweenEasing(float value, string style, string direction)
@@ -7179,6 +7178,7 @@ public sealed partial class LuaXRuntime
             bindableInvocationScopes.Remove(execution.Coroutine);
         activeScripts.RemoveAll(execution => scriptIds.Contains(execution.GameScript.Id));
         scheduledTasks.RemoveAll(item => scriptIds.Contains(item.Owner.Id));
+        DisconnectTweenListeners(scriptIds);
         foreach (var name in renderStepBindings.Where(pair => scriptIds.Contains(pair.Value.Owner.Id)).Select(pair => pair.Key).ToArray())
             renderStepBindings.Remove(name);
         RemoveCallbacksOwnedBy(scriptIds, touchedCallbacks);
@@ -8497,6 +8497,7 @@ public sealed partial class LuaXRuntime
         }
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return SetDataStoreReadOption(node, optionName, value);
         if (AudioSearchProperty(node, property) is { } audioName) return SetAudioSearchProperty(node, audioName, value);
+        if (ChatMessageProperty(node, property) is { } chatName) return SetChatMessageProperty(node, chatName, value);
         if (DialogProperty(node, property) is { } dialogName) return SetDialogProperty(node, dialogName, value);
         if (node.Type == "ColorGradingEffect" && normalized == "tonemapperpreset")
         {
@@ -10997,6 +10998,7 @@ public sealed partial class LuaXRuntime
         if (LegacyAnnouncementService.IsAnnouncement(node) && property.Equals("Text", StringComparison.OrdinalIgnoreCase)) return DynValue.NewString(node.LegacyAnnouncementText ?? string.Empty);
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
         if (AudioSearchProperty(node, property) is { } audioName) return GetAudioSearchProperty(node, audioName);
+        if (ChatMessageProperty(node, property) is { } chatName) return GetChatMessageProperty(node, chatName);
         if (DialogProperty(node, property) is { } dialogName) return GetDialogProperty(node, dialogName);
         if (node.Type == "ColorGradingEffect" && property.Equals("TonemapperPreset", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewString(node.ColorGradingTonemapperPreset ?? "Default");
