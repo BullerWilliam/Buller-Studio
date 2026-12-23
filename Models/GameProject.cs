@@ -164,6 +164,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AudioSearchOptionsData? AudioSearchOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ChatMessagePropertiesData? ChatMessageProperties { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FaceControlsData? FaceControls { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TextBoundsParametersData? TextBoundsParameters { get; set; }
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;
     public float ModelScale { get; set; } = 1;

@@ -8,8 +8,122 @@ import re
 import subprocess
 import tarfile
 import tempfile
+from collections import Counter
 
-from runtime_surface import documented_names, inventory, IDENT, QUALIFIED
+from runtime_surface import documented_names, inventory, IDENT, QUALIFIED, EXCLUDED_MEMBER_TAGS
+
+
+MEMBER_COMMON_STATUSES = {
+    "service_lookup_error", "service_nil", "service_not_table", "service_class_mismatch",
+    "service_tag_mismatch", "member_lookup_error", "nil_raw",
+}
+MEMBER_KIND_STATUSES = {
+    "Function": {"function", "wrong_type"},
+    "Event": {"event_signal", "event_shape_only", "event_tag_without_connect", "wrong_type"},
+}
+
+
+def service_member_inventory(api_bytes):
+    inventory(api_bytes)
+    classes = json.loads(api_bytes)["Classes"]
+    result = {}
+    for service in classes:
+        tags = service.get("Tags", [])
+        if "Service" not in tags or "Deprecated" in tags:
+            continue
+        for member in service.get("Members", []):
+            kind = member.get("MemberType")
+            if kind not in MEMBER_KIND_STATUSES or member.get("Security") != "None" or (
+                EXCLUDED_MEMBER_TAGS.intersection(member.get("Tags", []))
+            ):
+                continue
+            owner, name = service["Name"], member["Name"]
+            key = f"{owner}.{name}"
+            if not re.fullmatch(IDENT, owner) or not re.fullmatch(IDENT, name) or key in result:
+                raise ValueError(f"invalid or duplicate service member: {key}")
+            result[key] = kind
+    return dict(sorted(result.items()))
+
+
+def service_member_fixture_source(expected):
+    grouped = {}
+    for key, kind in sorted(expected.items()):
+        if not re.fullmatch(rf"{IDENT}\.{IDENT}", key) or kind not in MEMBER_KIND_STATUSES:
+            raise ValueError(f"invalid service member probe inventory: {key}")
+        owner, member = key.split(".")
+        grouped.setdefault(owner, []).append("{" + json.dumps(member) + "," + json.dumps(kind) + "}")
+    if not grouped:
+        raise ValueError("empty service member probe inventory")
+    groups = ",\n".join("{" + json.dumps(owner) + ",{" + ",".join(members) + "}}" for owner, members in grouped.items())
+    body = "local groups={\n" + groups + "\n}\n" + '''
+local getService=rawget(game,"GetService")
+assert(type(getService)=="function","direct service lookup missing")
+for _,group in ipairs(groups) do
+    local owner=group[1]
+    local ok,service=pcall(getService,game,owner)
+    local reason
+    if not ok then reason="service_lookup_error"
+    elseif service==nil then reason="service_nil"
+    elseif type(service)~="table" then reason="service_not_table"
+    elseif rawget(service,"ClassName")~=owner then reason="service_class_mismatch"
+    elseif typeof(service)~=owner then reason="service_tag_mismatch"
+    end
+    for _,entry in ipairs(group[2]) do
+        local member,kind=entry[1],entry[2]
+        local status=reason
+        if not status then
+            local access,result=pcall(function()
+                local value=rawget(service,member)
+                if value==nil then return "nil_raw" end
+                if kind=="Function" then
+                    return type(value)=="function" and "function" or "wrong_type"
+                end
+                local tagged=typeof(value)=="RBXScriptSignal"
+                local shaped=type(value)=="table" and type(rawget(value,"Connect"))=="function"
+                if tagged then return shaped and "event_signal" or "event_tag_without_connect" end
+                return shaped and "event_shape_only" or "wrong_type"
+            end)
+            status=access and result or "member_lookup_error"
+        end
+        print("SERVICE_MEMBER:"..kind..":"..owner.."."..member..":"..status)
+    end
+end
+'''
+    return (
+        'using BullerStudio.Models;\nusing BullerStudio.Services;\n'
+        'var scene=new GameProject();\nvar lua=new GameScript {Source="""\n'
+        + body + '\n"""};\nscene.Scripts.Add(lua);\n'
+        'new LuaXRuntime(scene, output:Console.WriteLine).Run(lua.Id);\n'
+    )
+
+
+def parse_service_member_records(log, expected):
+    records = {}
+    finished = 0
+    for line in log.splitlines():
+        if line == "Script finished.":
+            finished += 1
+        if not line.startswith("SERVICE_MEMBER:"):
+            continue
+        match = re.fullmatch(rf"SERVICE_MEMBER:(Function|Event):({IDENT}\.{IDENT}):({IDENT})", line)
+        if not match:
+            raise ValueError("malformed service member record")
+        kind, key, status = match.groups()
+        if key in records or expected.get(key) != kind or status not in MEMBER_COMMON_STATUSES | MEMBER_KIND_STATUSES[kind]:
+            raise ValueError(f"invalid, duplicate or unexpected service member record: {key} {kind} {status}")
+        records[key] = status
+    if finished != 1 or set(records) != set(expected):
+        raise ValueError(f"incomplete service member probe: {len(records)}/{len(expected)} records, {finished} completion markers")
+    return dict(sorted(records.items()))
+
+
+def summarize_service_member_records(expected, records):
+    summary = {}
+    for kind, affirmative in (("Function", "function"), ("Event", "event_signal")):
+        statuses = Counter(records[key] for key, member_kind in expected.items() if member_kind == kind)
+        summary[kind] = {"count": sum(statuses.values()), "observed_count": statuses[affirmative],
+                         "status_counts": dict(sorted(statuses.items()))}
+    return summary
 
 
 def fixture_source(names, kind):
@@ -83,7 +197,7 @@ def run(cmd, cwd, env=None, timeout=300):
     return result.stdout
 
 
-def execute(repo, revision, dotnet, api_path, names_path):
+def execute(repo, revision, dotnet, api_path, names_path, service_members=False):
     api_bytes, names_bytes = api_path.read_bytes(), names_path.read_bytes()
     services, _, _ = inventory(api_bytes)
     functions = documented_names(names_bytes)
@@ -126,13 +240,16 @@ def execute(repo, revision, dotnet, api_path, names_path):
             "limits": "Presence only; functions are not called and service functionality is not tested.",
         }
         project = stage / "SmokeTests" / "HeadlessRuntimeSmoke" / "HeadlessRuntimeSmoke.csproj"
-        for kind, expected, fixture in (
+        fixtures = [
             ("service", services, "CoverageServiceProbe"),
             ("function", functions, "CoverageFunctionProbe"),
-        ):
+        ]
+        if service_members:
+            fixtures.append(("service_member", service_member_inventory(api_bytes), "CoverageServiceMemberProbe"))
+        for kind, expected, fixture in fixtures:
             fixture_dir = stage / "SmokeTests" / fixture
             fixture_dir.mkdir()
-            source = fixture_source(expected, kind).encode()
+            source = (service_member_fixture_source(expected) if kind == "service_member" else fixture_source(expected, kind)).encode()
             (fixture_dir / "Program.cs").write_bytes(source)
             target = base / fixture
             run([str(dotnet), "restore", str(project), "--source", str(package_dir),
@@ -140,6 +257,16 @@ def execute(repo, revision, dotnet, api_path, names_path):
             run([str(dotnet), "build", str(project), "-c", "Release", "--no-restore",
                  "-p:Fixture="+fixture, "-p:NuGetAudit=false", "-v:q", "-o", str(target)], stage, env)
             log = run([str(dotnet), str(target / ("Headless"+fixture+".dll"))], stage, env)
+            if kind == "service_member":
+                records = parse_service_member_records(log, expected)
+                result[kind] = {
+                    "scope": "Own public Function/Event Class.Member pairs on nondeprecated Service-tagged classes. Matching raw ClassName and LuaX typeof tag required. Direct raw slots only; no service members or signal connections invoked. Unavailable services and dynamic/metatable members are unmeasured, not proven unsupported.",
+                    "fixture_sha256": hashlib.sha256(source).hexdigest(),
+                    "summary": summarize_service_member_records(expected, records),
+                    "records": {key: {"kind": expected[key], "status": status} for key, status in records.items()},
+                    "log": log,
+                }
+                continue
             records = parse_records(log, expected, kind)
             affirmative = "present" if kind == "service" else "function"
             result[kind] = {
@@ -157,12 +284,13 @@ def main():
     parser.add_argument("--dotnet", type=Path, required=True, help="Local dotnet executable or SDK directory")
     parser.add_argument("--api-dump", type=Path, required=True)
     parser.add_argument("--luau-names", type=Path, required=True)
+    parser.add_argument("--service-members", action="store_true", help="Additionally probe own public service method/event raw slots without invoking them")
     args = parser.parse_args()
     dotnet = args.dotnet.resolve()
     if dotnet.is_dir():
         dotnet /= "dotnet.exe" if os.name == "nt" else "dotnet"
     try:
-        report = execute(args.repo.resolve(), args.revision, dotnet, args.api_dump.resolve(), args.luau_names.resolve())
+        report = execute(args.repo.resolve(), args.revision, dotnet, args.api_dump.resolve(), args.luau_names.resolve(), args.service_members)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Coverage probe failed: {error}\n")
     print(json.dumps(report, indent=2, sort_keys=True))

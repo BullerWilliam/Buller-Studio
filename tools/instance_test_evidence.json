@@ -1344,6 +1344,17 @@
           "Inherited local FACS fields and typed hierarchy/clone/reload; restricted customization APIs unsupported"
         ]
       }
+    },
+    {
+      "id": "text-bounds-params-headless",
+      "platform": "headless",
+      "project": "SmokeTests/GetTextBoundsParamsSmoke/GetTextBoundsParamsSmoke.csproj",
+      "source": "SmokeTests/GetTextBoundsParamsSmoke/Program.cs",
+      "coverage": {
+        "GetTextBoundsParams": [
+          "Typed local five text bounds parameters, defensive Font values, validation, change signals, clone and persisted reload; no actual text measurement"
+        ]
+      }
     }
   ]
 }

@@ -1593,7 +1593,9 @@ public static class GuiRenderService
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri(path, UriKind.Absolute);
+            using var cached = LocalContentAssetCache.OpenCached(project, path);
+            if (cached is not null) image.StreamSource = cached;
+            else image.UriSource = new Uri(path, UriKind.Absolute);
             image.EndInit();
             image.Freeze();
             return image;
