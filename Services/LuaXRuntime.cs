@@ -1512,6 +1512,16 @@ public sealed partial class LuaXRuntime
     private void InstallVector3Metatable()
     {
         vector2Metatable = new Table(script);
+        vector2Metatable.Set("__index", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 2 || args[1].Type != DataType.String || !TryReadVector2(args[0], out var vector)) return DynValue.Nil;
+            return args[1].String switch
+            {
+                "Unit" => Vector2Value(VectorGeometry.Unit(vector)),
+                "Perpendicular" => Vector2Value([-vector[1], vector[0]]),
+                _ => DynValue.Nil
+            };
+        }));
         vector2Metatable.Set("__add", DynValue.NewCallback((_, args) => CombineVector2Values(args, (left, right) => left + right)));
         vector2Metatable.Set("__sub", DynValue.NewCallback((_, args) => CombineVector2Values(args, (left, right) => left - right)));
         vector2Metatable.Set("__mul", DynValue.NewCallback((_, args) => MultiplyVector2Values(args)));
@@ -1524,6 +1534,9 @@ public sealed partial class LuaXRuntime
         vector2Metatable.Set("__tostring", DynValue.NewCallback((_, args) =>
             DynValue.NewString(args.Count > 0 && TryReadVector2(args[0], out var vector) ? $"{vector[0]}, {vector[1]}" : "Vector2")));
         vector3Metatable = new Table(script);
+        vector3Metatable.Set("__index", DynValue.NewCallback((_, args) =>
+            args.Count == 2 && args[1].Type == DataType.String && args[1].String == "Unit" && TryReadVector3(args[0], out var vector)
+                ? VectorValue(VectorGeometry.Unit(VectorArray(vector))) : DynValue.Nil));
         vector3Metatable.Set("__add", DynValue.NewCallback((_, args) => args.Count >= 2 ? VectorValue(CombineVectors(args, (left, right) => left + right)) : DynValue.Nil));
         vector3Metatable.Set("__sub", DynValue.NewCallback((_, args) => args.Count >= 2 ? VectorValue(CombineVectors(args, (left, right) => left - right)) : DynValue.Nil));
         vector3Metatable.Set("__mul", DynValue.NewCallback((_, args) => MultiplyVectors(args)));
@@ -1584,11 +1597,15 @@ public sealed partial class LuaXRuntime
 
     private DynValue Vector3ComponentExtremum(Table receiver, CallbackArguments args, Func<float, float, float> operation)
     {
+        if (!TryReadVector3(DynValue.NewTable(receiver), out var initial)) return DynValue.Nil;
         var index = GetVectorMethodArgumentIndex(receiver, args);
-        if (args.Count <= index) return DynValue.Nil;
-        var left = ReadVector(DynValue.NewTable(receiver), [0, 0, 0]);
-        var right = ReadVector(args[index], [0, 0, 0]);
-        return VectorValue(Enumerable.Range(0, 3).Select(axis => operation(left[axis], right[axis])).ToArray());
+        var others = new List<float[]>();
+        for (; index < args.Count; index++)
+        {
+            if (!TryReadVector3(args[index], out var other)) return DynValue.Nil;
+            others.Add(VectorArray(other));
+        }
+        return VectorValue(VectorGeometry.Extremum(VectorArray(initial), others, operation));
     }
 
     private DynValue MultiplyVectors(CallbackArguments args)
@@ -13429,11 +13446,8 @@ public sealed partial class LuaXRuntime
         table.Set("Y", DynValue.NewNumber(values[1]));
         table.Set(1, DynValue.NewNumber(values[0]));
         table.Set(2, DynValue.NewNumber(values[1]));
-        var magnitude = (float)Math.Sqrt(values[0] * values[0] + values[1] * values[1]);
+        var magnitude = VectorGeometry.Magnitude(values);
         table.Set("Magnitude", DynValue.NewNumber(magnitude));
-        var divisor = magnitude > 0 ? magnitude : 1;
-        table.Set("Unit", Vector2ValueWithoutDerivedProperties([values[0] / divisor, values[1] / divisor]));
-        table.Set("Perpendicular", Vector2ValueWithoutDerivedProperties([-values[1], values[0]]));
         table.Set("Dot", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
@@ -13457,10 +13471,9 @@ public sealed partial class LuaXRuntime
         table.Set("Angle", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index || !TryReadVector2(args[index], out var other)) return DynValue.Nil;
-            var otherMagnitude = Math.Sqrt(other[0] * other[0] + other[1] * other[1]);
-            return DynValue.NewNumber(magnitude == 0 || otherMagnitude == 0 ? 0
-                : Math.Acos(Math.Clamp((values[0] * other[0] + values[1] * other[1]) / (magnitude * otherMagnitude), -1, 1)));
+            if (args.Count < index + 1 || args.Count > index + 2 || !TryReadVector2(args[index], out var other)
+                || args.Count == index + 2 && args[index + 1].Type is not (DataType.Boolean or DataType.Nil)) return DynValue.Nil;
+            return DynValue.NewNumber(VectorGeometry.Angle2(values, other, args.Count == index + 2 && args[index + 1].Type == DataType.Boolean && args[index + 1].Boolean));
         }));
         table.Set("FuzzyEq", DynValue.NewCallback((_, args) =>
         {
@@ -13482,7 +13495,7 @@ public sealed partial class LuaXRuntime
             if (args.Count <= maxMagnitude || args[maxMagnitude].Type != DataType.Number || !double.IsFinite(args[maxMagnitude].Number)) return DynValue.Nil;
             var limit = Math.Max(0, args[maxMagnitude].Number);
             return magnitude <= limit || magnitude == 0 ? Vector2Value(values)
-                : Vector2Value([values[0] / magnitude * (float)limit, values[1] / magnitude * (float)limit]);
+                : Vector2Value(values.Select(value => (float)(value / magnitude * limit)).ToArray());
         }));
         table.MetaTable = vector2Metatable;
         table.ReadOnly = true;
@@ -13502,26 +13515,18 @@ public sealed partial class LuaXRuntime
 
     private DynValue Vector2ComponentExtremum(Table receiver, CallbackArguments args, Func<float, float, float> operation)
     {
+        if (!TryReadVector2(DynValue.NewTable(receiver), out var initial)) return DynValue.Nil;
         var index = GetVectorMethodArgumentIndex(receiver, args);
-        if (args.Count <= index || !TryReadVector2(args[index], out var other)) return DynValue.Nil;
-        var values = ReadVector2(receiver);
-        return Vector2Value([operation(values[0], other[0]), operation(values[1], other[1])]);
+        var others = new List<float[]>();
+        for (; index < args.Count; index++)
+        {
+            if (!TryReadVector2(args[index], out var other)) return DynValue.Nil;
+            others.Add(other);
+        }
+        return Vector2Value(VectorGeometry.Extremum(initial, others, operation));
     }
 
     private static float[] ReadVector2(Table value) => [(float)value.Get("X").Number, (float)value.Get("Y").Number];
-
-    private DynValue Vector2ValueWithoutDerivedProperties(float[] values)
-    {
-        var table = new Table(script);
-        runtimeTypeTags.Add(table, new LuaXTypeTag("Vector2"));
-        table.Set("X", DynValue.NewNumber(values[0]));
-        table.Set("Y", DynValue.NewNumber(values[1]));
-        table.Set(1, DynValue.NewNumber(values[0]));
-        table.Set(2, DynValue.NewNumber(values[1]));
-        table.MetaTable = vector2Metatable;
-        table.ReadOnly = true;
-        return DynValue.NewTable(table);
-    }
 
     private DynValue NumberRangeValue(float[] values)
     {
@@ -13721,15 +13726,8 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(table, new LuaXTypeTag("Vector3"));
         table.Set("X", DynValue.NewNumber(values[0])); table.Set("Y", DynValue.NewNumber(values[1])); table.Set("Z", DynValue.NewNumber(values[2]));
         table.Set(1, DynValue.NewNumber(values[0])); table.Set(2, DynValue.NewNumber(values[1])); table.Set(3, DynValue.NewNumber(values[2]));
-        var magnitude = (float)Math.Sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2]);
+        var magnitude = VectorGeometry.Magnitude(values);
         table.Set("Magnitude", DynValue.NewNumber(magnitude));
-        var unit = new Table(script);
-        runtimeTypeTags.Add(unit, new LuaXTypeTag("Vector3"));
-        var divisor = magnitude > 0 ? magnitude : 1;
-        unit.Set("X", DynValue.NewNumber(values[0] / divisor)); unit.Set("Y", DynValue.NewNumber(values[1] / divisor)); unit.Set("Z", DynValue.NewNumber(values[2] / divisor));
-        unit.Set(1, DynValue.NewNumber(values[0] / divisor)); unit.Set(2, DynValue.NewNumber(values[1] / divisor)); unit.Set(3, DynValue.NewNumber(values[2] / divisor));
-        unit.ReadOnly = true;
-        table.Set("Unit", DynValue.NewTable(unit));
         table.Set("Dot", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
@@ -13755,11 +13753,14 @@ public sealed partial class LuaXRuntime
         table.Set("Angle", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index) return DynValue.Nil;
-            var other = ReadVector(args[index], [0, 0, 0]);
-            var otherMagnitude = Math.Sqrt(other.Sum(value => value * value));
-            return DynValue.NewNumber(magnitude == 0 || otherMagnitude == 0 ? 0
-                : Math.Acos(Math.Clamp((values[0] * other[0] + values[1] * other[1] + values[2] * other[2]) / (magnitude * otherMagnitude), -1, 1)));
+            if (args.Count < index + 1 || args.Count > index + 2 || !TryReadVector3(args[index], out var other)) return DynValue.Nil;
+            float[]? axis = null;
+            if (args.Count == index + 2 && args[index + 1].Type != DataType.Nil)
+            {
+                if (!TryReadVector3(args[index + 1], out var signedAxis)) return DynValue.Nil;
+                axis = VectorArray(signedAxis);
+            }
+            return DynValue.NewNumber(VectorGeometry.Angle3(values, VectorArray(other), axis));
         }));
         table.Set("FuzzyEq", DynValue.NewCallback((_, args) =>
         {
@@ -13782,7 +13783,7 @@ public sealed partial class LuaXRuntime
             if (args.Count <= index || args[index].Type != DataType.Number || !double.IsFinite(args[index].Number)) return DynValue.Nil;
             var limit = Math.Max(0, args[index].Number);
             return magnitude <= limit || magnitude == 0 ? VectorValue(values)
-                : VectorValue(values.Select(value => value / magnitude * (float)limit).ToArray());
+                : VectorValue(values.Select(value => (float)(value / magnitude * limit)).ToArray());
         }));
         table.MetaTable = vector3Metatable;
         table.ReadOnly = true;

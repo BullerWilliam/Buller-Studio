@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     private readonly Stack<string> undo = new();
     private readonly Stack<string> redo = new();
     private readonly Dictionary<string, TextEditor> scriptEditors = new(StringComparer.Ordinal);
-    private sealed record SceneClipboardItem(SceneNode Snapshot, Dictionary<string, string> ScriptSources, string ParentId, string SourceId);
+    private sealed record SceneClipboardItem(SceneNode Snapshot, Dictionary<string, string> ScriptSources, Dictionary<string, string> OriginalToSnapshotIds, string ParentId, string SourceId);
     private readonly List<SceneClipboardItem> sceneClipboard = [];
     private readonly GameBuildService buildService = new();
     private readonly ProjectExitSave projectExitSave = new();
@@ -7734,7 +7734,7 @@ public partial class MainWindow : Window
                 if (!renewedIds.TryGetValue(oldScript.Id, out var snapshotId)) continue;
                 if (project?.Scripts.FirstOrDefault(script => script.Id == oldScript.Id) is { } script) scriptSources[snapshotId] = script.Source;
             }
-            sceneClipboard.Add(new SceneClipboardItem(snapshot, scriptSources, parent.Id, source.Id));
+            sceneClipboard.Add(new SceneClipboardItem(snapshot, scriptSources, renewedIds, parent.Id, source.Id));
         }
         SetStatus(sceneClipboard.Count == 0 ? "Nothing to copy" : $"Copied {sceneClipboard.Count} object{(sceneClipboard.Count == 1 ? string.Empty : "s")}");
     }
@@ -7753,6 +7753,7 @@ public partial class MainWindow : Window
     {
         if (project is null || sceneClipboard.Count == 0) return;
         var pasted = new List<SceneNode>();
+        var batchIds = new Dictionary<string, string>(StringComparer.Ordinal);
         var nextInsertIndices = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var item in sceneClipboard)
         {
@@ -7783,8 +7784,10 @@ public partial class MainWindow : Window
             parent.Children.Insert(Math.Max(index, 0), clone);
             nextInsertIndices[parent.Id] = Math.Max(index, 0) + 1;
             pasted.Add(clone);
+            EditorCloneReferences.MergeClipboardIds(batchIds, item.OriginalToSnapshotIds, renewedIds);
         }
         if (pasted.Count == 0) return;
+        EditorCloneReferences.Remap(pasted, batchIds);
         selected = pasted[^1];
         selectedObjectIds.Clear();
         selectedObjectIds.AddRange(pasted.Select(node => node.Id));
@@ -7872,6 +7875,7 @@ public partial class MainWindow : Window
         if (targets.Count > 1)
         {
             var clones = new List<SceneNode>();
+            var batchIds = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var originalTarget in targets)
             {
                 var targetParent = FindParentNode(originalTarget);
@@ -7900,8 +7904,10 @@ public partial class MainWindow : Window
                 var insertIndex = targetParent.Children.IndexOf(originalTarget);
                 targetParent.Children.Insert(insertIndex + 1, duplicateNode);
                 clones.Add(duplicateNode);
+                foreach (var (oldId, newId) in renewedIds) batchIds[oldId] = newId;
             }
             if (clones.Count == 0) return;
+            EditorCloneReferences.Remap(clones, batchIds);
             selected = clones[^1];
             selectedObjectIds.Clear();
             selectedObjectIds.AddRange(clones.Select(node => node.Id));
@@ -7940,6 +7946,7 @@ public partial class MainWindow : Window
         }
         var index = parent.Children.IndexOf(original);
         parent.Children.Insert(index + 1, clone);
+        EditorCloneReferences.Remap([clone], newIds);
         selected = clone;
         RecordEdit();
         RefreshEditor();
