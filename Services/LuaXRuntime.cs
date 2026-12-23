@@ -3115,6 +3115,28 @@ public sealed partial class LuaXRuntime
                 else instance.Set(args[1], args[2]);
                 return DynValue.Nil;
             }));
+        if (node.Type == "Humanoid")
+        {
+            instance.Set("GetAccessories", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count != GetInstanceMethodArgumentIndex(node, args)) return DynValue.Nil;
+                var accessories = new Table(script);
+                var index = 1;
+                foreach (var accessory in HumanoidAccessories.Snapshot(node, FindParentNode(node)))
+                    if (instances.TryGetValue(accessory.Id, out var accessoryInstance))
+                        accessories.Set(index++, DynValue.NewTable(accessoryInstance));
+                return DynValue.NewTable(accessories);
+            }));
+            instance.Set("RemoveAccessories", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count != GetInstanceMethodArgumentIndex(node, args)) return DynValue.Nil;
+                var character = FindParentNode(node);
+                foreach (var accessory in HumanoidAccessories.Snapshot(node, character))
+                    if (ReferenceEquals(FindParentNode(accessory), character))
+                        DestroyInstance(accessory);
+                return DynValue.Nil;
+            }));
+        }
         if (node.Type == "Animator")
         {
             instance.Set("LoadAnimation", DynValue.NewCallback((_, args) => LoadAnimationFromAnimator(node, instance, args)));
@@ -3390,6 +3412,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
+        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize")
         || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name == "GetPivot"
         || node.Type == "Seat" && name == "Disabled"

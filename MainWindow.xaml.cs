@@ -2719,36 +2719,21 @@ public partial class MainWindow : Window
             }
             target.EffectSize = Math.Clamp(effectSize, target.Type == "Fire" ? 2 : target.Type is "BlurEffect" or "BloomEffect" ? 0 : .1f, target.Type == "Fire" ? 30 : target.Type is "BlurEffect" or "BloomEffect" ? 56 : 100);
         }
-        else if (target.Type == "ParticleEmitter" && property is "Speed" or "Lifetime" or "SpreadAngle")
+        else if (PairedPropertyEditor.Format(target, property) is not null)
         {
-            var values = ParsePair(text);
-            if (values is null)
+            var valid = PairedPropertyEditor.TryApply(target, property, text, out var changed, out var linkedChanged);
+            box.Text = PairedPropertyEditor.Format(target, property)!;
+            if (!valid)
             {
-                SetStatus("Enter two comma-separated numbers.");
-                box.Text = VectorText(property == "Speed" ? target.SpeedRange : property == "Lifetime" ? target.LifetimeRange : target.SpreadAngle);
+                SetStatus("Enter two comma-separated finite numbers.");
                 return;
             }
-            if (property == "Speed") target.SpeedRange = [Math.Clamp(values[0], -100, 100), Math.Clamp(values[1], Math.Clamp(values[0], -100, 100), 100)];
-            else if (property == "Lifetime") target.LifetimeRange = [Math.Clamp(values[0], .05f, 30), Math.Clamp(values[1], Math.Clamp(values[0], .05f, 30), 30)];
-            else target.SpreadAngle = [Math.Clamp(values[0], 0, 360), Math.Clamp(values[1], 0, 360)];
-        }
-        else if (target.Type == "LinearVelocity" && property is ("PlaneVelocity" or "MaxPlanarAxesForce"))
-        {
-            var values = ParsePair(text);
-            if (values is null) { SetStatus("Enter two comma-separated numbers."); box.Text = VectorText(property == "PlaneVelocity" ? target.PlaneVelocity : target.MaxPlanarAxesForce); return; }
-            if (property == "PlaneVelocity") target.PlaneVelocity = values.Select(value => Math.Clamp(value, -10000, 10000)).ToArray();
-            else target.MaxPlanarAxesForce = values.Select(value => Math.Clamp(value, 0, 1000000)).ToArray();
-        }
-        else if (target.Type == "UISizeConstraint" && property is "MinSize" or "MaxSize")
-        {
-            var values = ParsePair(text);
-            if (values is null) { SetStatus("Enter two comma-separated pixel sizes."); box.Text = VectorText(property == "MinSize" ? target.MinSize : target.MaxSize); return; }
-            if (property == "MinSize")
-            {
-                target.MinSize = values.Select(value => Math.Clamp(value, 0, 1000000)).ToArray();
-                target.MaxSize = [Math.Max(target.MinSize[0], target.MaxSize[0]), Math.Max(target.MinSize[1], target.MaxSize[1])];
-            }
-            else target.MaxSize = [Math.Clamp(values[0], target.MinSize[0], 1000000), Math.Clamp(values[1], target.MinSize[1], 1000000)];
+            if (!changed) return;
+            if (IsGuiNode(target)) RefreshGuiPreview();
+            renderer?.UpdateNode(target, project);
+            RecordEdit();
+            if (linkedChanged) RenderProperties();
+            return;
         }
         else if (property == "Rotation" && target.Type == "UIGradient")
         {
