@@ -899,7 +899,7 @@ public static class GameProjectStore
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
         NormalizeModelPrimaryParts(project);
-        foreach (var objectValue in Flatten(project).Where(node => node.Type == "ObjectValue" && node.ObjectValueId.Length > 0))
+        foreach (var objectValue in Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node)) && node.ObjectValueId.Length > 0))
             if (!validObjectIds.Contains(objectValue.ObjectValueId)) objectValue.ObjectValueId = string.Empty;
         var validSoundGroupIds = Flatten(project).Where(node => node.Type == "SoundGroup").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var sound in Flatten(project).Where(node => node.Type == "Sound" && node.SoundGroupId.Length > 0))
@@ -1204,6 +1204,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
         if (source.Type == "GetTextBoundsParams") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (AvatarDescriptionPartData.IsDescription(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "AudioSearchParams") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (SceneNodeTypes.IsDataStoreMetadataOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1417,7 +1418,7 @@ public static class GameProjectStore
         if (node.Type == "DialogChoice")
             return (parentType is "Dialog" or "DialogChoice") && node.Children.All(child => child.Type == "DialogChoice" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "Dialog" or "DialogChoice") return false;
-        if (node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
+        if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;
         if (node.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions")

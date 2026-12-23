@@ -13,6 +13,7 @@ from collections import Counter
 from runtime_surface import documented_names, inventory, IDENT, QUALIFIED, EXCLUDED_MEMBER_TAGS
 from instance_coverage import load_registry
 import instance_constructor_probe
+import instance_member_probe
 
 
 MEMBER_COMMON_STATUSES = {
@@ -199,7 +200,7 @@ def run(cmd, cwd, env=None, timeout=300):
     return result.stdout
 
 
-def execute(repo, revision, dotnet, api_path, names_path, service_members=False, instance_construction=False):
+def execute(repo, revision, dotnet, api_path, names_path, service_members=False, instance_construction=False, instance_members=False):
     api_bytes, names_bytes = api_path.read_bytes(), names_path.read_bytes()
     services, _, _ = inventory(api_bytes)
     functions = documented_names(names_bytes)
@@ -250,11 +251,15 @@ def execute(repo, revision, dotnet, api_path, names_path, service_members=False,
             fixtures.append(("service_member", service_member_inventory(api_bytes), "CoverageServiceMemberProbe"))
         if instance_construction:
             fixtures.append(("instance_construction", instance_constructor_probe.eligible_inventory(api_bytes), "CoverageInstanceConstructorProbe"))
+        if instance_members:
+            fixtures.append(("instance_member", instance_member_probe.eligible_members(api_bytes), "CoverageInstanceMemberProbe"))
         for kind, expected, fixture in fixtures:
             fixture_dir = stage / "SmokeTests" / fixture
             fixture_dir.mkdir()
             if kind == "instance_construction":
                 source = instance_constructor_probe.fixture_source(expected).encode()
+            elif kind == "instance_member":
+                source = instance_member_probe.fixture_source(expected).encode()
             else:
                 source = (service_member_fixture_source(expected) if kind == "service_member" else fixture_source(expected, kind)).encode()
             (fixture_dir / "Program.cs").write_bytes(source)
@@ -264,6 +269,18 @@ def execute(repo, revision, dotnet, api_path, names_path, service_members=False,
             run([str(dotnet), "build", str(project), "-c", "Release", "--no-restore",
                  "-p:Fixture="+fixture, "-p:NuGetAudit=false", "-v:q", "-o", str(target)], stage, env)
             log = run([str(dotnet), str(target / ("Headless"+fixture+".dll"))], stage, env)
+            if kind == "instance_member":
+                owners, records = instance_member_probe.parse_records(log, expected)
+                registered = load_registry(stage / "Services" / "LuaXRuntime.cs")
+                result[kind] = {
+                    "scope": "Own public Function/Event Class.Member pairs on official eligible creatable classes. Only fresh detached disposable local objects with matching raw ClassName/type and guarded Destroy call measured. Raw slots only; no candidate member or Connect invoked. Persistent scene unchanged. Constructor failures and dynamic/inherited members unmeasured, not proven unsupported.",
+                    "fixture_sha256": hashlib.sha256(source).hexdigest(),
+                    "summary": instance_member_probe.summarize(expected, owners, records, registered),
+                    "owners": owners,
+                    "records": {key: {"kind": expected[key], "status": status} for key, status in records.items()},
+                    "log": log,
+                }
+                continue
             if kind == "instance_construction":
                 records = instance_constructor_probe.parse_records(log, expected)
                 registered = load_registry(stage / "Services" / "LuaXRuntime.cs")
@@ -305,13 +322,14 @@ def main():
     parser.add_argument("--luau-names", type=Path, required=True)
     parser.add_argument("--service-members", action="store_true", help="Additionally probe own public service method/event raw slots without invoking them")
     parser.add_argument("--instance-construction", action="store_true", help="Additionally test detached Instance.new identity and direct superclass in a disposable local scene")
+    parser.add_argument("--instance-members", action="store_true", help="Additionally probe own public method/event raw slots on disposable detached instances")
     args = parser.parse_args()
     dotnet = args.dotnet.resolve()
     if dotnet.is_dir():
         dotnet /= "dotnet.exe" if os.name == "nt" else "dotnet"
     try:
         report = execute(args.repo.resolve(), args.revision, dotnet, args.api_dump.resolve(), args.luau_names.resolve(),
-                         args.service_members, args.instance_construction)
+                         args.service_members, args.instance_construction, args.instance_members)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Coverage probe failed: {error}\n")
     print(json.dumps(report, indent=2, sort_keys=True))

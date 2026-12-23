@@ -1,4 +1,4 @@
-BullerStudio LuaX math.noise
+BullerStudio LuaX math.noise, math.random, and math.randomseed
 
 The permutation, gradient choices, and compatible Perlin noise behavior in
 Services/LuaXMathNoise.cs are based on the Luau VM implementation, independently
@@ -6,6 +6,15 @@ adapted to C# with modern 256-unit coordinate wrapping from FixMathNoisePrecisio
 The original Luau project is MIT licensed; LICENSE contains its copyright notice
 and permission text. Upstream conformance samples are used as numeric reference
 values in SmokeTests/LuauMathNoiseSmoke.
+
+Services/LuaXMathRandom.cs independently adapts the Luau VM's PCG32 generator,
+including its constant stream increment, seeded initialization, integer
+interval scaling, and full-width random double conversion, to per-runtime
+managed state. SmokeTests/LuauMathRandomSmoke contains reference bit patterns
+and integer outputs generated using an independent C++20 implementation of
+the same documented upstream constants and operation order. The default
+unseeded runtime state uses local system entropy rather than VM pointer/time
+seeding. The same MIT license applies.
 
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
 Conformance: https://github.com/luau-lang/luau/blob/master/tests/conformance/math.luau

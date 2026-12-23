@@ -1366,6 +1366,20 @@
           "Typed local waveform authoring, validation, defensive key copying, hierarchy, clone and persisted reload; no motor playback"
         ]
       }
+    },
+    {
+      "id": "avatar-description-parts-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AvatarDescriptionPartsSmoke/AvatarDescriptionPartsSmoke.csproj",
+      "source": "SmokeTests/AvatarDescriptionPartsSmoke/Program.cs",
+      "coverage": {
+        "AccessoryDescription": [
+          "Typed local accessory settings, instance reference lifecycle/remapping, clone and persisted reload; no avatar application or asset loading"
+        ],
+        "BodyPartDescription": [
+          "Typed local body part settings, instance reference lifecycle/remapping, clone and reload; no avatar application or rendering"
+        ]
+      }
     }
   ]
 }

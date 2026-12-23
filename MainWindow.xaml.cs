@@ -1076,6 +1076,40 @@ public partial class MainWindow : Window
             AddLabel($"Waveform keys: {effect.Keys.Count}. Edit using Lua X SetWaveformKeys.");
             AddLabel("Local waveform authoring. HapticEffect device playback is not supported.");
         }
+        if (AvatarDescriptionPartData.IsDescription(selected))
+        {
+            propertyTarget = AddPropertySection(selected.Type);
+            var description = selected.AvatarDescriptionPart ?? new AvatarDescriptionPartData();
+            AddTextField("AssetId", description.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddObjectReferenceField("Instance", selected, FindSceneNode(selected.ObjectValueId));
+            var descriptionNode = selected;
+            var clearInstance = new Button { Content = "Clear Instance", Margin = new Thickness(3, 3, 3, 1), Padding = new Thickness(5, 2, 5, 2) };
+            clearInstance.Click += (_, _) =>
+            {
+                descriptionNode.ObjectValueId = string.Empty;
+                if (propertyPickerTargetId == descriptionNode.Id && propertyPickerProperty == "Instance") CancelObjectReferencePick();
+                RecordEdit();
+                RenderProperties();
+            };
+            propertyTarget.Children.Add(clearInstance);
+            if (selected.Type == "AccessoryDescription")
+            {
+                AddComboField("AccessoryType", AvatarDescriptionPartData.AccessoryTypes, description.AccessoryType);
+                AddCheckField("IsLayered", description.IsLayered);
+                AddTextField("Order", description.Order.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddTextField("Puffiness", description.Puffiness.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddTextField("Position", VectorText(description.Position));
+                AddTextField("Rotation", VectorText(description.Rotation));
+                AddTextField("Scale", VectorText(description.Scale));
+            }
+            else
+            {
+                AddComboField("BodyPart", AvatarDescriptionPartData.BodyParts, description.BodyPart);
+                AddTextField("Color", VectorText(description.Color));
+                AddTextField("HeadShape", description.HeadShape);
+            }
+            AddLabel("Local avatar description data. Applying avatar descriptions is not supported.");
+        }
         if (selected.Type == "AudioSearchParams")
         {
             propertyTarget = AddPropertySection("AudioSearchParams");
@@ -2423,6 +2457,26 @@ public partial class MainWindow : Window
         if (property.StartsWith("Attribute:", StringComparison.Ordinal))
         {
             ApplyAttributeText(target, property[10..], box);
+            return;
+        }
+        if (AvatarDescriptionPartData.IsDescription(target) && property is ("AssetId" or "Order" or "Puffiness" or "Position" or "Rotation" or "Scale" or "Color" or "HeadShape"))
+        {
+            var description = target.AvatarDescriptionPart ?? new AvatarDescriptionPartData();
+            if (property is "Position" or "Rotation" or "Scale" or "Color")
+            {
+                var oldVector = property switch { "Position" => description.Position, "Rotation" => description.Rotation, "Scale" => description.Scale, _ => description.Color };
+                if (ParseVector(box.Text) is not { } vector || property == "Color" && vector.Any(value => value < 0 || value > 1))
+                { box.Text = VectorText(oldVector); return; }
+                if (property == "Position") description.Position = vector;
+                else if (property == "Rotation") description.Rotation = vector;
+                else if (property == "Scale") description.Scale = vector;
+                else description.Color = vector;
+            }
+            else if (property == "HeadShape") description.HeadShape = box.Text;
+            else if (double.TryParse(box.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var avatarNumber) && description.TrySetNumber(property, avatarNumber)) { }
+            else { box.Text = description.GetNumber(property).ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+            target.AvatarDescriptionPart = description;
+            RecordEdit();
             return;
         }
         if (target.Type == "GetTextBoundsParams" && property is ("Text" or "Size" or "Width" or "FontFamily"))
@@ -3931,6 +3985,7 @@ public partial class MainWindow : Window
             target.CustomPhysicalProperties = box.IsChecked == true ? target.CustomPhysicalProperties ?? PhysicalPropertiesService.GetMaterialDefaults(target.Material) : null;
         if (property == "RichText" && target.Type == "GetTextBoundsParams") (target.TextBoundsParameters ??= new TextBoundsParametersData()).RichText = box.IsChecked == true;
         if (property == "TailVisible" && target.Type == "BubbleChatMessageProperties") (target.ChatMessageProperties ??= new ChatMessagePropertiesData()).TailVisible = box.IsChecked == true;
+        if (property == "IsLayered" && target.Type == "AccessoryDescription") (target.AvatarDescriptionPart ??= new AvatarDescriptionPartData()).IsLayered = box.IsChecked == true;
         if (property == "UseCache" && target.Type == "DataStoreGetOptions") target.DataStoreUseCache = box.IsChecked == true;
         if (property == "AllScopes" && target.Type == "DataStoreOptions") target.DataStoreAllScopes = box.IsChecked == true;
         if (property == "CanCollide") target.CanCollide = box.IsChecked == true;
@@ -4047,6 +4102,10 @@ public partial class MainWindow : Window
         if (property == "EmissionDirection" && target.Type == "ParticleEmitter" && SceneNodeTypes.IsFace(value)) target.EmissionDirection = value;
         if (property == "TextureMode" && target.Type == "Trail" && value is ("Stretch" or "Wrap" or "Static")) target.TextureMode = value;
         if (target.Type == "HapticEffect" && property == "Type" && HapticEffectData.Types.Contains(value)) (target.HapticEffect ??= new HapticEffectData()).Type = value;
+        if (target.Type == "AccessoryDescription" && property == "AccessoryType" && AvatarDescriptionPartData.AccessoryTypes.Contains(value))
+            (target.AvatarDescriptionPart ??= new AvatarDescriptionPartData()).AccessoryType = value;
+        if (target.Type == "BodyPartDescription" && property == "BodyPart" && AvatarDescriptionPartData.BodyParts.Contains(value))
+            (target.AvatarDescriptionPart ??= new AvatarDescriptionPartData()).BodyPart = value;
         if (target.Type == "AudioSearchParams" && property is ("AudioSubType" or "SortType"))
         {
             var audio = target.AudioSearchOptions ?? new AudioSearchOptionsData();
@@ -4253,6 +4312,11 @@ public partial class MainWindow : Window
             propertyPickerTargetId = null;
             propertyPickerProperty = null;
             target.SoundGroupId = value.Id;
+            RecordEdit();
+        }
+        else if (property == "Instance" && AvatarDescriptionPartData.IsDescription(target))
+        {
+            target.ObjectValueId = value.Id;
             RecordEdit();
         }
         else if (property == "Value" && target.Type == "ObjectValue")
@@ -4466,6 +4530,8 @@ public partial class MainWindow : Window
         choices = choices.Concat(new (string Type, string Name)[] { ("TextChatMessageProperties", "TextChatMessageProperties"), ("BubbleChatMessageProperties", "BubbleChatMessageProperties"), ("FaceControls", "FaceControls"), ("CustomFaceControls", "CustomFaceControls") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("GetTextBoundsParams", "GetTextBoundsParams"), ("HapticEffect", "HapticEffect") })
+            .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
+        choices = choices.Concat(new (string Type, string Name)[] { ("AccessoryDescription", "AccessoryDescription"), ("BodyPartDescription", "BodyPartDescription") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -5779,6 +5845,8 @@ public partial class MainWindow : Window
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
         if (node.Type == "HapticEffect") members.AddRange(["Looped", "Position", "Radius", "Type", "GetWaveformKeys", "SetWaveformKeys"]);
+        if (node.Type == "AccessoryDescription") members.AddRange(["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale", "GetAppliedInstance"]);
+        if (node.Type == "BodyPartDescription") members.AddRange(["AssetId", "Instance", "BodyPart", "Color", "HeadShape"]);
         if (FaceControlsData.IsFaceControls(node)) members.AddRange(FaceControlsData.Names);
         if (node.Type == "GetTextBoundsParams") members.AddRange(["Text", "RichText", "Size", "Width", "Font"]);
         if (node.Type == "AudioSearchParams") members.AddRange(AudioSearchOptionsData.TextProperties.Concat(AudioSearchOptionsData.NumberProperties).Concat(["AudioSubType", "AudioSubtype", "SortType"]));
@@ -6699,7 +6767,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "AccessoryDescription", "BodyPartDescription", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],
@@ -7862,7 +7930,7 @@ public partial class MainWindow : Window
             if (removedIds.Contains(beam.Attachment0)) beam.Attachment0 = string.Empty;
             if (removedIds.Contains(beam.Attachment1)) beam.Attachment1 = string.Empty;
         }
-        foreach (var objectValue in GameProjectStore.Flatten(project).Where(node => node.Type == "ObjectValue" && removedIds.Contains(node.ObjectValueId)))
+        foreach (var objectValue in GameProjectStore.Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node)) && removedIds.Contains(node.ObjectValueId)))
             objectValue.ObjectValueId = string.Empty;
         foreach (var viewportFrame in GameProjectStore.Flatten(project).Where(node => node.Type == "ViewportFrame" && removedIds.Contains(node.ViewportCurrentCameraId)))
             viewportFrame.ViewportCurrentCameraId = string.Empty;
