@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
+from package import verify_notices
+
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
     "player": "BullerStudio/PlayerTemplate/BullerStudioPlayer.exe",
@@ -50,6 +52,8 @@ def verify(archive, repo, commit, tree, sha256):
             require(required <= set(paths), "Bundle is missing required members.")
             require(set(paths) <= required | optional, "Unexpected bundle members.")
             require(package.testzip() is None, "Archive CRC verification failed.")
+            if "BullerStudio/Third-Party-Notices.zip" in paths:
+                verify_notices(io.BytesIO(package.read("BullerStudio/Third-Party-Notices.zip")))
 
             source = package.read(SOURCE)
             expected = git(repo, "archive", "--format=zip", "--prefix=Buller-Studio-source/", commit)

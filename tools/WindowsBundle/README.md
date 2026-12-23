@@ -19,7 +19,7 @@ python3 tools/WindowsBundle/receipt.py "$zip_path" \
     --commit "$commit" --tree "$tree" --archive-sha256 "$archive_sha256"
 ```
 
-This checks the archive against the trusted digest, verifies the source archive against a new Git archive from the specified commit, verifies source revision metadata and the outer license against the trusted source, and records both EXE member lengths and SHA-256 values. The receipt is written beside the ZIP as `.zip.json`. It never rewrites the ZIP or overwrites a previous receipt. Receipt hashes are evidence of identity, not proof of authenticity unless the input digest and commit are independently trusted.
+This checks the archive against the trusted digest, verifies the source archive against a new Git archive from the specified commit, verifies source revision metadata and the outer license against the trusted source, checks the notice archive layout and required runtime notices when present (older bundles may omit it), and records both EXE member lengths and SHA-256 values. The receipt is written beside the ZIP as `.zip.json`. It never rewrites the ZIP or overwrites a previous receipt. Receipt hashes are evidence of identity, not proof of authenticity unless the input digest and commit are independently trusted.
 
 ## Choose staging storage
 

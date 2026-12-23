@@ -11,6 +11,7 @@ import warnings
 from zipfile import ZipFile
 
 import receipt
+from notices import RUNTIME_PACKS
 
 
 class ReceiptTest(unittest.TestCase):
@@ -35,7 +36,7 @@ class ReceiptTest(unittest.TestCase):
             archive.writestr(receipt.START, f"Source revision: {revision or self.commit}\n")
             archive.writestr("BullerStudio/LICENSE.txt", license_bytes)
             if notices:
-                archive.writestr("BullerStudio/Third-Party-Notices.zip", "fixture notice data")
+                archive.writestr("BullerStudio/Third-Party-Notices.zip", self.notice_zip() if notices is True else notices)
             if extra:
                 archive.writestr(extra, "unexpected file")
             for name, path in receipt.EXECUTABLES.items():
@@ -43,6 +44,30 @@ class ReceiptTest(unittest.TestCase):
             if duplicate:
                 archive.writestr(receipt.SOURCE, self.source)
         self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+
+    def notice_zip(self, *, omit_license=False):
+        data = io.BytesIO()
+        rows = []
+        with ZipFile(data, "w") as archive:
+            for name, required in RUNTIME_PACKS.items():
+                versioned = f"{name}/8.0.23"
+                rows.append(versioned)
+                for file in sorted(required):
+                    if omit_license and name == "microsoft.netcore.app.runtime.win-x64" and file == "license.txt":
+                        continue
+                    member = f"packages/{versioned}/{file}"
+                    archive.writestr(member, "fixture notice")
+                    rows.append(f"  Included: {member}")
+            archive.writestr("INDEX.txt", "\n".join(rows))
+        return data.getvalue()
+
+    def test_notice_archive_is_verified_when_present(self):
+        self.make_package(notices=self.notice_zip(omit_license=True))
+        with self.assertRaisesRegex(ValueError, "Missing required runtime notices"):
+            self.write()
+        self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
 
     def write(self, *, tree=None, sha=None):
         return receipt.write_receipt(self.archive, self.root, self.commit, tree or self.tree, sha or self.sha)

@@ -2238,6 +2238,14 @@ public partial class MainWindow : Window
             ApplyAttributeText(target, property[10..], box);
             return;
         }
+        if (LiteralTextPropertyEditor.TryApply(target, property, box.Text, out var changedText))
+        {
+            if (!changedText) return;
+            if (IsGuiNode(target)) RefreshGuiPreview();
+            renderer?.UpdateNode(target, project);
+            RecordEdit();
+            return;
+        }
         var text = box.Text.Trim();
         if (property == "Label" && PathfindingLabelEditor.TryApply(target, box.Text, RecordEdit)) return;
         if ((property is "ImageRectOffset" or "ImageRectSize") && (target.Type is "ImageLabel" or "ImageButton"))
@@ -3326,11 +3334,7 @@ public partial class MainWindow : Window
         else if (property == "RoughnessMap" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceRoughnessMap = text;
         else if (property == "MetalnessMap" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceMetalnessMap = text;
         else if (property == "EmissiveMaskContent" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceEmissiveMask = text;
-        else if (property == "ActionText") target.ActionText = text;
-        else if (property == "ObjectText") target.ObjectText = text;
         else if (property == "Texture" && target.Type is ("Part" or "ParticleEmitter" or "Trail") || property == "TextureId" && target.Type is ("MeshPart" or "SpecialMesh" or "FileMesh")) target.Texture = text;
-        else if (property == "Text") target.Text = text;
-        else if (property == "PlaceholderText" && target.Type == "TextBox") target.PlaceholderText = text;
         else if (property == "TextColor") target.TextColor = text;
         else if (property == "StrokeColor") target.StrokeColor = text;
         else if (property == "LayoutSpacing" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var spacing) && float.IsFinite(spacing)) target.LayoutSpacing = Math.Clamp(spacing, 0, 1000000);
@@ -5493,7 +5497,7 @@ public partial class MainWindow : Window
         if (node.Type is "Frame" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("ClipsDescendants");
         if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollingEnabled", "ScrollingDirection"]);
         if (node.Type == "UICanvasGroup") members.Add("GroupTransparency");
-        if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextSize", "TextTransparency", "TextScaled"]);
+        if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextScaled"]);
         if (node.Type is "TextLabel" or "TextButton") members.Add("TextWrapped");
         if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText"]);
         if (node.Type is "TextButton" or "ImageButton" or "Tool") members.Add("Activated");
@@ -8321,6 +8325,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["LayoutOrder"] = "integer — Placement order within list, grid, and table layouts.",
         ["Text"] = "string — Text displayed by a TextLabel, TextButton, or TextBox.",
         ["TextColor"] = "string — Hex color used for GUI text, for example #FFFFFF.",
+        ["TextColor3"] = "Color3 — Color used for GUI text.",
         ["TextSize"] = "number — GUI text size in pixels.",
         ["CornerRadius"] = "UDim — set all four UICorner radii; scale uses the shorter rendered side.",
         ["TopLeftRadius"] = "UDim — UICorner top-left radius.",

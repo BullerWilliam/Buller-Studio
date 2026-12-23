@@ -1846,7 +1846,6 @@ public sealed partial class LuaXRuntime
         if (node.Type is "Part" or "ParticleEmitter" or "Trail" or "Decal" or "Texture") instance.Set("Texture", DynValue.NewString(node.Texture));
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") instance.Set("Text", DynValue.NewString(node.Text));
         if (node.Type == "TextBox") instance.Set("PlaceholderText", DynValue.NewString(node.PlaceholderText));
-        if (node.Type is "TextLabel" or "TextButton" or "TextBox") instance.Set("TextColor", DynValue.NewString(node.TextColor));
         if (IsGuiObject(node)) instance.Set("Visible", DynValue.NewBoolean(node.Visible));
         if (IsGuiObject(node) || node.Type == "UIShadow") instance.Set("ZIndex", DynValue.NewNumber(node.ZIndex));
         if (node.Type == "ScreenGui")
@@ -3032,7 +3031,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
-            if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name)) return GetPropertyValue(node, name);
+            if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3063,13 +3062,13 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3"))
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
-                if (IsSoundAssetMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
@@ -3365,6 +3364,8 @@ public sealed partial class LuaXRuntime
 
     private static bool UsesVirtualVisible(SceneNode node) => node.Type is "SelectionBox" or "SelectionSphere" or "ForceField";
 
+    private static bool IsTextColorMember(SceneNode node, string name) => node.Type is ("TextLabel" or "TextButton" or "TextBox") && name is ("TextColor" or "TextColor3");
+
     private static bool IsSoundAssetMember(SceneNode node, string name) => node.Type == "Sound" && name is ("Asset" or "SoundId");
 
     private static bool IsSoundPlaybackStateMember(SceneNode node, string name) =>
@@ -3383,6 +3384,7 @@ public sealed partial class LuaXRuntime
         || UsesVirtualVisible(node) && name == "Visible"
         || IsSoundPlaybackStateMember(node, name)
         || IsSoundAssetMember(node, name)
+        || IsTextColorMember(node, name)
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
@@ -7031,7 +7033,8 @@ public sealed partial class LuaXRuntime
     {
         if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
             || UsesVirtualVisible(node) && normalizedProperty == "visible"
-            || node.Type == "Sound" && normalizedProperty is ("asset" or "soundid")) return;
+            || node.Type == "Sound" && normalizedProperty is ("asset" or "soundid")
+            || IsTextColorMember(node, "TextColor3") && normalizedProperty is ("textcolor" or "textcolor3")) return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -7230,6 +7233,7 @@ public sealed partial class LuaXRuntime
             "text" => "Text",
             "placeholdertext" => "PlaceholderText",
             "textcolor" => "TextColor",
+            "textcolor3" => "TextColor3",
             "visible" => "Visible",
             "zindex" => "ZIndex",
             "displayorder" => "DisplayOrder",
@@ -7406,6 +7410,20 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (IsTextColorMember(node, "TextColor3") && normalized is ("textcolor" or "textcolor3"))
+        {
+            if (normalized == "textcolor3" && (!IsTypedValue(value, "Color3") || !new[] { "R", "G", "B" }.All(channel => value.Table.Get(channel).Type == DataType.Number && double.IsFinite(value.Table.Get(channel).Number)))) return DynValue.Nil;
+            var color = normalized == "textcolor3" ? ReadColor(value, node.TextColor) : value.CastToString();
+            if (color is null || color == node.TextColor) return DynValue.Nil;
+            var oldRgb = TextColorRgb(node.TextColor);
+            var newRgb = TextColorRgb(color);
+            var sameRgb = oldRgb.R == newRgb.R && oldRgb.G == newRgb.G && oldRgb.B == newRgb.B;
+            if (normalized == "textcolor3" && sameRgb) return DynValue.Nil;
+            node.TextColor = color;
+            NotifyPropertyChanged(node, "TextColor", DynValue.NewString(color));
+            if (!sameRgb && node.TextColor == color) NotifyPropertyChanged(node, "TextColor3", TextColorValue(color));
+            return DynValue.Nil;
+        }
         if (node.Type == "Sound" && normalized is ("asset" or "soundid"))
         {
             if (value.Type != DataType.String || node.Asset == value.String) return DynValue.Nil;
@@ -10388,6 +10406,7 @@ public sealed partial class LuaXRuntime
         "vertexcolor" => SceneNodeTypes.IsSpecialMesh(node) ? VectorValue(node.SpecialMeshVertexColor) : DynValue.Nil,
         "text" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewString(node.Text) : DynValue.Nil,
         "placeholdertext" => node.Type == "TextBox" ? DynValue.NewString(node.PlaceholderText) : DynValue.Nil,
+        "textcolor3" => IsTextColorMember(node, "TextColor3") ? TextColorValue(node.TextColor) : DynValue.Nil,
         "textcolor" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewString(node.TextColor) : DynValue.Nil,
         "visible" => IsGuiObject(node) || UsesVirtualVisible(node) ? DynValue.NewBoolean(node.Visible) : DynValue.Nil,
         "displayorder" => node.Type == "ScreenGui" ? DynValue.NewNumber(node.DisplayOrder) : DynValue.Nil,
@@ -12699,7 +12718,6 @@ public sealed partial class LuaXRuntime
             if (instance.Get("Text").CastToString() is { } text) Assign(node, "Text", node.Text, text, value => node.Text = value);
             if (node.Type == "TextBox" && instance.Get("PlaceholderText").CastToString() is { } placeholderText)
                 Assign(node, "PlaceholderText", node.PlaceholderText, placeholderText, value => node.PlaceholderText = value);
-            if (instance.Get("TextColor").CastToString() is { } textColor) Assign(node, "TextColor", node.TextColor, textColor, value => node.TextColor = value);
             if (node.Type == "TextBox")
             {
                 if (instance.Get("MultiLine").Type == DataType.Boolean) Assign(node, "MultiLine", node.MultiLine, instance.Get("MultiLine").Boolean, value => node.MultiLine = value);
@@ -13861,6 +13879,18 @@ public sealed partial class LuaXRuntime
     }
 
     private static float ReadColorChannelFloat(DynValue value) => value.Type == DataType.Number ? (float)Math.Clamp(value.Number, 0, 1) : 0;
+
+    private static Color TextColorRgb(string value)
+    {
+        try { return (Color)ColorConverter.ConvertFromString(value); }
+        catch (Exception exception) when (exception is FormatException or NotSupportedException or InvalidOperationException or ArgumentException) { return Colors.White; }
+    }
+
+    private DynValue TextColorValue(string value)
+    {
+        var color = TextColorRgb(value);
+        return CreateColor(color.R / 255f, color.G / 255f, color.B / 255f);
+    }
 
     private DynValue ColorValue(string value)
     {
