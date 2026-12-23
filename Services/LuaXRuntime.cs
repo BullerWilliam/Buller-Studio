@@ -93,6 +93,7 @@ public sealed partial class LuaXRuntime
     private readonly HashSet<string> queuedScriptIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> startedScriptIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> starterCharacterModels = new(StringComparer.Ordinal);
+    private Table? dataModelTable;
     private readonly ConditionalWeakTable<Table, LuaXTypeTag> runtimeTypeTags = new();
     private readonly bool isStudio;
     private double simulationTime;
@@ -696,6 +697,7 @@ public sealed partial class LuaXRuntime
         foreach (var model in GameProjectStore.Flatten(project).Where(node => node.Type == "Model"))
             instances[model.Id].Set("PrimaryPart", GetModelPrimaryPartReference(model));
         var game = new Table(script);
+        dataModelTable = game;
         runtimeTypeTags.Add(game, new LuaXTypeTag("DataModel"));
         var workspace = instances[project.Workspace.Id];
         var players = instances[project.Players.Id];
@@ -794,6 +796,11 @@ public sealed partial class LuaXRuntime
             if (args.Count <= index || args[index].Type != DataType.String)
                 throw new ScriptRuntimeException("FindService expects a service name.");
             return ResolveService(args[index].String);
+        }));
+        game.Set("IsAncestorOf", DynValue.NewCallback((_, args) =>
+        {
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, game) ? 1 : 0;
+            return DynValue.NewBoolean(args.Count > index && ReadLiveInstance(args[index]) is { } node && IsAttached(node));
         }));
         script.Globals.Set("game", DynValue.NewTable(game));
         script.Globals.Set("workspace", DynValue.NewTable(workspace));
@@ -2601,38 +2608,22 @@ public sealed partial class LuaXRuntime
         instance.Set("IsAncestorOf", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.Table || ReadNodeArgument(args[index]) is not { } descendant
-                || !instances.TryGetValue(descendant.Id, out var descendantInstance) || !ReferenceEquals(descendantInstance, args[index].Table))
-                return DynValue.NewBoolean(false);
-            for (var parent = FindParentNode(descendant); parent is not null; parent = FindParentNode(parent))
-                if (parent.Id == node.Id) return DynValue.NewBoolean(true);
-            return DynValue.NewBoolean(false);
+            return DynValue.NewBoolean(IsLiveInstance(node, instance)
+                && args.Count > index && ReadLiveInstance(args[index]) is { } descendant
+                && InstanceAncestry.IsBelow(descendant, node, FindParentNode));
         }));
         instance.Set("IsDescendantOf", DynValue.NewCallback((_, args) =>
         {
-            var index = GetInstanceMethodArgumentIndex(node, args);
-            var ancestor = args.Count > index ? ReadNodeArgument(args[index]) : null;
-            var parent = FindParentNode(node);
-            while (parent is not null)
-            {
-                if (ancestor is not null && parent.Id == ancestor.Id) return DynValue.NewBoolean(true);
-                parent = FindParentNode(parent);
-            }
-            return DynValue.NewBoolean(false);
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
+            if (!IsLiveInstance(node, instance) || args.Count <= index) return DynValue.NewBoolean(false);
+            if (args[index].Type == DataType.Table && ReferenceEquals(args[index].Table, dataModelTable))
+                return DynValue.NewBoolean(IsAttached(node));
+            return DynValue.NewBoolean(ReadLiveInstance(args[index]) is { } ancestor
+                && InstanceAncestry.IsBelow(node, ancestor, FindParentNode));
         }));
         instance.Set("GetFullName", DynValue.NewCallback((_, _) =>
-        {
-            var names = new List<string> { node.Name };
-            var parent = FindParentNode(node);
-            while (parent is not null)
-            {
-                names.Add(parent.Name);
-                parent = FindParentNode(parent);
-            }
-            names.Add("game");
-            names.Reverse();
-            return DynValue.NewString(string.Join('.', names));
-        }));
+            DynValue.NewString(InstanceAncestry.FullName(node, FindParentNode,
+                item => ReadPendingAnimationString(item, "Name", item.Name)))));
         instance.Set("ClearAllChildren", DynValue.NewCallback((_, _) =>
         {
             foreach (var child in node.Children.ToArray()) DestroyInstance(child);
@@ -5658,6 +5649,13 @@ public sealed partial class LuaXRuntime
         }
         finally { currentGameScript = previousScript; }
     }
+
+    private bool IsLiveInstance(SceneNode node, Table instance) =>
+        instances.TryGetValue(node.Id, out var current) && ReferenceEquals(current, instance);
+
+    private SceneNode? ReadLiveInstance(DynValue value) =>
+        value.Type == DataType.Table && ReadNodeArgument(value) is { } node && IsLiveInstance(node, value.Table)
+            ? node : null;
 
     private SceneNode? ReadNodeArgument(DynValue value)
     {

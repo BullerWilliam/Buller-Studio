@@ -98,7 +98,17 @@ public partial class MainWindow : Window
         InitializeComponent();
         cameraMoveTimer.Tick += CameraMoveTimer_Tick;
         explorerAutoScrollTimer.Tick += ExplorerAutoScrollTimer_Tick;
-        Deactivated += (_, _) => { StopCameraMovement(); StopGuiTransform(); StopExplorerAutoScroll(); };
+        Deactivated += (_, _) => { StopCameraMovement(); StopGuiTransform(); StopSceneTransform(); StopExplorerAutoScroll(); };
+        SceneViewport.LostMouseCapture += (_, _) =>
+        {
+            if (Mouse.Captured == SceneViewport) return;
+            StopSceneTransform();
+            if (isRightDragging) StopCameraMovement();
+        };
+        GuiPreviewCanvas.LostMouseCapture += (_, _) =>
+        {
+            if (Mouse.Captured != GuiPreviewCanvas) StopGuiTransform();
+        };
         GuiPreviewCanvas.SizeChanged += (_, _) => RefreshGuiPreview();
         StateChanged += (_, _) => UpdateWindowStateButton();
         UpdateWindowStateButton();
@@ -142,6 +152,9 @@ public partial class MainWindow : Window
         if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         try
         {
+            StopCameraMovement();
+            StopGuiTransform();
+            StopSceneTransform();
             CommitScriptEditor();
             await GameProjectStore.SaveAsync(project);
             SetStatus("Saved");
@@ -5275,7 +5288,7 @@ public partial class MainWindow : Window
         if (receiver.EndsWith(".UIDragDetector", StringComparison.Ordinal) || receiver == "UIDragDetector") return ["Name", "ClassName", "Enabled", "DragStart", "DragContinue", "DragEnd"];
         if (receiver.EndsWith(".Animator", StringComparison.Ordinal) || receiver == "Animator") return ["Name", "ClassName", "LoadAnimation", "GetPlayingAnimationTracks"];
         if (receiver.EndsWith(".AnimationTrack", StringComparison.Ordinal) || receiver == "AnimationTrack") return ["Name", "ClassName", "Length", "Looped", "TimePosition", "Speed", "WeightCurrent", "WeightTarget", "Priority", "IsPlaying", "Play", "Stop", "AdjustSpeed", "AdjustWeight", "Stopped", "Ended"];
-        if (receiver == "game") return ["GetService", "FindService", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Workspace", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
+        if (receiver == "game") return ["GetService", "FindService", "IsAncestorOf", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Workspace", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
         if (receiver is "game.PhysicsService" or "PhysicsService") return ["Name", "ClassName", "RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup", "CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "IsCollisionGroupRegistered", "GetMaxCollisionGroups", "GetCollisionGroups", "GetRegisteredCollisionGroups"];
         if (receiver is "game.ProximityPromptService" or "ProximityPromptService") return ["Name", "ClassName", "Enabled", "PromptTriggered"];
         if (receiver is "game.UserInputService" or "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
@@ -5545,7 +5558,7 @@ public partial class MainWindow : Window
 
     private string[] GetLuaXMethods(string receiver, TextEditor editor)
     {
-        if (receiver == "game") return ["GetService", "FindService"];
+        if (receiver == "game") return ["GetService", "FindService", "IsAncestorOf"];
         if (receiver is "game.UserInputService" or "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
         if (receiver is "game.ContextActionService" or "ContextActionService") return ["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
         if (receiver == "game.RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];
@@ -6478,7 +6491,7 @@ public partial class MainWindow : Window
                 guiTransformChanged = false;
                 lastGuiPointer = e.GetPosition(GuiPreviewCanvas);
                 GuiPreviewCanvas.Focus();
-                GuiPreviewCanvas.CaptureMouse();
+                if (!GuiPreviewCanvas.CaptureMouse()) StopGuiTransform();
             }
             else SetStatus("This element's position is controlled by its layout. Reorder it in Explorer.");
         }
@@ -6519,7 +6532,7 @@ public partial class MainWindow : Window
     {
         if (!isGuiTransformDragging) return;
         isGuiTransformDragging = false;
-        GuiPreviewCanvas.ReleaseMouseCapture();
+        if (Mouse.Captured == GuiPreviewCanvas) GuiPreviewCanvas.ReleaseMouseCapture();
         if (!guiTransformChanged) return;
         guiTransformChanged = false;
         RecordEdit();
@@ -6647,6 +6660,7 @@ public partial class MainWindow : Window
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
                 StopCameraMovement();
                 StopGuiTransform();
+                StopSceneTransform();
                 StopExplorerAutoScroll();
                 CommitScriptEditor();
                 if (project is not null) await GameProjectStore.SaveAsync(project);
@@ -7002,6 +7016,8 @@ public partial class MainWindow : Window
 
     private void SetTool(string tool)
     {
+        StopGuiTransform();
+        StopSceneTransform();
         selectedTool = tool;
         SelectToolButton.Background = Brushes.Transparent;
         MoveToolButton.Background = Brushes.Transparent;
@@ -7126,6 +7142,11 @@ public partial class MainWindow : Window
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt))
+        {
+            StopGuiTransform();
+            StopSceneTransform();
+        }
         var textInputHasFocus = scriptEditor?.IsKeyboardFocusWithin == true || Keyboard.FocusedElement is TextBox;
         if (e.Key == Key.F5)
         {
@@ -7227,12 +7248,13 @@ public partial class MainWindow : Window
 
     private void StopCameraMovement()
     {
-        var cameraChanged = isRightDragging && cameraDragStartMode == "Custom"
+        var wasDragging = isRightDragging;
+        var cameraChanged = wasDragging && cameraDragStartMode == "Custom"
             && project?.Workspace.Children.FirstOrDefault(node => node.Type == "Camera") is { CameraMode: "Custom" } camera
             && (!camera.Position.SequenceEqual(cameraDragStartPosition) || !camera.Rotation.SequenceEqual(cameraDragStartRotation));
         isRightDragging = false;
         cameraMoveTimer.Stop();
-        if (Mouse.Captured == SceneViewport) Mouse.Capture(null);
+        if (wasDragging && !isTransformDragging && Mouse.Captured == SceneViewport) Mouse.Capture(null);
         if (cameraChanged) RecordEdit();
     }
 
@@ -7292,7 +7314,7 @@ public partial class MainWindow : Window
                 .Where(entry => SceneNodeTypes.IsBasePart(entry.Node) || entry.Node.Type == "ImageLabel")
                 .SelectMany(entry => Enumerable.Range(0, 3).Select(axis => Math.Abs(entry.Position[axis] - transformStartModelPivot[axis]) + Math.Abs(entry.Size[axis]) * .5f))
                 .DefaultIfEmpty(1).Max());
-        SceneViewport.CaptureMouse();
+        if (!SceneViewport.CaptureMouse()) StopSceneTransform();
         e.Handled = true;
     }
 
@@ -7307,7 +7329,7 @@ public partial class MainWindow : Window
     {
         if (!isTransformDragging) return;
         isTransformDragging = false;
-        SceneViewport.ReleaseMouseCapture();
+        if (Mouse.Captured == SceneViewport) SceneViewport.ReleaseMouseCapture();
         if (transformChanged)
         {
             RecordEdit();
@@ -7317,6 +7339,7 @@ public partial class MainWindow : Window
 
     private void SceneViewport_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
+        StopSceneTransform();
         if (project?.Workspace.Children.FirstOrDefault(node => node.Type == "Camera") is { } camera)
         {
             cameraDragStartPosition = (float[])camera.Position.Clone();
@@ -7327,8 +7350,8 @@ public partial class MainWindow : Window
         lastCameraPointer = e.GetPosition(SceneViewport);
         lastCameraMoveAt = DateTime.UtcNow;
         SceneViewport.Focus();
-        Mouse.Capture(SceneViewport);
-        cameraMoveTimer.Start();
+        if (Mouse.Capture(SceneViewport)) cameraMoveTimer.Start();
+        else StopCameraMovement();
         e.Handled = true;
     }
     private void SceneViewport_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e) { StopCameraMovement(); e.Handled = true; }
@@ -7944,6 +7967,9 @@ public partial class MainWindow : Window
     private void UndoEdit()
     {
         if (project is null) return;
+        StopCameraMovement();
+        StopGuiTransform();
+        StopSceneTransform();
         CommitScriptEditor();
         if (undo.Count == 0) return;
         redo.Push(JsonSerializer.Serialize(project, GameProjectStore.JsonOptions)); RestoreSnapshot(undo.Pop());
@@ -7951,6 +7977,9 @@ public partial class MainWindow : Window
     private void RedoEdit()
     {
         if (project is null) return;
+        StopCameraMovement();
+        StopGuiTransform();
+        StopSceneTransform();
         CommitScriptEditor();
         if (redo.Count == 0) return;
         undo.Push(JsonSerializer.Serialize(project, GameProjectStore.JsonOptions)); RestoreSnapshot(redo.Pop());
@@ -8130,7 +8159,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["FindFirstAncestor"] = "FindFirstAncestor(name: string): Instance? — Finds the closest ancestor with this name.",
         ["FindFirstAncestorOfClass"] = "FindFirstAncestorOfClass(className: string): Instance? — Finds the closest ancestor with this exact class.",
         ["FindFirstAncestorWhichIsA"] = "FindFirstAncestorWhichIsA(className: string): Instance? — Finds the closest ancestor that matches a class or subclass.",
-        ["GetFullName"] = "GetFullName(): string — Returns the instance path from game, joined with periods.",
+        ["GetFullName"] = "GetFullName(): string — Returns the instance path joined with periods, excluding the DataModel.",
         ["IsDescendantOf"] = "IsDescendantOf(ancestor: Instance): boolean — Returns whether this instance is below the given ancestor.",
         ["IsAncestorOf"] = "IsAncestorOf(descendant: Instance): boolean — Returns whether the given instance is below this instance.",
         ["ClearAllChildren"] = "ClearAllChildren(): () — Destroys all direct children and their descendants.",

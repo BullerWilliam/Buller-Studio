@@ -13,6 +13,14 @@ Run(scene, """
     local inner = named("Folder", "InnerProbe", branch)
     local leaf = named("Part", "LeafProbe", inner)
     local other = named("Folder", "OtherProbe", workspace)
+    assert(workspace:GetFullName() == "Workspace" and leaf:GetFullName() == "Workspace.BranchProbe.InnerProbe.LeafProbe")
+    assert(leaf:IsDescendantOf(game) and game:IsAncestorOf(leaf) and workspace:IsDescendantOf(game))
+    assert(not leaf:IsDescendantOf({Id=branch.Id}) and not leaf:IsDescendantOf(branch.Id) and not game:IsAncestorOf({Id=leaf.Id}))
+    assert(leaf:IsDescendantOf(branch) and not leaf:IsDescendantOf(leaf))
+    local actualGame = game
+    game = {}
+    assert(leaf:IsDescendantOf(actualGame) and not leaf:IsDescendantOf(game))
+    game = actualGame
     assert(workspace:IsAncestorOf(leaf) and branch:IsAncestorOf(leaf) and inner:IsAncestorOf(leaf))
     assert(not leaf:IsAncestorOf(branch) and not branch:IsAncestorOf(branch) and not other:IsAncestorOf(leaf))
     assert(not branch:IsAncestorOf(nil) and not branch:IsAncestorOf({Id=leaf.Id}))
@@ -20,8 +28,14 @@ Run(scene, """
     assert(branch:FindFirstDescendant("BranchProbe") == nil and branch:FindFirstDescendant(leaf.Id) == nil)
     assert(branch:FindFirstDescendant("leafprobe") == nil and branch:FindFirstDescendant("Absent") == nil)
     inner:SetProperty("Parent", nil)
+    assert(not leaf:IsDescendantOf(game) and not game:IsAncestorOf(leaf) and leaf:GetFullName() == "InnerProbe.LeafProbe")
+    assert(leaf:IsDescendantOf(inner))
     assert(not branch:IsAncestorOf(leaf) and inner:IsAncestorOf(leaf) and branch:FindFirstDescendant("LeafProbe") == nil)
     inner:SetProperty("Parent", other)
+    assert(leaf:IsDescendantOf(game) and game:IsAncestorOf(leaf) and leaf:GetFullName() == "Workspace.OtherProbe.InnerProbe.LeafProbe")
+    leaf.Name = "PendingLeafName"
+    assert(leaf:GetFullName() == "Workspace.OtherProbe.InnerProbe.PendingLeafName")
+    leaf:SetProperty("Name", "LeafProbe")
     assert(other:IsAncestorOf(leaf) and other:FindFirstDescendant("LeafProbe") == leaf)
     local copy = other:Clone()
     copy:SetProperty("Name", "CopyProbe")
