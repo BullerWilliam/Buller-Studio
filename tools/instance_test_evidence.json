@@ -1133,6 +1133,28 @@
           "Logical health/death event dispatch, reentrant disconnect, stale health/death/state/movement registrations rejected after destruction"
         ]
       }
+    },
+    {
+      "id": "color3-contrast-headless",
+      "platform": "headless",
+      "project": "SmokeTests/Color3ContrastSmoke/Color3ContrastSmoke.csproj",
+      "source": "SmokeTests/Color3ContrastSmoke/Program.cs",
+      "coverage": {
+        "Color3Value": [
+          "WCAG luminance and contrast ratio, contrasting candidate selection, short hex and lowercase aliases; clone and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "property-signal-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/PropertySignalConnectionSmoke/PropertySignalConnectionSmoke.csproj",
+      "source": "SmokeTests/PropertySignalConnectionSmoke/Program.cs",
+      "coverage": {
+        "IntValue": [
+          "Explicit and direct property writes dispatch Changed exactly once; reentrant disconnect suppresses stale callbacks, same value no event and destroyed signals reject registration"
+        ]
+      }
     }
   ]
 }

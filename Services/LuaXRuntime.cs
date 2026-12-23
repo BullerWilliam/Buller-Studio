@@ -1182,7 +1182,13 @@ public sealed partial class LuaXRuntime
         color3.Set("fromHex", DynValue.NewCallback((_, args) =>
         {
             var hex = args.Count > 0 ? args[0].CastToString() ?? string.Empty : string.Empty;
-            return ColorValue(hex.Length > 0 && !hex.StartsWith('#') ? $"#{hex}" : hex);
+            return ColorValue(ColorContrastMath.ExpandHex(hex));
+        }));
+        color3.Set("toHSV", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || !TryReadContrastColor(args[0], out var channels)) return DynValue.Nil;
+            var hsv = RgbToHsv(channels[0], channels[1], channels[2]);
+            return DynValue.NewTuple(DynValue.NewNumber(hsv[0]), DynValue.NewNumber(hsv[1]), DynValue.NewNumber(hsv[2]));
         }));
         script.Globals.Set("Color3", DynValue.NewTable(color3));
         var brickColor = new Table(script);
@@ -2896,10 +2902,11 @@ public sealed partial class LuaXRuntime
         }
         if (node.Type == "Terrain") InstallTerrainApi(node, instance);
         var changed = new Table(script);
+        runtimeTypeTags.Add(changed, new LuaXTypeTag("RBXScriptSignal"));
         changed.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, changed) ? 1 : 0;
-            return args.Count == index + 1 && args[index].Type == DataType.Function
+            return args.Count == index + 1 && args[index].Type == DataType.Function && IsLiveInstance(node, instance)
                 ? ConnectScriptCallback(valueChangedCallbacks, node.Id, args[index], "Changed")
                 : DynValue.Nil;
         }));
@@ -8677,7 +8684,6 @@ public sealed partial class LuaXRuntime
                 var currentValue = GetValueObjectValue(node);
                 NotifyPropertyChanged(node, "Value", currentValue);
                 if (ConstrainedValues.IsConstrained(node)) NotifyPropertyChanged(node, "ConstrainedValue", currentValue);
-                else if (!UsesVirtualValue(node)) FireValueChanged(node, currentValue);
             }
             return DynValue.Nil;
         }
@@ -11352,13 +11358,13 @@ public sealed partial class LuaXRuntime
     private void FireValueChanged(SceneNode node, DynValue value)
     {
         if (!valueChangedCallbacks.TryGetValue(node.Id, out var callbacks)) return;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback, value);
+        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, value);
     }
 
     private DynValue GetPropertyChangedSignal(SceneNode node, CallbackArguments args)
     {
         var index = GetInstanceMethodArgumentIndex(node, args);
-        if (args.Count != index + 1 || args[index].Type != DataType.String || string.IsNullOrWhiteSpace(args[index].String)) return DynValue.Nil;
+        if (!instances.TryGetValue(node.Id, out var instance) || args.Count != index + 1 || args[index].Type != DataType.String || string.IsNullOrWhiteSpace(args[index].String)) return DynValue.Nil;
         var property = args[index].String;
         var key = (node.Id, property);
         if (!propertyChangedSignals.TryGetValue(key, out var signal))
@@ -11369,7 +11375,7 @@ public sealed partial class LuaXRuntime
             signal.Set("Connect", DynValue.NewCallback((_, connectArgs) =>
             {
                 var connectIndex = connectArgs.Count > 0 && connectArgs[0].Type == DataType.Table && ReferenceEquals(connectArgs[0].Table, signal) ? 1 : 0;
-                return connectArgs.Count == connectIndex + 1 && connectArgs[connectIndex].Type == DataType.Function
+                return connectArgs.Count == connectIndex + 1 && connectArgs[connectIndex].Type == DataType.Function && IsLiveInstance(node, instance)
                     ? ConnectScriptCallback(propertyChangedSignalCallbacks, signalKey, connectArgs[connectIndex], $"GetPropertyChangedSignal({property})")
                     : DynValue.Nil;
             }));
@@ -11381,7 +11387,7 @@ public sealed partial class LuaXRuntime
     private void FirePropertyChangedSignal(SceneNode node, string property)
     {
         if (propertyChangedSignalCallbacks.TryGetValue($"{node.Id}::property::{property}", out var callbacks))
-            foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+            foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     private void SetLightingClock(SceneNode node, float time)
@@ -14289,13 +14295,45 @@ public sealed partial class LuaXRuntime
         color.Set("R", DynValue.NewNumber(channels[0]));
         color.Set("G", DynValue.NewNumber(channels[1]));
         color.Set("B", DynValue.NewNumber(channels[2]));
-        color.Set("Lerp", DynValue.NewCallback((_, args) =>
+        color.Set("r", color.Get("R"));
+        color.Set("g", color.Get("G"));
+        color.Set("b", color.Get("B"));
+        var lerp = DynValue.NewCallback((_, args) =>
         {
             var index = GetColorMethodArgumentIndex(color, args);
             if (args.Count <= index + 1 || args[index + 1].Type != DataType.Number) return DynValue.Nil;
             var other = ReadColorChannels(args[index]);
             var alpha = (float)args[index + 1].Number;
             return CreateColor(channels[0] + (other[0] - channels[0]) * alpha, channels[1] + (other[1] - channels[1]) * alpha, channels[2] + (other[2] - channels[2]) * alpha);
+        });
+        color.Set("Lerp", lerp);
+        color.Set("lerp", lerp);
+        var luminance = ColorContrastMath.Luminance(channels[0], channels[1], channels[2]);
+        color.Set("GetLuminance", DynValue.NewCallback((_, args) =>
+            args.Count == GetColorMethodArgumentIndex(color, args) && double.IsFinite(luminance)
+                ? DynValue.NewNumber(luminance) : DynValue.Nil));
+        color.Set("GetContrastRatio", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetColorMethodArgumentIndex(color, args);
+            if (args.Count != index + 1 || !double.IsFinite(luminance) || !TryReadContrastColor(args[index], out var other)) return DynValue.Nil;
+            return DynValue.NewNumber(ColorContrastMath.Ratio(luminance, ColorContrastMath.Luminance(other[0], other[1], other[2])));
+        }));
+        color.Set("GetContrastingColor", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetColorMethodArgumentIndex(color, args);
+            if (!double.IsFinite(luminance)) return DynValue.Nil;
+            if (args.Count == index)
+                return ColorContrastMath.Ratio(luminance, 0) >= ColorContrastMath.Ratio(luminance, 1)
+                    ? CreateColor(0, 0, 0) : CreateColor(1, 1, 1);
+            var best = DynValue.Nil;
+            var bestRatio = 0d;
+            for (; index < args.Count; index++)
+            {
+                if (!TryReadContrastColor(args[index], out var other)) return DynValue.Nil;
+                var ratio = ColorContrastMath.Ratio(luminance, ColorContrastMath.Luminance(other[0], other[1], other[2]));
+                if (ratio > bestRatio) { bestRatio = ratio; best = args[index]; }
+            }
+            return best;
         }));
         var hex = string.Concat(channels.Select(channel => ((byte)Math.Round(channel * 255, MidpointRounding.AwayFromZero)).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)));
         color.Set("ToHex", DynValue.NewCallback((_, _) => DynValue.NewString(hex)));
@@ -14498,6 +14536,15 @@ public sealed partial class LuaXRuntime
 
     private static int GetColorMethodArgumentIndex(Table receiver, CallbackArguments args) =>
         args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, receiver) ? 1 : 0;
+
+    private bool TryReadContrastColor(DynValue value, out float[] channels)
+    {
+        channels = [];
+        if (!IsTypedValue(value, "Color3") || new[] { "R", "G", "B" }.Any(name =>
+            value.Table.Get(name).Type != DataType.Number || !double.IsFinite(value.Table.Get(name).Number))) return false;
+        channels = ReadColorChannels(value);
+        return true;
+    }
 
     private static float[] ReadColorChannels(DynValue value)
     {
