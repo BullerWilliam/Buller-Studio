@@ -42,6 +42,61 @@ public sealed class GamepadInputService
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState", ExactSpelling = true)]
     private static extern uint XInputGetState(uint userIndex, out State state);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Vibration
+    {
+        public ushort Left;
+        public ushort Right;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Capabilities
+    {
+        public byte Type;
+        public byte SubType;
+        public ushort Flags;
+        public Gamepad Gamepad;
+        public Vibration Vibration;
+    }
+
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetCapabilities", ExactSpelling = true)]
+    private static extern uint XInputGetCapabilities(uint userIndex, uint flags, out Capabilities capabilities);
+
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputSetState", ExactSpelling = true)]
+    private static extern uint XInputSetState(uint userIndex, ref Vibration vibration);
+
+    public LocalGamepadHaptics Haptics { get; } = new(WriteVibration);
+
+    private static bool WriteVibration(uint index, ushort left, ushort right)
+    {
+        try
+        {
+            var vibration = new Vibration { Left = left, Right = right };
+            return XInputSetState(index, ref vibration) == 0;
+        }
+        catch (DllNotFoundException) { return false; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    private void UpdateHapticDevice(uint? index)
+    {
+        if (Haptics.DeviceIndex == index) return;
+        if (index is { } selected)
+        {
+            try
+            {
+                if (XInputGetCapabilities(selected, 0, out var capabilities) == 0)
+                {
+                    Haptics.SelectDevice(selected, capabilities.Vibration.Left != 0, capabilities.Vibration.Right != 0);
+                    return;
+                }
+            }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+        }
+        Haptics.SelectDevice(null, false, false);
+    }
+
     private static readonly (ushort Mask, string Name)[] ButtonMap =
     [
         (DPadUp, "DPadUp"), (DPadDown, "DPadDown"), (DPadLeft, "DPadLeft"), (DPadRight, "DPadRight"),
@@ -61,6 +116,7 @@ public sealed class GamepadInputService
 
     public void Reset()
     {
+        Haptics.SelectDevice(null, false, false);
         pressed.Clear();
         leftStick = rightStick = Vector2.Zero;
     }
@@ -68,6 +124,7 @@ public sealed class GamepadInputService
     public IReadOnlyList<(string KeyCode, bool IsDown)> Poll()
     {
         State state = default;
+        uint? selectedIndex = null;
         isConnected = false;
         for (uint index = 0; index < 4; index++)
         {
@@ -76,6 +133,7 @@ public sealed class GamepadInputService
                 if (XInputGetState(index, out state) == 0)
                 {
                     isConnected = true;
+                    selectedIndex = index;
                     break;
                 }
             }
@@ -83,6 +141,7 @@ public sealed class GamepadInputService
             catch (EntryPointNotFoundException) { break; }
         }
 
+        UpdateHapticDevice(selectedIndex);
         var current = new HashSet<string>(StringComparer.Ordinal);
         if (isConnected)
         {

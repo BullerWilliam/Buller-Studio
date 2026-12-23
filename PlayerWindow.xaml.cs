@@ -208,7 +208,7 @@ public partial class PlayerWindow : Window
                 if (input is null) return;
                 if (capture) input.Focus();
                 else if (input.IsKeyboardFocused) Keyboard.ClearFocus();
-            }));
+            }), hapticOutput: gamepadInput.Haptics);
         runtime = gameRuntime;
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
@@ -237,14 +237,14 @@ public partial class PlayerWindow : Window
         lastUpdateTimestamp = Stopwatch.GetTimestamp();
         updateTimer.Tick += UpdateTimer_Tick;
         updateTimer.Start();
-        Closed += (_, _) => { updateTimer.Stop(); soundPlayback.Dispose(); };
+        Closed += (_, _) => { updateTimer.Stop(); gamepadInput.Reset(); soundPlayback.Dispose(); };
         Loaded += (_, _) => GameViewport.Focus();
         Deactivated += (_, _) =>
         {
             isDragging = false;
             clickablePromptDownId = null;
-            runtime?.ReleaseAllPressedKeys();
             gamepadInput.Reset();
+            runtime?.ReleaseAllPressedKeys();
             previousLeftStick = previousRightStick = Vector2.Zero;
             contextSunkKeys.Clear();
             contextSunkMouseButtons.Clear();
@@ -506,6 +506,7 @@ public partial class PlayerWindow : Window
         {
             isPaused = true;
             runtime?.SetSimulationPaused(true);
+            gamepadInput.Reset();
             updateTimer.Stop();
             soundPlayback.Pause();
             foreach (var media in FindVisualDescendants<MediaElement>(GameGuiCanvas))

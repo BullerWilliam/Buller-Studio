@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from runtime_surface import make_report, documented_names, runtime_names, probe_records, LIBRARY_PROBE, project_roots
+import runtime_surface
 
 
 DUMP = json.dumps({"Classes": [
@@ -60,6 +62,50 @@ class SurfaceTests(unittest.TestCase):
         self.assertNotIn("service_probe", r)
         self.assertNotIn("library_probe", r)
         self.assertEqual(len(r["input_sha256"]["api_dump"]), 64)
+
+    def test_partial_source_union_preserves_main_and_deduplicates_names(self):
+        partials = {
+            "LuaXRuntime.Z.cs": b'public sealed partial class LuaXRuntime { x.Set("Changed", callback); x.Set("Run", callback); }',
+            "LuaXRuntime.A.cs": b'public sealed partial class LuaXRuntime { x.Set("Unbound", signal); x.Set("Changed", signal); var unused = "Blocked"; }',
+        }
+        r = make_report(DUMP, SOURCE, b"assert", runtime_partials=partials)
+        methods, events = r["members"]["Function"], r["members"]["Event"]
+        self.assertEqual(methods["literal_set_overlap"]["names"], ["Run"])
+        self.assertEqual(methods["runtime_partial_literal_set_overlap"]["names"], ["Changed", "Run"])
+        self.assertEqual(methods["runtime_all_literal_set_overlap"]["names"], ["Changed", "Run"])
+        self.assertEqual(methods["partial_only_literal_set_overlap"]["names"], ["Changed"])
+        self.assertEqual(events["literal_set_overlap"]["names"], [])
+        self.assertEqual(events["runtime_all_literal_set_overlap"]["names"], ["Changed", "Unbound"])
+        self.assertEqual(events["partial_only_literal_set_overlap"]["count"], 2)
+        self.assertEqual(events["partial_literal_set_overlap_by_file"]["LuaXRuntime.A.cs"]["names"], ["Changed", "Unbound"])
+        self.assertEqual(list(r["input_sha256"]["runtime_partials"]), ["LuaXRuntime.A.cs", "LuaXRuntime.Z.cs"])
+        self.assertEqual(len(r["input_sha256"]["runtime_partials"]["LuaXRuntime.Z.cs"]), 64)
+        self.assertEqual(r["services"]["resolve_service"]["names"], ["Gui", "Workspace"])
+
+    def test_no_partials_does_not_change_legacy_overlap(self):
+        r = make_report(DUMP, SOURCE, b"assert")
+        for item in r["members"].values():
+            self.assertEqual(item["literal_set_overlap"], item["runtime_all_literal_set_overlap"])
+            self.assertEqual(item["runtime_partial_literal_set_overlap"]["count"], 0)
+        self.assertEqual(r["input_sha256"]["runtime_partials"], {})
+
+    def test_partial_discovery_scoped_to_adjacent_named_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runtime = root / "LuaXRuntime.cs"
+            runtime.write_bytes(SOURCE)
+            partial = b'public sealed partial class LuaXRuntime { obj.Set("Changed", signal); }'
+            (root / "LuaXRuntime.Stats.cs").write_bytes(partial)
+            (root / "LuaXEncodingService.cs").write_bytes(partial)
+            (root / "LuaXRuntime.Old.cs.bak").write_bytes(partial)
+            (root / "nested").mkdir()
+            (root / "nested" / "LuaXRuntime.Nested.cs").write_bytes(partial)
+            self.assertEqual(runtime_surface.discover_runtime_partials(runtime), {"LuaXRuntime.Stats.cs": partial})
+            (root / "LuaXRuntime.Invalid.cs").write_bytes(b'class Unrelated {}')
+            with self.assertRaises(ValueError):
+                runtime_surface.discover_runtime_partials(runtime)
+            with self.assertRaises(ValueError):
+                make_report(DUMP, SOURCE, b"assert", runtime_partials={"Unrelated.cs": partial})
 
     def test_observations_distinguish_absent_unmeasured_and_unknown(self):
         r = make_report(DUMP, SOURCE, b"assert\nmath.floor\nmath.ceil\n",

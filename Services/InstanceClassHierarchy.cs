@@ -7,6 +7,7 @@ internal static class InstanceClassHierarchy
     internal static bool IsA(SceneNode node, string className) => className switch
     {
         "Instance" => true,
+        "FaceControls" => FaceControlsData.IsFaceControls(node),
         "Message" => node.Type is "Message" or "Hint",
         "TextChatMessageProperties" => node.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties",
         "AnimationClip" => node.Type is "KeyframeSequence" or "CurveAnimation",

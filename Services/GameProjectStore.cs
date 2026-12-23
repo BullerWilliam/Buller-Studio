@@ -1035,6 +1035,8 @@ public static class GameProjectStore
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
         if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
+        if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
+        if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
@@ -1175,6 +1177,8 @@ public static class GameProjectStore
     {
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "Terrain") return false;
+        if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
+        if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
@@ -1393,6 +1397,9 @@ public static class GameProjectStore
         if (node.Type == "Model" && (node.Children.Count(child => child.Type == "Humanoid") > 1
             || node.Children.Count(child => child.Type == "AnimationController") > 1
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
+        if (FaceControlsData.IsFaceControls(node)) return parentType == "MeshPart" && node.Children.Count == 0;
+        if (parentType is "FaceControls" or "CustomFaceControls") return false;
+        if (node.Type == "MeshPart" && node.Children.Count(FaceControlsData.IsFaceControls) > 1) return false;
         if (node.Type == "Dialog")
             return SceneNodeTypes.IsBasePartType(parentType) && node.Children.All(child => child.Type == "DialogChoice" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "DialogChoice")

@@ -1330,6 +1330,20 @@
           "Inherited typed data, local Font and Color3 values, clone and persisted reload; no native bubble rendering"
         ]
       }
+    },
+    {
+      "id": "face-controls-headless",
+      "platform": "headless",
+      "project": "SmokeTests/FaceControlsSmoke/FaceControlsSmoke.csproj",
+      "source": "SmokeTests/FaceControlsSmoke/Program.cs",
+      "coverage": {
+        "FaceControls": [
+          "50 local FACS authoring values, finite clamping, hierarchy, change signals, clone and persisted reload; no facial mesh deformation"
+        ],
+        "CustomFaceControls": [
+          "Inherited local FACS fields and typed hierarchy/clone/reload; restricted customization APIs unsupported"
+        ]
+      }
     }
   ]
 }
