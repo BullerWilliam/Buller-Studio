@@ -8,6 +8,7 @@ bash SmokeTests/HeadlessRuntimeSmoke/run.sh CFrameMultiplySmoke PivotToSmoke Wor
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --extended
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --values
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --authoring
+bash SmokeTests/HeadlessRuntimeSmoke/run.sh --lifecycle
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --list
 ```
 
@@ -20,3 +21,5 @@ The optional extended suite exercises instance hierarchy and services; Region3, 
 The optional values suite exercises CFrame constructors, vector/point transforms, rotations and value persistence; Euler/rotation curve authoring; logical SoundId and playback-state properties (no audio); derived Vector2/3 operations; and BrickColor values and palette IDs. The `--list` option lists every allowed fixture name on its own line without invoking .NET; unknown arguments are rejected before any build.
 
 The optional authoring suite exercises FloatCurve, MarkerCurve, Vector3Curve, CompositeValueCurve and CurveAnimation authoring and persistence; animation-marker callbacks for local and imported synthetic data; TextBox focus through simulated host callbacks; TextColor3 logical byte-channel properties; disabled-seat interaction, and adornment visibility, hidden ForceField protection and Folder-only metadata through the actual model services. It does not verify graphics, native focus or physical keyboard input, or visual animation rendering.
+
+The optional lifecycle suite exercises BindableEvent asynchronous callbacks and disconnects, yielding BindableFunction return tuples and callback replacement, ModuleScript caching/concurrent yielding require/recursion, constrained value data and persistence, and the local simulation of RemoteEvent and UnreliableRemoteEvent dispatch and target filtering. These fixtures run actual production Lua code; the remote tests do not test networked multiplayer, transport reliability, or external sessions.

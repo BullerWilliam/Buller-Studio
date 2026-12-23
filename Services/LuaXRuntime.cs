@@ -110,6 +110,9 @@ public sealed partial class LuaXRuntime
     private Table numberSequenceKeypointMetatable = null!;
     private Table colorSequenceMetatable = null!;
     private Table colorSequenceKeypointMetatable = null!;
+    private Table numberRangeMetatable = null!;
+    private Table udimMetatable = null!;
+    private Table udim2Metatable = null!;
     private readonly ConditionalWeakTable<Table, RepresentedColorKeypoint[]> colorSequenceValues = new();
     private readonly ConditionalWeakTable<Table, ParticleNumberKeypoint[]> numberSequenceValues = new();
 
@@ -672,6 +675,9 @@ public sealed partial class LuaXRuntime
         numberSequenceKeypointMetatable = CreateNumberSequenceEqualityMetatable("NumberSequenceKeypoint");
         colorSequenceMetatable = CreateColorSequenceEqualityMetatable("ColorSequence");
         colorSequenceKeypointMetatable = CreateColorSequenceEqualityMetatable("ColorSequenceKeypoint");
+        numberRangeMetatable = CreateComponentEqualityMetatable("NumberRange");
+        udimMetatable = CreateComponentEqualityMetatable("UDim");
+        udim2Metatable = CreateComponentEqualityMetatable("UDim2");
         bindableInvokeFactory = script.DoString("""
             local function pack(...)
                 return { n = select('#', ...), ... }
@@ -13801,10 +13807,36 @@ public sealed partial class LuaXRuntime
 
     private static float[] ReadVector2(Table value) => [(float)value.Get("X").Number, (float)value.Get("Y").Number];
 
+    private Table CreateComponentEqualityMetatable(string type)
+    {
+        var meta = new Table(script);
+        meta.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && TryReadComponentEquality(type, args[0], out var left)
+                && TryReadComponentEquality(type, args[1], out var right) && ComponentEquality.Equal(left, right))));
+        if (type is "UDim" or "UDim2")
+        {
+            var twoDimensions = type == "UDim2";
+            meta.Set("__add", DynValue.NewCallback((_, args) => AddUDimValues(args, twoDimensions, false)));
+            meta.Set("__sub", DynValue.NewCallback((_, args) => AddUDimValues(args, twoDimensions, true)));
+        }
+        meta.ReadOnly = true;
+        return meta;
+    }
+
+    private bool TryReadComponentEquality(string type, DynValue value, out float[] components)
+    {
+        if (type == "NumberRange") return TryReadNumberRange(value, out components);
+        if (type == "UDim") return TryReadUDim(value, out components);
+        if (type == "UDim2") return TryReadTypedUDim2Components(value, out components);
+        components = [];
+        return false;
+    }
+
     private DynValue NumberRangeValue(float[] values)
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("NumberRange"));
+        table.MetaTable = numberRangeMetatable;
         table.Set("Min", DynValue.NewNumber(values[0]));
         table.Set("Max", DynValue.NewNumber(values[1]));
         table.ReadOnly = true;
@@ -14208,10 +14240,7 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(value, new LuaXTypeTag("UDim"));
         value.Set("Scale", DynValue.NewNumber(scale));
         value.Set("Offset", DynValue.NewNumber(offset));
-        var meta = new Table(script);
-        meta.Set("__add", DynValue.NewCallback((_, args) => AddUDimValues(args, false, false)));
-        meta.Set("__sub", DynValue.NewCallback((_, args) => AddUDimValues(args, false, true)));
-        value.MetaTable = meta;
+        value.MetaTable = udimMetatable;
         value.ReadOnly = true;
         return DynValue.NewTable(value);
     }
@@ -14224,10 +14253,7 @@ public sealed partial class LuaXRuntime
         value.Set("Y", CreateUDim(yScale, yOffset));
         value.Set("Width", value.Get("X"));
         value.Set("Height", value.Get("Y"));
-        var meta = new Table(script);
-        meta.Set("__add", DynValue.NewCallback((_, args) => AddUDimValues(args, true, false)));
-        meta.Set("__sub", DynValue.NewCallback((_, args) => AddUDimValues(args, true, true)));
-        value.MetaTable = meta;
+        value.MetaTable = udim2Metatable;
         var lerp = DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 3 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, value)

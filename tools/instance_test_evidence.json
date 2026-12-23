@@ -821,6 +821,73 @@
           "Folder-only metadata descendants, attached and detached rejection, clone/reinsert and persistence"
         ]
       }
+    },
+    {
+      "id": "bindable-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/BindableLifecycleSmoke/BindableLifecycleSmoke.csproj",
+      "source": "SmokeTests/BindableLifecycleSmoke/Program.cs",
+      "coverage": {
+        "BindableEvent": [
+          "Nonblocking event delivery, disconnection, three argument payload including nil"
+        ],
+        "BindableFunction": [
+          "Yielding invocation return tuple, removed callback owner and replacement invocation"
+        ]
+      }
+    },
+    {
+      "id": "module-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ModuleLifecycleSmoke/ModuleLifecycleSmoke.csproj",
+      "source": "SmokeTests/ModuleLifecycleSmoke/Program.cs",
+      "coverage": {
+        "ModuleScript": [
+          "Shared cached require, concurrent yielding require and recursive require rejection"
+        ]
+      }
+    },
+    {
+      "id": "constrained-values-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ConstrainedValuesRuntimeSmoke/ConstrainedValuesRuntimeSmoke.csproj",
+      "source": "SmokeTests/ConstrainedValuesRuntimeSmoke/Program.cs",
+      "coverage": {
+        "IntConstrainedValue": [
+          "Lua integer bounds, typed value assignment and signals"
+        ],
+        "DoubleConstrainedValue": [
+          "Fractional bounds and typed updates"
+        ]
+      }
+    },
+    {
+      "id": "remote-event-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RemoteEventRuntimeSmoke/RemoteEventRuntimeSmoke.csproj",
+      "source": "SmokeTests/RemoteEventRuntimeSmoke/Program.cs",
+      "coverage": {
+        "RemoteEvent": [
+          "Simulated local server/client dispatch, target filtering, nil payload and async ordering; no networking"
+        ],
+        "UnreliableRemoteEvent": [
+          "Simulated local dispatch; no transport verification"
+        ]
+      }
+    },
+    {
+      "id": "component-equality-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ComponentEqualitySmoke/ComponentEqualitySmoke.csproj",
+      "source": "SmokeTests/ComponentEqualitySmoke/Program.cs",
+      "coverage": {
+        "ParticleEmitter": [
+          "NumberRange Lifetime property value equality after assignment and persisted reload"
+        ],
+        "Frame": [
+          "UDim2 Position equality, arithmetic and typed attributes"
+        ]
+      }
     }
   ]
 }
