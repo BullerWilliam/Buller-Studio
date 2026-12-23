@@ -825,6 +825,13 @@ public sealed partial class LuaXRuntime
         proximityPromptService.Set("ClassName", DynValue.NewString("ProximityPromptService"));
         proximityPromptService.Set("Enabled", DynValue.NewBoolean(true));
         proximityPromptService.Set("PromptTriggered", DynValue.NewTable(CreateClickDetectorSignal("service", "PromptTriggered", proximityPromptServiceCallbacks)));
+        proximityPromptService.Set("PromptShown", CreatePromptServiceSignal("PromptShown"));
+        proximityPromptService.Set("PromptHidden", CreatePromptServiceSignal("PromptHidden"));
+        proximityPromptService.Set("IndicatorShown", CreatePromptServiceSignal("IndicatorShown"));
+        proximityPromptService.Set("IndicatorHidden", CreatePromptServiceSignal("IndicatorHidden"));
+        proximityPromptService.Set("PromptButtonHoldBegan", CreatePromptServiceSignal("PromptButtonHoldBegan"));
+        proximityPromptService.Set("PromptButtonHoldEnded", CreatePromptServiceSignal("PromptButtonHoldEnded"));
+        proximityPromptService.Set("PromptTriggerEnded", CreatePromptServiceSignal("PromptTriggerEnded"));
         var debris = new Table(script);
         runtimeTypeTags.Add(debris, new LuaXTypeTag("Debris"));
         debris.Set("Name", DynValue.NewString("Debris"));
@@ -837,6 +844,7 @@ public sealed partial class LuaXRuntime
         var hapticService = CreateLocalHapticService();
         var contentProvider = CreateLocalContentProvider();
         var testService = CreateLocalTestService();
+        var dataStoreService = CreateLocalDataStoreService();
         var memoryStoreService = CreateLocalMemoryStoreService();
         var messagingService = CreateLocalMessagingService();
         var statsVirtualRootCount = 0;
@@ -868,6 +876,7 @@ public sealed partial class LuaXRuntime
         game.Set("ContentProvider", DynValue.NewTable(contentProvider));
         game.Set("LocalizationService", DynValue.NewTable(localizationService));
         game.Set("TestService", DynValue.NewTable(testService));
+        game.Set("DataStoreService", DynValue.NewTable(dataStoreService));
         game.Set("MemoryStoreService", DynValue.NewTable(memoryStoreService));
         game.Set("MessagingService", DynValue.NewTable(messagingService));
         game.Set("RunService", DynValue.NewTable(runService));
@@ -908,6 +917,7 @@ public sealed partial class LuaXRuntime
             "Stats" => DynValue.NewTable(statsService),
             "LocalizationService" => DynValue.NewTable(localizationService),
             "TestService" => DynValue.NewTable(testService),
+            "DataStoreService" => DynValue.NewTable(dataStoreService),
             "MemoryStoreService" => DynValue.NewTable(memoryStoreService),
             "MessagingService" => DynValue.NewTable(messagingService),
             "RunService" => DynValue.NewTable(runService),
@@ -1024,6 +1034,7 @@ public sealed partial class LuaXRuntime
         var promptStyleEnum = new Table(script);
         foreach (var style in new[] { "Default", "Custom" }) promptStyleEnum.Set(style, DynValue.NewString(style));
         enumTable.Set("ProximityPromptStyle", DynValue.NewTable(promptStyleEnum));
+        InstallProximityPromptInputTypes(enumTable);
         var easingStyleEnum = new Table(script);
         foreach (var style in new[] { "Linear", "Sine", "Quad", "Cubic", "Quart", "Quint", "Exponential", "Circular", "Back", "Bounce", "Elastic" }) easingStyleEnum.Set(style, DynValue.NewString(style));
         enumTable.Set("EasingStyle", DynValue.NewTable(easingStyleEnum));
@@ -1122,6 +1133,7 @@ public sealed partial class LuaXRuntime
         InstallRotationKeyType();
         InstallCurveRotationOrders(enumTable);
         InstallCompositeCurveTypes(enumTable);
+        InstallDockWidgetInfo(enumTable);
         script.Globals.Set("Enum", DynValue.NewTable(enumTable));
         var tweenInfoLibrary = new Table(script);
         tweenInfoLibrary.Set("new", DynValue.NewCallback((_, args) => CreateTweenInfo(args)));
@@ -6244,16 +6256,21 @@ public sealed partial class LuaXRuntime
 
     public void InvokePromptEvent(string promptId, string eventName, string playerId = "", string inputType = "")
     {
+        if (FindScriptNode(promptId) is not { Type: "ProximityPrompt" }
+            || !instances.TryGetValue(promptId, out var promptInstance)) return;
+        var prompt = DynValue.NewTable(promptInstance);
         var key = $"{promptId}::{eventName}";
-        if (!promptEventCallbacks.TryGetValue(key, out var callbacks)) return;
         var player = instances.TryGetValue(playerId, out var playerInstance) ? DynValue.NewTable(playerInstance) : DynValue.Nil;
+        var validPlayer = player.Type == DataType.Table && FindScriptNode(playerId) is { Type: "Player" };
         var input = DynValue.NewString(inputType);
-        foreach (var callback in callbacks.ToArray())
-        {
-            if (eventName == "PromptShown") StartConnectedInteractionCallback(callback, input);
-            else if (eventName is "PromptButtonHoldBegan" or "PromptButtonHoldEnded" or "TriggerEnded") StartConnectedInteractionCallback(callback, player);
-            else StartConnectedInteractionCallback(callback);
-        }
+        if (promptEventCallbacks.TryGetValue(key, out var callbacks))
+            foreach (var callback in callbacks.ToArray())
+            {
+                if (eventName == "PromptShown") StartConnectedInteractionCallback(callback, input);
+                else if (eventName is "PromptButtonHoldBegan" or "PromptButtonHoldEnded" or "TriggerEnded") StartConnectedInteractionCallback(callback, player);
+                else StartConnectedInteractionCallback(callback);
+            }
+        FanOutPromptEvent(prompt, eventName, player, inputType, validPlayer);
     }
 
     private void BeginPromptHold(SceneNode prompt)
