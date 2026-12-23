@@ -228,7 +228,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -360,6 +360,7 @@ public sealed partial class LuaXRuntime
         queuedScriptIds.Clear();
         startedScriptIds.Clear();
         simulationTime = 0;
+        localMemoryQueues.Clear();
         foreach (var player in project.Players.Children.Where(node => node.Type == "Player"))
             if (FindNode(player.Character) is { Type: "Model" } character) AddStarterCharacterScripts(character);
         foreach (var gameScript in project.Scripts.ToArray())
@@ -799,6 +800,7 @@ public sealed partial class LuaXRuntime
         var collectionService = CreateCollectionService();
         var logService = CreateLogService();
         var encodingService = CreateEncodingService();
+        var memoryStoreService = CreateLocalMemoryStoreService();
         var runService = CreateRunService();
         var userInputService = CreateUserInputService();
         this.userInputService = userInputService;
@@ -822,6 +824,7 @@ public sealed partial class LuaXRuntime
         game.Set("LogService", DynValue.NewTable(logService));
         game.Set("EncodingService", DynValue.NewTable(encodingService));
         game.Set("LocalizationService", DynValue.NewTable(localizationService));
+        game.Set("MemoryStoreService", DynValue.NewTable(memoryStoreService));
         game.Set("RunService", DynValue.NewTable(runService));
         game.Set("UserInputService", DynValue.NewTable(userInputService));
         game.Set("ContextActionService", DynValue.NewTable(contextActionService));
@@ -850,6 +853,7 @@ public sealed partial class LuaXRuntime
             "LogService" => DynValue.NewTable(logService),
             "EncodingService" => DynValue.NewTable(encodingService),
             "LocalizationService" => DynValue.NewTable(localizationService),
+            "MemoryStoreService" => DynValue.NewTable(memoryStoreService),
             "RunService" => DynValue.NewTable(runService),
             "UserInputService" => DynValue.NewTable(userInputService),
             "ContextActionService" => DynValue.NewTable(contextActionService),
@@ -3580,6 +3584,7 @@ public sealed partial class LuaXRuntime
         }
         if (node.Type == "LocalizationTable") InstallLocalizationTable(node, instance);
         if (node.Type == "LocalizationService") InstallLocalLocalizationService(node, instance);
+        if (SceneNodeTypes.IsDataStoreMetadataOption(node)) InstallDataStoreMetadataOptions(node, instance);
         if (node.Type == "TeleportOptions") InstallTeleportOptions(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
@@ -4019,6 +4024,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale" or "GetTranslator")
         || node.Type == "LocalizationService" && name is ("RobloxLocaleId" or "SystemLocaleId" or "GetTranslatorForLocaleAsync")
         || IsExperienceInviteMember(node, name)
+        || SceneNodeTypes.IsDataStoreMetadataOption(node) && name is ("GetMetadata" or "SetMetadata")
         || node.Type == "TeleportOptions" && (IsTeleportOptionMember(name) || name is "GetTeleportData" or "SetTeleportData")
         || node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"

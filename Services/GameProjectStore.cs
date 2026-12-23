@@ -1189,6 +1189,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
+        if (SceneNodeTypes.IsDataStoreMetadataOption(source)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions" or "CurveAnimation" or "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
@@ -1382,6 +1383,9 @@ public static class GameProjectStore
         if (node.Type == "Model" && (node.Children.Count(child => child.Type == "Humanoid") > 1
             || node.Children.Count(child => child.Type == "AnimationController") > 1
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
+        if (SceneNodeTypes.IsDataStoreMetadataOption(node))
+            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
+                && node.Children.Count == 0;
         if (node.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;

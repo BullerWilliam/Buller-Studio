@@ -72,6 +72,8 @@ public static class SceneNodeTypes
         _ => "#547A3F"
     };
 
+    public static bool IsDataStoreMetadataOption(SceneNode? node) => node?.Type is "DataStoreSetOptions" or "DataStoreIncrementOptions";
+
     public static bool IsBasePart(SceneNode? node) => IsBasePartType(node?.Type);
 
     public static bool IsAttachment(SceneNode? node) => node?.Type is "Attachment" or "Bone";

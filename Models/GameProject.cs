@@ -134,6 +134,7 @@ public sealed class SceneNode
     public string Type { get; set; } = "Folder";
     public string Name { get; set; } = "Folder";
     public bool Archivable { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DataStoreMetadataJson { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public ExperienceInviteOptionsData? ExperienceInviteOptions { get; set; }

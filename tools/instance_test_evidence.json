@@ -1249,6 +1249,20 @@
           "Local translator lookup by locale, key formatting and context selection; persisted entries; no remote or automatic translation"
         ]
       }
+    },
+    {
+      "id": "datastore-metadata-options-headless",
+      "platform": "headless",
+      "project": "SmokeTests/DataStoreMetadataOptionsSmoke/DataStoreMetadataOptionsSmoke.csproj",
+      "source": "SmokeTests/DataStoreMetadataOptionsSmoke/Program.cs",
+      "coverage": {
+        "DataStoreSetOptions": [
+          "Local metadata dictionary validation, atomic rejection, defensive snapshots and clone/reload; no backend"
+        ],
+        "DataStoreIncrementOptions": [
+          "Local metadata dictionary validation, atomic rejection, defensive snapshots and clone/reload; no backend"
+        ]
+      }
     }
   ]
 }
