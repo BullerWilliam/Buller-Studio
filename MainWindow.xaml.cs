@@ -2007,8 +2007,8 @@ public partial class MainWindow : Window
             AddTextField("Color", ParticleSequenceService.FormatColor(node.ColorSequence.Count > 0 ? node.ColorSequence : [new(0, node.StartColor), new(1, node.EndColor)], node.StartColor));
             AddTextField("Transparency", TransparencySequenceEditor.Format(node));
             AddTextField("Offset", VectorText(node.GradientOffset));
-            AddTextField("StartColor", node.StartColor);
-            AddTextField("EndColor", node.EndColor);
+            AddTextField("StartColor", GradientColorEditor.GetEndpoint(node, true));
+            AddTextField("EndColor", GradientColorEditor.GetEndpoint(node, false));
             AddTextField("Rotation", node.GradientRotation.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("Scale", node.GradientScale.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("TileMode", ["Clamp", "Repeat", "Mirror"], node.GradientTileMode);
@@ -2819,6 +2819,8 @@ public partial class MainWindow : Window
         else if (property == "FieldOfView" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fov)) target.FieldOfView = Math.Clamp(fov, 10, 120);
         else if (property == "Color" && target.Type == "UIGradient")
         {
+            var current = ParticleSequenceService.FormatColor(target.ColorSequence.Count > 0 ? target.ColorSequence : [new(0, target.StartColor), new(1, target.EndColor)], target.StartColor);
+            if (text == current) return;
             if (text.Contains(':'))
             {
                 if (!ParticleSequenceService.TryParseColorText(text, out var gradientColors))
@@ -2841,8 +2843,10 @@ public partial class MainWindow : Window
             else
             {
                 SetStatus("Enter a ColorSequence such as 0:#FF0000, 1:#0000FF or one #RRGGBB color.");
+                box.Text = current;
                 return;
             }
+            box.Text = ParticleSequenceService.FormatColor(target.ColorSequence, target.StartColor);
         }
         else if (property == "Color" && target.Type is ("ParticleEmitter" or "Trail") && text.Contains(':'))
         {
@@ -2947,8 +2951,18 @@ public partial class MainWindow : Window
         else if (property == "Opacity" && target.Type == "Smoke" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var opacity) && float.IsFinite(opacity)) target.Opacity = Math.Clamp(opacity, 0, 1);
         else if (property == "Rate" && target.Type == "ParticleEmitter" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rate) && float.IsFinite(rate)) target.Rate = Math.Clamp(rate, 0, 200);
         else if (target.Type == "UIScale" && property == "Scale" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var guiScale) && float.IsFinite(guiScale)) target.Scale = Math.Clamp(guiScale, .01f, 100);
-        else if (target.Type == "UIGradient" && property == "StartColor") { target.StartColor = text; target.ColorSequence = []; }
-        else if (target.Type == "UIGradient" && property == "EndColor") { target.EndColor = text; target.ColorSequence = []; }
+        else if (target.Type == "UIGradient" && property is ("StartColor" or "EndColor"))
+        {
+            var start = property == "StartColor";
+            if (!GradientColorEditor.TryApplyEndpoint(target, start, text, out var changed))
+            {
+                SetStatus("Enter a color as #RRGGBB.");
+                box.Text = GradientColorEditor.GetEndpoint(target, start);
+                return;
+            }
+            box.Text = GradientColorEditor.GetEndpoint(target, start);
+            if (!changed) return;
+        }
         else if (property == "FillColor" && target.Type == "Highlight") target.FillColor = text;
         else if (property == "OutlineColor" && target.Type == "Highlight") target.OutlineColor = text;
         else if (TransparencySequenceEditor.IsSequenceProperty(target, property))
@@ -3397,7 +3411,8 @@ public partial class MainWindow : Window
         else renderer?.UpdateNode(target, project);
         RecordEdit();
         if (property == "Name") RefreshEditor();
-        else if (target.Type == "UICorner" && UICornerRadiusService.IsRadiusProperty(property)) RenderProperties();
+        else if (target.Type == "UICorner" && UICornerRadiusService.IsRadiusProperty(property)
+            || target.Type == "UIGradient" && property is ("Color" or "StartColor" or "EndColor")) RenderProperties();
     }
 
     private void ApplyAttributeText(SceneNode target, string name, TextBox box)

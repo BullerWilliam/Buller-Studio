@@ -3031,7 +3031,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
-            if (node.Type == "Seat" && name == "Disabled") return GetPropertyValue(node, name);
+            if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3062,11 +3062,12 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat")
+        if (node.Type == "Seat" || UsesVirtualVisible(node))
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
-                if (args[1].String == "Disabled") return SetPropertyValue(node, "Disabled", args[2]);
+                if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
+                    return SetPropertyValue(node, args[1].String, args[2]);
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
@@ -3359,12 +3360,15 @@ public sealed partial class LuaXRuntime
         NotifyPropertyChanged(cells[0], "Parent", DynValue.Nil);
     }
 
+    private static bool UsesVirtualVisible(SceneNode node) => node.Type is "SelectionBox" or "SelectionSphere" or "ForceField";
+
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || node.Type == "Seat" && name == "Disabled"
+        || UsesVirtualVisible(node) && name == "Visible"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
@@ -7010,7 +7014,8 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled") return;
+        if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
+            || UsesVirtualVisible(node) && normalizedProperty == "visible") return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -7384,6 +7389,13 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (UsesVirtualVisible(node) && normalized == "visible")
+        {
+            if (value.Type != DataType.Boolean || node.Visible == value.Boolean) return DynValue.Nil;
+            node.Visible = value.Boolean;
+            NotifyPropertyChanged(node, "Visible", value);
+            return DynValue.Nil;
+        }
         if (node.Type == "Seat" && normalized == "disabled")
         {
             if (value.Type != DataType.Boolean || node.VehicleSeatDisabled == value.Boolean) return DynValue.Nil;
@@ -10349,7 +10361,7 @@ public sealed partial class LuaXRuntime
         "text" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewString(node.Text) : DynValue.Nil,
         "placeholdertext" => node.Type == "TextBox" ? DynValue.NewString(node.PlaceholderText) : DynValue.Nil,
         "textcolor" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewString(node.TextColor) : DynValue.Nil,
-        "visible" => IsGuiObject(node) ? DynValue.NewBoolean(node.Visible) : DynValue.Nil,
+        "visible" => IsGuiObject(node) || UsesVirtualVisible(node) ? DynValue.NewBoolean(node.Visible) : DynValue.Nil,
         "displayorder" => node.Type == "ScreenGui" ? DynValue.NewNumber(node.DisplayOrder) : DynValue.Nil,
         "resetonspawn" => node.Type == "ScreenGui" ? DynValue.NewBoolean(node.ResetOnSpawn) : DynValue.Nil,
         "zindex" => IsGuiObject(node) || node.Type == "UIShadow" ? DynValue.NewNumber(node.ZIndex) : DynValue.Nil,
@@ -12670,7 +12682,7 @@ public sealed partial class LuaXRuntime
             }
             if (node.Type is ("TextLabel" or "TextButton") && instance.Get("TextWrapped").Type == DataType.Boolean)
                 Assign(node, "TextWrapped", node.TextWrapped, instance.Get("TextWrapped").Boolean, value => node.TextWrapped = value);
-            if (instance.Get("Visible").Type == DataType.Boolean) Assign(node, "Visible", node.Visible, instance.Get("Visible").Boolean, value => node.Visible = value);
+            if (!UsesVirtualVisible(node) && instance.Get("Visible").Type == DataType.Boolean) Assign(node, "Visible", node.Visible, instance.Get("Visible").Boolean, value => node.Visible = value);
             if (node.Type == "ScreenGui" && instance.Get("DisplayOrder").Type == DataType.Number
                 && double.IsFinite(instance.Get("DisplayOrder").Number) && instance.Get("DisplayOrder").Number == Math.Truncate(instance.Get("DisplayOrder").Number)
                 && instance.Get("DisplayOrder").Number >= int.MinValue && instance.Get("DisplayOrder").Number <= int.MaxValue)

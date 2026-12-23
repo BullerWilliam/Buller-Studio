@@ -5,33 +5,10 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="CFrameSmoke/**/*.cs" />
-    <Compile Remove="CFrameAxisAngleMathSmoke/**/*.cs" />
-    <Compile Remove="CFrameDirectionMathSmoke/**/*.cs" />
-    <Compile Remove="MarkerSmoke/**/*.cs" />
-    <Compile Remove="MarkerJsonSmoke/**/*.cs" />
-    <Compile Remove="RaySmoke/**/*.cs" />
-    <Compile Remove="MarkerCurveSmoke/**/*.cs" />
-    <Compile Remove="MarkerCurveMathSmoke/**/*.cs" />
-    <Compile Remove="RayMathSmoke/**/*.cs" />
-    <Compile Remove="BrickColorSmoke/**/*.cs" />
-    <Compile Remove="BrickColorPaletteSmoke/**/*.cs" />
-    <Compile Remove="FloatCurveSmoke/**/*.cs" />
-    <Compile Remove="Vector3CurveSmoke/**/*.cs" />
-    <Compile Remove="ObjectValueSmoke/**/*.cs" />
-    <Compile Remove="ObjectValueCloneReloadSmoke/**/*.cs" />
-    <Compile Remove="CFrameAxisAngleSmoke/**/*.cs" />
-    <Compile Remove="CFrameVectorWorldSmoke/**/*.cs" />
-    <Compile Remove="CFramePointWorldSmoke/**/*.cs" />
-    <Compile Remove="CFrameObjectSpaceSmoke/**/*.cs" />
-    <Compile Remove="CFrameFromMatrixSmoke/**/*.cs" />
-    <Compile Remove="RotationCurveMathSmoke/**/*.cs" />
-    <Compile Remove="RotationCurveSmoke/**/*.cs" />
-    <Compile Remove="EulerCurveMathSmoke/**/*.cs" />
-    <Compile Remove="EulerRotationCurveSmoke/**/*.cs" />
-    <Compile Remove="FloatCurveMathSmoke/**/*.cs" />
+    <Compile Include="Program.cs" />
     <ProjectReference Include="../BullerStudio.csproj" />
   </ItemGroup>
 </Project>
