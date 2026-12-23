@@ -10,6 +10,45 @@ public sealed partial class LuaXRuntime
     private void InstallLocalLocalizationService(SceneNode node, Table instance)
     {
         instance.Set("GetTranslatorForLocaleAsync", DynValue.NewCallback((_, args) => CreateLocalTranslatorFromArguments(node, instance, args)));
+        instance.Set("GetTableEntries", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance) || args.Count > index + 1)
+                throw new ScriptRuntimeException("GetTableEntries expects an optional live Instance context.");
+            if (args.Count == index + 1 && !args[index].IsNil() && !IsLocalLocalizationContext(args[index]))
+                throw new ScriptRuntimeException("GetTableEntries expects an optional live Instance context.");
+            var result = new Table(script);
+            var position = 1;
+            foreach (var table in LocalServiceLocalizationTables(node))
+                result.Set(position++, DynValue.NewTable(CreateLocalizationEntriesSnapshot(table)));
+            return DynValue.NewTable(result);
+        }));
+    }
+
+    private bool IsLocalLocalizationContext(DynValue value) => ReadLiveInstance(value) is not null
+        || value.Type == DataType.Table && (ReferenceEquals(value.Table, dataModelTable) || dataModelRootInstances?.Contains(value.Table) == true);
+
+    private IEnumerable<SceneNode> LocalServiceLocalizationTables(SceneNode node) =>
+        node.Children.Where(child => child.Type == "LocalizationTable" && instances.TryGetValue(child.Id, out var current) && IsLiveInstance(child, current));
+
+    private Table CreateLocalizationEntriesSnapshot(SceneNode node)
+    {
+        var result = new Table(script);
+        var position = 1;
+        foreach (var entry in node.LocalizationEntries ?? [])
+        {
+            var value = new Table(script);
+            value.Set("Key", DynValue.NewString(entry.Key));
+            value.Set("Source", DynValue.NewString(entry.Source));
+            value.Set("Context", DynValue.NewString(entry.Context));
+            value.Set("Example", DynValue.NewString(entry.Example));
+            var translations = new Table(script);
+            foreach (var (locale, text) in entry.Values)
+                translations.Set(locale, DynValue.NewString(text));
+            value.Set("Values", DynValue.NewTable(translations));
+            result.Set(position++, DynValue.NewTable(value));
+        }
+        return result;
     }
 
     private DynValue CreateLocalTranslatorFromArguments(SceneNode node, Table instance, CallbackArguments args)
@@ -32,8 +71,7 @@ public sealed partial class LuaXRuntime
             if (!IsLiveInstance(node, instance)) throw new ScriptRuntimeException("Localization source is no longer live.");
             return node.Type == "LocalizationTable"
                 ? node.LocalizationEntries ?? []
-                : node.Children.Where(child => child.Type == "LocalizationTable" && instances.TryGetValue(child.Id, out var current) && IsLiveInstance(child, current))
-                    .SelectMany(child => child.LocalizationEntries ?? []);
+                : LocalServiceLocalizationTables(node).SelectMany(child => child.LocalizationEntries ?? []);
         }
         string Text(LocalizationEntryData entry) => entry.Values.TryGetValue(locale, out var text) ? text : entry.Source;
         translator.Set("FormatByKey", DynValue.NewCallback((_, a) =>

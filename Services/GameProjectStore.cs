@@ -1040,6 +1040,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
+        if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
@@ -1184,6 +1185,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
+        if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
@@ -1420,6 +1422,10 @@ public static class GameProjectStore
         if (node.Type == "DialogChoice")
             return (parentType is "Dialog" or "DialogChoice") && node.Children.All(child => child.Type == "DialogChoice" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "Dialog" or "DialogChoice") return false;
+        if (node.Type == "HumanoidDescription")
+            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
+                && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0);
+        if (parentType == "HumanoidDescription") return AvatarDescriptionPartData.IsDescription(node) && node.Children.Count == 0;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;

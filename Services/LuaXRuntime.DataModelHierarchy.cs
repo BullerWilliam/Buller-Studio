@@ -6,11 +6,13 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private sealed record DataModelChild(Table Instance, SceneNode? Node, string Name, string ClassName);
+    private HashSet<Table>? dataModelRootInstances;
 
     private void InstallDataModelHierarchy(Table game)
     {
         var roots = new List<DataModelChild>();
         var seen = new HashSet<Table>(ReferenceEqualityComparer.Instance);
+        dataModelRootInstances = seen;
         foreach (var pair in game.Pairs)
         {
             if (pair.Value.Type != DataType.Table || seen.Contains(pair.Value.Table)) continue;

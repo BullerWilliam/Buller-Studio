@@ -1402,6 +1402,28 @@
           "Three local granular edits, locale and source context validation, live local translator, clone and reload"
         ]
       }
+    },
+    {
+      "id": "humanoid-description-headless",
+      "platform": "headless",
+      "project": "SmokeTests/HumanoidDescriptionSmoke/HumanoidDescriptionSmoke.csproj",
+      "source": "SmokeTests/HumanoidDescriptionSmoke/Program.cs",
+      "coverage": {
+        "HumanoidDescription": [
+          "40 typed local avatar description fields, nested descriptions, clone and persisted reload; no asset application or loading"
+        ]
+      }
+    },
+    {
+      "id": "pose-cframe-headless",
+      "platform": "headless",
+      "project": "SmokeTests/PoseCFrameSmoke/PoseCFrameSmoke.csproj",
+      "source": "SmokeTests/PoseCFrameSmoke/Program.cs",
+      "coverage": {
+        "Pose": [
+          "Typed local CFrame transform, virtual aliases, property signals, clone and local animation playback; native visual not tested"
+        ]
+      }
     }
   ]
 }
