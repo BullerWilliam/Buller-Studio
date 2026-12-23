@@ -1191,6 +1191,17 @@
           "Local route authoring, mutually exclusive routing fields, validated bounded data snapshots, clone and persisted reload; no actual teleport platform"
         ]
       }
+    },
+    {
+      "id": "depth-of-field-headless",
+      "platform": "headless",
+      "project": "SmokeTests/DepthOfFieldSmoke/DepthOfFieldSmoke.csproj",
+      "source": "SmokeTests/DepthOfFieldSmoke/Program.cs",
+      "coverage": {
+        "DepthOfFieldEffect": [
+          "Local authoring of enabled, far/near intensity, focus distance and radius, parent validation, change event, clone and persisted reload; no depth blur render"
+        ]
+      }
     }
   ]
 }

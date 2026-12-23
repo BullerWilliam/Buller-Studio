@@ -231,7 +231,7 @@ public sealed partial class LuaXRuntime
         "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
-        "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
+        "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
@@ -1625,6 +1625,51 @@ public sealed partial class LuaXRuntime
     {
         if (script.Globals.Get("table").Type != DataType.Table) return;
         var library = script.Globals.Get("table").Table;
+        library.Set("getn", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.getn expects a table.");
+            return DynValue.NewNumber(RequireLuauTable(args[0], "getn").Length);
+        }));
+        library.Set("maxn", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.maxn expects a table.");
+            var maximum = 0d;
+            foreach (var pair in RequireLuauTable(args[0], "maxn").Pairs)
+                if (pair.Key.Type == DataType.Number && !pair.Value.IsNil() && pair.Key.Number > maximum)
+                    maximum = pair.Key.Number;
+            return DynValue.NewNumber(maximum);
+        }));
+        var foreachFactory = script.DoString("""
+            local next, rawget, type, error = next, rawget, type, error
+            return function(validate, integerKeys)
+                return function(t, callback)
+                    local length = validate(t)
+                    if type(callback) ~= "function" then error("table iteration expects a function") end
+                    if integerKeys then
+                        for i = 1, length do
+                            local result = callback(i, rawget(t, i))
+                            if result ~= nil then return result end
+                        end
+                    else
+                        local key, value = next(t)
+                        while key ~= nil do
+                            local result = callback(key, value)
+                            if result ~= nil then return result end
+                            key, value = next(t, key)
+                        end
+                    end
+                end
+            end
+            """);
+        foreach (var (method, integerKeys) in new[] { ("foreach", false), ("foreachi", true) })
+        {
+            var validate = DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count == 0) throw new ScriptRuntimeException($"table.{method} expects a table.");
+                return DynValue.NewNumber(RequireLuauTable(args[0], method).Length);
+            });
+            library.Set(method, script.Call(foreachFactory, validate, DynValue.NewBoolean(integerKeys)));
+        }
         library.Set("pack", script.DoString("""
             local select = select
             return function(...)
@@ -1677,12 +1722,13 @@ public sealed partial class LuaXRuntime
             return function(validate)
                 return function(t, value, init)
                     local i = validate(t, init)
-                    while true do
+                    while i <= 2147483647 do
                         local current = rawget(t, i)
                         if current == nil then return nil end
                         if current == value then return i end
                         i = i + 1
                     end
+                    return nil
                 end
             end
             """);
@@ -3530,6 +3576,7 @@ public sealed partial class LuaXRuntime
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "LocalizationTable" && name == "SourceLocaleId") return GetPropertyValue(node, name);
             if (node.Type == "TeleportOptions" && IsTeleportOptionMember(name)) return GetPropertyValue(node, name);
+            if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)) return GetPropertyValue(node, name);
             if (node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay")) return GetPropertyValue(node, name);
             if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
@@ -3566,7 +3613,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -3575,6 +3622,7 @@ public sealed partial class LuaXRuntime
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "LocalizationTable" && args[1].String == "SourceLocaleId") return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "TeleportOptions" && IsTeleportOptionMember(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
@@ -3945,6 +3993,7 @@ public sealed partial class LuaXRuntime
         || IsNumberPoseMember(node, name)
         || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale")
         || node.Type == "TeleportOptions" && (IsTeleportOptionMember(name) || name is "GetTeleportData" or "SetTeleportData")
+        || node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
@@ -8311,6 +8360,23 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(property))
+        {
+            if (!instances.ContainsKey(node.Id) || value.Type != DataType.Number) return DynValue.Nil;
+            var data = node.DepthOfField ?? new DepthOfFieldData();
+            var before = data.Get(normalized);
+            if (data.TrySet(normalized, value.Number))
+            {
+                node.DepthOfField = data;
+                var after = data.Get(normalized);
+                if (before != after && after.HasValue)
+                {
+                    var name = normalized switch { "farintensity" => "FarIntensity", "nearintensity" => "NearIntensity", "focusdistance" => "FocusDistance", _ => "InFocusRadius" };
+                    NotifyPropertyChanged(node, name, DynValue.NewNumber(after.Value));
+                }
+            }
+            return DynValue.Nil;
+        }
         if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
             return SetTeleportOption(node, normalized, value);
         if (node.Type == "LocalizationTable" && normalized == "sourcelocaleid")
@@ -10777,6 +10843,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "DepthOfFieldEffect" && (node.DepthOfField ?? new DepthOfFieldData()).Get(property) is { } depth)
+            return DynValue.NewNumber(depth);
         if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
             return GetTeleportOption(node.TeleportOptions ?? new TeleportOptionsData(), property.ToLowerInvariant());
         if (node.Type == "LocalizationTable" && property.Equals("SourceLocaleId", StringComparison.OrdinalIgnoreCase))

@@ -73,6 +73,47 @@ public sealed class TeleportOptionsData
     public string? TeleportDataJson { get; set; }
 }
 
+public sealed class DepthOfFieldData
+{
+    public float FarIntensity { get; set; }
+    public float NearIntensity { get; set; }
+    public float FocusDistance { get; set; } = 10;
+    public float InFocusRadius { get; set; }
+
+    public static bool IsProperty(string name) =>
+        name.ToLowerInvariant() is "farintensity" or "nearintensity" or "focusdistance" or "infocusradius";
+
+    public float? Get(string name) => name.ToLowerInvariant() switch
+    {
+        "farintensity" => FarIntensity,
+        "nearintensity" => NearIntensity,
+        "focusdistance" => FocusDistance,
+        "infocusradius" => InFocusRadius,
+        _ => null
+    };
+
+    public bool TrySet(string name, double value)
+    {
+        if (!double.IsFinite(value)) return false;
+        switch (name.ToLowerInvariant())
+        {
+            case "farintensity": FarIntensity = (float)Math.Clamp(value, 0, 1); return true;
+            case "nearintensity": NearIntensity = (float)Math.Clamp(value, 0, 1); return true;
+            case "focusdistance": FocusDistance = (float)Math.Clamp(value, 0, 1000000); return true;
+            case "infocusradius": InFocusRadius = (float)Math.Clamp(value, 0, 1000000); return true;
+            default: return false;
+        }
+    }
+
+    public void Normalize()
+    {
+        FarIntensity = float.IsFinite(FarIntensity) ? Math.Clamp(FarIntensity, 0, 1) : 0;
+        NearIntensity = float.IsFinite(NearIntensity) ? Math.Clamp(NearIntensity, 0, 1) : 0;
+        FocusDistance = float.IsFinite(FocusDistance) ? Math.Clamp(FocusDistance, 0, 1000000) : 10;
+        InFocusRadius = float.IsFinite(InFocusRadius) ? Math.Clamp(InFocusRadius, 0, 1000000) : 0;
+    }
+}
+
 public sealed class SceneNode
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -82,6 +123,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TeleportOptionsData? TeleportOptions { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public DepthOfFieldData? DepthOfField { get; set; }
     public float[] Position { get; set; } = [0, 0, 0];
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;
