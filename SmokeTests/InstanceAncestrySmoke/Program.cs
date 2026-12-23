@@ -14,4 +14,11 @@ parents.Remove(branch);
 if (InstanceAncestry.FullName(leaf, Parent, Name) != "Model.Hello, world"
     || InstanceAncestry.IsBelow(leaf, workspace, Parent) || !InstanceAncestry.IsBelow(leaf, branch, Parent))
     throw new Exception("Detached hierarchy mismatch.");
+var duplicate = new SceneNode { Name = leaf.Name };
+var candidates = new[] { leaf, duplicate };
+if (!ReferenceEquals(InstanceAncestry.FirstNamed(candidates, "Pending", item => item == leaf ? "Pending" : item.Name, _ => true), leaf)
+    || InstanceAncestry.FirstNamed(candidates, leaf.Id, Name, _ => true) is not null
+    || InstanceAncestry.FirstNamed(candidates, "hello, world", Name, _ => true) is not null
+    || !ReferenceEquals(InstanceAncestry.FirstNamed(candidates, leaf.Name, Name, item => item != leaf), duplicate))
+    throw new Exception("Instance name lookup mismatch.");
 Console.WriteLine("Instance ancestry portable tests passed.");

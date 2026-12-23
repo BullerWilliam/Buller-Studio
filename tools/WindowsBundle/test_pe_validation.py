@@ -51,3 +51,23 @@ class PeValidationTest(unittest.TestCase):
                 struct.pack_into("<H" if offset == 70 else "<I", image, offset, value)
                 with self.assertRaisesRegex(ValueError, reason):
                     package.verify_pe_stream(BytesIO(image), "Player.exe")
+
+
+    def test_requires_windows_desktop_subsystem_and_valid_image_extent(self):
+        for offset, fmt, value, reason in (
+            (88 + 68, "<H", 1, "Not a Windows desktop executable subsystem"),
+            (88 + 68, "<H", 10, "Not a Windows desktop executable subsystem"),
+            (88 + 32, "<I", 0, "Invalid PE section/file alignment"),
+            (88 + 36, "<I", 513, "Invalid PE section/file alignment"),
+            (88 + 56, "<I", 0, "Invalid PE image size"),
+            (88 + 56, "<I", 8193, "Invalid PE image size"),
+            (88 + 56, "<I", 4096, "Section extends outside PE image"),
+        ):
+            with self.subTest(offset=offset, value=value):
+                image = bytearray(pe_fixture())
+                struct.pack_into(fmt, image, offset, value)
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(image), "Player.exe")
+        image = bytearray(pe_fixture())
+        struct.pack_into("<H", image, 88 + 68, 3)
+        package.verify_pe_stream(BytesIO(image), "Console.exe")

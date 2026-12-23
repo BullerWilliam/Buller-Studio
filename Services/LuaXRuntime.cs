@@ -2567,33 +2567,14 @@ public sealed partial class LuaXRuntime
         instance.Set("WaitForChild", script.Globals.Get("WaitForChild"));
         instance.Set("waitforchild", script.Globals.Get("waitforchild"));
         instance.Set("FindFirstDescendant", DynValue.NewCallback((_, args) =>
-        {
-            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.String) return DynValue.Nil;
-            foreach (var descendant in GameProjectStore.Flatten(node.Children))
-                if (descendant.Name == args[index].String && instances.TryGetValue(descendant.Id, out var descendantInstance))
-                    return DynValue.NewTable(descendantInstance);
-            return DynValue.Nil;
-        }));
-        instance.Set("FindFirstChild", DynValue.NewCallback((_, args) => FindFirstChild(node, args)));
+            FindNamedInstance(node, instance, args, true)));
+        instance.Set("FindFirstChild", DynValue.NewCallback((_, args) =>
+            FindNamedInstance(node, instance, args, false)));
         instance.Set("FindFirstChildWhichIsA", DynValue.NewCallback((_, args) =>
-        {
-            var index = GetInstanceMethodArgumentIndex(node, args);
-            var className = args.Count > index ? args[index].CastToString() : null;
-            var recursive = args.Count > index + 1 && args[index + 1].CastToBool();
-            if (className is null) return DynValue.Nil;
-            var candidates = recursive ? GameProjectStore.Flatten(node.Children) : node.Children;
-            var child = candidates.FirstOrDefault(candidate => IsA(candidate, className));
-            return child is not null && instances.TryGetValue(child.Id, out var childInstance) ? DynValue.NewTable(childInstance) : DynValue.Nil;
-        }));
+            FindClassInstance(node, instance, args, true)));
         instance.Set("GetChildren", DynValue.NewCallback((_, _) => GetChildren(node)));
         instance.Set("FindFirstChildOfClass", DynValue.NewCallback((_, args) =>
-        {
-            var index = GetInstanceMethodArgumentIndex(node, args);
-            var className = args.Count > index ? args[index].CastToString() : null;
-            var child = className is null ? null : node.Children.FirstOrDefault(candidate => candidate.Type == className);
-            return child is not null && instances.TryGetValue(child.Id, out var childInstance) ? DynValue.NewTable(childInstance) : DynValue.Nil;
-        }));
+            FindClassInstance(node, instance, args, false)));
         instance.Set("GetDescendants", DynValue.NewCallback((_, _) =>
         {
             var descendants = new Table(script);
@@ -2602,9 +2583,9 @@ public sealed partial class LuaXRuntime
                 if (instances.TryGetValue(descendant.Id, out var descendantInstance)) descendants.Set(descendantIndex++, DynValue.NewTable(descendantInstance));
             return DynValue.NewTable(descendants);
         }));
-        instance.Set("FindFirstAncestor", DynValue.NewCallback((_, args) => FindFirstAncestorByName(node, args)));
-        instance.Set("FindFirstAncestorOfClass", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, args, false)));
-        instance.Set("FindFirstAncestorWhichIsA", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, args, true)));
+        instance.Set("FindFirstAncestor", DynValue.NewCallback((_, args) => FindFirstAncestorByName(node, instance, args)));
+        instance.Set("FindFirstAncestorOfClass", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, instance, args, false)));
+        instance.Set("FindFirstAncestorWhichIsA", DynValue.NewCallback((_, args) => FindFirstAncestorByClass(node, instance, args, true)));
         instance.Set("IsAncestorOf", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
@@ -11106,34 +11087,53 @@ public sealed partial class LuaXRuntime
     private int GetInstanceMethodArgumentIndex(SceneNode node, CallbackArguments args) =>
         args.Count > 0 && ReadNodeArgument(args[0])?.Id == node.Id ? 1 : 0;
 
-    private DynValue FindFirstChild(SceneNode parent, CallbackArguments args)
+    private static int SearchArgumentIndex(Table instance, CallbackArguments args) =>
+        args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, instance) ? 1 : 0;
+
+    private DynValue FindNamedInstance(SceneNode node, Table instance, CallbackArguments args, bool descendant)
     {
-        var index = GetInstanceMethodArgumentIndex(parent, args);
-        if (args.Count <= index || args[index].CastToString() is not { } name) return DynValue.Nil;
-        var recursive = args.Count > index + 1 && args[index + 1].Type == DataType.Boolean && args[index + 1].Boolean;
-        var candidates = recursive ? GameProjectStore.Flatten(parent.Children) : parent.Children;
-        var child = candidates.FirstOrDefault(node => node.Name == name || node.Id == name);
-        return child is not null && instances.TryGetValue(child.Id, out var instance) ? DynValue.NewTable(instance) : DynValue.Nil;
+        var index = SearchArgumentIndex(instance, args);
+        if (!IsLiveInstance(node, instance) || args.Count <= index || args[index].Type != DataType.String) return DynValue.Nil;
+        var count = args.Count - index;
+        if (count > (descendant ? 1 : 2) || (count == 2 && args[index + 1].Type != DataType.Boolean)) return DynValue.Nil;
+        var recursive = descendant || (count == 2 && args[index + 1].Boolean);
+        var candidates = recursive ? GameProjectStore.Flatten(node.Children) : node.Children;
+        var child = InstanceAncestry.FirstNamed(candidates, args[index].String,
+            item => ReadPendingAnimationString(item, "Name", item.Name), item => instances.ContainsKey(item.Id));
+        return child is null ? DynValue.Nil : DynValue.NewTable(instances[child.Id]);
     }
 
-    private DynValue FindFirstAncestorByName(SceneNode node, CallbackArguments args)
+    private DynValue FindClassInstance(SceneNode node, Table instance, CallbackArguments args, bool whichIsA)
     {
-        var index = GetInstanceMethodArgumentIndex(node, args);
-        var name = args.Count > index ? args[index].CastToString() : null;
-        if (name is null) return DynValue.Nil;
+        var index = SearchArgumentIndex(instance, args);
+        if (!IsLiveInstance(node, instance) || args.Count <= index || args[index].Type != DataType.String) return DynValue.Nil;
+        var count = args.Count - index;
+        if (count > (whichIsA ? 2 : 1) || (count == 2 && args[index + 1].Type != DataType.Boolean)) return DynValue.Nil;
+        var candidates = count == 2 && args[index + 1].Boolean ? GameProjectStore.Flatten(node.Children) : node.Children;
+        var className = args[index].String;
+        var child = candidates.FirstOrDefault(item => instances.ContainsKey(item.Id) && (whichIsA ? IsA(item, className) : item.Type == className));
+        return child is null ? DynValue.Nil : DynValue.NewTable(instances[child.Id]);
+    }
+
+    private DynValue FindFirstAncestorByName(SceneNode node, Table receiver, CallbackArguments args)
+    {
+        if (!IsLiveInstance(node, receiver)) return DynValue.Nil;
+        var index = SearchArgumentIndex(receiver, args);
+        if (args.Count != index + 1 || args[index].Type != DataType.String) return DynValue.Nil;
         for (var parent = FindParentNode(node); parent is not null; parent = FindParentNode(parent))
-            if (parent.Name == name && instances.TryGetValue(parent.Id, out var instance)) return DynValue.NewTable(instance);
+            if (ReadPendingAnimationString(parent, "Name", parent.Name) == args[index].String && instances.TryGetValue(parent.Id, out var instance))
+                return DynValue.NewTable(instance);
         return DynValue.Nil;
     }
 
-    private DynValue FindFirstAncestorByClass(SceneNode node, CallbackArguments args, bool whichIsA)
+    private DynValue FindFirstAncestorByClass(SceneNode node, Table receiver, CallbackArguments args, bool whichIsA)
     {
-        var index = GetInstanceMethodArgumentIndex(node, args);
-        var className = args.Count > index ? args[index].CastToString() : null;
-        if (className is null) return DynValue.Nil;
+        if (!IsLiveInstance(node, receiver)) return DynValue.Nil;
+        var index = SearchArgumentIndex(receiver, args);
+        if (args.Count != index + 1 || args[index].Type != DataType.String) return DynValue.Nil;
+        var className = args[index].String;
         for (var parent = FindParentNode(node); parent is not null; parent = FindParentNode(parent))
-            if ((whichIsA ? IsA(parent, className) : parent.Type == className) && instances.TryGetValue(parent.Id, out var instance))
-                return DynValue.NewTable(instance);
+            if ((whichIsA ? IsA(parent, className) : parent.Type == className) && instances.TryGetValue(parent.Id, out var instance)) return DynValue.NewTable(instance);
         return DynValue.Nil;
     }
 

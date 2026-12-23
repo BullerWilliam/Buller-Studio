@@ -41,7 +41,16 @@ def verify_pe_stream(stream, name):
     require(len(optional) == optional_size, f"Truncated optional header: {name}")
     require(optional[:2] == b"\x0b\x02", f"Not PE32+: {name}")
     entry = struct.unpack_from("<I", optional, 16)[0]
-    header_size = struct.unpack_from("<I", optional, 60)[0]
+    section_alignment, file_alignment = struct.unpack_from("<II", optional, 32)
+    image_size, header_size = struct.unpack_from("<II", optional, 56)
+    subsystem = struct.unpack_from("<H", optional, 68)[0]
+    require(subsystem in (2, 3), f"Not a Windows desktop executable subsystem: {name}")
+    require(512 <= file_alignment <= 65536 and not file_alignment & (file_alignment - 1)
+            and section_alignment >= file_alignment
+            and (section_alignment >= 4096 or section_alignment == file_alignment),
+            f"Invalid PE section/file alignment: {name}")
+    require(image_size >= header_size and image_size % section_alignment == 0,
+            f"Invalid PE image size: {name}")
     table = stream.read(sections * 40)
     require(len(table) == sections * 40, f"Truncated section table: {name}")
     require(header_size >= stream.tell(), f"Invalid PE header size: {name}")
@@ -52,6 +61,8 @@ def verify_pe_stream(stream, name):
     for i in range(sections):
         _, virtual_size, virtual_address, raw_size, raw_offset, _, _, _, _, flags = struct.unpack_from(
             "<8sIIIIIIHHI", table, i * 40)
+        require(virtual_address + max(virtual_size, raw_size) <= image_size,
+                f"Section extends outside PE image: {name}")
         if raw_size:
             require(raw_offset >= header_size, f"Invalid section payload offset: {name}")
             require(raw_offset + raw_size <= length, f"Truncated section payload: {name}")

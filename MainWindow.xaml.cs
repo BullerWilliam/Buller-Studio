@@ -4012,6 +4012,12 @@ public partial class MainWindow : Window
     private async Task AddNodeToParentAsync(SceneNode parent, string type, string name)
     {
         if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
+        if (!ReferenceEquals(FindSceneNode(parent.Id), parent))
+        {
+            SetStatus("Insert target changed. Open the insert menu again.");
+            return;
+        }
+        CommitScriptEditor();
         if (type is "Script" or "LocalScript" or "ModuleScript")
         {
             var script = new GameScript { Name = name, Source = type == "ModuleScript" ? "local module = {}\nreturn module" : "print('Hello from Lua X')" };
@@ -4024,7 +4030,7 @@ public partial class MainWindow : Window
             project.Scripts.Add(script);
             parent.Children.Add(scriptNode);
             RecordEdit(); RefreshEditor(); SelectTreeNode(scriptNode.Id);
-            await GameProjectStore.SaveAsync(project);
+            await SaveProjectAsync();
             return;
         }
         var node = new SceneNode { Type = type is "Ball" or "Cylinder" ? "Part" : type, Name = name };
@@ -4073,7 +4079,7 @@ public partial class MainWindow : Window
         parent.Children.Add(node);
         RecordEdit(); RefreshEditor();
         SelectTreeNode(node.Id);
-        await GameProjectStore.SaveAsync(project);
+        await SaveProjectAsync();
     }
 
     private void ExplorerAddObject_Click(object sender, RoutedEventArgs e)
@@ -6841,6 +6847,7 @@ public partial class MainWindow : Window
     private async Task ApplyTerrainEditAsync(string title, Func<IReadOnlyList<SceneNode>> edit)
     {
         if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
+        CommitScriptEditor();
         var changed = edit();
         if (changed.Count == 0)
         {

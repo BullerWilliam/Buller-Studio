@@ -351,6 +351,8 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 `GetFullName()` joins the names of an instance and its parents without the DataModel prefix. `IsAncestorOf()` and `IsDescendantOf()` compare live instance identity, and modeled attached instances participate in ancestry relative to `game`. Detached instances do not. Arbitrary direct parenting to `game` and pseudo-service ancestry are not implemented.
 
+Instance child and ancestor search compares exact case-sensitive names, including pending name changes, rather than accepting internal IDs as names. `FindFirstChild` and `FindFirstChildWhichIsA` support the optional recursive boolean. Invalid search arguments return nil in Buller Studio; recursive traversal retains the existing depth-first ordering. Raw Parent assignment timing and WaitForChild are unchanged.
+
 ### CFrame look constructors
 
 `CFrame.lookAt(position, target, up)` and `CFrame.lookAlong(position, direction, up)` construct a rigid frame facing a point or direction. Up defaults to +Y; `CFrame.new(position, target)` also supports the two-vector overload. Buller Studio rejects zero or nonfinite directions and up vectors, and chooses a deterministic fallback axis for parallel inputs. Degenerate-input behavior is a local convention, not a claim of exact Roblox parity.
