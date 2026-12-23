@@ -62,6 +62,23 @@ public static class SceneModelService
         ];
     }
 
+    public static bool TryGetBoundingBox(SceneNode model, out float[] frame, out float[] size)
+    {
+        frame = [];
+        size = [];
+        if (model.Type != "Model") return false;
+        var parts = GameProjectStore.Flatten(model.Children).Where(SceneNodeTypes.IsBasePart).ToArray();
+        if (model.Position is not { Length: 3 } || model.Rotation is not { Length: 3 } ||
+            parts.Any(part => part.Position is not { Length: 3 } || part.Rotation is not { Length: 3 } || part.Size is not { Length: 3 })) return false;
+        var primary = parts.FirstOrDefault(part => part.Id == model.PrimaryPart);
+        var orientation = RotationMath.FromDegrees(primary?.Rotation ?? (model.HasModelPivot ? model.Rotation : [0, 0, 0]));
+        var origin = parts.Length == 0 ? model.Position : parts[0].Position;
+        return ModelBoundsMath.TryGetBounds(
+            parts.Select(part => (new Vector3(part.Position[0], part.Position[1], part.Position[2]),
+                new Vector3(part.Size[0], part.Size[1], part.Size[2]), RotationMath.FromDegrees(part.Rotation))),
+            new Vector3(origin[0], origin[1], origin[2]), orientation, out frame, out size);
+    }
+
     public static float[] GetExtentsSize(SceneNode model)
     {
         var parts = GameProjectStore.Flatten(model.Children)

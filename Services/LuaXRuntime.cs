@@ -2603,7 +2603,12 @@ public sealed partial class LuaXRuntime
         instance.Set("Clone", DynValue.NewCallback((_, _) => CloneInstance(node)));
         if (node.Type == "Model")
         {
-            instance.Set("GetExtentsSize", DynValue.NewCallback((_, _) => VectorValue(SceneModelService.GetExtentsSize(node))));
+            instance.Set("GetExtentsSize", DynValue.NewCallback((_, _) => SceneModelService.TryGetBoundingBox(node, out _, out var size) ? VectorValue(size) : DynValue.Nil));
+            instance.Set("GetBoundingBox", DynValue.NewCallback((_, _) =>
+            {
+                return SceneModelService.TryGetBoundingBox(node, out var frame, out var size)
+                    ? DynValue.NewTuple(MakeCFrame(frame), VectorValue(size)) : DynValue.Nil;
+            }));
             instance.Set("GetScale", DynValue.NewCallback((_, _) => DynValue.NewNumber(node.ModelScale)));
             instance.Set("ScaleTo", DynValue.NewCallback((_, args) =>
             {
@@ -3382,6 +3387,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
+        || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize")
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
         || IsSoundPlaybackStateMember(node, name)

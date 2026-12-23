@@ -975,7 +975,7 @@ public partial class MainWindow : Window
         if (selected.Type == "Keyframe")
         {
             propertyTarget = AddPropertySection("Keyframe");
-            AddTextField("Time", selected.KeyframeTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("Time", AnimationNumericEditor.Format(selected, "Time")!);
         }
         if (selected.Type == "MarkerCurve")
         {
@@ -1011,7 +1011,7 @@ public partial class MainWindow : Window
         {
             propertyTarget = AddPropertySection("NumberPose");
             AddTextField("Value", selected.NumberValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            AddTextField("Weight", selected.PoseWeight.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("Weight", AnimationNumericEditor.Format(selected, "Weight")!);
             AddComboField("EasingStyle", ["Linear", "Sine", "Back", "Bounce", "Quad", "Quart", "Quint", "Elastic", "Exponential", "Circular", "Cubic"], selected.PoseEasingStyle);
             AddComboField("EasingDirection", ["In", "Out", "InOut"], selected.PoseEasingDirection);
             AddLabel("Numeric pose data; facial animation playback is not supported.", "Value");
@@ -1021,7 +1021,7 @@ public partial class MainWindow : Window
             propertyTarget = AddPropertySection("Pose");
             AddTextField("Position", VectorText(selected.Position));
             AddTextField("Rotation", VectorText(selected.Rotation));
-            AddTextField("Weight", selected.PoseWeight.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("Weight", AnimationNumericEditor.Format(selected, "Weight")!);
             AddComboField("EasingStyle", ["Linear", "Sine", "Back", "Bounce", "Quad", "Quart", "Quint", "Elastic", "Exponential", "Circular", "Cubic"], selected.PoseEasingStyle);
             AddComboField("EasingDirection", ["In", "Out", "InOut"], selected.PoseEasingDirection);
             AddLabel("Position and rotation are local to the parent pose.", "Position");
@@ -2355,6 +2355,20 @@ public partial class MainWindow : Window
             RecordEdit();
             return;
         }
+        if (AnimationNumericEditor.Format(target, property) is not null)
+        {
+            var valid = AnimationNumericEditor.TryApply(target, property, box.Text, out var changed);
+            box.Text = AnimationNumericEditor.Format(target, property)!;
+            if (!valid)
+            {
+                SetStatus($"Enter a valid number for {property}.");
+                return;
+            }
+            if (!changed) return;
+            renderer?.UpdateNode(target, project);
+            RecordEdit();
+            return;
+        }
         var currentNumber = NumericPropertyText(target, property);
         if (ConstrainedValues.IsConstrained(target) && property is ("Value" or "MinValue" or "MaxValue"))
         {
@@ -3325,8 +3339,6 @@ public partial class MainWindow : Window
         else if (property == "PressedImage" && target.Type == "ImageButton") target.PressedImage = text;
         else if (property == "AnimationId" && target.Type == "Animation") target.AnimationId = text;
         else if (property == "Value" && target.Type == "KeyframeMarker") target.KeyframeMarkerValue = box.Text;
-        else if (property == "Time" && target.Type == "Keyframe" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var keyframeTime) && float.IsFinite(keyframeTime)) target.KeyframeTime = Math.Clamp(keyframeTime, 0, 60);
-        else if (property == "Weight" && target.Type is ("Pose" or "NumberPose") && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var poseWeight) && float.IsFinite(poseWeight)) target.PoseWeight = Math.Clamp(poseWeight, 0, 1);
         else if (property == "ShirtTemplate" && target.Type == "Shirt") target.ShirtTemplate = text;
         else if (property == "PantsTemplate" && target.Type == "Pants") target.PantsTemplate = text;
         else if (property == "Graphic" && target.Type == "ShirtGraphic") target.Graphic = text;
@@ -5364,7 +5376,7 @@ public partial class MainWindow : Window
         if (node.Type == "TweenService") members.Add("Create");
         if (node.Type == "HttpService") members.AddRange(["GenerateGUID", "UrlEncode", "UrlDecode", "JSONEncode", "JSONDecode"]);
         if (node.Type == "PathfindingService") members.Add("CreatePath");
-        if (node.Type == "Model") members.AddRange(["Position", "Rotation", "MoveTo", "RotateTo", "GetExtentsSize", "GetScale", "ScaleTo"]);
+        if (node.Type == "Model") members.AddRange(["Position", "Rotation", "MoveTo", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetScale", "ScaleTo"]);
         if (node.Type == "Model") members.Add("PrimaryPart");
         if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "Size", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
         if (node.Type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "UICanvasGroup") members.AddRange(["MouseEnter", "MouseLeave"]);
@@ -5570,7 +5582,7 @@ public partial class MainWindow : Window
         if (inferredType == "Path") return ["ComputeAsync", "GetWaypoints", "CheckOcclusionAsync", "Destroy"];
         if (inferredType == "Tween") return ["Play", "Pause", "Cancel"];
         if (inferredType == "Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "ClearAllChildren"];
-        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "RotateTo", "GetExtentsSize", "GetScale", "ScaleTo"];
+        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetScale", "ScaleTo"];
         if (inferredType is "number" or "string" or "boolean" or "table") return [];
         if (inferredType is "Seat" or "VehicleSeat" || receiverNode?.Type is "Seat" or "VehicleSeat") return ["Sit"];
         if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy"];
@@ -8018,7 +8030,8 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["ClearAllChildren"] = "ClearAllChildren(): () — Destroys all direct children and their descendants.",
         ["MoveTo"] = "MoveTo(position: Vector3): () — On a Model, moves its pivot to the target. On a Humanoid, moves its root toward the target, jumps toward higher ground when needed, and fires MoveToFinished on arrival or after eight seconds.",
         ["RotateTo"] = "RotateTo(rotation: Vector3): () — Rotates every part in a Model around its pivot using degree-based Rotation.",
-        ["GetExtentsSize"] = "GetExtentsSize(): Vector3 — Returns the Model's world-axis-aligned bounds size, accounting for descendant part rotations.",
+        ["GetBoundingBox"] = "GetBoundingBox(): CFrame, Vector3 — Returns the center transform and size of the pivot-aligned bounding box.",
+        ["GetExtentsSize"] = "GetExtentsSize(): Vector3 — Returns the Model's pivot-aligned bounding box size.",
         ["GetScale"] = "GetScale(): number — Returns the Model's current uniform scale.",
         ["ScaleTo"] = "ScaleTo(scale: number): () — Uniformly scales a Model and its descendants around its pivot.",
         ["InputBegan"] = "InputBegan:Connect(function(input: InputObject, gameProcessed: boolean) ...) — Fires when a keyboard key or mouse button is pressed in the game preview.",
