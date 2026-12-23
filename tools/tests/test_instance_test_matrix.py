@@ -1,4 +1,7 @@
 import hashlib
+import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -90,6 +93,22 @@ class TestInstanceMatrix(unittest.TestCase):
         (harness / "run.sh").unlink()
         with self.assertRaisesRegex(ValueError, "missing or invalid"):
             self.index()
+
+    def test_curated_headless_fixture_inventory(self):
+        repo = Path(__file__).resolve().parents[2]
+        runner = repo / "SmokeTests/HeadlessRuntimeSmoke/run.sh"
+        result = subprocess.run(["bash", str(runner), "--list"], cwd=repo,
+                                env={**os.environ, "DOTNET": "no-dotnet-needed-for-list"},
+                                capture_output=True, text=True, timeout=5, check=True)
+        fixtures = result.stdout.splitlines()
+        self.assertTrue(fixtures)
+        self.assertEqual(len(fixtures), len(set(fixtures)))
+        manifest = json.loads((repo / "tools/instance_test_evidence.json").read_text(encoding="utf-8"))
+        for entry in manifest["tests"]:
+            if entry["platform"] == "headless":
+                self.assertIn(Path(entry["project"]).stem, fixtures)
+        for fixture in fixtures:
+            self.assertTrue((repo / "SmokeTests" / fixture / "Program.cs").is_file())
 
     def test_exact_class_filter(self):
         rows = build_matrix(self.audit, self.index(), "RayValue")["rows"]

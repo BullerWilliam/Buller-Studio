@@ -21,12 +21,11 @@ internal static class EulerCurveRotation
         var scale = Math.Max(Math.Max(Math.Abs(qx), Math.Abs(qy)), Math.Max(Math.Abs(qz), Math.Abs(qw)));
         if (scale == 0) return false;
         qx /= scale; qy /= scale; qz /= scale; qw /= scale;
-        var length = Math.Sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
-        qx /= length; qy /= length; qz /= length; qw /= length;
+        var factor = 2 / (qx * qx + qy * qy + qz * qz + qw * qw);
         frame = [(float)x, (float)y, (float)z,
-            (float)(1 - 2 * (qy * qy + qz * qz)), (float)(2 * (qx * qy - qz * qw)), (float)(2 * (qx * qz + qy * qw)),
-            (float)(2 * (qx * qy + qz * qw)), (float)(1 - 2 * (qx * qx + qz * qz)), (float)(2 * (qy * qz - qx * qw)),
-            (float)(2 * (qx * qz - qy * qw)), (float)(2 * (qy * qz + qx * qw)), (float)(1 - 2 * (qx * qx + qy * qy))];
+            (float)(1 - factor * (qy * qy + qz * qz)), (float)(factor * (qx * qy - qz * qw)), (float)(factor * (qx * qz + qy * qw)),
+            (float)(factor * (qx * qy + qz * qw)), (float)(1 - factor * (qx * qx + qz * qz)), (float)(factor * (qy * qz - qx * qw)),
+            (float)(factor * (qx * qz - qy * qw)), (float)(factor * (qy * qz + qx * qw)), (float)(1 - factor * (qx * qx + qy * qy))];
         return true;
     }
 

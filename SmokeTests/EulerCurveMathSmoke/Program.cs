@@ -46,7 +46,8 @@ foreach (var scale in new[] { 1.0, 1e-300, 1e300, -1.0 })
 {
     if (!EulerCurveRotation.TryQuaternion(3,-4,5,0,0,scale,scale,out var q)) throw new Exception("Quaternion rejected.");
     double[] expected = [3,-4,5,0,-1,0,1,0,0,0,0,1];
-    for (var index = 0; index < expected.Length; index++) Check(q[index], expected[index]);
+    for (var index = 0; index < expected.Length; index++)
+        if (q[index] != expected[index]) throw new Exception("Cardinal quaternion components must be exact for equal scaled inputs.");
 }
 if (EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,0,out _) ||
     EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,double.PositiveInfinity,out _) ||

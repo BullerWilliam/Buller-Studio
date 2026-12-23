@@ -570,6 +570,98 @@
           "Typed exact represented Color3 channel equality on assigned property and clone, rejects untyped lookalike and different channels"
         ]
       }
+    },
+    {
+      "id": "cframe-axis-angle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CFrameAxisAngleSmoke/CFrameAxisAngleSmoke.csproj",
+      "source": "SmokeTests/CFrameAxisAngleSmoke/Program.cs",
+      "coverage": {
+        "CFrameValue": [
+          "Axis-angle construction and decomposition, typed Changed arity and payload, serialized basis reload"
+        ]
+      }
+    },
+    {
+      "id": "cframe-value-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CFrameSmoke/CFrameSmoke.csproj",
+      "source": "SmokeTests/CFrameSmoke/Program.cs",
+      "coverage": {
+        "CFrameValue": [
+          "Typed value assignment and change payload",
+          "Project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "euler-rotation-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/EulerRotationCurveSmoke/EulerRotationCurveSmoke.csproj",
+      "source": "SmokeTests/EulerRotationCurveSmoke/Program.cs",
+      "coverage": {
+        "EulerRotationCurve": [
+          "Lazy axis access, sparse indexed angles, and selected radian CFrame samples",
+          "RotationOrder typed writes and property signal; order and axis keys survive project serialization"
+        ]
+      }
+    },
+    {
+      "id": "rotation-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RotationCurveSmoke/RotationCurveSmoke.csproj",
+      "source": "SmokeTests/RotationCurveSmoke/Program.cs",
+      "coverage": {
+        "RotationCurve": [
+          "Lua key editing, constant/linear sampled rotations, and explicit cubic interior rejection",
+          "Key/tangent storage and project serialization"
+        ]
+      }
+    },
+    {
+      "id": "brickcolor-value-headless",
+      "platform": "headless",
+      "project": "SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj",
+      "source": "SmokeTests/BrickColorSmoke/Program.cs",
+      "coverage": {
+        "BrickColorValue": [
+          "Selected constructors, palette IDs, and Lua typed change signals",
+          "Duplicate color names retain distinct IDs across project serialization"
+        ]
+      }
+    },
+    {
+      "id": "sound-playback-state-headless",
+      "platform": "headless",
+      "project": "SmokeTests/SoundPlaybackStateSmoke/SoundPlaybackStateSmoke.csproj",
+      "source": "SmokeTests/SoundPlaybackStateSmoke/Program.cs",
+      "coverage": {
+        "Sound": [
+          "Logical read-only playback-state aliases, Play, Pause, Resume, Stop, and child-name collision"
+        ]
+      }
+    },
+    {
+      "id": "sound-id-headless",
+      "platform": "headless",
+      "project": "SmokeTests/SoundIdSmoke/SoundIdSmoke.csproj",
+      "source": "SmokeTests/SoundIdSmoke/Program.cs",
+      "coverage": {
+        "Sound": [
+          "SoundId and Asset alias writes, signal/no-op, child collision, clone and persisted identifier"
+        ]
+      }
+    },
+    {
+      "id": "number-sequence-equality-headless",
+      "platform": "headless",
+      "project": "SmokeTests/NumberSequenceEqualitySmoke/NumberSequenceEqualitySmoke.csproj",
+      "source": "SmokeTests/NumberSequenceEqualitySmoke/Program.cs",
+      "coverage": {
+        "ParticleEmitter": [
+          "Typed NumberSequence Size equality, ordered keypoint components, clone and persistent reload; no particle rendering"
+        ]
+      }
     }
   ]
 }

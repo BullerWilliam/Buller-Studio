@@ -106,6 +106,9 @@ public sealed partial class LuaXRuntime
     private Table vector3Metatable = null!;
     private Table vector2Metatable = null!;
     private Table color3Metatable = null!;
+    private Table numberSequenceMetatable = null!;
+    private Table numberSequenceKeypointMetatable = null!;
+    private readonly ConditionalWeakTable<Table, ParticleNumberKeypoint[]> numberSequenceValues = new();
 
     private sealed record LuaXTypeTag(string Name);
     private sealed record ScriptCallback(GameScript GameScript, DynValue Function, string Name, Table? Connection = null);
@@ -662,6 +665,8 @@ public sealed partial class LuaXRuntime
                 && args[0].Table.Get("G").Number == args[1].Table.Get("G").Number
                 && args[0].Table.Get("B").Number == args[1].Table.Get("B").Number)));
         color3Metatable.ReadOnly = true;
+        numberSequenceMetatable = CreateNumberSequenceEqualityMetatable("NumberSequence");
+        numberSequenceKeypointMetatable = CreateNumberSequenceEqualityMetatable("NumberSequenceKeypoint");
         bindableInvokeFactory = script.DoString("""
             local function pack(...)
                 return { n = select('#', ...), ... }
@@ -13826,10 +13831,24 @@ public sealed partial class LuaXRuntime
         return TryReadColorKeypoints(args[0], out var points) ? ColorSequenceValue(points) : DynValue.Nil;
     }
 
+    private Table CreateNumberSequenceEqualityMetatable(string type)
+    {
+        var meta = new Table(script);
+        meta.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && IsTypedValue(args[0], type) && IsTypedValue(args[1], type)
+                && numberSequenceValues.TryGetValue(args[0].Table, out var left)
+                && numberSequenceValues.TryGetValue(args[1].Table, out var right)
+                && NumberSequenceEquality.Equal(left, right))));
+        meta.ReadOnly = true;
+        return meta;
+    }
+
     private DynValue NumberSequenceKeypointValue(ParticleNumberKeypoint point)
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("NumberSequenceKeypoint"));
+        numberSequenceValues.Add(table, [point]);
+        table.MetaTable = numberSequenceKeypointMetatable;
         table.Set("Time", DynValue.NewNumber(point.Time));
         table.Set("Value", DynValue.NewNumber(point.Value));
         table.Set("Envelope", DynValue.NewNumber(point.Envelope));
@@ -13853,6 +13872,8 @@ public sealed partial class LuaXRuntime
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("NumberSequence"));
+        numberSequenceValues.Add(table, points.ToArray());
+        table.MetaTable = numberSequenceMetatable;
         var keypoints = new Table(script);
         for (var index = 0; index < points.Count; index++) keypoints.Set(index + 1, NumberSequenceKeypointValue(points[index]));
         keypoints.ReadOnly = true;
