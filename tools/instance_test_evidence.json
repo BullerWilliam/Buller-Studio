@@ -1058,6 +1058,48 @@
           "Connected parts and BreakJoints cleanup for simple welded assembly; no arbitrary-angle solver proof"
         ]
       }
+    },
+    {
+      "id": "physical-properties-headless",
+      "platform": "headless",
+      "project": "SmokeTests/PhysicalPropertiesSmoke/PhysicalPropertiesSmoke.csproj",
+      "source": "SmokeTests/PhysicalPropertiesSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Typed six-component PhysicalProperties equality, constructor range normalization, custom property assignments, immutable snapshot, clone and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "gui-signal-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/GuiSignalConnectionSmoke/GuiSignalConnectionSmoke.csproj",
+      "source": "SmokeTests/GuiSignalConnectionSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Logical simulated activation and mouse button/hover signals, typed connections and reentrant disconnect"
+        ],
+        "TextBox": [
+          "Logical text and focus signal payloads, typed connections and destruction cleanup"
+        ],
+        "UIDragDetector": [
+          "Logical drag start Vector2 payload and destruction cleanup"
+        ]
+      }
+    },
+    {
+      "id": "interaction-signal-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/InteractionSignalConnectionSmoke/InteractionSignalConnectionSmoke.csproj",
+      "source": "SmokeTests/InteractionSignalConnectionSmoke/Program.cs",
+      "coverage": {
+        "ClickDetector": [
+          "Simulated click and hover connection lifecycle, disconnect and nested destruction"
+        ],
+        "ProximityPrompt": [
+          "Simulated trigger, prompt shown and hold began payloads, typed connections and service cleanup; no hardware input claim"
+        ]
+      }
     }
   ]
 }

@@ -112,6 +112,7 @@ public sealed partial class LuaXRuntime
     private Table colorSequenceKeypointMetatable = null!;
     private Table numberRangeMetatable = null!;
     private Table rectMetatable = null!;
+    private Table physicalPropertiesMetatable = null!;
     private Table udimMetatable = null!;
     private Table udim2Metatable = null!;
     private readonly ConditionalWeakTable<Table, RepresentedColorKeypoint[]> colorSequenceValues = new();
@@ -269,21 +270,35 @@ public sealed partial class LuaXRuntime
         DisconnectCallbacksInRegistry(touchEndedCallbacks);
         touchedCallbacks.Clear();
         touchEndedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiActivatedCallbacks);
         guiActivatedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiMouseButtonCallbacks);
         guiMouseButtonCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiMouseEnterCallbacks);
         guiMouseEnterCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiMouseLeaveCallbacks);
         guiMouseLeaveCallbacks.Clear();
+        DisconnectCallbacksInRegistry(uiDragCallbacks);
         uiDragCallbacks.Clear();
         toolEquippedCallbacks.Clear();
         toolUnequippedCallbacks.Clear();
         toolDeactivatedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiTextChangedCallbacks);
         guiTextChangedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiTextFocusCallbacks);
         guiTextFocusCallbacks.Clear();
+        DisconnectCallbacksInRegistry(promptTriggeredCallbacks);
         promptTriggeredCallbacks.Clear();
+        DisconnectCallbacksInRegistry(promptEventCallbacks);
         promptEventCallbacks.Clear();
+        DisconnectCallbacksInRegistry(proximityPromptServiceCallbacks);
+        proximityPromptServiceCallbacks.Clear();
         promptHoldStates.Clear();
+        DisconnectCallbacksInRegistry(clickDetectorCallbacks);
         clickDetectorCallbacks.Clear();
+        DisconnectCallbacksInRegistry(clickDetectorHoverEnterCallbacks);
         clickDetectorHoverEnterCallbacks.Clear();
+        DisconnectCallbacksInRegistry(clickDetectorHoverLeaveCallbacks);
         clickDetectorHoverLeaveCallbacks.Clear();
         activeContacts.Clear();
         activeContactParts.Clear();
@@ -680,6 +695,11 @@ public sealed partial class LuaXRuntime
         colorSequenceKeypointMetatable = CreateColorSequenceEqualityMetatable("ColorSequenceKeypoint");
         numberRangeMetatable = CreateComponentEqualityMetatable("NumberRange");
         rectMetatable = CreateComponentEqualityMetatable("Rect");
+        physicalPropertiesMetatable = new Table(script);
+        physicalPropertiesMetatable.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && TryReadPhysicalProperties(args[0], out var first)
+                && TryReadPhysicalProperties(args[1], out var second) && PhysicalPropertiesEqual(first, second))));
+        physicalPropertiesMetatable.ReadOnly = true;
         udimMetatable = CreateComponentEqualityMetatable("UDim");
         udim2Metatable = CreateComponentEqualityMetatable("UDim2");
         bindableInvokeFactory = script.DoString("""
@@ -3128,6 +3148,7 @@ public sealed partial class LuaXRuntime
         if (node.Type is "TextButton" or "ImageButton" or "Tool")
         {
             var activated = new Table(script);
+            runtimeTypeTags.Add(activated, new LuaXTypeTag("RBXScriptSignal"));
             var connect = DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
@@ -3161,6 +3182,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "TextBox")
         {
             var textChanged = new Table(script);
+            runtimeTypeTags.Add(textChanged, new LuaXTypeTag("RBXScriptSignal"));
             textChanged.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
@@ -3178,6 +3200,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "ProximityPrompt")
         {
             var triggered = new Table(script);
+            runtimeTypeTags.Add(triggered, new LuaXTypeTag("RBXScriptSignal"));
             triggered.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
@@ -5392,14 +5415,14 @@ public sealed partial class LuaXRuntime
 
     public void InvokePromptTriggered(string promptId, string playerId)
     {
-        var prompt = instances.TryGetValue(promptId, out var promptInstance)
-            ? DynValue.NewTable(promptInstance) : DynValue.Nil;
+        if (!instances.TryGetValue(promptId, out var promptInstance)) return;
+        var prompt = DynValue.NewTable(promptInstance);
         var player = instances.TryGetValue(playerId, out var playerInstance)
             ? DynValue.NewTable(playerInstance) : DynValue.Nil;
         if (promptTriggeredCallbacks.TryGetValue(promptId, out var callbacks))
-            foreach (var callback in callbacks.ToArray()) StartCallback(callback, player);
+            foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, player);
         if (proximityPromptServiceCallbacks.TryGetValue("service", out var serviceCallbacks))
-            foreach (var callback in serviceCallbacks.ToArray()) StartCallback(callback, prompt, player);
+            foreach (var callback in serviceCallbacks.ToArray()) StartConnectedInteractionCallback(callback, prompt, player);
     }
 
     public void InvokePromptEvent(string promptId, string eventName, string playerId = "", string inputType = "")
@@ -5410,9 +5433,9 @@ public sealed partial class LuaXRuntime
         var input = DynValue.NewString(inputType);
         foreach (var callback in callbacks.ToArray())
         {
-            if (eventName == "PromptShown") StartCallback(callback, input);
-            else if (eventName is "PromptButtonHoldBegan" or "PromptButtonHoldEnded" or "TriggerEnded") StartCallback(callback, player);
-            else StartCallback(callback);
+            if (eventName == "PromptShown") StartConnectedInteractionCallback(callback, input);
+            else if (eventName is "PromptButtonHoldBegan" or "PromptButtonHoldEnded" or "TriggerEnded") StartConnectedInteractionCallback(callback, player);
+            else StartConnectedInteractionCallback(callback);
         }
     }
 
@@ -5496,33 +5519,33 @@ public sealed partial class LuaXRuntime
         if (!registry.TryGetValue(detectorId, out var callbacks)) return;
         var player = instances.TryGetValue(playerId, out var playerInstance)
             ? DynValue.NewTable(playerInstance) : DynValue.Nil;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback, player);
+        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, player);
     }
 
     public void InvokeGuiActivated(string nodeId)
     {
         if (!guiActivatedCallbacks.TryGetValue(nodeId, out var callbacks)) return;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     public void InvokeGuiMouseButton(string nodeId, string eventName)
     {
         if (!guiMouseButtonCallbacks.TryGetValue(nodeId, out var callbacks)) return;
-        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartCallback(callback);
+        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     public void InvokeGuiHover(string nodeId, bool entered)
     {
         var registry = entered ? guiMouseEnterCallbacks : guiMouseLeaveCallbacks;
         if (!registry.TryGetValue(nodeId, out var callbacks)) return;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     public void InvokeUIDragDetectorSignal(string nodeId, string eventName, double x, double y)
     {
         if (!uiDragCallbacks.TryGetValue(nodeId, out var callbacks)) return;
         var position = Vector2Value([float.IsFinite((float)x) ? (float)x : 0, float.IsFinite((float)y) ? (float)y : 0]);
-        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartCallback(callback, position);
+        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartConnectedInteractionCallback(callback, position);
     }
 
     public void InvokeToolActivated(string nodeId) => ActivateTool(nodeId);
@@ -5799,7 +5822,7 @@ public sealed partial class LuaXRuntime
         if (instances.TryGetValue(node.Id, out var instance)) instance.Set("Text", DynValue.NewString(value));
         if (guiTextChangedCallbacks.TryGetValue(node.Id, out var callbacks))
         {
-            foreach (var callback in callbacks.ToArray()) StartCallback(callback, DynValue.NewString(value));
+            foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewString(value));
         }
         SynchronizeInstances();
     }
@@ -5814,12 +5837,18 @@ public sealed partial class LuaXRuntime
         else if (eventName == "FocusLost") focusedTextBoxIds.Remove(nodeId);
         if (!guiTextFocusCallbacks.TryGetValue(nodeId, out var callbacks)) return;
         var arguments = eventName == "FocusLost" ? new[] { DynValue.NewBoolean(enterPressed) } : Array.Empty<DynValue>();
-        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartCallback(callback, arguments);
+        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartConnectedInteractionCallback(callback, arguments);
     }
 
     private void BindCurrentScript(GameScript gameScript)
     {
         currentGameScript = gameScript;
+    }
+
+    private void StartConnectedInteractionCallback(ScriptCallback callback, params DynValue[] arguments)
+    {
+        if (callback.Connection is { } connection && !connection.Get("Connected").CastToBool()) return;
+        StartCallback(callback, arguments);
     }
 
     private void StartCallback(ScriptCallback callback, params DynValue[] arguments)
@@ -6317,25 +6346,25 @@ public sealed partial class LuaXRuntime
             humanoidWasAlive.Remove(removed.Id);
             humanoidStates.Remove(removed.Id);
             DisconnectTouchSignals(removed.Id);
-            guiActivatedCallbacks.Remove(removed.Id);
-            guiMouseButtonCallbacks.Remove(removed.Id);
-            guiMouseEnterCallbacks.Remove(removed.Id);
-            guiMouseLeaveCallbacks.Remove(removed.Id);
-            uiDragCallbacks.Remove(removed.Id);
+            DisconnectCallbacksForNode(guiActivatedCallbacks, removed.Id);
+            DisconnectCallbacksForNode(guiMouseButtonCallbacks, removed.Id);
+            DisconnectCallbacksForNode(guiMouseEnterCallbacks, removed.Id);
+            DisconnectCallbacksForNode(guiMouseLeaveCallbacks, removed.Id);
+            DisconnectCallbacksForNode(uiDragCallbacks, removed.Id);
             toolEquippedCallbacks.Remove(removed.Id);
             toolUnequippedCallbacks.Remove(removed.Id);
             toolDeactivatedCallbacks.Remove(removed.Id);
             equippedToolIds.Remove(removed.Id);
             activatedToolIds.Remove(removed.Id);
-            guiTextChangedCallbacks.Remove(removed.Id);
-            guiTextFocusCallbacks.Remove(removed.Id);
+            DisconnectCallbacksForNode(guiTextChangedCallbacks, removed.Id);
+            DisconnectCallbacksForNode(guiTextFocusCallbacks, removed.Id);
             focusedTextBoxIds.Remove(removed.Id);
-            promptTriggeredCallbacks.Remove(removed.Id);
+            DisconnectCallbacksForNode(promptTriggeredCallbacks, removed.Id);
             promptHoldStates.Remove(removed.Id);
-            foreach (var key in promptEventCallbacks.Keys.Where(key => key.StartsWith($"{removed.Id}::", StringComparison.Ordinal)).ToArray()) promptEventCallbacks.Remove(key);
-            clickDetectorCallbacks.Remove(removed.Id);
-            clickDetectorHoverEnterCallbacks.Remove(removed.Id);
-            clickDetectorHoverLeaveCallbacks.Remove(removed.Id);
+            foreach (var key in promptEventCallbacks.Keys.Where(key => key.StartsWith($"{removed.Id}::", StringComparison.Ordinal)).ToArray()) DisconnectCallbacksForNode(promptEventCallbacks, key);
+            DisconnectCallbacksForNode(clickDetectorCallbacks, removed.Id);
+            DisconnectCallbacksForNode(clickDetectorHoverEnterCallbacks, removed.Id);
+            DisconnectCallbacksForNode(clickDetectorHoverLeaveCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidDiedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidStateChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidHealthChangedCallbacks, removed.Id);
@@ -6479,6 +6508,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, guiTextFocusCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, promptTriggeredCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, promptEventCallbacks);
+        RemoveCallbacksOwnedBy(scriptIds, proximityPromptServiceCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorHoverEnterCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorHoverLeaveCallbacks);
@@ -11668,13 +11698,8 @@ public sealed partial class LuaXRuntime
         DisconnectCallbacksForNode(touchEndedCallbacks, id);
     }
 
-    private DynValue RegisterGuiActivated(string id, DynValue callback)
-    {
-        if (currentGameScript is null) return DynValue.Nil;
-        if (!guiActivatedCallbacks.TryGetValue(id, out var callbacks)) guiActivatedCallbacks[id] = callbacks = [];
-        callbacks.Add(new ScriptCallback(currentGameScript, callback, "Activated"));
-        return DynValue.Nil;
-    }
+    private DynValue RegisterGuiActivated(string id, DynValue callback) =>
+        instances.ContainsKey(id) ? ConnectScriptCallback(guiActivatedCallbacks, id, callback, "Activated") : DynValue.Nil;
 
     private Table CreateGuiMouseButtonSignal(string id, string eventName)
     {
@@ -11683,10 +11708,8 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.Function || currentGameScript is not { } owner) return DynValue.Nil;
-            if (!guiMouseButtonCallbacks.TryGetValue(id, out var callbacks)) guiMouseButtonCallbacks[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(owner, args[index], eventName));
-            return DynValue.Nil;
+            return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(id)
+                ? ConnectScriptCallback(guiMouseButtonCallbacks, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
@@ -11698,10 +11721,8 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.Function || currentGameScript is not { } owner) return DynValue.Nil;
-            if (!registry.TryGetValue(id, out var callbacks)) registry[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(owner, args[index], eventName));
-            return DynValue.Nil;
+            return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(id)
+                ? ConnectScriptCallback(registry, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
@@ -11713,10 +11734,8 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.Function || currentGameScript is not { } owner) return DynValue.Nil;
-            if (!uiDragCallbacks.TryGetValue(id, out var callbacks)) uiDragCallbacks[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(owner, args[index], eventName));
-            return DynValue.Nil;
+            return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(id)
+                ? ConnectScriptCallback(uiDragCallbacks, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
@@ -11735,13 +11754,8 @@ public sealed partial class LuaXRuntime
         return signal;
     }
 
-    private DynValue RegisterGuiTextChanged(string id, DynValue callback)
-    {
-        if (currentGameScript is null) return DynValue.Nil;
-        if (!guiTextChangedCallbacks.TryGetValue(id, out var callbacks)) guiTextChangedCallbacks[id] = callbacks = [];
-        callbacks.Add(new ScriptCallback(currentGameScript, callback, "TextChanged"));
-        return DynValue.Nil;
-    }
+    private DynValue RegisterGuiTextChanged(string id, DynValue callback) =>
+        instances.ContainsKey(id) ? ConnectScriptCallback(guiTextChangedCallbacks, id, callback, "TextChanged") : DynValue.Nil;
 
     private Table CreateGuiTextFocusSignal(string id, string eventName)
     {
@@ -11750,21 +11764,14 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (currentGameScript is not { } owner || args.Count <= index || args[index].Type != DataType.Function) return DynValue.Nil;
-            if (!guiTextFocusCallbacks.TryGetValue(id, out var callbacks)) guiTextFocusCallbacks[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(owner, args[index], eventName));
-            return DynValue.Nil;
+            return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(id)
+                ? ConnectScriptCallback(guiTextFocusCallbacks, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
 
-    private DynValue RegisterPromptTriggered(string id, DynValue callback)
-    {
-        if (currentGameScript is null) return DynValue.Nil;
-        if (!promptTriggeredCallbacks.TryGetValue(id, out var callbacks)) promptTriggeredCallbacks[id] = callbacks = [];
-        callbacks.Add(new ScriptCallback(currentGameScript, callback, "Triggered"));
-        return DynValue.Nil;
-    }
+    private DynValue RegisterPromptTriggered(string id, DynValue callback) =>
+        instances.ContainsKey(id) ? ConnectScriptCallback(promptTriggeredCallbacks, id, callback, "Triggered") : DynValue.Nil;
 
     private Table CreateClickDetectorSignal(string id, string eventName, Dictionary<string, List<ScriptCallback>> registry)
     {
@@ -11773,10 +11780,10 @@ public sealed partial class LuaXRuntime
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (args.Count <= index || args[index].Type != DataType.Function || currentGameScript is not { } owner) return DynValue.Nil;
-            if (!registry.TryGetValue(id, out var callbacks)) registry[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(owner, args[index], eventName));
-            return DynValue.Nil;
+            var ownerId = id.Split("::", 2, StringSplitOptions.None)[0];
+            return args.Count > index && args[index].Type == DataType.Function
+                && (ReferenceEquals(registry, proximityPromptServiceCallbacks) || instances.ContainsKey(ownerId))
+                ? ConnectScriptCallback(registry, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
@@ -14163,27 +14170,22 @@ public sealed partial class LuaXRuntime
     private DynValue CreatePhysicalProperties(CallbackArguments args)
     {
         if (args.Count == 1 && args[0].Type == DataType.String)
-        {
-            return PhysicalPropertiesValue(PhysicalPropertiesService.GetMaterialDefaults(args[0].String));
-        }
+            return SceneNodeTypes.EnumMaterials.Contains(args[0].String, StringComparer.Ordinal)
+                ? PhysicalPropertiesValue(PhysicalPropertiesService.GetMaterialDefaults(args[0].String)) : DynValue.Nil;
 
         if (args.Count is not (3 or 5 or 6)) return DynValue.Nil;
-        var values = new float[args.Count];
+        var input = new double[args.Count];
         for (var index = 0; index < args.Count; index++)
         {
-            if (args[index].Type != DataType.Number || !double.IsFinite(args[index].Number)) return DynValue.Nil;
-            values[index] = (float)args[index].Number;
+            if (args[index].Type != DataType.Number) return DynValue.Nil;
+            input[index] = args[index].Number;
         }
-        var properties = new PhysicalPropertiesData
+        if (!PhysicalPropertiesMath.TryNormalize(input, out var values)) return DynValue.Nil;
+        return PhysicalPropertiesValue(new PhysicalPropertiesData
         {
-            Density = Math.Clamp(values[0], .0001f, 100),
-            Friction = Math.Clamp(values[1], 0, 2),
-            Elasticity = Math.Clamp(values[2], 0, 1),
-            FrictionWeight = args.Count >= 5 ? Math.Clamp(values[3], 0, 100) : 1,
-            ElasticityWeight = args.Count >= 5 ? Math.Clamp(values[4], 0, 100) : 1,
-            AcousticAbsorption = args.Count == 6 ? Math.Clamp(values[5], 0, 1) : .5f
-        };
-        return PhysicalPropertiesValue(properties);
+            Density = values[0], Friction = values[1], Elasticity = values[2],
+            FrictionWeight = values[3], ElasticityWeight = values[4], AcousticAbsorption = values[5]
+        });
     }
 
     private DynValue PhysicalPropertiesValue(PhysicalPropertiesData properties)
@@ -14196,6 +14198,7 @@ public sealed partial class LuaXRuntime
         value.Set("FrictionWeight", DynValue.NewNumber(properties.FrictionWeight));
         value.Set("ElasticityWeight", DynValue.NewNumber(properties.ElasticityWeight));
         value.Set("AcousticAbsorption", DynValue.NewNumber(properties.AcousticAbsorption));
+        value.MetaTable = physicalPropertiesMetatable;
         value.ReadOnly = true;
         return DynValue.NewTable(value);
     }
