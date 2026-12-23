@@ -1040,6 +1040,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
+        if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1185,6 +1186,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
+        if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1423,6 +1425,12 @@ public static class GameProjectStore
         if (node.Type == "DialogChoice")
             return (parentType is "Dialog" or "DialogChoice") && node.Children.All(child => child.Type == "DialogChoice" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "Dialog" or "DialogChoice") return false;
+        if (node.Type == "InputContext") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "Player" or "StarterPlayer")
+            && node.Children.All(child => child.Type == "InputAction" && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (node.Type == "InputAction") return (parentType is "InputContext" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "Player" or "StarterPlayer")
+            && node.Children.All(child => child.Type == "InputBinding" && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (node.Type == "InputBinding") return parentType == "InputAction" && node.Children.Count == 0;
+        if (parentType is "InputContext" or "InputAction" or "InputBinding") return false;
         if (node.Type == "HumanoidDescription")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0);

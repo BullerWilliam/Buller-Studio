@@ -1457,6 +1457,23 @@
           "Three local identity setters and ambiguity validation, live translator, clone/reload"
         ]
       }
+    },
+    {
+      "id": "input-actions-local-headless",
+      "platform": "headless",
+      "project": "SmokeTests/InputActionLocalSmoke/InputActionLocalSmoke.csproj",
+      "source": "SmokeTests/InputActionLocalSmoke/Program.cs",
+      "coverage": {
+        "InputContext": [
+          "Local enabled/sink/priority data and reset lifecycle; no hardware dispatch"
+        ],
+        "InputAction": [
+          "Six typed local scripted states, events, dedupe, reset and persisted configuration; no hardware aggregation"
+        ],
+        "InputBinding": [
+          "Local scriptable Fire, typed settings, clone/reload; no automatic hardware binding"
+        ]
+      }
     }
   ]
 }

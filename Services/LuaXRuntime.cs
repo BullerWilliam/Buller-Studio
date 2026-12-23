@@ -231,7 +231,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "Path2D", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "Path2D", "InputContext", "InputAction", "InputBinding", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -991,6 +991,7 @@ public sealed partial class LuaXRuntime
         InstallHapticEffectEnum(enumTable);
         InstallAvatarDescriptionEnums(enumTable);
         InstallContentSourceType(enumTable);
+        InstallInputActionEnums(enumTable);
         InstallAudioSearchEnums(enumTable);
         InstallChatFontEnums(enumTable);
         InstallLocalTextFontEnum(enumTable);
@@ -1287,6 +1288,7 @@ public sealed partial class LuaXRuntime
             return MakeRegion3(new Region3Geometry(min, max));
         }));
         script.Globals.Set("Region3", DynValue.NewTable(region3));
+        InstallRobloxPathWaypoint();
         script.Globals.Set("LookAtRotation", DynValue.NewCallback((_, args) => CreateLookAtRotation(args)));
         var color3 = new Table(script);
         color3.Set("new", DynValue.NewCallback((_, args) => CreateColor(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2))));
@@ -2252,7 +2254,7 @@ public sealed partial class LuaXRuntime
             instance.Set("HoverImage", DynValue.NewString(node.HoverImage));
             instance.Set("PressedImage", DynValue.NewString(node.PressedImage));
         }
-        if (node.Type is not ("PathfindingModifier" or "PathfindingLink")) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
+        if (node.Type is not ("PathfindingModifier" or "PathfindingLink" or "InputContext" or "InputAction" or "InputBinding")) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
         if (node.Type == "Script") instance.Set("RunContext", DynValue.NewString(node.RunContext));
         if (node.Type == "ProximityPrompt")
         {
@@ -2544,6 +2546,8 @@ public sealed partial class LuaXRuntime
         if (node.Type == "ViewportFrame") instance.Set("CurrentCamera", GetObjectValueReference(node.ViewportCurrentCameraId));
         if (node.Type == "Lighting")
         {
+            previousLightingSnapshot = CaptureLightingSnapshot();
+            instance.Set("LightingChanged", DynValue.NewTable(CreateRemoteSignal(node, "LightingChanged")));
             instance.Set("GetSunDirection", DynValue.NewCallback((_, args) =>
             {
                 if (!IsLiveInstance(node, instance) || args.Count != SearchArgumentIndex(instance, args))
@@ -3692,6 +3696,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "AccessoryDescription") InstallAccessoryDescriptionMethods(node, instance);
         if (node.Type == "ValueCurve") InstallValueCurve(node, instance);
         if (node.Type == "Path2D") InstallPath2D(node, instance);
+        if (InputActionData.IsInputNode(node)) InstallInputActions(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
@@ -3708,6 +3713,7 @@ public sealed partial class LuaXRuntime
             if (HumanoidDescriptionProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (CharacterMeshProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (Path2DProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (InputActionProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AvatarPartProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (FaceControlProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AudioSearchProperty(node, name) is not null) return GetPropertyValue(node, name);
@@ -3760,7 +3766,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type is "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Pose" or "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type is "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Pose" or "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -3769,6 +3775,7 @@ public sealed partial class LuaXRuntime
                 if (HumanoidDescriptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (CharacterMeshProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (Path2DProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
+                if (InputActionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AvatarPartProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (FaceControlProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AudioSearchProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
@@ -4150,7 +4157,7 @@ public sealed partial class LuaXRuntime
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "Player" && name == "DistanceFromCharacter"
         || node.Type == "Workspace" && name == "GetServerTimeNow"
-        || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection")
+        || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "LightingChanged")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
@@ -4176,6 +4183,7 @@ public sealed partial class LuaXRuntime
         || HumanoidDescriptionProperty(node, name) is not null
         || CharacterMeshProperty(node, name) is not null
         || Path2DProperty(node, name) is not null || node.Type == "Path2D" && Path2DData.Methods.Contains(name)
+        || InputActionProperty(node, name) is not null || node.Type == "InputAction" && name is ("Pressed" or "Released" or "StateChanged" or "GetState" or "Fire") || node.Type == "InputBinding" && name == "Fire"
         || AvatarPartProperty(node, name) is not null
         || node.Type == "AccessoryDescription" && name == "GetAppliedInstance"
         || FaceControlProperty(node, name) is not null
@@ -5153,12 +5161,8 @@ public sealed partial class LuaXRuntime
                 pathState.BlockedWaypoints.Clear();
                 for (var waypointIndex = 0; waypointIndex < route.Count; waypointIndex++)
                 {
-                    var waypoint = new Table(script);
-                    runtimeTypeTags.Add(waypoint, new LuaXTypeTag("PathWaypoint"));
-                    waypoint.Set("Position", VectorValue([route[waypointIndex].Position.X, route[waypointIndex].Position.Y, route[waypointIndex].Position.Z]));
-                    waypoint.Set("Action", DynValue.NewString(route[waypointIndex].Action));
-                    waypoint.Set("Label", DynValue.NewString(route[waypointIndex].Label));
-                    waypoints.Set(waypointIndex + 1, DynValue.NewTable(waypoint));
+                    var waypoint = route[waypointIndex];
+                    waypoints.Set(waypointIndex + 1, PathWaypointValue(waypoint.Position, waypoint.Action, waypoint.Label));
                 }
                 path.Set("Status", DynValue.NewString(route.Count > 0 ? "Success" : "NoPath"));
                 return DynValue.Nil;
@@ -8624,6 +8628,7 @@ public sealed partial class LuaXRuntime
         if (HumanoidDescriptionProperty(node, property) is { } descriptionName) return SetHumanoidDescriptionProperty(node, descriptionName, value);
         if (CharacterMeshProperty(node, property) is { } characterMeshName) return SetCharacterMeshProperty(node, characterMeshName, value);
         if (Path2DProperty(node, property) is { } path2dName) return SetPath2DProperty(node, path2dName, value);
+        if (InputActionProperty(node, property) is { } inputActionName) return SetInputActionProperty(node, inputActionName, value);
         if (AvatarPartProperty(node, property) is { } avatarName) return SetAvatarPartProperty(node, avatarName, value);
         if (FaceControlProperty(node, property) is { } faceName) return SetFaceControlProperty(node, faceName, value);
         if (AudioSearchProperty(node, property) is { } audioName) return SetAudioSearchProperty(node, audioName, value);
@@ -11135,6 +11140,7 @@ public sealed partial class LuaXRuntime
         if (HumanoidDescriptionProperty(node, property) is { } descriptionName) return GetHumanoidDescriptionProperty(node, descriptionName);
         if (CharacterMeshProperty(node, property) is { } characterMeshName) return GetCharacterMeshProperty(node, characterMeshName);
         if (Path2DProperty(node, property) is { } path2dName) return GetPath2DProperty(node, path2dName);
+        if (InputActionProperty(node, property) is { } inputActionName) return GetInputActionProperty(node, inputActionName);
         if (AvatarPartProperty(node, property) is { } avatarName) return GetAvatarPartProperty(node, avatarName);
         if (FaceControlProperty(node, property) is { } faceName) return DynValue.NewNumber((node.FaceControls ?? new FaceControlsData()).Get(faceName));
         if (AudioSearchProperty(node, property) is { } audioName) return GetAudioSearchProperty(node, audioName);
@@ -12279,6 +12285,7 @@ public sealed partial class LuaXRuntime
 
     private void NotifyPropertyChanged(SceneNode node, string property, DynValue value)
     {
+        if (node.Type is "Lighting" or "Sky" or "Atmosphere") CheckLightingChanged();
         propertyChanged?.Invoke(node, property, value);
         FirePropertyChangedSignal(node, property);
         if (SceneNodeTypes.IsValueObject(node))
@@ -14562,6 +14569,23 @@ public sealed partial class LuaXRuntime
                 if (cameraValue.Type == DataType.Nil || currentCamera?.Type == "Camera")
                     Assign(node, "CurrentCamera", node.ViewportCurrentCameraId, currentCamera?.Id ?? string.Empty, value => node.ViewportCurrentCameraId = value);
                 else instance.Set("CurrentCamera", GetObjectValueReference(node.ViewportCurrentCameraId));
+            }
+            if (node.Type == "Atmosphere")
+            {
+                Assign(node, "Decay", node.AtmosphereDecay, ReadColor(instance.Get("Decay"), node.AtmosphereDecay), value => node.AtmosphereDecay = value);
+                if (instance.Get("Density").Type == DataType.Number && double.IsFinite(instance.Get("Density").Number))
+                    Assign(node, "Density", node.Density, (float)Math.Clamp(instance.Get("Density").Number, 0, 1), value => node.Density = value);
+                if (instance.Get("Haze").Type == DataType.Number && double.IsFinite(instance.Get("Haze").Number))
+                    Assign(node, "Haze", node.Haze, (float)Math.Clamp(instance.Get("Haze").Number, 0, 10), value => node.Haze = value);
+                if (instance.Get("Glare").Type == DataType.Number && double.IsFinite(instance.Get("Glare").Number))
+                    Assign(node, "Glare", node.Glare, (float)Math.Clamp(instance.Get("Glare").Number, 0, 10), value => node.Glare = value);
+                if (instance.Get("Offset").Type == DataType.Number && double.IsFinite(instance.Get("Offset").Number))
+                    Assign(node, "Offset", node.Offset, (float)Math.Clamp(instance.Get("Offset").Number, -1, 1), value => node.Offset = value);
+                instance.Set("Decay", ColorValue(node.AtmosphereDecay));
+                instance.Set("Density", DynValue.NewNumber(node.Density));
+                instance.Set("Haze", DynValue.NewNumber(node.Haze));
+                instance.Set("Glare", DynValue.NewNumber(node.Glare));
+                instance.Set("Offset", DynValue.NewNumber(node.Offset));
             }
             if (node.Type == "Sky")
             {
