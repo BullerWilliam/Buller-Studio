@@ -558,6 +558,8 @@ public static class GameProjectStore
             node.Range = float.IsFinite(node.Range) ? Math.Clamp(node.Range, 1, 1000) : 16;
             node.SecondaryColor ??= "#FFE69A";
             node.EffectSize = float.IsFinite(node.EffectSize) ? Math.Clamp(node.EffectSize, node.Type == "Fire" ? 2 : node.Type is "BlurEffect" or "BloomEffect" ? 0 : .1f, node.Type == "Fire" ? 30 : node.Type is "BlurEffect" or "BloomEffect" ? 56 : 100) : node.Type == "Fire" ? 5 : node.Type == "BloomEffect" ? 24 : 1;
+            node.SunRaysIntensity = float.IsFinite(node.SunRaysIntensity) ? Math.Clamp(node.SunRaysIntensity, 0, 1) : 0.01f;
+            node.SunRaysSpread = float.IsFinite(node.SunRaysSpread) ? Math.Clamp(node.SunRaysSpread, 0, 1) : 0.1f;
             node.BloomIntensity = float.IsFinite(node.BloomIntensity) ? Math.Clamp(node.BloomIntensity, 0, 1) : 1;
             node.BloomThreshold = float.IsFinite(node.BloomThreshold) ? Math.Clamp(node.BloomThreshold, 0, 2) : 1;
             node.Heat = float.IsFinite(node.Heat) ? Math.Clamp(node.Heat, -25, 25) : 9;
@@ -1080,13 +1082,13 @@ public static class GameProjectStore
         if (SceneNodeTypes.IsSpecialMesh(source))
             return destinationParent.Type == "Part" && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => SceneNodeTypes.IsSpecialMesh(child) && child.Id != source.Id);
-        if (source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect")
+        if (source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect")
             return source.Children.Count == 0 && (destinationParent.Id == project.Lighting.Id
                 || destinationParent.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Id == destinationParent.Id && camera.Type == "Camera"));
         if (destinationParent.Id == project.Lighting.Id)
             return source.Type is "Sky" or "Atmosphere" && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => child.Type == source.Type && child.Id != source.Id);
-        if (source.Type is "Sky" or "Atmosphere" or "Clouds" or "BloomEffect" or "BlurEffect" or "ColorCorrectionEffect" || IsNodeInTree(project.Lighting, destinationParent.Id)) return false;
+        if (source.Type is "Sky" or "Atmosphere" or "Clouds" or "BloomEffect" or "BlurEffect" or "ColorCorrectionEffect" or "SunRaysEffect" || IsNodeInTree(project.Lighting, destinationParent.Id)) return false;
         if (destinationParent.Id == project.SoundService.Id) return IsWorkspaceSubtreeCompatible(source, "SoundService") || source.Type == "Folder";
         if (IsNodeInTree(project.SoundService, destinationParent.Id)) return destinationParent.Type is "Folder" or "Configuration" or "Sound" or "SoundGroup" && IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
 
@@ -1194,8 +1196,8 @@ public static class GameProjectStore
                 && !destinationParent.Children.Any(SceneNodeTypes.IsSpecialMesh);
         if (destinationParent.Type == "Team") return false;
         if (destinationParent.Type == "Lighting") return source.Type is "Sky" or "Atmosphere" && source.Children.Count == 0 && destinationParent.Children.All(child => child.Type != source.Type)
-            || source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" && source.Children.Count == 0;
-        if (source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect") return destinationParent.Type == "Camera" && source.Children.Count == 0;
+            || source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect" && source.Children.Count == 0;
+        if (source.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect") return destinationParent.Type == "Camera" && source.Children.Count == 0;
         if (destinationParent.Type is "Sound" or "SoundGroup") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Sky" or "Atmosphere") return false;
         if (destinationParent.Type == "PlayerGui") return source.Type == "LocalScript" && source.Children.Count == 0 || source.Type == "ScreenGui" && IsGuiSubtreeCompatible(source, true);
@@ -1387,7 +1389,7 @@ public static class GameProjectStore
         if (SceneNodeTypes.IsSurfaceAppearance(node)) return parentType == "MeshPart" && node.Children.Count == 0;
         if (SceneNodeTypes.IsSpecialMesh(node)) return parentType == "Part" && node.Children.Count == 0;
         if (node.Type == "MeshPart" && node.Children.Count(SceneNodeTypes.IsSurfaceAppearance) > 1) return false;
-        if (node.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect") return parentType is "Lighting" or "Camera" && node.Children.Count == 0;
+        if (node.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect") return parentType is "Lighting" or "Camera" && node.Children.Count == 0;
         if (node.Type == "Terrain") return parentType == "Workspace" && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Terrain"));
         if (parentType == "Terrain") return SceneNodeTypes.IsBasePart(node)
             && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));

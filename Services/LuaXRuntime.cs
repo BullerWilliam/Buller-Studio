@@ -213,7 +213,7 @@ public sealed partial class LuaXRuntime
         "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
-        "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
+        "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
@@ -1804,6 +1804,11 @@ public sealed partial class LuaXRuntime
             instance.Set("TintColor", ColorValue(node.TintColor));
             instance.Set("Contrast", DynValue.NewNumber(node.ColorCorrectionContrast));
             instance.Set("Saturation", DynValue.NewNumber(node.ColorCorrectionSaturation));
+        }
+        if (node.Type == "SunRaysEffect")
+        {
+            instance.Set("Intensity", DynValue.NewNumber(node.SunRaysIntensity));
+            instance.Set("Spread", DynValue.NewNumber(node.SunRaysSpread));
         }
         if (node.Type == "BloomEffect")
         {
@@ -7245,6 +7250,7 @@ public sealed partial class LuaXRuntime
             "griprotation" => "GripRotation",
             "size" => "Size",
             "intensity" => "Intensity",
+            "spread" => "Spread",
             "threshold" => "Threshold",
             "color" => "Color",
             "tintcolor" => "TintColor",
@@ -8491,7 +8497,7 @@ public sealed partial class LuaXRuntime
                 case "tintcolor": if (node.Type != "ColorCorrectionEffect") return DynValue.Nil; node.TintColor = ReadColor(value, node.TintColor); break;
                 case "contrast": if (node.Type != "ColorCorrectionEffect" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.ColorCorrectionContrast = (float)Math.Clamp(value.Number, -1, 1); break;
                 case "saturation": if (node.Type != "ColorCorrectionEffect" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.ColorCorrectionSaturation = (float)Math.Clamp(value.Number, -1, 1); break;
-                case "intensity": if (node.Type != "BloomEffect" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.BloomIntensity = (float)Math.Clamp(value.Number, 0, 1); break;
+                case "intensity": if (node.Type is not ("BloomEffect" or "SunRaysEffect") || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; if (node.Type == "SunRaysEffect") node.SunRaysIntensity = (float)Math.Clamp(value.Number, 0, 1); else node.BloomIntensity = (float)Math.Clamp(value.Number, 0, 1); break;
                 case "colormap": if (!SceneNodeTypes.IsSurfaceAppearance(node) || value.Type != DataType.String) return DynValue.Nil; node.SurfaceAppearanceColorMap = value.String; break;
                 case "normalmap": if (!SceneNodeTypes.IsSurfaceAppearance(node) || value.Type != DataType.String) return DynValue.Nil; node.SurfaceAppearanceNormalMap = value.String; break;
                 case "roughnessmap": if (!SceneNodeTypes.IsSurfaceAppearance(node) || value.Type != DataType.String) return DynValue.Nil; node.SurfaceAppearanceRoughnessMap = value.String; break;
@@ -9365,6 +9371,12 @@ public sealed partial class LuaXRuntime
                     node.ShadowBlurRadius = UIShadowService.NormalizeUDim(requestedBlur, false);
                     break;
                 case "spread":
+                    if (node.Type == "SunRaysEffect")
+                    {
+                        if (value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
+                        node.SunRaysSpread = (float)Math.Clamp(value.Number, 0, 1);
+                        break;
+                    }
                     if (node.Type != "UIShadow" || !TryReadUDim2(value, out var spreadScale, out var spreadOffset)) return DynValue.Nil;
                     node.ShadowSpreadScale = UIShadowService.NormalizePair(spreadScale);
                     node.ShadowSpread = UIShadowService.NormalizePair(spreadOffset);
@@ -10430,7 +10442,7 @@ public sealed partial class LuaXRuntime
         "tintcolor" => node.Type == "ColorCorrectionEffect" ? ColorValue(node.TintColor) : DynValue.Nil,
         "contrast" => node.Type == "ColorCorrectionEffect" ? DynValue.NewNumber(node.ColorCorrectionContrast) : DynValue.Nil,
         "saturation" => node.Type == "ColorCorrectionEffect" ? DynValue.NewNumber(node.ColorCorrectionSaturation) : DynValue.Nil,
-        "intensity" => node.Type == "BloomEffect" ? DynValue.NewNumber(node.BloomIntensity) : DynValue.Nil,
+        "intensity" => node.Type == "SunRaysEffect" ? DynValue.NewNumber(node.SunRaysIntensity) : node.Type == "BloomEffect" ? DynValue.NewNumber(node.BloomIntensity) : DynValue.Nil,
         "colormap" => SceneNodeTypes.IsSurfaceAppearance(node) ? DynValue.NewString(node.SurfaceAppearanceColorMap) : DynValue.Nil,
         "normalmap" => SceneNodeTypes.IsSurfaceAppearance(node) ? DynValue.NewString(node.SurfaceAppearanceNormalMap) : DynValue.Nil,
         "roughnessmap" => SceneNodeTypes.IsSurfaceAppearance(node) ? DynValue.NewString(node.SurfaceAppearanceRoughnessMap) : DynValue.Nil,
@@ -10692,7 +10704,7 @@ public sealed partial class LuaXRuntime
         "bottomleftradius" => node.Type == "UICorner" ? CornerUDim(node, "BottomLeftRadius") : DynValue.Nil,
         "blurradius" => node.Type == "UIShadow" ? CreateUDim(node.ShadowBlurRadius[0], node.ShadowBlurRadius[1]) : DynValue.Nil,
         "offset" => SceneNodeTypes.IsSpecialMesh(node) ? VectorValue(node.SpecialMeshOffset) : node.Type == "UIGradient" ? Vector2Value(node.GradientOffset) : node.Type == "UIShadow" ? CreateUDim2Value(node.ShadowOffsetScale, node.ShadowOffset) : node.Type == "Atmosphere" ? DynValue.NewNumber(node.Offset) : DynValue.Nil,
-        "spread" => node.Type == "UIShadow" ? CreateUDim2Value(node.ShadowSpreadScale, node.ShadowSpread) : DynValue.Nil,
+        "spread" => node.Type == "SunRaysEffect" ? DynValue.NewNumber(node.SunRaysSpread) : node.Type == "UIShadow" ? CreateUDim2Value(node.ShadowSpreadScale, node.ShadowSpread) : DynValue.Nil,
         "inset" => node.Type == "UIShadow" ? DynValue.NewBoolean(node.ShadowInset) : DynValue.Nil,
         "showbehindparent" => node.Type == "UIShadow" ? DynValue.NewBoolean(node.ShadowShowBehindParent) : DynValue.Nil,
         "strokecolor" => DynValue.NewString(node.StrokeColor),
@@ -12004,6 +12016,13 @@ public sealed partial class LuaXRuntime
                     if (node.Enabled) QueueRunnableScripts(node);
                     else StopScripts([node.Id]);
                 }
+            }
+            if (node.Type == "SunRaysEffect")
+            {
+                if (instance.Get("Intensity") is { Type: DataType.Number } sunIntensity && double.IsFinite(sunIntensity.Number)) Assign(node, "Intensity", node.SunRaysIntensity, (float)Math.Clamp(sunIntensity.Number, 0, 1), value => node.SunRaysIntensity = value);
+                if (instance.Get("Spread") is { Type: DataType.Number } sunSpread && double.IsFinite(sunSpread.Number)) Assign(node, "Spread", node.SunRaysSpread, (float)Math.Clamp(sunSpread.Number, 0, 1), value => node.SunRaysSpread = value);
+                instance.Set("Intensity", DynValue.NewNumber(node.SunRaysIntensity));
+                instance.Set("Spread", DynValue.NewNumber(node.SunRaysSpread));
             }
             if (node.Type == "ColorCorrectionEffect")
             {

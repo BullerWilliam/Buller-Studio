@@ -167,6 +167,8 @@ public sealed class SceneNode
     public float Range { get; set; } = 16;
     public string SecondaryColor { get; set; } = "#FFE69A";
     public float EffectSize { get; set; } = 1;
+    public float SunRaysIntensity { get; set; } = 0.01f;
+    public float SunRaysSpread { get; set; } = 0.1f;
     public float BloomIntensity { get; set; } = 1;
     public float BloomThreshold { get; set; } = 1;
     public float Heat { get; set; } = 9;

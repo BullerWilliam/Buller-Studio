@@ -428,3 +428,7 @@ Vector2 and Vector3 derived Unit values retain vector methods and arithmetic, in
 ### CanvasGroup compatibility
 
 `CanvasGroup` is now creatable under GUI containers and preserves its class name, GroupTransparency and GroupColor3 in the scene model. Rendering reuses the existing grouped opacity and clips the canonical CanvasGroup to its bounds. The legacy `UICanvasGroup` name remains available and retains its configurable clipping. GroupColor3 is stored and script-readable/writable but its tint is not yet rendered; Roblox-specific flattened texture, ZIndexBehavior and memory cap semantics are not implemented.
+
+### SunRaysEffect authoring
+
+The canonical SunRaysEffect class supports creation under Lighting or Camera, PostEffect inheritance, Enabled, finite Intensity and Spread (clamped locally to 0–1), cloning and saved data. Local default values are 0.01 and 0.1. Dynamic sun-ray rendering and occlusion are not implemented yet.
