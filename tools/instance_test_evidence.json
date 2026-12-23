@@ -1008,6 +1008,56 @@
           "Oriented CFrame bounds overlap, legacy vector query, radius/part queries, descendant filters, local query/collision flags and invalid inputs"
         ]
       }
+    },
+    {
+      "id": "rect-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RectSmoke/RectSmoke.csproj",
+      "source": "SmokeTests/RectSmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Typed Rect value construction, equality and immutable snapshot; SliceCenter normalization, clone and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "touch-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TouchConnectionSmoke/TouchConnectionSmoke.csproj",
+      "source": "SmokeTests/TouchConnectionSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Logical contact start/end, typed connection, disconnect and reentrant snapshot removal, CanTouch disable and destroyed receiver cleanup"
+        ]
+      }
+    },
+    {
+      "id": "debris-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/DebrisLifecycleSmoke/DebrisLifecycleSmoke.csproj",
+      "source": "SmokeTests/DebrisLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Folder": [
+          "Scheduled nested deletion, immediate deletion and cleanup after script owner stops"
+        ],
+        "Script": [
+          "Debris cleanup continues after scheduling owner is disabled"
+        ]
+      }
+    },
+    {
+      "id": "assembly-impulse-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AssemblyImpulseSmoke/AssemblyImpulseSmoke.csproj",
+      "source": "SmokeTests/AssemblyImpulseSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Logical assembled linear and angular impulse response, point velocity, anchored no-op and independent post-break impulse"
+        ],
+        "WeldConstraint": [
+          "Connected parts and BreakJoints cleanup for simple welded assembly; no arbitrary-angle solver proof"
+        ]
+      }
     }
   ]
 }

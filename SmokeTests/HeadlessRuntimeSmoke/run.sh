@@ -3,10 +3,10 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 core=(CFrameMultiplySmoke PivotToSmoke WorldPivotSmoke LightingClockSmoke CharacterQuerySmoke ModelTranslateSmoke ObjectValueSmoke ObjectValueCloneReloadSmoke UDimArithmeticSmoke AttributeComponentsSmoke)
 extended=(InstanceHierarchySmoke ServiceLookupSmoke Region3Smoke RaySmoke ModelBoundingBoxSmoke InstancePivotSmoke CanvasGroupSmoke SunRaysSmoke NumberPoseSmoke AnimationHierarchySmoke AnimationTrackQuerySmoke HumanoidAccessoriesSmoke Color3EqualitySmoke)
-values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke ColorSequenceEqualitySmoke ComponentEqualitySmoke)
+values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke ColorSequenceEqualitySmoke ComponentEqualitySmoke RectSmoke)
 authoring=(FloatCurveSmoke MarkerCurveSmoke Vector3CurveSmoke CompositeCurveSmoke CurveAnimationSmoke MarkerSmoke TextBoxFocusSmoke TextColor3Smoke SeatDisabledSmoke AdornmentVisibleSmoke AdornmentMetadataSmoke)
 lifecycle=(BindableLifecycleSmoke ModuleLifecycleSmoke ConstrainedValuesRuntimeSmoke RemoteEventRuntimeSmoke)
-services=(CollectionTagLifecycleSmoke RunServiceFrameSmoke SimulatedInputSmoke TweenLifecycleSmoke AttachmentFrameSmoke AttachmentLegacyFrameSmoke WorldRaycastSmoke PathfindingRuntimeSmoke TaskSchedulerSmoke OverlapQuerySmoke)
+services=(CollectionTagLifecycleSmoke RunServiceFrameSmoke SimulatedInputSmoke TweenLifecycleSmoke AttachmentFrameSmoke AttachmentLegacyFrameSmoke WorldRaycastSmoke PathfindingRuntimeSmoke TaskSchedulerSmoke OverlapQuerySmoke TouchConnectionSmoke DebrisLifecycleSmoke AssemblyImpulseSmoke)
 allowed=("${core[@]}" "${extended[@]}" "${values[@]}" "${authoring[@]}" "${lifecycle[@]}" "${services[@]}")
 if (( $# == 1 )) && [[ "$1" == "--list" ]]; then
     printf '%s\n' "${allowed[@]}"

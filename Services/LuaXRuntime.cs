@@ -111,6 +111,7 @@ public sealed partial class LuaXRuntime
     private Table colorSequenceMetatable = null!;
     private Table colorSequenceKeypointMetatable = null!;
     private Table numberRangeMetatable = null!;
+    private Table rectMetatable = null!;
     private Table udimMetatable = null!;
     private Table udim2Metatable = null!;
     private readonly ConditionalWeakTable<Table, RepresentedColorKeypoint[]> colorSequenceValues = new();
@@ -264,6 +265,8 @@ public sealed partial class LuaXRuntime
         contextActionBindings.Clear();
         pressedKeyCodes.Clear();
         mouseLocation = [0, 0];
+        DisconnectCallbacksInRegistry(touchedCallbacks);
+        DisconnectCallbacksInRegistry(touchEndedCallbacks);
         touchedCallbacks.Clear();
         touchEndedCallbacks.Clear();
         guiActivatedCallbacks.Clear();
@@ -676,6 +679,7 @@ public sealed partial class LuaXRuntime
         colorSequenceMetatable = CreateColorSequenceEqualityMetatable("ColorSequence");
         colorSequenceKeypointMetatable = CreateColorSequenceEqualityMetatable("ColorSequenceKeypoint");
         numberRangeMetatable = CreateComponentEqualityMetatable("NumberRange");
+        rectMetatable = CreateComponentEqualityMetatable("Rect");
         udimMetatable = CreateComponentEqualityMetatable("UDim");
         udim2Metatable = CreateComponentEqualityMetatable("UDim2");
         bindableInvokeFactory = script.DoString("""
@@ -1101,11 +1105,14 @@ public sealed partial class LuaXRuntime
         var rect = new Table(script);
         rect.Set("new", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count >= 2 && TryReadVector2(args[0], out var min) && TryReadVector2(args[1], out var max))
-                return RectValue(NormalizeSliceCenter([min[0], min[1], max[0], max[1]]));
-            if (args.Count >= 4 && Enumerable.Range(0, 4).All(index => args[index].Type == DataType.Number && double.IsFinite(args[index].Number)))
-                return RectValue(NormalizeSliceCenter(Enumerable.Range(0, 4).Select(index => (float)args[index].Number).ToArray()));
-            return DynValue.Nil;
+            double[] coordinates;
+            if (args.Count == 0) coordinates = [0, 0, 0, 0];
+            else if (args.Count == 2 && TryReadVector2(args[0], out var min) && TryReadVector2(args[1], out var max))
+                coordinates = [min[0], min[1], max[0], max[1]];
+            else if (args.Count == 4 && Enumerable.Range(0, 4).All(index => args[index].Type == DataType.Number))
+                coordinates = Enumerable.Range(0, 4).Select(index => args[index].Number).ToArray();
+            else return DynValue.Nil;
+            return RectGeometry.TryCreate(coordinates, out var bounds) ? RectValue(bounds) : DynValue.Nil;
         }));
         script.Globals.Set("Rect", DynValue.NewTable(rect));
         var region3 = new Table(script);
@@ -2981,12 +2988,12 @@ public sealed partial class LuaXRuntime
         }
         var touched = new Table(script);
         runtimeTypeTags.Add(touched, new LuaXTypeTag("RBXScriptSignal"));
-        touched.Set("Connect", DynValue.NewCallback((_, args) => RegisterTouch(node.Id, args[1], ended: false)));
+        touched.Set("Connect", DynValue.NewCallback((_, args) => RegisterTouch(node.Id, args.Count > 1 ? args[1] : DynValue.Nil, ended: false)));
         instance.Set("Touched", DynValue.NewTable(touched));
         instance.Set("touched", DynValue.NewTable(touched));
         var touchEnded = new Table(script);
         runtimeTypeTags.Add(touchEnded, new LuaXTypeTag("RBXScriptSignal"));
-        touchEnded.Set("Connect", DynValue.NewCallback((_, args) => RegisterTouch(node.Id, args[1], ended: true)));
+        touchEnded.Set("Connect", DynValue.NewCallback((_, args) => RegisterTouch(node.Id, args.Count > 1 ? args[1] : DynValue.Nil, ended: true)));
         instance.Set("TouchEnded", DynValue.NewTable(touchEnded));
         if (SceneNodeTypes.IsBasePart(node))
         {
@@ -6309,8 +6316,7 @@ public sealed partial class LuaXRuntime
             meshPartAssetStates.Remove(removed.Id);
             humanoidWasAlive.Remove(removed.Id);
             humanoidStates.Remove(removed.Id);
-            touchedCallbacks.Remove(removed.Id);
-            touchEndedCallbacks.Remove(removed.Id);
+            DisconnectTouchSignals(removed.Id);
             guiActivatedCallbacks.Remove(removed.Id);
             guiMouseButtonCallbacks.Remove(removed.Id);
             guiMouseEnterCallbacks.Remove(removed.Id);
@@ -11649,20 +11655,17 @@ public sealed partial class LuaXRuntime
 
     private DynValue RegisterTouch(string id, DynValue callback, bool ended)
     {
-        if (currentGameScript is null) return DynValue.Nil;
-        if (instances.TryGetValue(id, out var instance)
-            && instance.Get("CanTouch") is { Type: DataType.Boolean, Boolean: false })
+        if (currentGameScript is null || callback.Type != DataType.Function || !instances.TryGetValue(id, out var instance)) return DynValue.Nil;
+        if (instance.Get("CanTouch") is { Type: DataType.Boolean, Boolean: false })
             throw new ScriptRuntimeException("Cannot connect Touched or TouchEnded while CanTouch is false.");
-        var registry = ended ? touchEndedCallbacks : touchedCallbacks;
-        if (!registry.TryGetValue(id, out var callbacks)) registry[id] = callbacks = [];
-        callbacks.Add(new ScriptCallback(currentGameScript, callback, ended ? "TouchEnded" : "Touched"));
-        return DynValue.Nil;
+        return ConnectScriptCallback(ended ? touchEndedCallbacks : touchedCallbacks,
+            id, callback, ended ? "TouchEnded" : "Touched");
     }
 
     private void DisconnectTouchSignals(string id)
     {
-        touchedCallbacks.Remove(id);
-        touchEndedCallbacks.Remove(id);
+        DisconnectCallbacksForNode(touchedCallbacks, id);
+        DisconnectCallbacksForNode(touchEndedCallbacks, id);
     }
 
     private DynValue RegisterGuiActivated(string id, DynValue callback)
@@ -11791,7 +11794,11 @@ public sealed partial class LuaXRuntime
     private void DispatchTouchSignal(Dictionary<string, List<ScriptCallback>> registry, SceneNode receiver, SceneNode other)
     {
         if (!registry.TryGetValue(receiver.Id, out var callbacks) || !instances.TryGetValue(other.Id, out var otherInstance)) return;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback, DynValue.NewTable(otherInstance));
+        foreach (var callback in callbacks.ToArray())
+        {
+            if (callback.Connection is { } connection && !connection.Get("Connected").CastToBool()) continue;
+            StartCallback(callback, DynValue.NewTable(otherInstance));
+        }
     }
 
     private void SynchronizeInstances()
@@ -12192,8 +12199,14 @@ public sealed partial class LuaXRuntime
                 Assign(node, "ImageColor3", node.ImageColor3, ReadColor(instance.Get("ImageColor3"), node.ImageColor3), value => node.ImageColor3 = value);
                 if (instance.Get("ScaleType").Type == DataType.String && instance.Get("ScaleType").String is "Stretch" or "Fit" or "Crop" or "Tile" or "Slice")
                     Assign(node, "ScaleType", node.ScaleType, instance.Get("ScaleType").String, value => node.ScaleType = value);
-                if (TryReadRect(instance.Get("SliceCenter"), out var sliceCenter) && !node.SliceCenter.SequenceEqual(sliceCenter))
-                    Assign(node, "SliceCenter", node.SliceCenter, NormalizeSliceCenter(sliceCenter), value => node.SliceCenter = value);
+                if (TryReadRectBounds(instance.Get("SliceCenter"), out var rawSliceCenter))
+                {
+                    var sliceCenter = NormalizeSliceCenter(rawSliceCenter);
+                    if (!node.SliceCenter.SequenceEqual(sliceCenter))
+                        Assign(node, "SliceCenter", node.SliceCenter, sliceCenter, value => node.SliceCenter = value);
+                    if (!rawSliceCenter.SequenceEqual(sliceCenter))
+                        instance.Set("SliceCenter", RectValue(sliceCenter));
+                }
                 if (instance.Get("SliceScale").Type == DataType.Number && double.IsFinite(instance.Get("SliceScale").Number))
                     Assign(node, "SliceScale", node.SliceScale, (float)Math.Clamp(instance.Get("SliceScale").Number, .01, 100), value => node.SliceScale = value);
                 if (TryReadVector2(instance.Get("ImageRectOffset"), out var imageRectOffset) && !node.ImageRectOffset.SequenceEqual(imageRectOffset))
@@ -13787,8 +13800,10 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(table, new LuaXTypeTag("Rect"));
         table.Set("Min", Vector2Value([values[0], values[1]]));
         table.Set("Max", Vector2Value([values[2], values[3]]));
-        table.Set("Width", DynValue.NewNumber(Math.Max(0, values[2] - values[0])));
-        table.Set("Height", DynValue.NewNumber(Math.Max(0, values[3] - values[1])));
+        table.Set("Width", DynValue.NewNumber(RectGeometry.Width(values)));
+        table.Set("Height", DynValue.NewNumber(RectGeometry.Height(values)));
+        table.MetaTable = rectMetatable;
+        table.ReadOnly = true;
         return DynValue.NewTable(table);
     }
 
@@ -13826,6 +13841,7 @@ public sealed partial class LuaXRuntime
     private bool TryReadComponentEquality(string type, DynValue value, out float[] components)
     {
         if (type == "NumberRange") return TryReadNumberRange(value, out components);
+        if (type == "Rect") return TryReadRectBounds(value, out components);
         if (type == "UDim") return TryReadUDim(value, out components);
         if (type == "UDim2") return TryReadTypedUDim2Components(value, out components);
         components = [];
@@ -14045,9 +14061,16 @@ public sealed partial class LuaXRuntime
 
     private bool TryReadRect(DynValue value, out float[] rectangle)
     {
-        rectangle = [0, 0, 0, 0];
+        if (!TryReadRectBounds(value, out var bounds)) { rectangle = []; return false; }
+        rectangle = NormalizeSliceCenter(bounds);
+        return true;
+    }
+
+    private bool TryReadRectBounds(DynValue value, out float[] bounds)
+    {
+        bounds = [];
         if (!IsTypedValue(value, "Rect") || !TryReadVector2(value.Table.Get("Min"), out var min) || !TryReadVector2(value.Table.Get("Max"), out var max)) return false;
-        rectangle = NormalizeSliceCenter([min[0], min[1], max[0], max[1]]);
+        bounds = [min[0], min[1], max[0], max[1]];
         return true;
     }
 
