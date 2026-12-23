@@ -214,6 +214,7 @@ public partial class PlayerWindow : Window
                 clearScriptOutput?.Invoke();
             }), textMeasurement: request => Dispatcher.Invoke(() => GuiRenderService.MeasureLocalText(request, VisualTreeHelper.GetDpi(GameGuiCanvas).PixelsPerDip)));
         runtime = gameRuntime;
+        gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();
@@ -436,8 +437,7 @@ public partial class PlayerWindow : Window
                 foreach (var node in runtime.ReapplyAnimations()) SyncCharacterNode(node);
         }
         UpdateEquippedToolGrip();
-        runtime?.UpdateTouched(elapsed);
-        runtime?.UpdateAfterPhysics(elapsed);
+        runtime?.UpdateAfterPhysicsWithContacts(elapsed);
         renderer.UpdateParticleEffects(elapsed);
         var interactionRoot = FindLocalPlayerInteractionRoot();
         var nearbyPrompt = interactionRoot is null ? null : ProximityPromptService.FindNearest(project, interactionRoot, runtime?.ProximityPromptsEnabled ?? true);
@@ -900,6 +900,7 @@ public partial class PlayerWindow : Window
 
     private void RefreshGameGui()
     {
+        runtime?.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
         RefreshLegacyAnnouncements();
         var rendered = GuiRenderService.Render(
             project,

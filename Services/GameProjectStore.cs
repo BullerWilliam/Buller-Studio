@@ -899,6 +899,12 @@ public static class GameProjectStore
         foreach (var control in Flatten(project).Where(node => node.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => !validObjectIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 control.IKControl.ReferenceIds[key] = string.Empty;
+        var validAudioIds = Flatten(project).Where(LocalAudioGraphData.IsEffect).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var wire in Flatten(project).Where(node => node.Type == "Wire" && node.LocalAudioGraph is not null))
+        {
+            if (!validAudioIds.Contains(wire.LocalAudioGraph!.SourceId)) wire.LocalAudioGraph.SourceId = string.Empty;
+            if (!validAudioIds.Contains(wire.LocalAudioGraph.TargetId)) wire.LocalAudioGraph.TargetId = string.Empty;
+        }
         var validTeamIds = project.Teams.Children.Where(node => node.Type == "Team").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
@@ -1024,6 +1030,11 @@ public static class GameProjectStore
             if (node.IKControl is { } control)
                 foreach (var key in control.ReferenceIds.Keys.ToArray())
                     if (idMap.TryGetValue(control.ReferenceIds[key], out var mapped)) control.ReferenceIds[key] = mapped;
+            if (node.Type == "Wire" && node.LocalAudioGraph is { } graph)
+            {
+                if (idMap.TryGetValue(graph.SourceId, out var graphSource)) graph.SourceId = graphSource;
+                if (idMap.TryGetValue(graph.TargetId, out var graphTarget)) graph.TargetId = graphTarget;
+            }
             if (idMap.TryGetValue(node.ObjectValueId, out var referencedObject)) node.ObjectValueId = referencedObject;
             if (idMap.TryGetValue(node.SoundGroupId, out var soundGroup)) node.SoundGroupId = soundGroup;
             if (idMap.TryGetValue(node.Adornee, out var adornee)) node.Adornee = adornee;
@@ -1049,6 +1060,7 @@ public static class GameProjectStore
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1197,6 +1209,7 @@ public static class GameProjectStore
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1445,6 +1458,9 @@ public static class GameProjectStore
             && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "StyleRule") return (parentType is "StyleSheet" or "StyleRule") && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "StyleSheet" or "StyleRule") return false;
+        if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
+            && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (parentType is "AudioFader" or "AudioDistortion" or "Wire") return false;
         if (node.Type == "HumanoidDescription")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0);

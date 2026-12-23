@@ -1499,6 +1499,23 @@
           "Typed local configuration, Motor6D/Bone chain count/length, references, clone/remap/destroy and persisted reload; no procedural IK or solved pose"
         ]
       }
+    },
+    {
+      "id": "local-audio-graph-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioGraphSmoke/LocalAudioGraphSmoke.csproj",
+      "source": "SmokeTests/LocalAudioGraphSmoke/Program.cs",
+      "coverage": {
+        "AudioFader": [
+          "Local typed effect metadata and connected wire geometry, clone and persisted reload; no audio processing"
+        ],
+        "AudioDistortion": [
+          "Local effect settings and pin graph connections; no audio processing"
+        ],
+        "Wire": [
+          "Typed local source/target pins, acyclic graph validation and lifecycle events, clone and persisted reload; no playback"
+        ]
+      }
     }
   ]
 }

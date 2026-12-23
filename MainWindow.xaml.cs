@@ -1161,6 +1161,36 @@ public partial class MainWindow : Window
             }
             AddLabel("IK chain metadata and geometry only; procedural IK solving is not supported.");
         }
+        if (LocalAudioGraphData.IsGraphNode(selected))
+        {
+            propertyTarget = AddPropertySection(selected.Type);
+            var graph = selected.LocalAudioGraph ?? new LocalAudioGraphData();
+            if (selected.Type == "Wire")
+            {
+                AddTextField("SourceName", graph.SourceName);
+                AddTextField("TargetName", graph.TargetName);
+                foreach (var key in new[] { "SourceInstance", "TargetInstance" })
+                {
+                    AddObjectReferenceField(key, selected, FindSceneNode(key == "SourceInstance" ? graph.SourceId : graph.TargetId));
+                    var wireNode = selected;
+                    var clear = new Button { Content = $"Clear {key}", Margin = new Thickness(3), Padding = new Thickness(4) };
+                    clear.Click += (_, _) =>
+                    {
+                        var config = wireNode.LocalAudioGraph ??= new LocalAudioGraphData();
+                        if (key == "SourceInstance") config.SourceId = string.Empty; else config.TargetId = string.Empty;
+                        if (propertyPickerTargetId == wireNode.Id && propertyPickerProperty == key) CancelObjectReferencePick();
+                        RecordEdit(); RenderProperties();
+                    };
+                    propertyTarget.Children.Add(clear);
+                }
+            }
+            else
+            {
+                AddCheckField("Bypass", graph.Bypass);
+                AddTextField(selected.Type == "AudioFader" ? "Volume" : "Level", (selected.Type == "AudioFader" ? graph.Volume : graph.Level).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            AddLabel("Local graph authoring. Audio processing and playback are not supported.");
+        }
         if (AvatarDescriptionPartData.IsDescription(selected))
         {
             propertyTarget = AddPropertySection(selected.Type);
@@ -2652,6 +2682,19 @@ public partial class MainWindow : Window
             }
             target.IKControl = control;
             RecordEdit(); return;
+        }
+        if (LocalAudioGraphData.IsGraphNode(target) && property is ("SourceName" or "TargetName" or "Volume" or "Level"))
+        {
+            var graph = target.LocalAudioGraph ?? new LocalAudioGraphData();
+            if (property == "SourceName") graph.SourceName = box.Text;
+            else if (property == "TargetName") graph.TargetName = box.Text;
+            else
+            {
+                if (!float.TryParse(box.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var numeric) || !float.IsFinite(numeric))
+                { box.Text = (property == "Volume" ? graph.Volume : graph.Level).ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+                if (property == "Volume") graph.Volume = Math.Clamp(numeric, 0, 10); else graph.Level = Math.Clamp(numeric, 0, 1);
+            }
+            target.LocalAudioGraph = graph; RecordEdit(); return;
         }
         if (AvatarDescriptionPartData.IsDescription(target) && property is ("AssetId" or "Order" or "Puffiness" or "Position" or "Rotation" or "Scale" or "Color" or "HeadShape"))
         {
@@ -4187,6 +4230,11 @@ public partial class MainWindow : Window
             RecordEdit();
             return;
         }
+        if (LocalAudioGraphData.IsEffect(target) && property == "Bypass")
+        {
+            (target.LocalAudioGraph ??= new LocalAudioGraphData()).Bypass = box.IsChecked == true;
+            RecordEdit(); return;
+        }
         if (property == "Anchored") target.Anchored = box.IsChecked == true;
         if (property == "Massless" && SceneNodeTypes.IsBasePart(target)) target.Massless = box.IsChecked == true;
         if (property == "CustomPhysicalPropertiesEnabled" && SceneNodeTypes.IsBasePart(target))
@@ -4535,6 +4583,12 @@ public partial class MainWindow : Window
         {
             if (!IKControlData.ValidReference(property, value)) { SetStatus("Invalid IKControl reference type."); return true; }
             (target.IKControl ??= new IKControlData()).ReferenceIds[property] = value.Id;
+        }
+        else if (target.Type == "Wire" && property is ("SourceInstance" or "TargetInstance"))
+        {
+            if (!LocalAudioGraphData.IsEffect(value)) { SetStatus("Choose a supported audio graph node."); return true; }
+            var graph = target.LocalAudioGraph ??= new LocalAudioGraphData();
+            if (property == "SourceInstance") graph.SourceId = value.Id; else graph.TargetId = value.Id;
             RecordEdit();
         }
         else if (property == "Instance" && AvatarDescriptionPartData.IsDescription(target))
@@ -4742,7 +4796,7 @@ public partial class MainWindow : Window
             : new (string Type, string Name)[] { ("Part", "Part"), ("Ball", "Ball"), ("Cylinder", "Cylinder"), ("WedgePart", "WedgePart"), ("CornerWedgePart", "CornerWedgePart"), ("TrussPart", "TrussPart"), ("SpawnLocation", "SpawnLocation"), ("Seat", "Seat"), ("VehicleSeat", "VehicleSeat"), ("MeshPart", "MeshPart"), ("UnionOperation", "UnionOperation"), ("Camera", "Camera"), ("Attachment", "Attachment"), ("SpecialMesh", "SpecialMesh"), ("BlockMesh", "BlockMesh"), ("CylinderMesh", "CylinderMesh"), ("FileMesh", "FileMesh"), ("Beam", "Beam"), ("Trail", "Trail"), ("BodyForce", "BodyForce"), ("BodyThrust", "BodyThrust"), ("BodyVelocity", "BodyVelocity"), ("BodyPosition", "BodyPosition"), ("BodyGyro", "BodyGyro"), ("BodyAngularVelocity", "BodyAngularVelocity"), ("RocketPropulsion", "RocketPropulsion"), ("VectorForce", "VectorForce"), ("LineForce", "LineForce"), ("Torque", "Torque"), ("SpringConstraint", "SpringConstraint"), ("TorsionSpringConstraint", "TorsionSpringConstraint"), ("RopeConstraint", "RopeConstraint"), ("RodConstraint", "RodConstraint"), ("BallSocketConstraint", "BallSocketConstraint"), ("HingeConstraint", "HingeConstraint"), ("PrismaticConstraint", "PrismaticConstraint"), ("CylindricalConstraint", "CylindricalConstraint"), ("PlaneConstraint", "PlaneConstraint"), ("UniversalConstraint", "UniversalConstraint"), ("RigidConstraint", "RigidConstraint"), ("LinearVelocity", "LinearVelocity"), ("AlignPosition", "AlignPosition"), ("PointLight", "PointLight"), ("SpotLight", "SpotLight"), ("SurfaceLight", "SurfaceLight"), ("Decal", "Decal"), ("Texture", "Texture"), ("Sound", "Sound"), ("ProximityPrompt", "ProximityPrompt"), ("ClickDetector", "ClickDetector"), ("Highlight", "Highlight"), ("SelectionBox", "SelectionBox"), ("SelectionSphere", "SelectionSphere"), ("ForceField", "ForceField"), ("Explosion", "Explosion"), ("WeldConstraint", "WeldConstraint"), ("Weld", "Weld"), ("Motor6D", "Motor6D"), ("NoCollisionConstraint", "NoCollisionConstraint"), ("Humanoid", "Humanoid"), ("ImageLabel", "ImageLabel"), ("Model", "Model"), ("Folder", "Folder"), ("Tool", "Tool"), ("Accessory", "Accessory"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") };
         choices = choices.Concat(new (string Type, string Name)[] { ("Team", "Team"), ("Animation", "Animation"), ("AnimationController", "AnimationController"), ("Animator", "Animator"), ("IKControl", "IKControl"), ("BodyColors", "BodyColors"), ("PathfindingModifier", "PathfindingModifier"), ("PathfindingLink", "PathfindingLink"), ("Configuration", "Configuration"), ("BindableEvent", "BindableEvent"), ("BindableFunction", "BindableFunction"), ("RemoteEvent", "RemoteEvent"), ("UnreliableRemoteEvent", "UnreliableRemoteEvent"), ("RemoteFunction", "RemoteFunction"), ("AlignOrientation", "AlignOrientation"), ("AngularVelocity", "AngularVelocity"), ("SoundGroup", "SoundGroup"), ("PitchShiftSoundEffect", "PitchShiftSoundEffect"), ("DistortionSoundEffect", "DistortionSoundEffect"), ("EqualizerSoundEffect", "EqualizerSoundEffect"), ("ChorusSoundEffect", "ChorusSoundEffect"), ("CompressorSoundEffect", "CompressorSoundEffect"), ("EchoSoundEffect", "EchoSoundEffect"), ("FlangeSoundEffect", "FlangeSoundEffect"), ("TremoloSoundEffect", "TremoloSoundEffect"), ("ReverbSoundEffect", "ReverbSoundEffect"), ("ModuleScript", $"ModuleScript{project.Scripts.Count + 1}"), ("Vector2Value", "Vector2Value"), ("Vector3Value", "Vector3Value"), ("CFrameValue", "CFrameValue"), ("RayValue", "RayValue"), ("BrickColorValue", "BrickColorValue"), ("Color3Value", "Color3Value"), ("ObjectValue", "ObjectValue"), ("IntConstrainedValue", "IntConstrainedValue"), ("DoubleConstrainedValue", "DoubleConstrainedValue"), ("Sky", "Sky"), ("Atmosphere", "Atmosphere"), ("Clouds", "Clouds"), ("BloomEffect", "BloomEffect"), ("BlurEffect", "BlurEffect"), ("ColorCorrectionEffect", "ColorCorrectionEffect"), ("SunRaysEffect", "SunRaysEffect"), ("DepthOfFieldEffect", "DepthOfFieldEffect"), ("ColorGradingEffect", "ColorGradingEffect"), ("SurfaceAppearance", "SurfaceAppearance"), ("Fire", "Fire"), ("Smoke", "Smoke"), ("Sparkles", "Sparkles"), ("ParticleEmitter", "ParticleEmitter"), ("BillboardGui", "BillboardGui"), ("SurfaceGui", "SurfaceGui") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type is "Ball" or "Cylinder" ? "Part" : choice.Type, Name = choice.Name }, parent)).ToArray();
-        choices = choices.Concat(new (string Type, string Name)[] { ("StyleSheet", "StyleSheet"), ("StyleRule", "StyleRule"), ("InputContext", "InputContext"), ("InputAction", "InputAction"), ("InputBinding", "InputBinding"), ("ExperienceInviteOptions", "ExperienceInviteOptions"), ("TeleportOptions", "TeleportOptions"), ("LocalizationTable", "LocalizationTable"), ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("CharacterMesh", "CharacterMesh"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("CurveAnimation", "CurveAnimation"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("NumberPose", "NumberPose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("CompositeValueCurve", "CompositeValueCurve"), ("EulerRotationCurve", "EulerRotationCurve") })
+        choices = choices.Concat(new (string Type, string Name)[] { ("AudioFader", "AudioFader"), ("AudioDistortion", "AudioDistortion"), ("Wire", "Wire"), ("StyleSheet", "StyleSheet"), ("StyleRule", "StyleRule"), ("InputContext", "InputContext"), ("InputAction", "InputAction"), ("InputBinding", "InputBinding"), ("ExperienceInviteOptions", "ExperienceInviteOptions"), ("TeleportOptions", "TeleportOptions"), ("LocalizationTable", "LocalizationTable"), ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("CharacterMesh", "CharacterMesh"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("CurveAnimation", "CurveAnimation"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("NumberPose", "NumberPose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("CompositeValueCurve", "CompositeValueCurve"), ("EulerRotationCurve", "EulerRotationCurve") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("DataStoreSetOptions", "DataStoreSetOptions"), ("DataStoreIncrementOptions", "DataStoreIncrementOptions"), ("DataStoreGetOptions", "DataStoreGetOptions"), ("DataStoreOptions", "DataStoreOptions") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
@@ -6079,6 +6133,8 @@ public partial class MainWindow : Window
         if (StyleRuleData.IsStyleBase(node)) members.AddRange(["GetStyleRules", "InsertStyleRule", "SetStyleRules", "StyleRulesChanged"]);
         if (node.Type == "StyleRule") members.AddRange(["Selector", "Priority", "GetProperty", "SetProperty", "GetProperties", "SetProperties"]);
         if (node.Type == "IKControl") members.AddRange(IKControlData.Properties.Concat(["GetChainCount", "GetChainLength"]));
+        if (node.Type == "Wire") members.AddRange(LocalAudioGraphData.WireProperties);
+        if (LocalAudioGraphData.IsEffect(node)) members.AddRange(LocalAudioGraphData.EffectMethods.Concat(["Bypass", node.Type == "AudioFader" ? "Volume" : "Level"]));
         if (node.Type == "BodyPartDescription") members.AddRange(["AssetId", "Instance", "BodyPart", "Color", "HeadShape"]);
         if (FaceControlsData.IsFaceControls(node)) members.AddRange(FaceControlsData.Names);
         if (node.Type == "GetTextBoundsParams") members.AddRange(["Text", "RichText", "Size", "Width", "Font"]);
@@ -7001,7 +7057,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "IKControl", "StyleSheet", "StyleRule", "InputContext", "InputAction", "InputBinding", "Path2D", "CharacterMesh", "HumanoidDescription", "ValueCurve", "AccessoryDescription", "BodyPartDescription", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "AudioFader", "AudioDistortion", "Wire", "IKControl", "StyleSheet", "StyleRule", "InputContext", "InputAction", "InputBinding", "Path2D", "CharacterMesh", "HumanoidDescription", "ValueCurve", "AccessoryDescription", "BodyPartDescription", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],
@@ -8168,6 +8224,11 @@ public partial class MainWindow : Window
         foreach (var control in GameProjectStore.Flatten(project).Where(node => node.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => removedIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 control.IKControl.ReferenceIds[key] = string.Empty;
+        foreach (var wire in GameProjectStore.Flatten(project).Where(node => node.Type == "Wire" && node.LocalAudioGraph is not null))
+        {
+            if (removedIds.Contains(wire.LocalAudioGraph!.SourceId)) wire.LocalAudioGraph.SourceId = string.Empty;
+            if (removedIds.Contains(wire.LocalAudioGraph.TargetId)) wire.LocalAudioGraph.TargetId = string.Empty;
+        }
         foreach (var objectValue in GameProjectStore.Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node)) && removedIds.Contains(node.ObjectValueId)))
             objectValue.ObjectValueId = string.Empty;
         foreach (var viewportFrame in GameProjectStore.Flatten(project).Where(node => node.Type == "ViewportFrame" && removedIds.Contains(node.ViewportCurrentCameraId)))
