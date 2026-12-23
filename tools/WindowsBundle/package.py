@@ -82,6 +82,15 @@ def verify_regular_zip_members(archive):
                 f"Nonregular ZIP member: {member.filename}")
 
 
+def windows_notice_component(part):
+    stem = part.split(".", 1)[0].rstrip(" ").upper()
+    devices = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    devices.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+    return (bool(part) and not part.endswith((".", " "))
+            and not any(ord(char) < 32 or char in '<>:"/\\|?*' for char in part)
+            and stem not in devices)
+
+
 def verify_notices(path):
     with ZipFile(path) as archive:
         verify_regular_zip_members(archive)
@@ -90,14 +99,16 @@ def verify_notices(path):
         require(len(members) == len({name.casefold() for name in members}), "Case-insensitive member collision in notice archive")
         require(archive.testzip() is None, "Notice archive failed CRC verification")
         require("INDEX.txt" in members, "Notice index missing")
+        folded = {name.casefold() for name in members}
         for name in members:
             if name == "INDEX.txt":
                 continue
             components = name.split("/")
             require(len(components) >= 4 and components[0] == "packages"
-                    and all(part and not part.endswith((".", " ")) and "\\" not in part and ":" not in part
-                            for part in components),
+                    and all(windows_notice_component(part) for part in components),
                     f"Noncanonical notice member: {name}")
+            require(not any("/".join(components[:i]).casefold() in folded for i in range(1, len(components))),
+                    f"File-directory collision in notice archive: {name}")
         index = archive.read("INDEX.txt").decode("utf-8").splitlines()
         recorded = [line.removeprefix("  Included: ") for line in index if line.startswith("  Included: ")]
         require(len(recorded) == len(set(recorded)) and set(recorded) == set(members) - {"INDEX.txt"},

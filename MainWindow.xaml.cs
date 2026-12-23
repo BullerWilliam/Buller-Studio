@@ -139,7 +139,7 @@ public partial class MainWindow : Window
 
     private async Task SaveProjectAsync()
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         try
         {
             CommitScriptEditor();
@@ -3998,7 +3998,7 @@ public partial class MainWindow : Window
 
     private async Task AddNodeToParentAsync(SceneNode parent, string type, string name)
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         if (type is "Script" or "LocalScript" or "ModuleScript")
         {
             var script = new GameScript { Name = name, Source = type == "ModuleScript" ? "local module = {}\nreturn module" : "print('Hello from Lua X')" };
@@ -6576,18 +6576,30 @@ public partial class MainWindow : Window
     private async void Build_Click(object sender, RoutedEventArgs e) => await BuildAsync();
     private async Task BuildAsync()
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         pendingProjectOperations++;
         try
         {
+            IsEnabled = false;
+            StopCameraMovement();
+            StopGuiTransform();
+            StopSceneTransform();
+            StopExplorerAutoScroll();
+            activeCompletionWindow?.Close();
+            CloseLuaXSignatureWindow();
             CommitScriptEditor();
             SetStatus("Building game…");
             var executable = await buildService.BuildAsync(project, included, SetStatus);
             SetStatus($"Build complete: {executable}");
+            IsEnabled = true;
             StudioDialog.Show(this, "Build complete", $"Game built successfully:\n{executable}", StudioDialogKind.Success);
         }
-        catch (Exception exception) { ShowError(exception); }
-        finally { pendingProjectOperations--; }
+        catch (Exception exception)
+        {
+            IsEnabled = true;
+            ShowError(exception);
+        }
+        finally { IsEnabled = true; pendingProjectOperations--; }
     }
 
     private void Included_Click(object sender, RoutedEventArgs e) { included = true; IncludedButton.Background = (Brush)FindResource("Accent"); ExcludedButton.Background = (Brush)FindResource("PanelRaised"); SetStatus("Build mode: Included assets"); }
@@ -6814,7 +6826,7 @@ public partial class MainWindow : Window
 
     private async Task ApplyTerrainEditAsync(string title, Func<IReadOnlyList<SceneNode>> edit)
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
         var changed = edit();
         if (changed.Count == 0)
         {
@@ -7287,6 +7299,13 @@ public partial class MainWindow : Window
     private void SceneViewport_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (!isTransformDragging) return;
+        StopSceneTransform();
+        e.Handled = true;
+    }
+
+    private void StopSceneTransform()
+    {
+        if (!isTransformDragging) return;
         isTransformDragging = false;
         SceneViewport.ReleaseMouseCapture();
         if (transformChanged)
@@ -7294,7 +7313,6 @@ public partial class MainWindow : Window
             RecordEdit();
             RenderProperties();
         }
-        e.Handled = true;
     }
 
     private void SceneViewport_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)

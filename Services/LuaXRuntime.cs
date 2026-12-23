@@ -10717,6 +10717,26 @@ public sealed partial class LuaXRuntime
         table.Set("RightVector", VectorValue([components[3], components[6], components[9]]));
         table.Set("UpVector", VectorValue([components[4], components[7], components[10]]));
         table.Set("LookVector", VectorValue([-components[5], -components[8], -components[11]]));
+        table.Set("XVector", table.Get("RightVector"));
+        table.Set("YVector", table.Get("UpVector"));
+        table.Set("ZVector", VectorValue([components[5], components[8], components[11]]));
+        var metaTable = new Table(script);
+        metaTable.Set("__index", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 2 || args[1].Type != DataType.String || args[1].String != "Rotation")
+                return DynValue.Nil;
+            var rotation = (float[])components.Clone();
+            Array.Clear(rotation, 0, 3);
+            return MakeCFrame(rotation);
+        }));
+        table.MetaTable = metaTable;
+        table.Set("AngleBetween", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 2 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)
+                || !IsTypedValue(args[1], "CFrame") || !cframeComponents.TryGetValue(args[1].Table, out var other)
+                || !CFrameAxisAngle.TryAngleBetween(components, other, out var radians)) return DynValue.Nil;
+            return DynValue.NewNumber(radians);
+        }));
         table.Set("VectorToWorldSpace", DynValue.NewCallback((_, args) =>
         {
             if (args.Count < 2 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table))

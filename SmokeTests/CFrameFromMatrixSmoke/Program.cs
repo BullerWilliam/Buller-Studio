@@ -75,6 +75,15 @@ var lua = new GameScript
         equal(CFrame.fromOrientation(yxz:ToEulerAnglesYXZ()),yxz)
         equal(CFrame.fromOrientation(yxz:ToOrientation()),yxz)
         assert(xyz:ToEulerAngles({})==nil)
+        local cf=CFrame.new(7,-12,13,0,0,1,1)
+        vec(cf.XVector,0,1,0)
+        vec(cf.YVector,-1,0,0)
+        vec(cf.ZVector,0,0,1)
+        equal(cf.Rotation,CFrame.Angles(0,0,math.pi/2))
+        equal(cf.Rotation.Rotation,cf.Rotation)
+        assert(math.abs(cf:AngleBetween(CFrame.identity)-math.pi/2)<.00001)
+        assert(cf:AngleBetween(cf.Rotation)==0)
+        assert(cf:AngleBetween({})==nil)
         print("CFRAME_FROM_MATRIX_OK")
         """
 };

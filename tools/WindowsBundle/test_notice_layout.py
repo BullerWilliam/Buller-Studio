@@ -64,6 +64,18 @@ class NoticeLayoutTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Noncanonical notice member"):
                     package.verify_notices(self.archive)
 
+    def test_windows_unsafe_notice_names_rejected(self):
+        for suffix in ("NUL.txt", "aux/NOTICE", "COM1/LICENSE", "LPT².txt", "NOTI?CE.txt", "notice|bad", "bad<name>", "bad\x01name"):
+            with self.subTest(suffix=suffix):
+                self.make_archive(extra_member=f"packages/extra/1.0/{suffix}")
+                with self.assertRaisesRegex(ValueError, "Noncanonical notice member"):
+                    package.verify_notices(self.archive)
+
+    def test_file_directory_conflict_rejected(self):
+        self.make_archive(extra_member="packages/Microsoft.NETCore.App.Runtime.win-x64/8.0.23/LICENSE.txt/NOTICE")
+        with self.assertRaisesRegex(ValueError, "File-directory collision"):
+            package.verify_notices(self.archive)
+
     def test_nonregular_notice_members_rejected(self):
         for mode in (stat.S_IFLNK, stat.S_IFIFO, stat.S_IFDIR):
             with self.subTest(mode=mode):

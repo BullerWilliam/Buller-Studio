@@ -51,6 +51,22 @@ static void CheckBetween(Vector3 from, Vector3 to, Vector3 unitFrom, Vector3 uni
         throw new Exception("Invalid shortest rotation between vectors.");
 }
 
+foreach (var angle in new[] { 0, 1e-20, Math.PI / 2, Math.PI - 1e-6, Math.PI })
+{
+    CFrameAxisAngle.TryCreate(Vector3.UnitX, angle, out var relative);
+    CFrameAxisAngle.TryCreate(Vector3.UnitZ, .73, out var reference);
+    if (!CFrameDirection.TryCompose(reference, relative, false, out var target)) throw new Exception("Compose failed.");
+    reference[0] = float.MaxValue;
+    target[0] = -float.MaxValue;
+    if (!CFrameAxisAngle.TryAngleBetween(reference, target, out var actual)
+        || Math.Abs(actual - angle) > 1e-7
+        || !CFrameAxisAngle.TryAngleBetween(target, reference, out var reverse)
+        || Math.Abs(reverse - actual) > 1e-12
+        || !CFrameAxisAngle.TryAngleBetween(reference, reference, out var same) || same != 0)
+        throw new Exception($"Invalid comparative angle: {angle}, {actual}");
+}
+if (CFrameAxisAngle.TryAngleBetween([], [], out _)) throw new Exception("Invalid rotation accepted.");
+
 Console.WriteLine("CFrame axis-angle portable math passed.");
 
 static void Assert(Vector3 axis, double angle, float[] expected)

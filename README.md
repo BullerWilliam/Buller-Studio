@@ -363,6 +363,10 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 `CFrame:ToEulerAngles(order)` returns three radians for a rigid frame in any of the six rotation orders (default XYZ). `ToEulerAnglesXYZ()` uses XYZ; `ToEulerAnglesYXZ()` and `ToOrientation()` use YXZ. Translation is ignored. At gimbal lock, Buller Studio sets the last rotation-axis angle to zero and returns an equivalent orientation. Numerical angle choices at singularities may differ from Roblox.
 
+### CFrame rotation properties and angle
+
+`CFrame.Rotation` returns a zero-translation CFrame with the same basis. `XVector`, `YVector`, and `ZVector` expose the three basis columns. `CFrame:AngleBetween(other)` returns the shortest rotational difference in radians, ignoring translation, for rigid finite frames. Nonrigid inputs return nil. FuzzyEq is not implemented.
+
 ### CFrame rigid inverse
 
 `CFrame:Inverse()` transposes the rotation basis and transforms the negated translation into that basis. Buller Studio returns nil for nonrigid frames or inverse positions outside the finite float32 range.

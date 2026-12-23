@@ -51,6 +51,23 @@ internal static class CFrameAxisAngle
             Math.Atan2(length, dot), out components);
     }
 
+    internal static bool TryAngleBetween(float[] from, float[] to, out double radians)
+    {
+        radians = 0;
+        if (!CFrameDirection.IsRigid(from) || !CFrameDirection.IsRigid(to)) return false;
+        double M(int row, int column) =>
+            (double)from[3 + row] * to[3 + column] +
+            (double)from[6 + row] * to[6 + column] +
+            (double)from[9 + row] * to[9 + column];
+        var x = M(2, 1) - M(1, 2);
+        var y = M(0, 2) - M(2, 0);
+        var z = M(1, 0) - M(0, 1);
+        var sine = Math.Sqrt(x * x + y * y + z * z) / 2;
+        var cosine = (M(0, 0) + M(1, 1) + M(2, 2) - 1) / 2;
+        radians = Math.Atan2(sine, Math.Clamp(cosine, -1, 1));
+        return true;
+    }
+
     internal static bool TryDecompose(float[] components, out Vector3 axis, out double radians)
     {
         axis = Vector3.UnitX;

@@ -5,8 +5,8 @@ namespace BullerStudio.Services;
 internal static class LuaXCFrameCompletion
 {
     internal static string[] Constructors => ["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation", "fromRotationBetweenVectors"];
-    internal static string[] Methods => ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
-    internal static string[] Members => ["Position", "X", "Y", "Z", "RightVector", "UpVector", "LookVector", .. Methods];
+    internal static string[] Methods => ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation", "AngleBetween", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
+    internal static string[] Members => ["Position", "Rotation", "X", "Y", "Z", "RightVector", "UpVector", "LookVector", "XVector", "YVector", "ZVector", .. Methods];
 
     internal static string? InferExpression(string expression)
     {
@@ -35,7 +35,8 @@ internal static class LuaXCFrameCompletion
     {
         ("CFrameConstructor", "identity") => "CFrame",
         ("CFrameValue", "Value") => "CFrame",
-        ("CFrame", "Position" or "RightVector" or "UpVector" or "LookVector") => "Vector3",
+        ("CFrame", "Rotation") => "CFrame",
+        ("CFrame", "Position" or "RightVector" or "UpVector" or "LookVector" or "XVector" or "YVector" or "ZVector") => "Vector3",
         ("CFrame", "X" or "Y" or "Z") => "number",
         _ => null
     };
