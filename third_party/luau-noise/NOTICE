@@ -1,0 +1,13 @@
+BullerStudio LuaX math.noise
+
+The permutation, gradient choices, and compatible Perlin noise behavior in
+Services/LuaXMathNoise.cs are based on the Luau VM implementation, independently
+adapted to C# with modern 256-unit coordinate wrapping from FixMathNoisePrecision.
+The original Luau project is MIT licensed; LICENSE contains its copyright notice
+and permission text. Upstream conformance samples are used as numeric reference
+values in SmokeTests/LuauMathNoiseSmoke.
+
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
+Conformance: https://github.com/luau-lang/luau/blob/master/tests/conformance/math.luau
+License: https://github.com/luau-lang/luau/blob/master/LICENSE.txt
+Consulted 2026-12-23.

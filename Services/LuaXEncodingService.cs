@@ -119,6 +119,37 @@ public sealed partial class LuaXRuntime
         RegisterNumeric("f64", 8, (b, i) => BinaryPrimitives.ReadDoubleLittleEndian(b.AsSpan(i)),
             (b, i, v) => BinaryPrimitives.WriteDoubleLittleEndian(b.AsSpan(i), BufferNumber(v)));
 
+        library.Set("readbits", DynValue.NewCallback((_, args) =>
+        {
+            RequireArity(args, 3);
+            var bytes = ReadBuffer(args[0]);
+            var offset = BufferInteger(args[1], 0, bytes.Length * 8);
+            var count = BufferInteger(args[2], 0, 32);
+            if (count > bytes.Length * 8 - offset) throw new ScriptRuntimeException("Buffer bit range exceeds bounds.");
+            uint value = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int bit = offset + i;
+                value |= (uint)((bytes[bit / 8] >> (bit % 8)) & 1) << i;
+            }
+            return DynValue.NewNumber(value);
+        }));
+        library.Set("writebits", DynValue.NewCallback((_, args) =>
+        {
+            RequireArity(args, 4);
+            var bytes = ReadBuffer(args[0]);
+            var offset = BufferInteger(args[1], 0, bytes.Length * 8);
+            var count = BufferInteger(args[2], 0, 32);
+            if (count > bytes.Length * 8 - offset) throw new ScriptRuntimeException("Buffer bit range exceeds bounds.");
+            uint value = BufferBits(args[3]);
+            for (int i = 0; i < count; i++)
+            {
+                int bit = offset + i;
+                int mask = 1 << (bit % 8);
+                bytes[bit / 8] = (byte)((bytes[bit / 8] & ~mask) | (((value >> i) & 1) != 0 ? mask : 0));
+            }
+            return DynValue.Void;
+        }));
         library.Set("copy", DynValue.NewCallback((_, args) =>
         {
             if (args.Count < 3 || args.Count > 5) throw new ScriptRuntimeException("Invalid number of arguments.");

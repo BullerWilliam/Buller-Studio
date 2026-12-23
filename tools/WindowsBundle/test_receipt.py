@@ -109,6 +109,46 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(notices=private_notices())
         self.assertTrue(self.write().is_file())
 
+    def test_luau_noise_notices_match_tracked_source(self):
+        from notices import LUAU_NOISE_SOURCE, LUAU_NOISE_NOTICE_DIR, LUAU_NOISE_NOTICE_KEY, LUAU_NOISE_NOTICE_FILES
+        actual = Path(__file__).resolve().parents[2]
+        for name in (LUAU_NOISE_SOURCE, *(f"{LUAU_NOISE_NOTICE_DIR}/{doc}" for doc in LUAU_NOISE_NOTICE_FILES)):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(actual / name, target)
+        receipt.git(self.root, "add", "Services", "third_party")
+        receipt.git(self.root, "-c", "user.name=QA", "-c", "user.email=qa@users.noreply.github.com", "commit", "-qm", "Luau noise")
+        self.commit = receipt.git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.tree = receipt.git(self.root, "rev-parse", "HEAD^{tree}").decode().strip()
+        self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
+        for missing in (False, True):
+            with self.subTest(missing=missing):
+                self.make_package(notices=True if missing else False)
+                with self.assertRaisesRegex(ValueError, "Luau noise"):
+                    self.write()
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        def adapted_notices(altered=None):
+            data = io.BytesIO()
+            with ZipFile(io.BytesIO(self.notice_zip())) as base, ZipFile(data, "w") as archive:
+                rows = [base.read("INDEX.txt").decode(), LUAU_NOISE_NOTICE_KEY]
+                for item in base.infolist():
+                    if item.filename != "INDEX.txt":
+                        archive.writestr(item, base.read(item))
+                for name in LUAU_NOISE_NOTICE_FILES:
+                    member = f"{LUAU_NOISE_NOTICE_KEY}/{name}"
+                    rows.append(f"  Included: {member}")
+                    archive.writestr(member, b"altered" if altered == name else (self.root / LUAU_NOISE_NOTICE_DIR / name).read_bytes())
+                archive.writestr("INDEX.txt", "\n".join(rows))
+            return data.getvalue()
+        for name in LUAU_NOISE_NOTICE_FILES:
+            with self.subTest(altered=name):
+                self.make_package(notices=adapted_notices(name))
+                with self.assertRaisesRegex(ValueError, f"Luau noise {name} differs"):
+                    self.write()
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=adapted_notices())
+        self.assertTrue(self.write().is_file())
+
     def test_notice_archive_is_verified_when_present(self):
         self.make_package(notices=self.notice_zip(omit_license=True))
         with self.assertRaisesRegex(ValueError, "Missing required runtime notices"):

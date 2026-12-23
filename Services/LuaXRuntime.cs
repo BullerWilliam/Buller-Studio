@@ -228,7 +228,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -250,7 +250,7 @@ public sealed partial class LuaXRuntime
 
     public IReadOnlyCollection<SceneNode> Parts => GameProjectStore.Flatten(project.Workspace.Children).Where(SceneNodeTypes.IsBasePart).ToArray();
     public bool HasPendingScripts => activeScripts.Count > 0 || pendingScriptStarts.Count > 0 || scheduledTasks.Count > 0 || activeExplosions.Count > 0 || debrisItems.Count > 0;
-    public void SetGamepadAvailable(bool available) => userInputService?.Set("GamepadEnabled", DynValue.NewBoolean(available));
+    public void SetGamepadAvailable(bool available) => UpdateLocalGamepadAvailability(available);
 
     public void RunAll()
     {
@@ -271,6 +271,7 @@ public sealed partial class LuaXRuntime
         userInputCallbacks.Clear();
         contextActionBindings.Clear();
         pressedKeyCodes.Clear();
+        ClearLocalInputDeviceState();
         mouseLocation = [0, 0];
         DisconnectCallbacksInRegistry(touchedCallbacks);
         DisconnectCallbacksInRegistry(touchEndedCallbacks);
@@ -936,11 +937,12 @@ public sealed partial class LuaXRuntime
         tonemapperPresetEnum.Set("Default", DynValue.NewString("Default"));
         tonemapperPresetEnum.Set("Retro", DynValue.NewString("Retro"));
         enumTable.Set("TonemapperPreset", DynValue.NewTable(tonemapperPresetEnum));
+        InstallDialogEnums(enumTable);
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
         enumTable.Set("KeyCode", DynValue.NewTable(keyCodeEnum));
         var userInputTypeEnum = new Table(script);
-        foreach (var inputType in new[] { "Keyboard", "MouseButton1", "MouseButton2", "MouseButton3", "MouseMovement", "Touch", "Gamepad1" })
+        foreach (var inputType in new[] { "None", "Keyboard", "MouseButton1", "MouseButton2", "MouseButton3", "MouseMovement", "Touch", "Gamepad1", "Gamepad2", "Gamepad3", "Gamepad4", "Gamepad5", "Gamepad6", "Gamepad7", "Gamepad8" })
             userInputTypeEnum.Set(inputType, DynValue.NewString(inputType));
         enumTable.Set("UserInputType", DynValue.NewTable(userInputTypeEnum));
         var userInputStateEnum = new Table(script);
@@ -1874,6 +1876,8 @@ public sealed partial class LuaXRuntime
         var value = script.Globals.Get("math");
         if (value.Type != DataType.Table) return;
         var math = value.Table;
+        math.Set("log10", DynValue.NewCallback((_, args) => DynValue.NewNumber(Math.Log10(RequireLuauNumber(args, 0, "log10")))));
+        math.Set("noise", DynValue.NewCallback((_, args) => DynValue.NewNumber(LuauNoise(args))));
         math.Set("lerp", DynValue.NewCallback((_, args) =>
         {
             var a = RequireLuauNumber(args, 0, "lerp");
@@ -3604,6 +3608,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (DialogProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "LocalizationTable" && name == "SourceLocaleId") return GetPropertyValue(node, name);
@@ -3648,11 +3653,12 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type is "Dialog" or "DialogChoice" || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (DataStoreReadOptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
+                if (DialogProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
@@ -4038,6 +4044,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)
         || DataStoreReadOptionProperty(node, name) is not null
         || node.Type == "DataStoreOptions" && name == "SetExperimentalFeatures"
+        || DialogProperty(node, name) is not null
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
@@ -5404,7 +5411,8 @@ public sealed partial class LuaXRuntime
         service.Set("MouseEnabled", DynValue.NewBoolean(true));
         service.Set("KeyboardEnabled", DynValue.NewBoolean(true));
         service.Set("TouchEnabled", DynValue.NewBoolean(false));
-        service.Set("GamepadEnabled", DynValue.NewBoolean(false));
+        service.Set("GamepadEnabled", DynValue.NewBoolean(gamepadAvailable));
+        InstallInputDeviceStateMethods(service);
         service.Set("GetMouseLocation", DynValue.NewCallback((_, _) => Vector2Value(mouseLocation)));
         service.Set("GetFocusedTextBox", DynValue.NewCallback((_, _) =>
         {
@@ -5416,13 +5424,13 @@ public sealed partial class LuaXRuntime
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, service) ? 1 : 0;
             var keyCode = args.Count > index ? args[index].CastToString() : null;
-            return DynValue.NewBoolean(keyCode is not null && pressedKeyCodes.Contains(keyCode));
+            return DynValue.NewBoolean(keyCode is not null && pressedInputTypes.GetValueOrDefault(keyCode) == "Keyboard");
         }));
         service.Set("GetKeysPressed", DynValue.NewCallback((_, _) =>
         {
             var keys = new Table(script);
             var index = 1;
-            foreach (var keyCode in pressedKeyCodes.OrderBy(code => code, StringComparer.Ordinal))
+            foreach (var keyCode in pressedKeyCodes.Where(code => pressedInputTypes.GetValueOrDefault(code) == "Keyboard").OrderBy(code => code, StringComparer.Ordinal))
                 keys.Set(index++, DynValue.NewTable(CreateInputObject(keyCode, "Begin")));
             return DynValue.NewTable(keys);
         }));
@@ -5551,6 +5559,12 @@ public sealed partial class LuaXRuntime
             }
             if (isRepeat || isDown == wasDown) return false;
         }
+        if (IsMouseButtonType(inputType))
+        {
+            var changed = isDown ? pressedMouseButtons.Add(inputType) : pressedMouseButtons.Remove(inputType);
+            if (!changed || isRepeat) return false;
+        }
+        if (isDown) RecordLastInputType(inputType);
         var eventName = isDown ? "InputBegan" : "InputEnded";
         return QueueUserInputEvent(eventName, CreateInputObject(keyCode, isDown ? "Begin" : "End", inputType), gameProcessed);
     }
@@ -5561,6 +5575,7 @@ public sealed partial class LuaXRuntime
         var delta = new[] { x - mouseLocation[0], y - mouseLocation[1], 0f };
         if (delta[0] == 0 && delta[1] == 0) return false;
         mouseLocation = [x, y];
+        RecordLastInputType("MouseMovement");
         return QueueUserInputEvent("InputChanged", CreateInputObject("Unknown", "Change", "MouseMovement", [x, y, 0], delta), false);
     }
 
@@ -5569,20 +5584,23 @@ public sealed partial class LuaXRuntime
         if (keyCode is not ("Thumbstick1" or "Thumbstick2")
             || !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(deltaX) || !float.IsFinite(deltaY)) return false;
         if (Math.Abs(x) < .001f && Math.Abs(y) < .001f && Math.Abs(deltaX) < .001f && Math.Abs(deltaY) < .001f) return false;
+        RecordLastInputType("Gamepad1");
         return QueueUserInputEvent("InputChanged", CreateInputObject(keyCode, "Change", "Gamepad1", [x, y, 0], [deltaX, deltaY, 0]), false);
+    }
+
+    private void QueueUserInputListeners(string eventName, DynValue[] arguments)
+    {
+        if (!userInputCallbacks.TryGetValue(eventName, out var listeners)) return;
+        foreach (var connection in listeners.ToArray())
+        {
+            if (!connection.Connected || !IsTaskOwnerActive(connection.Owner)) continue;
+            scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), arguments, 0, true));
+        }
     }
 
     private bool QueueUserInputEvent(string eventName, Table input, bool gameProcessed)
     {
-        if (userInputCallbacks.TryGetValue(eventName, out var listeners))
-        {
-            var arguments = new DynValue[] { DynValue.NewTable(input), DynValue.NewBoolean(gameProcessed) };
-            foreach (var connection in listeners.ToArray())
-            {
-                if (!connection.Connected || !IsTaskOwnerActive(connection.Owner)) continue;
-                scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), arguments, 0, true));
-            }
-        }
+        QueueUserInputListeners(eventName, [DynValue.NewTable(input), DynValue.NewBoolean(gameProcessed)]);
         var keyCode = input.Get("KeyCode").CastToString() ?? "Unknown";
         var inputType = input.Get("UserInputType").CastToString() ?? "Unknown";
         var inputState = DynValue.NewString(input.Get("UserInputState").CastToString() ?? "Begin");
@@ -5625,6 +5643,7 @@ public sealed partial class LuaXRuntime
             var inputType = pressedInputTypes.GetValueOrDefault(keyCode, "Keyboard");
             FireUserInput(keyCode, false, false, inputType: inputType);
         }
+        foreach (var type in pressedMouseButtons.ToArray()) FireUserInput("Unknown", false, false, inputType: type);
     }
 
     private Table CreateTweenService()
@@ -8447,6 +8466,7 @@ public sealed partial class LuaXRuntime
     {
         var normalized = property.ToLowerInvariant();
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return SetDataStoreReadOption(node, optionName, value);
+        if (DialogProperty(node, property) is { } dialogName) return SetDialogProperty(node, dialogName, value);
         if (node.Type == "ColorGradingEffect" && normalized == "tonemapperpreset")
         {
             if (!instances.ContainsKey(node.Id) || value.Type != DataType.String || value.String is not ("Default" or "Retro")) return DynValue.Nil;
@@ -10944,6 +10964,7 @@ public sealed partial class LuaXRuntime
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
+        if (DialogProperty(node, property) is { } dialogName) return GetDialogProperty(node, dialogName);
         if (node.Type == "ColorGradingEffect" && property.Equals("TonemapperPreset", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewString(node.ColorGradingTonemapperPreset ?? "Default");
         if (node.Type == "LocalizationService" && property.ToLowerInvariant() is ("robloxlocaleid" or "systemlocaleid")) return DynValue.NewString("en-us");

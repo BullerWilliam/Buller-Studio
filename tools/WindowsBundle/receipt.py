@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from package import verify_notices, verify_pe_stream, verify_regular_zip_members, verify_private_interpreter_notices
+from package import (verify_notices, verify_pe_stream, verify_regular_zip_members,
+                     verify_private_interpreter_notices, verify_luau_noise_notices)
 
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
@@ -75,6 +76,8 @@ def verify(archive, repo, commit, tree, sha256):
                 notice_member = "BullerStudio/Third-Party-Notices.zip"
                 verify_private_interpreter_notices(expected_zip, io.BytesIO(package.read(notice_member))
                                                    if notice_member in paths else None)
+                verify_luau_noise_notices(expected_zip, io.BytesIO(package.read(notice_member))
+                                          if notice_member in paths else None)
                 license_path = "Buller-Studio-source/LICENSE"
                 require(license_path in expected_zip.namelist(), "Trusted source license missing.")
                 require(package.read("BullerStudio/LICENSE.txt") == expected_zip.read(license_path),

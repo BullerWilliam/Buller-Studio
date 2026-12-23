@@ -10,7 +10,8 @@ import sys
 import tempfile
 from zipfile import ZipFile, ZIP_STORED
 
-from notices import RUNTIME_PACKS
+from notices import (RUNTIME_PACKS, LUAU_NOISE_SOURCE, LUAU_NOISE_NOTICE_DIR,
+                     LUAU_NOISE_NOTICE_KEY, LUAU_NOISE_NOTICE_FILES)
 from zip_metadata import write_file
 
 
@@ -117,7 +118,8 @@ def verify_notices(path):
             if name == "INDEX.txt":
                 continue
             components = name.split("/")
-            require(len(components) >= 4 and components[0] == "packages"
+            require(((len(components) >= 4 and components[0] == "packages")
+                     or name in {f"{LUAU_NOISE_NOTICE_KEY}/{file}" for file in LUAU_NOISE_NOTICE_FILES})
                     and all(windows_notice_component(part) for part in components),
                     f"Noncanonical notice member: {name}")
             require(not any("/".join(components[:i]).casefold() in folded for i in range(1, len(components))),
@@ -164,6 +166,26 @@ def verify_private_interpreter_notices(source, notice_path):
                     f"Private interpreter {name} differs from tracked source.")
 
 
+def verify_luau_noise_notices(source, notice_path):
+    base = "Buller-Studio-source/"
+    prefix = base + LUAU_NOISE_NOTICE_DIR + "/"
+    names = set(source.namelist())
+    if base + LUAU_NOISE_SOURCE not in names and not any(name.startswith(prefix) for name in names):
+        return
+    require(base + LUAU_NOISE_SOURCE in names, "Luau noise source missing.")
+    require(notice_path is not None, "Luau noise requires a notice archive.")
+    with ZipFile(notice_path) as archive:
+        rows = archive.read("INDEX.txt").decode("utf-8").splitlines()
+        require(rows.count(LUAU_NOISE_NOTICE_KEY) == 1, "Luau noise entry missing from notice inventory.")
+        for name in LUAU_NOISE_NOTICE_FILES:
+            tracked = prefix + name
+            included = f"{LUAU_NOISE_NOTICE_KEY}/{name}"
+            require(tracked in names and included in archive.namelist(), f"Luau noise {name} missing.")
+            expected = source.read(tracked)
+            require(bool(expected) and archive.read(included) == expected,
+                    f"Luau noise {name} differs from tracked source.")
+
+
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
     required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
@@ -177,6 +199,7 @@ def main(root, output):
     verify_notices(root / "Third-Party-Notices.zip")
     with ZipFile(root / "Source.zip") as source:
         verify_private_interpreter_notices(source, root / "Third-Party-Notices.zip")
+        verify_luau_noise_notices(source, root / "Third-Party-Notices.zip")
     output.parent.mkdir(parents=True, exist_ok=True)
     check_output_space(root, required, output.parent)
     with tempfile.TemporaryDirectory(prefix=".buller-bundle-", dir=output.parent) as temp:

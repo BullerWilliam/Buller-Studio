@@ -15,6 +15,30 @@ RUNTIME_PACKS = {
 }
 
 
+LUAU_NOISE_SOURCE = "Services/LuaXMathNoise.cs"
+LUAU_NOISE_NOTICE_DIR = "third_party/luau-noise"
+LUAU_NOISE_NOTICE_KEY = "source/luau-noise"
+LUAU_NOISE_NOTICE_FILES = ("LICENSE", "NOTICE")
+
+
+def write_luau_noise_notices(archive, index, root):
+    directory = root / LUAU_NOISE_NOTICE_DIR
+    if not ((root / LUAU_NOISE_SOURCE).exists() or directory.exists()):
+        return
+    if directory.is_symlink() or not (root / LUAU_NOISE_SOURCE).is_file():
+        raise ValueError("Luau noise source or notice directory is invalid.")
+    documents = [directory / name for name in LUAU_NOISE_NOTICE_FILES]
+    for document in documents:
+        if document.is_symlink() or not document.is_file() or document.stat().st_size == 0:
+            raise ValueError(f"Luau noise {document.name} missing or invalid.")
+    index.extend((LUAU_NOISE_NOTICE_KEY, "  Source adaptation: Luau VM (MIT)."))
+    for document in documents:
+        path = f"{LUAU_NOISE_NOTICE_KEY}/{document.name}"
+        write_file(archive, document, path)
+        index.append(f"  Included: {path}")
+    index.append("")
+
+
 def local_name(element):
     return element.tag.rsplit("}", 1)[-1]
 
@@ -76,8 +100,8 @@ def main(editor, player, output):
     index = [
         "Buller Studio dependency license and notice inventory",
         "",
-        "This lists restored Windows runtime packs and packages with runtime assets.",
-        "Files are copied verbatim from the matching NuGet package versions, not synthesized.",
+        "This lists restored Windows runtime packs, packages with runtime assets and source adaptations.",
+        "Files are copied verbatim from matching NuGet package versions or tracked source notices, not synthesized.",
         "Metadata is also listed when a package did not include a matching notice file.",
         "The inventory is not a legal compliance determination or a manifest of every bundled binary.",
         "",
@@ -100,6 +124,7 @@ def main(editor, player, output):
             if not copied:
                 index.append("  No matching license or notice file shipped by this package.")
             index.append("")
+        write_luau_noise_notices(archive, index, Path(__file__).resolve().parents[2])
         write_bytes(archive, "\n".join(index).encode("utf-8"), "INDEX.txt")
 
 

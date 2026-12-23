@@ -55,6 +55,21 @@ public sealed class ProjectSettings
     public float ScaleSnapIncrement { get; set; } = 1;
 }
 
+public sealed class DialogAuthoringData
+{
+    public string InitialPrompt { get; set; } = string.Empty;
+    public string GoodbyeDialog { get; set; } = string.Empty;
+    public bool GoodbyeChoiceActive { get; set; } = true;
+    public string UserDialog { get; set; } = string.Empty;
+    public string ResponseDialog { get; set; } = string.Empty;
+    public string BehaviorType { get; set; } = "SinglePlayer";
+    public string Purpose { get; set; } = "Quest";
+    public string Tone { get; set; } = "Neutral";
+    public float ConversationDistance { get; set; } = 25;
+    public float TriggerDistance { get; set; }
+    public float[] TriggerOffset { get; set; } = [0, 0, 0];
+}
+
 public sealed class LocalizationEntryData
 {
     public string Key { get; set; } = string.Empty;
@@ -136,6 +151,7 @@ public sealed class SceneNode
     public bool Archivable { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DataStoreMetadataJson { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DialogAuthoringData? DialogAuthoring { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public ExperienceInviteOptionsData? ExperienceInviteOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TeleportOptionsData? TeleportOptions { get; set; }

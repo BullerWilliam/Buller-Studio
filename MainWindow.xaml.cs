@@ -1091,6 +1091,29 @@ public partial class MainWindow : Window
             AddLabel("Local metadata dictionary. Edit using Lua X SetMetadata and GetMetadata.");
             AddLabel("Roblox DataStore backend operations are not supported.");
         }
+        if (selected.Type is "Dialog" or "DialogChoice")
+        {
+            propertyTarget = AddPropertySection(selected.Type);
+            var dialog = selected.DialogAuthoring ?? new DialogAuthoringData();
+            AddCheckField("GoodbyeChoiceActive", dialog.GoodbyeChoiceActive);
+            AddTextField("GoodbyeDialog", dialog.GoodbyeDialog);
+            if (selected.Type == "DialogChoice")
+            {
+                AddTextField("UserDialog", dialog.UserDialog);
+                AddTextField("ResponseDialog", dialog.ResponseDialog);
+            }
+            else
+            {
+                AddTextField("InitialPrompt", dialog.InitialPrompt);
+                AddComboField("BehaviorType", ["SinglePlayer", "MultiplePlayers"], dialog.BehaviorType);
+                AddComboField("Purpose", ["Quest", "Help", "Shop"], dialog.Purpose);
+                AddComboField("Tone", ["Neutral", "Friendly", "Enemy"], dialog.Tone);
+                AddTextField("ConversationDistance", dialog.ConversationDistance.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddTextField("TriggerDistance", dialog.TriggerDistance.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                AddTextField("TriggerOffset", VectorText(dialog.TriggerOffset));
+            }
+            AddLabel("Local dialog tree authoring. In-game dialog interaction is not supported.");
+        }
         if (selected.Type == "NumberPose")
         {
             propertyTarget = AddPropertySection("NumberPose");
@@ -3300,6 +3323,26 @@ public partial class MainWindow : Window
         else if (property == "Brightness" && (target.Type == "Lighting" || SceneNodeTypes.IsLight(target)) && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brightness) && float.IsFinite(brightness)) target.Brightness = Math.Clamp(brightness, 0, 8);
         else if (property == "Contrast" && target.Type == "ColorCorrectionEffect" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var colorContrast) && float.IsFinite(colorContrast)) target.ColorCorrectionContrast = Math.Clamp(colorContrast, -1, 1);
         else if (property == "Saturation" && target.Type == "ColorCorrectionEffect" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var colorSaturation) && float.IsFinite(colorSaturation)) target.ColorCorrectionSaturation = Math.Clamp(colorSaturation, -1, 1);
+        else if (target.Type is ("Dialog" or "DialogChoice") && property is ("GoodbyeDialog" or "InitialPrompt" or "UserDialog" or "ResponseDialog" or "ConversationDistance" or "TriggerDistance" or "TriggerOffset"))
+        {
+            var dialog = target.DialogAuthoring ?? new DialogAuthoringData();
+            if (property == "GoodbyeDialog") dialog.GoodbyeDialog = text;
+            else if (property == "InitialPrompt") dialog.InitialPrompt = text;
+            else if (property == "UserDialog") dialog.UserDialog = text;
+            else if (property == "ResponseDialog") dialog.ResponseDialog = text;
+            else if (property == "TriggerOffset")
+            {
+                if (ParseVector(text) is not { } offset) { box.Text = VectorText(dialog.TriggerOffset); return; }
+                dialog.TriggerOffset = offset;
+            }
+            else if (float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var distance) && float.IsFinite(distance))
+            {
+                if (property == "ConversationDistance") dialog.ConversationDistance = Math.Max(0, distance);
+                else dialog.TriggerDistance = Math.Clamp(distance, 0, 400);
+            }
+            else { box.Text = (property == "ConversationDistance" ? dialog.ConversationDistance : dialog.TriggerDistance).ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+            target.DialogAuthoring = dialog;
+        }
         else if (target.Type == "ExperienceInviteOptions" && property is ("InviteMessageId" or "InviteUser" or "LaunchData" or "PromptMessage"))
         {
             var invite = target.ExperienceInviteOptions ?? new ExperienceInviteOptionsData();
@@ -3783,6 +3826,7 @@ public partial class MainWindow : Window
         if (property == "ManualActivationOnly" && target.Type == "Tool") target.ManualActivationOnly = box.IsChecked == true;
         if (property == "Disabled" && target.Type is ("Seat" or "VehicleSeat")) target.VehicleSeatDisabled = box.IsChecked == true;
         if (property == "HeadsUpDisplay" && target.Type == "VehicleSeat") target.VehicleSeatHeadsUpDisplay = box.IsChecked == true;
+        if (property == "GoodbyeChoiceActive" && target.Type is ("Dialog" or "DialogChoice")) (target.DialogAuthoring ??= new DialogAuthoringData()).GoodbyeChoiceActive = box.IsChecked == true;
         if (property == "AutoAssignable" && target.Type == "Team") target.AutoAssignable = box.IsChecked == true;
         if (property == "Neutral" && target.Type == "SpawnLocation") target.Neutral = box.IsChecked == true;
         if (property == "AllowTeamChangeOnTouch" && target.Type == "SpawnLocation") target.AllowTeamChangeOnTouch = box.IsChecked == true;
@@ -3833,6 +3877,13 @@ public partial class MainWindow : Window
         if (property == "Style" && target.Type == "ProximityPrompt" && value is ("Default" or "Custom")) target.PromptStyle = value;
         if (property == "EmissionDirection" && target.Type == "ParticleEmitter" && SceneNodeTypes.IsFace(value)) target.EmissionDirection = value;
         if (property == "TextureMode" && target.Type == "Trail" && value is ("Stretch" or "Wrap" or "Static")) target.TextureMode = value;
+        if (target.Type == "Dialog")
+        {
+            var dialog = target.DialogAuthoring ??= new DialogAuthoringData();
+            if (property == "BehaviorType" && value is ("SinglePlayer" or "MultiplePlayers")) dialog.BehaviorType = value;
+            if (property == "Purpose" && value is ("Quest" or "Help" or "Shop")) dialog.Purpose = value;
+            if (property == "Tone" && value is ("Neutral" or "Friendly" or "Enemy")) dialog.Tone = value;
+        }
         if (property == "ScaleType" && target.Type is ("ImageLabel" or "ImageButton") && value is ("Stretch" or "Fit" or "Crop" or "Tile" or "Slice")) target.ScaleType = value;
         if (property == "RelativeTo" && target.Type == "VectorForce" && value is ("World" or "Attachment0" or "Attachment1")) target.RelativeTo = value;
         if (property == "RelativeTo" && target.Type == "LinearVelocity" && value is ("World" or "Attachment0" or "Attachment1")) target.RelativeTo = value;
@@ -4220,6 +4271,8 @@ public partial class MainWindow : Window
         choices = choices.Concat(new (string Type, string Name)[] { ("ExperienceInviteOptions", "ExperienceInviteOptions"), ("TeleportOptions", "TeleportOptions"), ("LocalizationTable", "LocalizationTable"), ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("CurveAnimation", "CurveAnimation"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("NumberPose", "NumberPose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("CompositeValueCurve", "CompositeValueCurve"), ("EulerRotationCurve", "EulerRotationCurve") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("DataStoreSetOptions", "DataStoreSetOptions"), ("DataStoreIncrementOptions", "DataStoreIncrementOptions"), ("DataStoreGetOptions", "DataStoreGetOptions"), ("DataStoreOptions", "DataStoreOptions") })
+            .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
+        choices = choices.Concat(new (string Type, string Name)[] { ("Dialog", "Dialog"), ("DialogChoice", "DialogChoice") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -5532,6 +5585,8 @@ public partial class MainWindow : Window
         if (SceneNodeTypes.IsValueObject(node) || node.Type == "ValueBase") members.AddRange(["Value", "Changed"]);
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
+        if (node.Type == "Dialog") members.AddRange(["InitialPrompt", "GoodbyeDialog", "GoodbyeChoiceActive", "BehaviorType", "Purpose", "Tone", "ConversationDistance", "TriggerDistance", "TriggerOffset"]);
+        if (node.Type == "DialogChoice") members.AddRange(["UserDialog", "ResponseDialog", "GoodbyeDialog", "GoodbyeChoiceActive"]);
         if (SceneNodeTypes.IsDataStoreMetadataOption(node)) members.AddRange(["GetMetadata", "SetMetadata"]);
         if (node.Type == "DataStoreGetOptions") members.Add("UseCache");
         if (node.Type == "DataStoreOptions") members.AddRange(["AllScopes", "SetExperimentalFeatures"]);
@@ -6444,7 +6499,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "Dialog", "DialogChoice", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],
