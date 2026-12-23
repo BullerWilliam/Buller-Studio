@@ -1025,6 +1025,7 @@ public static class GameProjectStore
         if (!IsNodeInTree(project.Workspace, destinationParent.Id) && !IsNodeInTree(project.Players, destinationParent.Id) && !IsNodeInTree(project.Teams, destinationParent.Id) && !IsNodeInTree(project.Lighting, destinationParent.Id) && !IsNodeInTree(project.SoundService, destinationParent.Id) && !IsNodeInTree(project.ReplicatedStorage, destinationParent.Id) && !IsNodeInTree(project.ReplicatedFirst, destinationParent.Id) && !IsNodeInTree(project.ServerScriptService, destinationParent.Id) && !IsNodeInTree(project.ServerStorage, destinationParent.Id) && !IsNodeInTree(project.StarterPack, destinationParent.Id) && !IsNodeInTree(project.StarterPlayer, destinationParent.Id) && !IsNodeInTree(project.Gui, destinationParent.Id)) return false;
         if (Flatten(source.Children).Any(node => node.Id == destinationParent.Id)) return false;
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
+        if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
         if (destinationParent.Type == "NumberPose") return false;
         if (destinationParent.Type == "Terrain") return source.Type == "Clouds" && source.Children.Count == 0
             || SceneNodeTypes.IsBasePart(source) && IsWorkspaceSubtreeCompatible(source, "Terrain");
@@ -1162,6 +1163,7 @@ public static class GameProjectStore
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "Terrain") return false;
         if (destinationParent.Type == "CurveAnimation") return CurveAnimationData.IsDirectChild(source);
+        if (AdornmentMetadata.IsRoot(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "WorldModel")
             return destinationParent.Type == "ViewportFrame" && !destinationParent.Children.Any(child => child.Type == "WorldModel" && child.Id != source.Id)
                 && source.Children.All(IsViewportFrameChildCompatible);
@@ -1441,11 +1443,11 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type is "SelectionBox" or "SelectionSphere")
-            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
+            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Highlight")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
         if (node.Type == "ForceField")
-            return (SceneNodeTypes.IsBasePartType(parentType) || parentType == "Model") && node.Children.Count == 0;
+            return (SceneNodeTypes.IsBasePartType(parentType) || parentType == "Model") && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Explosion")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
         if (node.Type is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint")

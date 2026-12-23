@@ -7,6 +7,7 @@ bash SmokeTests/HeadlessRuntimeSmoke/run.sh
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh CFrameMultiplySmoke PivotToSmoke WorldPivotSmoke
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --extended
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --values
+bash SmokeTests/HeadlessRuntimeSmoke/run.sh --authoring
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh --list
 ```
 
@@ -17,3 +18,5 @@ The only WPF stand-ins are a four-channel color data type/hex and named-color pa
 The optional extended suite exercises instance hierarchy and services; Region3, Ray and model bounds/pivots; SunRaysEffect and CanvasGroup authoring; NumberPose, animation hierarchy/tracks, and humanoid accessories; and typed Color3 value equality. CanvasGroup and Color3 fixtures use exact byte-channel values so their data comparisons are valid with the headless color adapter; they do not prove WPF rendering. The default suite remains shorter. All groups stop on the first failure.
 
 The optional values suite exercises CFrame constructors, vector/point transforms, rotations and value persistence; Euler/rotation curve authoring; logical SoundId and playback-state properties (no audio); derived Vector2/3 operations; and BrickColor values and palette IDs. The `--list` option lists every allowed fixture name on its own line without invoking .NET; unknown arguments are rejected before any build.
+
+The optional authoring suite exercises FloatCurve, MarkerCurve, Vector3Curve, CompositeValueCurve and CurveAnimation authoring and persistence; animation-marker callbacks for local and imported synthetic data; TextBox focus through simulated host callbacks; TextColor3 logical byte-channel properties; disabled-seat interaction, and adornment visibility, hidden ForceField protection and Folder-only metadata through the actual model services. It does not verify graphics, native focus or physical keyboard input, or visual animation rendering.

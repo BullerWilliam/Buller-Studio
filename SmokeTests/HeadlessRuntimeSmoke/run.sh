@@ -3,8 +3,9 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 core=(CFrameMultiplySmoke PivotToSmoke WorldPivotSmoke LightingClockSmoke CharacterQuerySmoke ModelTranslateSmoke ObjectValueSmoke ObjectValueCloneReloadSmoke UDimArithmeticSmoke AttributeComponentsSmoke)
 extended=(InstanceHierarchySmoke ServiceLookupSmoke Region3Smoke RaySmoke ModelBoundingBoxSmoke InstancePivotSmoke CanvasGroupSmoke SunRaysSmoke NumberPoseSmoke AnimationHierarchySmoke AnimationTrackQuerySmoke HumanoidAccessoriesSmoke Color3EqualitySmoke)
-values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke)
-allowed=("${core[@]}" "${extended[@]}" "${values[@]}")
+values=(CFrameAxisAngleSmoke CFrameFromMatrixSmoke CFrameObjectSpaceSmoke CFramePointWorldSmoke CFrameVectorWorldSmoke CFrameSmoke EulerRotationCurveSmoke RotationCurveSmoke SoundIdSmoke SoundPlaybackStateSmoke VectorDerivedSmoke BrickColorSmoke NumberSequenceEqualitySmoke ColorSequenceEqualitySmoke)
+authoring=(FloatCurveSmoke MarkerCurveSmoke Vector3CurveSmoke CompositeCurveSmoke CurveAnimationSmoke MarkerSmoke TextBoxFocusSmoke TextColor3Smoke SeatDisabledSmoke AdornmentVisibleSmoke AdornmentMetadataSmoke)
+allowed=("${core[@]}" "${extended[@]}" "${values[@]}" "${authoring[@]}")
 if (( $# == 1 )) && [[ "$1" == "--list" ]]; then
     printf '%s\n' "${allowed[@]}"
     exit 0
@@ -15,6 +16,8 @@ elif (( $# == 1 )) && [[ "$1" == "--extended" ]]; then
     set -- "${extended[@]}"
 elif (( $# == 1 )) && [[ "$1" == "--values" ]]; then
     set -- "${values[@]}"
+elif (( $# == 1 )) && [[ "$1" == "--authoring" ]]; then
+    set -- "${authoring[@]}"
 fi
 for fixture in "$@"; do
     valid=false

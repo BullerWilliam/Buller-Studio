@@ -108,6 +108,9 @@ public sealed partial class LuaXRuntime
     private Table color3Metatable = null!;
     private Table numberSequenceMetatable = null!;
     private Table numberSequenceKeypointMetatable = null!;
+    private Table colorSequenceMetatable = null!;
+    private Table colorSequenceKeypointMetatable = null!;
+    private readonly ConditionalWeakTable<Table, RepresentedColorKeypoint[]> colorSequenceValues = new();
     private readonly ConditionalWeakTable<Table, ParticleNumberKeypoint[]> numberSequenceValues = new();
 
     private sealed record LuaXTypeTag(string Name);
@@ -667,6 +670,8 @@ public sealed partial class LuaXRuntime
         color3Metatable.ReadOnly = true;
         numberSequenceMetatable = CreateNumberSequenceEqualityMetatable("NumberSequence");
         numberSequenceKeypointMetatable = CreateNumberSequenceEqualityMetatable("NumberSequenceKeypoint");
+        colorSequenceMetatable = CreateColorSequenceEqualityMetatable("ColorSequence");
+        colorSequenceKeypointMetatable = CreateColorSequenceEqualityMetatable("ColorSequenceKeypoint");
         bindableInvokeFactory = script.DoString("""
             local function pack(...)
                 return { n = select('#', ...), ... }
@@ -7102,6 +7107,7 @@ public sealed partial class LuaXRuntime
         if (parent is null) return false;
         var parentIsAttached = GameProjectStore.Flatten(project).Any(node => node.Id == parent.Id);
         if (!parentIsAttached && CurveAnimationData.IsInside(parent, createdNodes.Values) && !CurveAnimationData.CanInsert(source, parent)) return false;
+        if (!parentIsAttached && AdornmentMetadata.IsInside(parent, createdNodes.Values) && !AdornmentMetadata.IsFolderTree(source)) return false;
         if (parentIsAttached ? !GameProjectStore.CanParentNode(project, source, parent)
             : !createdNodes.ContainsKey(parent.Id) || !GameProjectStore.CanParentDetachedNode(source, parent)) return false;
         var oldParent = FindParentNode(source);
@@ -13856,12 +13862,31 @@ public sealed partial class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
-    private DynValue ColorSequenceKeypointValue(ParticleColorKeypoint point)
+    private Table CreateColorSequenceEqualityMetatable(string type)
+    {
+        var meta = new Table(script);
+        meta.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && IsTypedValue(args[0], type) && IsTypedValue(args[1], type)
+                && colorSequenceValues.TryGetValue(args[0].Table, out var left)
+                && colorSequenceValues.TryGetValue(args[1].Table, out var right)
+                && ColorSequenceEquality.Equal(left, right))));
+        meta.ReadOnly = true;
+        return meta;
+    }
+
+    private DynValue ColorSequenceKeypointValue(ParticleColorKeypoint point) => ColorSequenceKeypointValue(point, out _);
+
+    private DynValue ColorSequenceKeypointValue(ParticleColorKeypoint point, out RepresentedColorKeypoint represented)
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("ColorSequenceKeypoint"));
+        var color = ColorValue(point.Value);
+        represented = new RepresentedColorKeypoint(point.Time, (float)color.Table.Get("R").Number,
+            (float)color.Table.Get("G").Number, (float)color.Table.Get("B").Number);
+        colorSequenceValues.Add(table, [represented]);
+        table.MetaTable = colorSequenceKeypointMetatable;
         table.Set("Time", DynValue.NewNumber(point.Time));
-        table.Set("Value", ColorValue(point.Value));
+        table.Set("Value", color);
         table.ReadOnly = true;
         return DynValue.NewTable(table);
     }
@@ -13890,7 +13915,11 @@ public sealed partial class LuaXRuntime
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("ColorSequence"));
         var keypoints = new Table(script);
-        for (var index = 0; index < points.Count; index++) keypoints.Set(index + 1, ColorSequenceKeypointValue(points[index]));
+        var represented = new RepresentedColorKeypoint[points.Count];
+        for (var index = 0; index < points.Count; index++)
+            keypoints.Set(index + 1, ColorSequenceKeypointValue(points[index], out represented[index]));
+        colorSequenceValues.Add(table, represented);
+        table.MetaTable = colorSequenceMetatable;
         keypoints.ReadOnly = true;
         table.Set("Keypoints", DynValue.NewTable(keypoints));
         table.Set("Value", ColorValue(points[0].Value));

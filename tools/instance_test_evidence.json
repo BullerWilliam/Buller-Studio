@@ -662,6 +662,165 @@
           "Typed NumberSequence Size equality, ordered keypoint components, clone and persistent reload; no particle rendering"
         ]
       }
+    },
+    {
+      "id": "float-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/FloatCurveSmoke/FloatCurveSmoke.csproj",
+      "source": "SmokeTests/FloatCurveSmoke/Program.cs",
+      "coverage": {
+        "FloatCurve": [
+          "Lua key mutations, copies, sampling, and Length updates",
+          "Project serialization and bounded persisted-row recovery"
+        ]
+      }
+    },
+    {
+      "id": "marker-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/MarkerCurveSmoke/MarkerCurveSmoke.csproj",
+      "source": "SmokeTests/MarkerCurveSmoke/Program.cs",
+      "coverage": {
+        "MarkerCurve": [
+          "Lua marker ordering, same-time replacement, removal, and text validation",
+          "Workspace parenting rule and project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "vector3-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/Vector3CurveSmoke/Vector3CurveSmoke.csproj",
+      "source": "SmokeTests/Vector3CurveSmoke/Program.cs",
+      "coverage": {
+        "Vector3Curve": [
+          "Lazy axis identity, sparse indexed sampling, and deferred reparent replacement",
+          "Project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "curve-animation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CurveAnimationSmoke/CurveAnimationSmoke.csproj",
+      "source": "SmokeTests/CurveAnimationSmoke/Program.cs",
+      "coverage": {
+        "CurveAnimation": [
+          "Creation, clip properties, nested channel validation, computed read-only length, clone and persisted authoring data; no playback"
+        ]
+      }
+    },
+    {
+      "id": "composite-value-curve-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CompositeCurveSmoke/CompositeCurveSmoke.csproj",
+      "source": "SmokeTests/CompositeCurveSmoke/Program.cs",
+      "coverage": {
+        "CompositeValueCurve": [
+          "Creation, enum type selection, lazy named components, sampling, clone and persisted authoring data"
+        ]
+      }
+    },
+    {
+      "id": "animation-markers-headless",
+      "platform": "headless",
+      "project": "SmokeTests/MarkerSmoke/MarkerSmoke.csproj",
+      "source": "SmokeTests/MarkerSmoke/Program.cs",
+      "coverage": {
+        "KeyframeMarker": [
+          "Local and imported playback payloads",
+          "Duplicate names, marker removal, and looping",
+          "Project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "seat-disabled-headless",
+      "platform": "headless",
+      "project": "SmokeTests/SeatDisabledSmoke/SeatDisabledSmoke.csproj",
+      "source": "SmokeTests/SeatDisabledSmoke/Program.cs",
+      "coverage": {
+        "Seat": [
+          "Direct and explicit Disabled writes, change signals, and seat interaction fixture",
+          "Saved Disabled property round trip"
+        ]
+      }
+    },
+    {
+      "id": "text-color3-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TextColor3Smoke/TextColor3Smoke.csproj",
+      "source": "SmokeTests/TextColor3Smoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ],
+        "TextButton": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ],
+        "TextBox": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ]
+      }
+    },
+    {
+      "id": "textbox-focus-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TextBoxFocusSmoke/TextBoxFocusSmoke.csproj",
+      "source": "SmokeTests/TextBoxFocusSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Simulated host focus gain, switch, late loss, detachment, and destruction; IsFocused method and service lookup"
+        ]
+      }
+    },
+    {
+      "id": "color-sequence-equality-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ColorSequenceEqualitySmoke/ColorSequenceEqualitySmoke.csproj",
+      "source": "SmokeTests/ColorSequenceEqualitySmoke/Program.cs",
+      "coverage": {
+        "ParticleEmitter": [
+          "Typed ColorSequence Color equality, represented ordered keypoints, clone and persistent reload; no particle rendering"
+        ],
+        "UIGradient": [
+          "ColorSequence property assignment and readback; no WPF rendering"
+        ]
+      }
+    },
+    {
+      "id": "adornment-visible-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AdornmentVisibleSmoke/AdornmentVisibleSmoke.csproj",
+      "source": "SmokeTests/AdornmentVisibleSmoke/Program.cs",
+      "coverage": {
+        "SelectionBox": [
+          "Visibility access, writes, signals, clone and persisted model"
+        ],
+        "SelectionSphere": [
+          "Visibility access, writes, signals, clone and persisted model"
+        ],
+        "ForceField": [
+          "Visibility access and damage protection fixture with hidden field"
+        ]
+      }
+    },
+    {
+      "id": "adornment-metadata-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AdornmentMetadataSmoke/AdornmentMetadataSmoke.csproj",
+      "source": "SmokeTests/AdornmentMetadataSmoke/Program.cs",
+      "coverage": {
+        "SelectionBox": [
+          "Folder-only metadata descendants, attached and detached rejection, clone/reinsert and persistence"
+        ],
+        "SelectionSphere": [
+          "Folder-only metadata descendants, attached and detached rejection, clone/reinsert and persistence"
+        ],
+        "ForceField": [
+          "Folder-only metadata descendants, attached and detached rejection, clone/reinsert and persistence"
+        ]
+      }
     }
   ]
 }
