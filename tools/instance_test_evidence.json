@@ -1180,6 +1180,17 @@
           "Local entry authoring, source locale, atomic validation, independent snapshots and clones, locale removal and persisted reload; no translator or cloud support"
         ]
       }
+    },
+    {
+      "id": "teleport-options-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TeleportOptionsSmoke/TeleportOptionsSmoke.csproj",
+      "source": "SmokeTests/TeleportOptionsSmoke/Program.cs",
+      "coverage": {
+        "TeleportOptions": [
+          "Local route authoring, mutually exclusive routing fields, validated bounded data snapshots, clone and persisted reload; no actual teleport platform"
+        ]
+      }
     }
   ]
 }

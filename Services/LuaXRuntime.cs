@@ -228,7 +228,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -695,6 +695,7 @@ public sealed partial class LuaXRuntime
         script = new Script(CoreModules.Preset_SoftSandbox);
         InstallLuauMath();
         InstallLuauTable();
+        InstallLuauBit32();
         InstallLuauString();
         InstallVector3Metatable();
         color3Metatable = new Table(script);
@@ -1624,6 +1625,42 @@ public sealed partial class LuaXRuntime
     {
         if (script.Globals.Get("table").Type != DataType.Table) return;
         var library = script.Globals.Get("table").Table;
+        library.Set("pack", script.DoString("""
+            local select = select
+            return function(...)
+                return { n = select("#", ...), ... }
+            end
+            """));
+        library.Set("move", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count < 4) throw new ScriptRuntimeException("table.move expects a table, range, and destination index.");
+            var source = RequireLuauTable(args[0], "move");
+            var target = args.Count < 5 || args[4].IsNil() ? source : RequireLuauTable(args[4], "move");
+            static int ReadIndex(DynValue value)
+            {
+                var index = Math.Truncate(value.CastToNumber() ?? double.NaN);
+                if (!double.IsFinite(index) || index < int.MinValue || index > int.MaxValue)
+                    throw new ScriptRuntimeException("table.move expects signed 32-bit indices.");
+                return (int)index;
+            }
+            var first = ReadIndex(args[1]);
+            var last = ReadIndex(args[2]);
+            var dest = ReadIndex(args[3]);
+            if (last < first) return DynValue.NewTable(target);
+            var count = (long)last - first + 1;
+            if (count > 1000000 || (long)dest + count - 1 > int.MaxValue)
+                throw new ScriptRuntimeException("table.move range exceeds local limits.");
+            if (target.ReadOnly) throw new ScriptRuntimeException("table.move cannot modify a read-only table.");
+            var backwards = ReferenceEquals(source, target) && dest > first && dest <= last;
+            for (long step = 0; step < count; step++)
+            {
+                var offset = backwards ? count - 1 - step : step;
+                var sourceKey = DynValue.NewNumber(first + offset);
+                var targetKey = DynValue.NewNumber(dest + offset);
+                target.Set(targetKey, source.Get(sourceKey));
+            }
+            return DynValue.NewTable(target);
+        }));
         library.Set("create", DynValue.NewCallback((_, args) =>
         {
             var count = Math.Truncate(args.Count > 0 ? args[0].CastToNumber() ?? double.NaN : double.NaN);
@@ -1682,6 +1719,38 @@ public sealed partial class LuaXRuntime
                 if (!pair.Value.IsNil()) table.Set(pair.Key, DynValue.Nil);
             return DynValue.Void;
         }));
+    }
+
+    private static uint RequireLuauBitValue(CallbackArguments args, string method)
+    {
+        if (args.Count == 0) throw new ScriptRuntimeException($"bit32.{method} expects a number.");
+        var number = args[0].CastToNumber();
+        if (number is null && args[0].Type == DataType.String)
+        {
+            var text = args[0].String.Trim();
+            if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
+                ulong.TryParse(text[2..], System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture, out var hex))
+                number = hex;
+        }
+        if (number is null || !double.IsFinite(number.Value))
+            throw new ScriptRuntimeException($"bit32.{method} expects a finite number.");
+        const double modulus = 4294967296;
+        var wrapped = Math.Truncate(number.Value) % modulus;
+        if (wrapped < 0) wrapped += modulus;
+        return (uint)wrapped;
+    }
+
+    private void InstallLuauBit32()
+    {
+        if (script.Globals.Get("bit32").Type != DataType.Table) return;
+        var library = script.Globals.Get("bit32").Table;
+        library.Set("countlz", DynValue.NewCallback((_, args) =>
+            DynValue.NewNumber(BitOperations.LeadingZeroCount(RequireLuauBitValue(args, "countlz")))));
+        library.Set("countrz", DynValue.NewCallback((_, args) =>
+            DynValue.NewNumber(BitOperations.TrailingZeroCount(RequireLuauBitValue(args, "countrz")))));
+        library.Set("byteswap", DynValue.NewCallback((_, args) =>
+            DynValue.NewNumber(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(RequireLuauBitValue(args, "byteswap")))));
     }
 
     private static double RequireLuauNumber(CallbackArguments args, int index, string method)
@@ -3446,6 +3515,7 @@ public sealed partial class LuaXRuntime
             instance.Set("SetSecondaryAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitY)));
         }
         if (node.Type == "LocalizationTable") InstallLocalizationTable(node, instance);
+        if (node.Type == "TeleportOptions") InstallTeleportOptions(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
@@ -3459,6 +3529,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "LocalizationTable" && name == "SourceLocaleId") return GetPropertyValue(node, name);
+            if (node.Type == "TeleportOptions" && IsTeleportOptionMember(name)) return GetPropertyValue(node, name);
             if (node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay")) return GetPropertyValue(node, name);
             if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
@@ -3495,7 +3566,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -3503,6 +3574,7 @@ public sealed partial class LuaXRuntime
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "LocalizationTable" && args[1].String == "SourceLocaleId") return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "TeleportOptions" && IsTeleportOptionMember(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
@@ -3872,6 +3944,7 @@ public sealed partial class LuaXRuntime
         || IsTextColorMember(node, name)
         || IsNumberPoseMember(node, name)
         || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale")
+        || node.Type == "TeleportOptions" && (IsTeleportOptionMember(name) || name is "GetTeleportData" or "SetTeleportData")
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
@@ -4184,6 +4257,104 @@ public sealed partial class LuaXRuntime
                 if (connection.Connected)
                     scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), arguments, 0, true));
         }
+    }
+
+    private static string[] TeleportOptionNames { get; } =
+        ["ReservedServerId", "VipServerId", "ReservedServerAccessCode", "ServerInstanceId", "ShouldReserveServer", "ForcePublicServer"];
+
+    private static bool IsTeleportOptionMember(string name) =>
+        TeleportOptionNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    private static DynValue GetTeleportOption(TeleportOptionsData options, string normalized) => normalized switch
+    {
+        "reservedserverid" => DynValue.NewString(options.ReservedServerId),
+        "vipserverid" => DynValue.NewString(options.VipServerId),
+        "reservedserveraccesscode" => DynValue.NewString(options.ReservedServerAccessCode),
+        "serverinstanceid" => DynValue.NewString(options.ServerInstanceId),
+        "shouldreserveserver" => DynValue.NewBoolean(options.ShouldReserveServer),
+        "forcepublicserver" => DynValue.NewBoolean(options.ForcePublicServer),
+        _ => DynValue.Nil
+    };
+
+    private static bool TeleportRouteActive(DynValue value) =>
+        value.Type == DataType.Boolean ? value.Boolean : value.Type == DataType.String && value.String.Length > 0;
+
+    private DynValue SetTeleportOption(SceneNode node, string normalized, DynValue value)
+    {
+        if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
+        var options = node.TeleportOptions ?? new TeleportOptionsData();
+        var previous = GetTeleportOption(options, normalized);
+        if (previous.Type != value.Type) throw new ScriptRuntimeException("TeleportOptions property value has the wrong type.");
+        if (previous.Type == DataType.String && previous.String == value.String ||
+            previous.Type == DataType.Boolean && previous.Boolean == value.Boolean) return DynValue.Nil;
+        if (TeleportRouteActive(value) && TeleportOptionNames.Any(name =>
+            !name.Equals(normalized, StringComparison.OrdinalIgnoreCase) && TeleportRouteActive(GetTeleportOption(options, name.ToLowerInvariant()))))
+            throw new ScriptRuntimeException("TeleportOptions routing fields are mutually exclusive.");
+        switch (normalized)
+        {
+            case "reservedserverid": options.ReservedServerId = value.String; break;
+            case "vipserverid": options.VipServerId = value.String; break;
+            case "reservedserveraccesscode": options.ReservedServerAccessCode = value.String; break;
+            case "serverinstanceid": options.ServerInstanceId = value.String; break;
+            case "shouldreserveserver": options.ShouldReserveServer = value.Boolean; break;
+            case "forcepublicserver": options.ForcePublicServer = value.Boolean; break;
+        }
+        node.TeleportOptions = options;
+        NotifyPropertyChanged(node, TeleportOptionNames.Single(name => name.Equals(normalized, StringComparison.OrdinalIgnoreCase)), value);
+        return DynValue.Nil;
+    }
+
+    private void InstallTeleportOptions(SceneNode node, Table instance)
+    {
+        instance.Set("GetTeleportData", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance) || args.Count != index || node.TeleportOptions?.TeleportDataJson is not { } json) return DynValue.Nil;
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                return JsonElementToDynValue(document.RootElement);
+            }
+            catch (JsonException) { return DynValue.Nil; }
+        }));
+        instance.Set("SetTeleportData", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance)) return DynValue.Nil;
+            if (args.Count != index + 1) throw new ScriptRuntimeException("SetTeleportData expects one value.");
+            var value = args[index];
+            string? json = null;
+            if (!value.IsNil())
+            {
+                var budget = 4096;
+                ValidateTeleportData(value, new HashSet<Table>(ReferenceEqualityComparer.Instance), 0, ref budget);
+                json = ToJsonNode(value, new HashSet<Table>(ReferenceEqualityComparer.Instance), 0)?.ToJsonString();
+                if (json is null || System.Text.Encoding.UTF8.GetByteCount(json) > 65536)
+                    throw new ScriptRuntimeException("Local teleport data exceeds the allowed size.");
+            }
+            (node.TeleportOptions ??= new TeleportOptionsData()).TeleportDataJson = json;
+            return DynValue.Nil;
+        }));
+    }
+
+    private void ValidateTeleportData(DynValue value, HashSet<Table> ancestors, int depth, ref int budget)
+    {
+        if (depth > 32 || --budget < 0) throw new ScriptRuntimeException("Local teleport data is too complex.");
+        if (value.Type == DataType.String || value.Type == DataType.Boolean ||
+            value.Type == DataType.Number && double.IsFinite(value.Number)) return;
+        if (value.Type != DataType.Table || runtimeTypeTags.TryGetValue(value.Table, out _)
+            || value.Table.MetaTable is not null || !ancestors.Add(value.Table))
+            throw new ScriptRuntimeException("Teleport data must be plain, acyclic, JSON-compatible values.");
+        try
+        {
+            var pairs = value.Table.Pairs.ToArray();
+            if (!(pairs.All(pair => pair.Key.Type == DataType.String) || pairs.All(pair => pair.Key.Type == DataType.Number
+                && pair.Key.Number >= 1 && pair.Key.Number <= pairs.Length && pair.Key.Number == Math.Truncate(pair.Key.Number))))
+                throw new ScriptRuntimeException("Teleport data tables must be dictionaries or contiguous arrays.");
+            foreach (var pair in pairs)
+                ValidateTeleportData(pair.Value, ancestors, depth + 1, ref budget);
+        }
+        finally { ancestors.Remove(value.Table); }
     }
 
     private static bool TryLocalizationLocale(DynValue value, out string locale)
@@ -8140,6 +8311,8 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
+            return SetTeleportOption(node, normalized, value);
         if (node.Type == "LocalizationTable" && normalized == "sourcelocaleid")
         {
             if (!instances.ContainsKey(node.Id) || !TryLocalizationLocale(value, out var locale)) return DynValue.Nil;
@@ -10604,6 +10777,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
+            return GetTeleportOption(node.TeleportOptions ?? new TeleportOptionsData(), property.ToLowerInvariant());
         if (node.Type == "LocalizationTable" && property.Equals("SourceLocaleId", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewString(node.LocalizationSourceLocaleId ?? "en-us");
         if (SceneNodeTypes.IsAttachment(node) && (property.Equals("CFrame", StringComparison.OrdinalIgnoreCase) || property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase)))

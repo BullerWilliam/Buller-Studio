@@ -62,6 +62,17 @@ public sealed class LocalizationEntryData
     public Dictionary<string, string> Values { get; set; } = new(StringComparer.Ordinal);
 }
 
+public sealed class TeleportOptionsData
+{
+    public string ReservedServerId { get; set; } = string.Empty;
+    public string VipServerId { get; set; } = string.Empty;
+    public string ReservedServerAccessCode { get; set; } = string.Empty;
+    public string ServerInstanceId { get; set; } = string.Empty;
+    public bool ShouldReserveServer { get; set; }
+    public bool ForcePublicServer { get; set; }
+    public string? TeleportDataJson { get; set; }
+}
+
 public sealed class SceneNode
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -70,6 +81,7 @@ public sealed class SceneNode
     public bool Archivable { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TeleportOptionsData? TeleportOptions { get; set; }
     public float[] Position { get; set; } = [0, 0, 0];
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;
