@@ -101,6 +101,69 @@
           "RotationOrder typed writes and property signal; order and axis keys survive project serialization"
         ]
       }
+    },
+    {
+      "id": "rotation-curve",
+      "platform": "windows",
+      "project": "SmokeTests/RotationCurveSmoke/RotationCurveSmoke.csproj",
+      "source": "SmokeTests/RotationCurveSmoke/Program.cs",
+      "coverage": {
+        "RotationCurve": [
+          "Lua key editing, constant/linear sampled rotations, and explicit cubic interior rejection",
+          "Key/tangent storage and project serialization"
+        ]
+      }
+    },
+    {
+      "id": "seat-disabled",
+      "platform": "windows",
+      "project": "SmokeTests/SeatDisabledSmoke/SeatDisabledSmoke.csproj",
+      "source": "SmokeTests/SeatDisabledSmoke/Program.cs",
+      "coverage": {
+        "Seat": [
+          "Direct and explicit Disabled writes, change signals, and seat interaction fixture",
+          "Saved Disabled property round trip"
+        ]
+      }
+    },
+    {
+      "id": "adornment-visible",
+      "platform": "windows",
+      "project": "SmokeTests/AdornmentVisibleSmoke/AdornmentVisibleSmoke.csproj",
+      "source": "SmokeTests/AdornmentVisibleSmoke/Program.cs",
+      "coverage": {
+        "SelectionBox": [
+          "Visibility access, writes, signals, clone and persisted model"
+        ],
+        "SelectionSphere": [
+          "Visibility access, writes, signals, clone and persisted model"
+        ],
+        "ForceField": [
+          "Visibility access and damage protection fixture with hidden field"
+        ]
+      }
+    },
+    {
+      "id": "sound-playback-state",
+      "platform": "windows",
+      "project": "SmokeTests/SoundPlaybackStateSmoke/SoundPlaybackStateSmoke.csproj",
+      "source": "SmokeTests/SoundPlaybackStateSmoke/Program.cs",
+      "coverage": {
+        "Sound": [
+          "Logical read-only playback-state aliases, Play, Pause, Resume, Stop, and child-name collision"
+        ]
+      }
+    },
+    {
+      "id": "sound-id",
+      "platform": "windows",
+      "project": "SmokeTests/SoundIdSmoke/SoundIdSmoke.csproj",
+      "source": "SmokeTests/SoundIdSmoke/Program.cs",
+      "coverage": {
+        "Sound": [
+          "SoundId and Asset alias writes, signal/no-op, child collision, clone and persisted identifier"
+        ]
+      }
     }
   ]
 }

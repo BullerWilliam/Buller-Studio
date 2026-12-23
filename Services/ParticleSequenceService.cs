@@ -8,22 +8,7 @@ public static class ParticleSequenceService
 {
     public static List<ParticleNumberKeypoint> NormalizeNumber(IEnumerable<ParticleNumberKeypoint>? source, float minimum, float maximum) => ParticleNumberSequenceText.NormalizeNumber(source, minimum, maximum);
 
-    public static List<ParticleColorKeypoint> NormalizeColor(IEnumerable<ParticleColorKeypoint>? source)
-    {
-        if (source is null) return [];
-        var points = source.Take(21).ToList();
-        if (points.Count is < 2 or > 20 || points[0].Time != 0 || points[^1].Time != 1) return [];
-        var result = new List<ParticleColorKeypoint>(points.Count);
-        var previous = -1f;
-        foreach (var point in points)
-        {
-            if (!float.IsFinite(point.Time) || point.Time <= previous || point.Time is < 0 or > 1
-                || !TryParseColor(point.Value, out var color)) return [];
-            result.Add(new ParticleColorKeypoint(point.Time, $"#{color.R:X2}{color.G:X2}{color.B:X2}"));
-            previous = point.Time;
-        }
-        return result;
-    }
+    public static List<ParticleColorKeypoint> NormalizeColor(IEnumerable<ParticleColorKeypoint>? source) => ParticleColorSequenceText.NormalizeColor(source);
 
     public static float SampleNumber(IReadOnlyList<ParticleNumberKeypoint>? points, float fallback, float age, float random)
     {
@@ -64,24 +49,11 @@ public static class ParticleSequenceService
 
     public static string FormatNumber(IReadOnlyList<ParticleNumberKeypoint> points, float fallback) => ParticleNumberSequenceText.FormatNumber(points, fallback);
 
-    public static string FormatColor(IReadOnlyList<ParticleColorKeypoint> points, string fallback) => points.Count < 2
-        ? fallback : string.Join(", ", points.Select(point => $"{point.Time.ToString(CultureInfo.InvariantCulture)}:{point.Value}"));
+    public static string FormatColor(IReadOnlyList<ParticleColorKeypoint> points, string fallback) => ParticleColorSequenceText.FormatColor(points, fallback);
 
     public static bool TryParseNumberText(string text, float minimum, float maximum, out List<ParticleNumberKeypoint> points) => ParticleNumberSequenceText.TryParseNumberText(text, minimum, maximum, out points);
 
-    public static bool TryParseColorText(string text, out List<ParticleColorKeypoint> points)
-    {
-        points = [];
-        var parsed = new List<ParticleColorKeypoint>();
-        foreach (var token in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-        {
-            var separator = token.IndexOf(':');
-            if (separator < 0 || !float.TryParse(token[..separator], NumberStyles.Float, CultureInfo.InvariantCulture, out var time)) return false;
-            parsed.Add(new ParticleColorKeypoint(time, token[(separator + 1)..].Trim()));
-        }
-        points = NormalizeColor(parsed);
-        return points.Count > 0;
-    }
+    public static bool TryParseColorText(string text, out List<ParticleColorKeypoint> points) => ParticleColorSequenceText.TryParseColorText(text, out points);
 
     private static bool TryParseColor(string? value, out Color color)
     {

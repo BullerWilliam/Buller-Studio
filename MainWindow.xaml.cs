@@ -1184,7 +1184,7 @@ public partial class MainWindow : Window
             else
             {
                 AddTextField("Color", selected.Type == "ParticleEmitter"
-                    ? ParticleSequenceService.FormatColor(selected.ColorSequence, selected.Color) : selected.Color);
+                    ? ParticleColorSequenceEditor.Format(selected) : selected.Color);
                 AddTextField("Size", selected.Type == "ParticleEmitter"
                     ? ParticleSizeSequenceEditor.Format(selected)
                     : selected.EffectSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -1269,7 +1269,7 @@ public partial class MainWindow : Window
             AddTextField("MinLength", selected.TrailMinLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("MaxLength", selected.TrailMaxLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("WidthScale", ParticleSizeSequenceEditor.Format(selected));
-            AddTextField("Color", ParticleSequenceService.FormatColor(selected.ColorSequence, selected.Color));
+            AddTextField("Color", ParticleColorSequenceEditor.Format(selected));
             AddTextField("Transparency", TransparencySequenceEditor.Format(selected));
             AddTextField("Texture", selected.Texture);
             AddComboField("TextureMode", ["Stretch", "Wrap", "Static"], selected.TextureMode);
@@ -2846,16 +2846,16 @@ public partial class MainWindow : Window
             }
             box.Text = ParticleSequenceService.FormatColor(target.ColorSequence, target.StartColor);
         }
-        else if (property == "Color" && target.Type is ("ParticleEmitter" or "Trail") && text.Contains(':'))
+        else if (ParticleColorSequenceEditor.Handles(target, property))
         {
-            if (!ParticleSequenceService.TryParseColorText(text, out var points))
+            var valid = ParticleColorSequenceEditor.TryApply(target, text, out var changed);
+            box.Text = ParticleColorSequenceEditor.Format(target);
+            if (!valid)
             {
-                SetStatus("Use color keypoints such as 0:#FF0000, 1:#0000FF.");
-                box.Text = ParticleSequenceService.FormatColor(target.ColorSequence, target.Color);
+                SetStatus("Enter a color as #RRGGBB or keypoints such as 0:#FF0000, 1:#0000FF.");
                 return;
             }
-            target.ColorSequence = points;
-            target.Color = points[0].Value;
+            if (!changed) return;
         }
         else if (property == "BorderColor3" && target.Type is ("Frame" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox"))
         {
@@ -2893,7 +2893,6 @@ public partial class MainWindow : Window
             if (target.Type == "UIStroke") target.StrokeColor = text;
             else if (SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceColor = text;
             else target.Color = text;
-            if (target.Type is "ParticleEmitter" or "Trail") target.ColorSequence = [];
         }
         else if (property == "TintColor" && target.Type == "ColorCorrectionEffect")
         {
@@ -5410,7 +5409,7 @@ public partial class MainWindow : Window
         if (node.Type == "Pants") members.Add("PantsTemplate");
         if (node.Type == "ShirtGraphic") members.Add("Graphic");
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic") members.Add("Color3");
-        if (node.Type == "Sound") members.AddRange(["Asset", "Volume", "PlaybackSpeed", "TimePosition", "SoundGroup", "Looped", "Playing", "IsPlaying", "IsPaused", "Played", "Paused", "Resumed", "Stopped", "Ended", "DidLoop", "RollOffMinDistance", "RollOffMaxDistance", "RollOffMode", "Play", "Pause", "Resume", "Stop"]);
+        if (node.Type == "Sound") members.AddRange(["Asset", "SoundId", "Volume", "PlaybackSpeed", "TimePosition", "SoundGroup", "Looped", "Playing", "IsPlaying", "IsPaused", "Played", "Paused", "Resumed", "Stopped", "Ended", "DidLoop", "RollOffMinDistance", "RollOffMaxDistance", "RollOffMode", "Play", "Pause", "Resume", "Stop"]);
         if (node.Type == "SoundGroup") members.Add("Volume");
         if (node.Type == "SoundService") members.Add("Volume");
         if (node.Type == "PitchShiftSoundEffect") members.Add("Octave");

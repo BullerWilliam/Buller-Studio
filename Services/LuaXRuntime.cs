@@ -2120,7 +2120,7 @@ public sealed partial class LuaXRuntime
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
         }
         if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node)) instance.Set("Value", GetValueObjectValue(node));
-        if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound")
+        if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture")
             instance.Set("Asset", DynValue.NewString(node.Asset));
         if (node.Type is "MeshPart" or "SpecialMesh" or "FileMesh")
         {
@@ -3032,7 +3032,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
-            if (IsSoundPlaybackStateMember(node, name)) return GetPropertyValue(node, name);
+            if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3069,6 +3069,7 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
+                if (IsSoundAssetMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
@@ -3364,6 +3365,8 @@ public sealed partial class LuaXRuntime
 
     private static bool UsesVirtualVisible(SceneNode node) => node.Type is "SelectionBox" or "SelectionSphere" or "ForceField";
 
+    private static bool IsSoundAssetMember(SceneNode node, string name) => node.Type == "Sound" && name is ("Asset" or "SoundId");
+
     private static bool IsSoundPlaybackStateMember(SceneNode node, string name) =>
         node.Type == "Sound" && name is ("IsPlaying" or "isPlaying" or "IsPaused");
 
@@ -3379,6 +3382,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
         || IsSoundPlaybackStateMember(node, name)
+        || IsSoundAssetMember(node, name)
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
@@ -7026,7 +7030,8 @@ public sealed partial class LuaXRuntime
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
         if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
-            || UsesVirtualVisible(node) && normalizedProperty == "visible") return;
+            || UsesVirtualVisible(node) && normalizedProperty == "visible"
+            || node.Type == "Sound" && normalizedProperty is ("asset" or "soundid")) return;
         if (node.Type == "MeshPart" && normalizedProperty is ("asset" or "meshid"))
         {
             instance.Set("Asset", DynValue.NewString(node.Asset));
@@ -7295,6 +7300,7 @@ public sealed partial class LuaXRuntime
             "maxvalue" => "MaxValue",
             "constrainedvalue" => "ConstrainedValue",
             "asset" => "Asset",
+            "soundid" => "SoundId",
             "animationid" => "AnimationId",
             "shirttemplate" => "ShirtTemplate",
             "pantstemplate" => "PantsTemplate",
@@ -7400,6 +7406,14 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Sound" && normalized is ("asset" or "soundid"))
+        {
+            if (value.Type != DataType.String || node.Asset == value.String) return DynValue.Nil;
+            node.Asset = value.String;
+            NotifyPropertyChanged(node, "Asset", value);
+            if (node.Asset == value.String) NotifyPropertyChanged(node, "SoundId", value);
+            return DynValue.Nil;
+        }
         if (node.Type == "Sound" && normalized is ("isplaying" or "ispaused")) throw new ScriptRuntimeException("Sound playback state is read-only.");
         if (UsesVirtualVisible(node) && normalized == "visible")
         {
@@ -10446,6 +10460,7 @@ public sealed partial class LuaXRuntime
         "constrainedvalue" when ConstrainedValues.IsConstrained(node) => GetValueObjectValue(node),
         "value" when node.Type == "KeyframeMarker" => DynValue.NewString(node.KeyframeMarkerValue ?? string.Empty),
         "value" => SceneNodeTypes.IsValueObject(node) ? GetValueObjectValue(node) : DynValue.Nil,
+        "soundid" => node.Type == "Sound" ? DynValue.NewString(node.Asset) : DynValue.Nil,
         "asset" => node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
         "meshid" => node.Type is "MeshPart" or "SpecialMesh" or "FileMesh" ? DynValue.NewString(node.Asset) : DynValue.Nil,
         "animationid" => node.Type == "Animation" ? DynValue.NewString(node.AnimationId) : DynValue.Nil,
@@ -11337,7 +11352,7 @@ public sealed partial class LuaXRuntime
         foreach (var node in KnownNodes())
         {
             if (!instances.TryGetValue(node.Id, out var instance)) continue;
-            if (node.Type is "UnionOperation" or "Decal" or "Texture" or "Sound")
+            if (node.Type is "UnionOperation" or "Decal" or "Texture")
             {
                 if (instance.Get("Asset").Type == DataType.String)
                     Assign(node, "Asset", node.Asset, instance.Get("Asset").String, value => node.Asset = value);
