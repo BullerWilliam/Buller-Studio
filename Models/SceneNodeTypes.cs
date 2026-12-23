@@ -76,6 +76,8 @@ public static class SceneNodeTypes
 
     public static bool IsBasePart(SceneNode? node) => IsBasePartType(node?.Type);
 
+    public static bool IsDataStoreReadOption(SceneNode? node) => node?.Type is "DataStoreGetOptions" or "DataStoreOptions";
+
     public static bool IsAttachment(SceneNode? node) => node?.Type is "Attachment" or "Bone";
 
     public static bool IsAttachmentType(string? type) => type is "Attachment" or "Bone";

@@ -1263,6 +1263,20 @@
           "Local metadata dictionary validation, atomic rejection, defensive snapshots and clone/reload; no backend"
         ]
       }
+    },
+    {
+      "id": "datastore-read-options-headless",
+      "platform": "headless",
+      "project": "SmokeTests/DataStoreReadOptionsSmoke/DataStoreReadOptionsSmoke.csproj",
+      "source": "SmokeTests/DataStoreReadOptionsSmoke/Program.cs",
+      "coverage": {
+        "DataStoreGetOptions": [
+          "Local typed UseCache setting, change events, clone and persisted reload; no backend"
+        ],
+        "DataStoreOptions": [
+          "Local AllScopes and validated experimental features, exact-once change events, defensive copies, clone and reload; no backend"
+        ]
+      }
     }
   ]
 }
