@@ -69,6 +69,10 @@ public sealed class GameBuildService
             }
             var executable = Path.Combine(published, $"{assemblyName}.exe");
             if (!File.Exists(executable)) throw new FileNotFoundException("The game executable was not produced.", executable);
+            if ((File.GetAttributes(executable) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("The published game executable cannot be a symbolic link.");
+            using (var publishedExecutable = File.OpenRead(executable))
+                ValidatePlayerExecutable(publishedExecutable, "The published game executable is damaged or is not a Windows x64 executable. Check the build tools and try again.");
             if (!included)
             {
                 await Task.Run(() => CopyExternalProject(input, published));
@@ -89,7 +93,7 @@ public sealed class GameBuildService
         if ((File.GetAttributes(template) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("The player template cannot be a symbolic link.");
         using var source = File.OpenRead(template);
-        ValidatePlayerTemplate(source);
+        ValidatePlayerExecutable(source, "The player template is damaged or is not a Windows x64 executable. Re-extract the full Buller Studio ZIP and try again.");
         var staging = Path.Combine(Path.GetDirectoryName(output)!, $".buller-export-{Guid.NewGuid():N}");
         Directory.CreateDirectory(staging);
         var executableName = $"{assemblyName}.exe";
@@ -107,9 +111,8 @@ public sealed class GameBuildService
         }
     }
 
-    private static void ValidatePlayerTemplate(Stream source)
+    private static void ValidatePlayerExecutable(Stream source, string message)
     {
-        const string message = "The player template is damaged or is not a Windows x64 executable. Re-extract the full Buller Studio ZIP and try again.";
         using (var reader = new PEReader(source, PEStreamOptions.LeaveOpen))
         {
             PEHeaders headers;

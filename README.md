@@ -353,6 +353,8 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 Instance child and ancestor search compares exact case-sensitive names, including pending name changes, rather than accepting internal IDs as names. `FindFirstChild` and `FindFirstChildWhichIsA` support the optional recursive boolean. Invalid search arguments return nil in Buller Studio; recursive traversal retains the existing depth-first ordering. Raw Parent assignment timing is unchanged. `WaitForChild` on a live instance uses exact child names and observes pending rename changes. Invalid or destroyed receivers return nil instead of waiting on Workspace. The explicit legacy string-parent/ID lookup remains available; unknown parent strings no longer fall back to Workspace. Invalid timeout values return nil (local policy).
 
+UI class checks (`IsA`, `FindFirstChildWhichIsA`, and `FindFirstAncestorWhichIsA`) recognize the supported abstract UI base, layout, constraint, GUI button, and SurfaceGuiBase families. Exact-class searches remain exact. This is hierarchy recognition, not additional GUI rendering behavior.
+
 ### CFrame look constructors
 
 `CFrame.lookAt(position, target, up)` and `CFrame.lookAlong(position, direction, up)` construct a rigid frame facing a point or direction. Up defaults to +Y; `CFrame.new(position, target)` also supports the two-vector overload. Buller Studio rejects zero or nonfinite directions and up vectors, and chooses a deterministic fallback axis for parallel inputs. Degenerate-input behavior is a local convention, not a claim of exact Roblox parity.

@@ -4029,6 +4029,7 @@ public partial class MainWindow : Window
             }
             project.Scripts.Add(script);
             parent.Children.Add(scriptNode);
+            SelectOnly(scriptNode);
             RecordEdit(); RefreshEditor(); SelectTreeNode(scriptNode.Id);
             await SaveProjectAsync();
             return;
@@ -4077,6 +4078,7 @@ public partial class MainWindow : Window
             return;
         }
         parent.Children.Add(node);
+        SelectOnly(node);
         RecordEdit(); RefreshEditor();
         SelectTreeNode(node.Id);
         await SaveProjectAsync();
@@ -8066,6 +8068,7 @@ public partial class MainWindow : Window
         var attempts = 0;
         void Select()
         {
+            if (selected?.Id != id) return;
             ExplorerTree.UpdateLayout();
             var item = FindTreeItem(ExplorerTree, id);
             if (item is not null)
@@ -8085,13 +8088,16 @@ public partial class MainWindow : Window
     }
     private static TreeViewItem? FindTreeItem(ItemsControl parent, string id)
     {
-        foreach (var data in parent.Items)
+        var path = ExplorerSelectionPath.Find(parent.Items.OfType<SceneNode>(), id);
+        TreeViewItem? container = null;
+        for (var index = 0; index < path.Count; index++)
         {
-            var container = parent.ItemContainerGenerator.ContainerFromItem(data) as TreeViewItem;
-            if (container is null) continue;
+            container = parent.ItemContainerGenerator.ContainerFromItem(path[index]) as TreeViewItem;
+            if (container is null) return null;
+            if (index + 1 == path.Count) return container;
             container.IsExpanded = true;
-            if (data is SceneNode node && node.Id == id) return container;
-            var nested = FindTreeItem(container, id); if (nested is not null) return nested;
+            container.UpdateLayout();
+            parent = container;
         }
         return null;
     }

@@ -27,3 +27,29 @@ if (!ReferenceEquals(InstanceAncestry.WaitChild(candidates, "Pending", item => i
     || InstanceAncestry.WaitChild(candidates, leaf.Name, Name, _ => false, false) is not null)
     throw new Exception("WaitForChild direct lookup mismatch.");
 Console.WriteLine("Instance ancestry portable tests passed.");
+foreach (var (type, ancestors, unrelated) in new (string, string[], string[])[]
+{
+    ("UIListLayout", ["UILayout", "UIGridStyleLayout", "UIComponent", "UIBase", "Instance"], ["UIConstraint", "GuiObject"]),
+    ("UIGridLayout", ["UILayout", "UIGridStyleLayout", "UIBase"], ["GuiBase"]),
+    ("UIPageLayout", ["UILayout", "UIGridStyleLayout", "UIBase"], ["UIConstraint"]),
+    ("UITableLayout", ["UILayout", "UIGridStyleLayout", "UIBase"], ["UIConstraint"]),
+    ("UISizeConstraint", ["UIConstraint", "UIComponent", "UIBase"], ["UILayout"]),
+    ("UITextSizeConstraint", ["UIConstraint", "UIComponent", "UIBase"], ["UILayout"]),
+    ("UIAspectRatioConstraint", ["UIConstraint", "UIComponent", "UIBase"], ["UILayout"]),
+    ("UIDragDetector", ["UIComponent", "UIBase"], ["UILayout", "GuiObject"]),
+    ("UICorner", ["UIComponent", "UIBase"], ["UILayout", "UIConstraint"]),
+    ("TextButton", ["GuiButton", "GuiObject", "GuiBase2d", "GuiBase"], ["UIComponent", "LayerCollector"]),
+    ("ImageButton", ["GuiButton", "GuiObject", "GuiBase2d", "GuiBase"], ["SurfaceGuiBase"]),
+    ("TextLabel", ["GuiObject", "GuiBase2d", "GuiBase"], ["GuiButton"]),
+    ("SurfaceGui", ["SurfaceGuiBase", "LayerCollector", "GuiBase2d", "GuiBase"], ["GuiObject"]),
+    ("ScreenGui", ["LayerCollector", "GuiBase2d", "GuiBase"], ["SurfaceGuiBase"]),
+    ("BillboardGui", ["LayerCollector", "GuiBase2d", "GuiBase"], ["SurfaceGuiBase"]),
+    ("Folder", ["Instance"], ["GuiBase", "UIBase", "UIConstraint", "GuiButton"])
+})
+{
+    var node = new SceneNode { Type = type };
+    if (!InstanceClassHierarchy.IsA(node, type) || ancestors.Any(parent => !InstanceClassHierarchy.IsA(node, parent))
+        || unrelated.Any(parent => InstanceClassHierarchy.IsA(node, parent)))
+        throw new Exception($"Class hierarchy mismatch for {type}.");
+}
+Console.WriteLine("UI inheritance portable tests passed.");

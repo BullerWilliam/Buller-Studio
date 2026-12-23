@@ -79,6 +79,10 @@ Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "
 
 await File.WriteAllTextAsync(Path.Combine(root, "BullerStudio.csproj"), "<Project />");
 var fakeSdk = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "no-tools")).FullName, "dotnet");
+var sdkFixture = Path.Combine(root, "sdk-player.exe");
+await File.WriteAllBytesAsync(sdkFixture, template);
+Environment.SetEnvironmentVariable("BULLER_TEST_PE", sdkFixture);
+await File.WriteAllBytesAsync(sdkFixture + ".truncated", template[..^1]);
 await File.WriteAllTextAsync(fakeSdk, """
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
@@ -94,7 +98,10 @@ if [ "$BULLER_TEST_PUBLISH" = "fail" ]; then exit 9; fi
 if [ "$BULLER_TEST_PUBLISH" = "noexe" ]; then exit 0; fi
 if [ "$game" != "${out%/output}/input/game.buller.json" ] || [ "$assets" != "${out%/output}/input/assets" ]; then exit 22; fi
 if [ ! -f "$game" ] || [ ! -f "$assets/textures/sample.bin" ] || [ -L "$assets/textures/sample.bin" ]; then exit 23; fi
-printf 'synthetic executable' > "$out/Export-Fixture.exe"
+if [ "$BULLER_TEST_PUBLISH" = "badexe" ]; then printf 'synthetic executable' > "$out/Export-Fixture.exe"; exit 0; fi
+if [ "$BULLER_TEST_PUBLISH" = "truncated" ]; then /bin/cp "$BULLER_TEST_PE.truncated" "$out/Export-Fixture.exe"; exit 0; fi
+if [ "$BULLER_TEST_PUBLISH" = "linkexe" ]; then /bin/ln -s "$BULLER_TEST_PE" "$out/Export-Fixture.exe"; exit 0; fi
+/bin/cp "$BULLER_TEST_PE" "$out/Export-Fixture.exe"
 """);
 File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 var fakeService = new GameBuildService(fakeSdk);
@@ -124,14 +131,26 @@ Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK invalid asset leaves no output");
 File.Delete(sdkInvalid);
 await File.WriteAllBytesAsync(assetFile, asset);
+foreach (var mode in new[] { "badexe", "truncated", "linkexe" })
+{
+    Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", mode);
+    foreach (var included in new[] { true, false })
+    {
+        reports.Clear();
+        await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, included, reports.Add), "published game executable");
+        Require(!reports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), "invalid SDK executable not reported ready");
+        Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "invalid SDK executable leaves no output");
+    }
+}
+Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", "success");
 var sdkExport = await fakeService.BuildAsync(project, false, reports.Add);
 Require(!Path.GetDirectoryName(sdkExport)!.Contains(".buller-export-", StringComparison.Ordinal), "SDK reports final path");
 Require(reports.Last() == $"Build ready: {sdkExport}", "SDK final ready report");
-Equal(sdkExport, System.Text.Encoding.UTF8.GetBytes("synthetic executable"));
+Equal(sdkExport, template);
 Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, GameProjectStore.GameFileName), GameProjectStore.FixtureBytes);
 Equal(Path.Combine(Path.GetDirectoryName(sdkExport)!, "assets", "textures", "sample.bin"), asset);
 var sdkIncluded = await fakeService.BuildAsync(project, true, null);
-Require(File.Exists(sdkIncluded), "included SDK executable published");
+Equal(sdkIncluded, template);
 Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(sdkExport)!, "input")), "external SDK input snapshot not distributed");
 Require(!Directory.Exists(Path.Combine(Path.GetDirectoryName(sdkIncluded)!, "input")), "included SDK input snapshot not distributed");
 Require(!File.Exists(Path.Combine(Path.GetDirectoryName(sdkIncluded)!, GameProjectStore.GameFileName)), "included SDK has no external game json");
@@ -140,7 +159,7 @@ Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 4, "
 Equal(first, template);
 Equal(second, template);
 
-Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template rejection, SDK fallback and transactional cleanup.");
+Console.WriteLine("Passed: byte preservation, nested assets, independent exports, link rejection, malformed template and SDK executable rejection, SDK fallback and transactional cleanup.");
 
 static byte[] PlayerFixture()
 {

@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../Models/*.cs" />
     <Compile Include="../../Services/InstanceAncestry.cs" />
+    <Compile Include="../../Services/InstanceClassHierarchy.cs" />
   </ItemGroup>
 </Project>
