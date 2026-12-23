@@ -82,7 +82,7 @@ public partial class PlayerWindow : Window
         }
     }
 
-    public PlayerWindow(GameProject project, string? startupScriptId = null, Action<string>? scriptOutput = null)
+    public PlayerWindow(GameProject project, string? startupScriptId = null, Action<string>? scriptOutput = null, Action? clearScriptOutput = null)
     {
         InitializeComponent();
         GameGuiCanvas.SizeChanged += (_, _) => RefreshGameGui();
@@ -208,7 +208,11 @@ public partial class PlayerWindow : Window
                 if (input is null) return;
                 if (capture) input.Focus();
                 else if (input.IsKeyboardFocused) Keyboard.ClearFocus();
-            }), hapticOutput: gamepadInput.Haptics);
+            }), hapticOutput: gamepadInput.Haptics, clearOutput: () => Dispatcher.Invoke(() =>
+            {
+                Title = project.Name;
+                clearScriptOutput?.Invoke();
+            }));
         runtime = gameRuntime;
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;

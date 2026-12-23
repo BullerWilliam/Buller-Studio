@@ -61,17 +61,26 @@ def verify_pe_stream(stream, name):
     length = stream.tell()
     require(header_size <= length, f"Truncated PE headers: {name}")
     entry_backed = False
+    virtual_ranges = []
+    raw_ranges = []
     for i in range(sections):
         _, virtual_size, virtual_address, raw_size, raw_offset, _, _, _, _, flags = struct.unpack_from(
             "<8sIIIIIIHHI", table, i * 40)
         require(virtual_address + max(virtual_size, raw_size) <= image_size,
                 f"Section extends outside PE image: {name}")
+        if max(virtual_size, raw_size):
+            virtual_ranges.append((virtual_address, virtual_address + max(virtual_size, raw_size)))
         if raw_size:
+            raw_ranges.append((raw_offset, raw_offset + raw_size))
             require(raw_offset >= header_size, f"Invalid section payload offset: {name}")
             require(raw_offset + raw_size <= length, f"Truncated section payload: {name}")
         if (flags & 0x20000000 and entry
                 and 0 <= entry - virtual_address < min(virtual_size or raw_size, raw_size)):
             entry_backed = True
+    for ranges, kind in ((virtual_ranges, "virtual"), (raw_ranges, "raw")):
+        ordered = sorted(ranges)
+        require(all(start >= previous_end for (_, previous_end), (start, _) in zip(ordered, ordered[1:])),
+                f"Overlapping PE {kind} sections: {name}")
     require(entry_backed, f"Entry point is not backed by executable section data: {name}")
 
 

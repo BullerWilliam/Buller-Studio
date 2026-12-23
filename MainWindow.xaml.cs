@@ -7584,7 +7584,8 @@ public partial class MainWindow : Window
         playProject.ProjectPath = project.ProjectPath;
         playProject.BuildIncluded = project.BuildIncluded;
         GameProjectStore.EnsureProject(playProject);
-        var player = new PlayerWindow(playProject, scriptId, scriptId is null ? null : message => AppendOutput(message));
+        var player = new PlayerWindow(playProject, scriptId, scriptId is null ? null : message => AppendOutput(message),
+            scriptId is null ? null : () => outputBox?.Clear());
         playerWindow = player;
         player.Closed += (_, _) => { if (ReferenceEquals(playerWindow, player)) playerWindow = null; };
         player.Show();

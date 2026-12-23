@@ -149,6 +149,10 @@ public sealed class GameBuildService
                     (section.SizeOfRawData != 0 &&
                         (section.PointerToRawData < pe.SizeOfHeaders ||
                             (long)section.PointerToRawData + section.SizeOfRawData > source.Length))) ||
+                HasOverlappingSections(headers.SectionHeaders.Select(section =>
+                    (Start: (long)section.VirtualAddress, End: (long)section.VirtualAddress + Math.Max(section.VirtualSize, section.SizeOfRawData)))) ||
+                HasOverlappingSections(headers.SectionHeaders.Select(section =>
+                    (Start: (long)section.PointerToRawData, End: (long)section.PointerToRawData + section.SizeOfRawData))) ||
                 pe.AddressOfEntryPoint <= 0 ||
                 !headers.SectionHeaders.Any(section =>
                     (section.SectionCharacteristics & SectionCharacteristics.MemExecute) != 0 &&
@@ -158,6 +162,17 @@ public sealed class GameBuildService
                 throw new InvalidDataException(message);
         }
         source.Position = 0;
+    }
+
+    private static bool HasOverlappingSections(IEnumerable<(long Start, long End)> ranges)
+    {
+        long previousEnd = 0;
+        foreach (var range in ranges.Where(range => range.End > range.Start).OrderBy(range => range.Start))
+        {
+            if (range.Start < previousEnd) return true;
+            previousEnd = range.End;
+        }
+        return false;
     }
 
     private static void CopyExternalProject(string projectFolder, string output)

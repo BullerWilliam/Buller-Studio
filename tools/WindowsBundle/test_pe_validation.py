@@ -53,6 +53,21 @@ class PeValidationTest(unittest.TestCase):
                     package.verify_pe_stream(BytesIO(image), "Player.exe")
 
 
+    def test_rejects_virtual_and_raw_section_overlaps(self):
+        image = bytearray(pe_fixture()) + bytearray(512)
+        struct.pack_into("<H", image, 70, 2)
+        struct.pack_into("<I", image, 88 + 56, 12288)
+        struct.pack_into("<8sIIIIIIHHI", image, 368, b".data", 512, 0x2000, 512, 1024, 0, 0, 0, 0, 0x40000040)
+        package.verify_pe_stream(BytesIO(image), "Adjacent.exe")
+        for offset, value, reason in ((368 + 12, 0x1000, "Overlapping PE virtual sections"),
+                                      (368 + 20, 512, "Overlapping PE raw sections")):
+            with self.subTest(reason=reason):
+                invalid = bytearray(image)
+                struct.pack_into("<I", invalid, offset, value)
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(invalid), "Player.exe")
+
+
     def test_requires_windows_desktop_subsystem_and_valid_image_extent(self):
         for offset, fmt, value, reason in (
             (88 + 68, "<H", 1, "Not a Windows desktop executable subsystem"),

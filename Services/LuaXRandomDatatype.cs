@@ -97,6 +97,37 @@ public sealed partial class LuaXRuntime
             double value = lower < 0 && upper > 0 ? lower * (1 - t) + upper * t : lower + (upper - lower) * t;
             return DynValue.NewNumber(Math.Clamp(value, lower, upper));
         }));
+        methods.Set("Shuffle", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 2) throw new ScriptRuntimeException("Random:Shuffle expects a table.");
+            var state = RobloxRandomReceiver(args);
+            var table = RequireLuauTable(args[1], "Shuffle");
+            if (table.ReadOnly) throw new ScriptRuntimeException("Random:Shuffle cannot modify a frozen table.");
+            int length = table.Length;
+            if (length > 1_000_000) throw new ScriptRuntimeException("Random:Shuffle exceeds the local array limit.");
+            for (int i = 1; i <= length; i++)
+                if (table.RawGet(i).IsNil()) throw new ScriptRuntimeException("Random:Shuffle cannot shuffle an array with holes.");
+
+            for (int i = length; i > 1; i--)
+            {
+                int j = 1 + (int)state.Bounded((ulong)i);
+                if (j == i) continue;
+                var first = table.RawGet(i);
+                var chosen = table.RawGet(j);
+                table.Set(i, chosen);
+                table.Set(j, first);
+            }
+            return DynValue.Void;
+        }));
+        methods.Set("NextUnitVector", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1) throw new ScriptRuntimeException("Random:NextUnitVector expects no arguments.");
+            var state = RobloxRandomReceiver(args);
+            double z = 2 * state.UnitInclusive() - 1;
+            double azimuth = Math.Tau * state.UnitInclusive();
+            double radius = Math.Sqrt(Math.Max(0, 1 - z * z));
+            return VectorValue([(float)(radius * Math.Cos(azimuth)), (float)(radius * Math.Sin(azimuth)), (float)z]);
+        }));
         methods.Set("Clone", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 1) throw new ScriptRuntimeException("Random:Clone expects no arguments.");

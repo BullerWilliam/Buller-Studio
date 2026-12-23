@@ -120,6 +120,29 @@ foreach (var (name, offset, value) in new (string, int, int)[] {
     Require(!invalidReports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), name + " not ready");
     Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, name + " leaves no output");
 }
+var adjacent = new byte[1536];
+template.CopyTo(adjacent, 0);
+BinaryPrimitives.WriteUInt16LittleEndian(adjacent.AsSpan(70), 2);
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(144), 0x3000);
+".data"u8.CopyTo(adjacent.AsSpan(368));
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(368 + 8), 512);
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(368 + 12), 0x2000);
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(368 + 16), 512);
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(368 + 20), 1024);
+BinaryPrimitives.WriteInt32LittleEndian(adjacent.AsSpan(368 + 36), 0x40000040);
+var validatePlayer = typeof(GameBuildService).GetMethod("ValidatePlayerExecutable", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+using (var adjacentStream = new MemoryStream(adjacent)) validatePlayer.Invoke(null, new object[] { adjacentStream, "valid non-overlapping sections" });
+foreach (var (name, offset, value) in new[] { ("overlap-virtual", 368 + 12, 0x1000), ("overlap-raw", 368 + 20, 512) })
+{
+    var invalid = adjacent.ToArray();
+    BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
+    invalidPEs.Add(name, invalid);
+    await File.WriteAllBytesAsync(templatePath, invalid);
+    var invalidReports = new List<string>();
+    await Expect<InvalidDataException>(() => service.BuildAsync(project, false, invalidReports.Add), "Re-extract the full Buller Studio ZIP");
+    Require(!invalidReports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), name + " not ready");
+    Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, name + " leaves no output");
+}
 await File.WriteAllBytesAsync(templatePath, template[..^1]);
 var reports = new List<string>();
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, reports.Add), "Re-extract the full Buller Studio ZIP");

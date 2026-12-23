@@ -17,6 +17,7 @@ public sealed partial class LuaXRuntime
     private readonly GameProject project;
     private readonly Action<SceneNode, string, DynValue>? propertyChanged;
     private readonly Action<string>? output;
+    private readonly Action? clearOutput;
     private readonly Action<SceneNode?, SceneNode>? sitOnSeat;
     private readonly Action<string, bool>? focusTextBox;
     private readonly Dictionary<string, Table> instances = new(StringComparer.Ordinal);
@@ -238,11 +239,12 @@ public sealed partial class LuaXRuntime
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
-    public LuaXRuntime(GameProject project, Action<SceneNode, string, DynValue>? propertyChanged = null, Action<string>? output = null, bool isStudio = true, Action<SceneNode?, SceneNode>? sitOnSeat = null, Action<string, bool>? focusTextBox = null, LocalGamepadHaptics? hapticOutput = null)
+    public LuaXRuntime(GameProject project, Action<SceneNode, string, DynValue>? propertyChanged = null, Action<string>? output = null, bool isStudio = true, Action<SceneNode?, SceneNode>? sitOnSeat = null, Action<string, bool>? focusTextBox = null, LocalGamepadHaptics? hapticOutput = null, Action? clearOutput = null)
     {
         this.project = project;
         this.propertyChanged = propertyChanged;
         this.output = output;
+        this.clearOutput = clearOutput;
         this.isStudio = isStudio;
         this.sitOnSeat = sitOnSeat;
         this.focusTextBox = focusTextBox;
@@ -370,6 +372,7 @@ public sealed partial class LuaXRuntime
         startedScriptIds.Clear();
         simulationTime = 0;
         localMemoryQueues.Clear();
+        localMemoryHashMaps.Clear();
         foreach (var player in project.Players.Children.Where(node => node.Type == "Player"))
             if (FindNode(player.Character) is { Type: "Model" } character) AddStarterCharacterScripts(character);
         foreach (var gameScript in project.Scripts.ToArray())
@@ -4714,6 +4717,14 @@ public sealed partial class LuaXRuntime
                 result.Set(position++, DynValue.NewTable(entry));
             }
             return DynValue.NewTable(result);
+        }));
+        service.Set("ClearOutput", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != GetServiceMethodArgumentIndex(service, args))
+                throw new ScriptRuntimeException("ClearOutput expects no arguments.");
+            logHistory.Clear();
+            clearOutput?.Invoke();
+            return DynValue.Nil;
         }));
         var signal = new Table(script);
         runtimeTypeTags.Add(signal, new LuaXTypeTag("RBXScriptSignal"));
