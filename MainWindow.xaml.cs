@@ -4613,6 +4613,18 @@ public partial class MainWindow : Window
         if (document is null)
         {
             document = new LayoutDocument { ContentId = script.Id, CanClose = true };
+            var scriptId = script.Id;
+            document.Closing += (_, _) => CommitScriptDocument(scriptId);
+            document.Closed += (_, _) =>
+            {
+                scriptEditors.Remove(scriptId);
+                if (selectedScript?.Id != scriptId) return;
+                selectedScript = null;
+                scriptEditor = null;
+                activeCompletionWindow?.Close();
+                CloseLuaXSignatureWindow();
+                HandleActiveDocumentChanged();
+            };
             var documentPane = DockManager.Layout.Descendents().OfType<LayoutDocumentPane>().First();
             documentPane.Children.Add(document);
         }
@@ -4620,6 +4632,7 @@ public partial class MainWindow : Window
             document.Content = CreateScriptEditorPanel(script);
         document.Title = script.Name;
         DockManager.ActiveContent = document;
+        HandleActiveDocumentChanged();
         SelectRibbonTab("SCRIPT");
     }
 
@@ -6419,7 +6432,9 @@ public partial class MainWindow : Window
 
     private void HandleActiveDocumentChanged()
     {
-        if (DockManager.ActiveContent is not LayoutDocument document) return;
+        var document = DockManager.ActiveContent as LayoutDocument ?? DockManager.Layout.Descendents().OfType<LayoutDocument>()
+            .FirstOrDefault(item => item.Content is not null && ReferenceEquals(item.Content, DockManager.ActiveContent));
+        if (document is null) return;
         var nextScript = project?.Scripts.FirstOrDefault(script => script.Id == document.ContentId);
         if (selectedScript?.Id != nextScript?.Id) CommitScriptEditor();
         selectedScript = nextScript;
@@ -6588,8 +6603,13 @@ public partial class MainWindow : Window
 
     private void CommitScriptEditor()
     {
-        if (isRestoring || project is null || selectedScript is null || scriptEditor is null) return;
-        if (ScriptEditorDraft.Apply(project.Scripts, selectedScript.Id, scriptEditor.Text)) RecordEdit();
+        if (selectedScript is not null) CommitScriptDocument(selectedScript.Id);
+    }
+
+    private void CommitScriptDocument(string scriptId)
+    {
+        if (isRestoring || project is null || !scriptEditors.TryGetValue(scriptId, out var editor)) return;
+        if (ScriptEditorDraft.Apply(project.Scripts, scriptId, editor.Text)) RecordEdit();
     }
 
     private async void Build_Click(object sender, RoutedEventArgs e) => await BuildAsync();

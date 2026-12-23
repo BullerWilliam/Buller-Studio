@@ -21,4 +21,9 @@ if (!ReferenceEquals(InstanceAncestry.FirstNamed(candidates, "Pending", item => 
     || InstanceAncestry.FirstNamed(candidates, "hello, world", Name, _ => true) is not null
     || !ReferenceEquals(InstanceAncestry.FirstNamed(candidates, leaf.Name, Name, item => item != leaf), duplicate))
     throw new Exception("Instance name lookup mismatch.");
+if (!ReferenceEquals(InstanceAncestry.WaitChild(candidates, "Pending", item => item == leaf ? "Pending" : item.Name, _ => true, false), leaf)
+    || InstanceAncestry.WaitChild(candidates, leaf.Id, Name, _ => true, false) is not null
+    || !ReferenceEquals(InstanceAncestry.WaitChild(candidates, leaf.Id, Name, _ => true, true), leaf)
+    || InstanceAncestry.WaitChild(candidates, leaf.Name, Name, _ => false, false) is not null)
+    throw new Exception("WaitForChild direct lookup mismatch.");
 Console.WriteLine("Instance ancestry portable tests passed.");

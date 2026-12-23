@@ -351,7 +351,7 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 `GetFullName()` joins the names of an instance and its parents without the DataModel prefix. `IsAncestorOf()` and `IsDescendantOf()` compare live instance identity, and modeled attached instances participate in ancestry relative to `game`. Detached instances do not. Arbitrary direct parenting to `game` and pseudo-service ancestry are not implemented.
 
-Instance child and ancestor search compares exact case-sensitive names, including pending name changes, rather than accepting internal IDs as names. `FindFirstChild` and `FindFirstChildWhichIsA` support the optional recursive boolean. Invalid search arguments return nil in Buller Studio; recursive traversal retains the existing depth-first ordering. Raw Parent assignment timing and WaitForChild are unchanged.
+Instance child and ancestor search compares exact case-sensitive names, including pending name changes, rather than accepting internal IDs as names. `FindFirstChild` and `FindFirstChildWhichIsA` support the optional recursive boolean. Invalid search arguments return nil in Buller Studio; recursive traversal retains the existing depth-first ordering. Raw Parent assignment timing is unchanged. `WaitForChild` on a live instance uses exact child names and observes pending rename changes. Invalid or destroyed receivers return nil instead of waiting on Workspace. The explicit legacy string-parent/ID lookup remains available; unknown parent strings no longer fall back to Workspace. Invalid timeout values return nil (local policy).
 
 ### CFrame look constructors
 

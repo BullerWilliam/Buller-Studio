@@ -46,6 +46,14 @@ Run(scene, """
     assert(leaf:GetFullName() == "Workspace.OtherProbe.InnerProbe.PendingLeafName")
     assert(other:FindFirstDescendant("PendingLeafName") == leaf and other:FindFirstDescendant("LeafProbe") == nil)
     assert(inner:FindFirstChild("PendingLeafName") == leaf and inner:FindFirstChild("LeafProbe") == nil)
+    assert(inner:WaitForChild("PendingLeafName", 0) == leaf)
+    assert(inner:WaitForChild("LeafProbe", 0) == nil and inner:WaitForChild(leaf.Id, 0) == nil)
+    assert(other:WaitForChild("PendingLeafName", 0) == nil)
+    assert(WaitForChild({Id=inner.Id}, "PendingLeafName") == nil)
+    assert(inner:WaitForChild(123) == nil and inner:WaitForChild("PendingLeafName", -1) == nil)
+    assert(inner:WaitForChild("PendingLeafName", "invalid") == nil)
+    assert(WaitForChild(inner.Id, leaf.Id, 0) == leaf)
+    assert(WaitForChild("UnknownLegacyParent", "OtherProbe", 0) == nil)
     leaf:SetProperty("Name", "LeafProbe")
     assert(other:IsAncestorOf(leaf) and other:FindFirstDescendant("LeafProbe") == leaf)
     local copy = other:Clone()
@@ -70,6 +78,29 @@ Run(restored, """
     assert(copy:FindFirstDescendant("LeafProbe") == copiedLeaf)
     print("INSTANCE_HIERARCHY_RELOAD_OK")
     """, "INSTANCE_HIERARCHY_RELOAD_OK");
+
+var waitProject = new GameProject();
+var waitingScript = new GameScript { Source = """
+    local parent = Instance.new("Folder", workspace)
+    task.defer(function()
+        local child = Instance.new("Part", parent)
+        child.Name = "Arrival"
+    end)
+    local arrival = parent:WaitForChild("Arrival", 1)
+    assert(arrival and arrival.Name == "Arrival")
+    assert(parent:WaitForChild("Missing", 0.1) == nil)
+    task.defer(function() parent:Destroy() end)
+    assert(parent:WaitForChild("Never") == nil)
+    assert(parent:WaitForChild("NeverAgain") == nil)
+    print("WAIT_FOR_CHILD_OK")
+    """ };
+waitProject.Scripts.Add(waitingScript);
+var waitLogs = new List<string>();
+var waitRuntime = new LuaXRuntime(waitProject, output: waitLogs.Add);
+waitRuntime.Run(waitingScript.Id);
+for (var index = 0; index < 30; index++) waitRuntime.Update(.05f);
+if (!waitLogs.SequenceEqual(["WAIT_FOR_CHILD_OK", $"{waitingScript.Name} finished."]))
+    throw new Exception("WaitForChild scheduling: " + string.Join(" | ", waitLogs));
 
 static void Run(GameProject scene, string source, string sentinel)
 {

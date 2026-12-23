@@ -14,6 +14,11 @@ internal static class InstanceAncestry
     internal static SceneNode? FirstNamed(IEnumerable<SceneNode> candidates, string target, Func<SceneNode, string> name, Func<SceneNode, bool> live)
         => candidates.FirstOrDefault(node => live(node) && string.Equals(name(node), target, StringComparison.Ordinal));
 
+    internal static SceneNode? WaitChild(IEnumerable<SceneNode> children, string target, Func<SceneNode, string> name,
+        Func<SceneNode, bool> live, bool legacy)
+        => children.FirstOrDefault(node => live(node) && (string.Equals(name(node), target, StringComparison.Ordinal)
+            || legacy && string.Equals(node.Id, target, StringComparison.Ordinal)));
+
     internal static string FullName(SceneNode node, Func<SceneNode, SceneNode?> parent, Func<SceneNode, string> name)
     {
         var names = new Stack<string>();

@@ -1358,10 +1358,12 @@ public sealed partial class LuaXRuntime
     {
         script.DoString("""
             function WaitForChild(parent, name, timeout)
+                if timeout ~= nil and (type(timeout) ~= "number" or timeout ~= timeout or timeout < 0 or timeout == math.huge) then return nil end
                 local waited = 0
-                local maxWait = type(timeout) == "number" and timeout or nil
+                local maxWait = timeout
                 while true do
                     local child = __WaitForChildLookup(parent, name)
+                    if child == false then return nil end
                     if child ~= nil then return child end
                     if maxWait ~= nil and waited >= maxWait then return nil end
                     local elapsed = coroutine.yield()
@@ -11065,9 +11067,10 @@ public sealed partial class LuaXRuntime
 
     private DynValue WaitForChild(CallbackArguments args)
     {
-        if (args.Count < 2) return DynValue.Nil;
-        var parent = ReadNodeArgument(args[0]);
-        if (parent is null && args[0].Type == DataType.String)
+        if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.NewBoolean(false);
+        var legacy = args[0].Type == DataType.String;
+        var parent = legacy ? ReadNodeArgument(args[0]) : ReadLiveInstance(args[0]);
+        if (parent is null && legacy)
             parent = args[0].String switch
             {
                 "Gui" or "StarterGui" => project.Gui,
@@ -11076,12 +11079,13 @@ public sealed partial class LuaXRuntime
                 "ReplicatedFirst" => project.ReplicatedFirst,
                 "ServerScriptService" => project.ServerScriptService,
                 "ServerStorage" => project.ServerStorage,
-                _ => project.Workspace
+                "Workspace" or "workspace" => project.Workspace,
+                _ => null
             };
-        var name = args[1].CastToString();
-        if (string.IsNullOrEmpty(name)) return DynValue.Nil;
-        var node = (parent?.Children ?? project.Workspace.Children).FirstOrDefault(child => child.Name == name || child.Id == name);
-        return node is not null && instances.TryGetValue(node.Id, out var instance) ? DynValue.NewTable(instance) : DynValue.Nil;
+        if (parent is null || !instances.ContainsKey(parent.Id)) return DynValue.NewBoolean(false);
+        var node = InstanceAncestry.WaitChild(parent.Children, args[1].String,
+            child => ReadPendingAnimationString(child, "Name", child.Name), child => instances.ContainsKey(child.Id), legacy);
+        return node is not null ? DynValue.NewTable(instances[node.Id]) : DynValue.Nil;
     }
 
     private int GetInstanceMethodArgumentIndex(SceneNode node, CallbackArguments args) =>
