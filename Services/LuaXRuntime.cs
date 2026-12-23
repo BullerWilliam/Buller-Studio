@@ -6759,6 +6759,7 @@ public sealed partial class LuaXRuntime
     {
         if (args.Count == 0 || args[0].Type != DataType.String || !CreatableClasses.Contains(args[0].String)) return DynValue.Nil;
         var className = args[0].String;
+        var requestedParent = args.Count > 1 ? ReadLiveInstance(args[1]) : null;
         var node = new SceneNode { Type = className, Name = className };
         if (SceneNodeTypes.IsBasePart(node)) node.Position = [0, 1, 0];
         if (className == "Atmosphere") { node.Color = "#C6D9FF"; node.AtmosphereDecay = "#607080"; }
@@ -6776,16 +6777,16 @@ public sealed partial class LuaXRuntime
         if (className is "SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui")
         {
             if (className is "SelectionBox" or "SelectionSphere") node.Color = "#FFFFFF";
-            if (args.Count > 1 && ReadNodeArgument(args[1]) is { } adornmentParent
+            if (requestedParent is { } adornmentParent
                 && (IsBasePart(adornmentParent) || className is not ("BillboardGui" or "SurfaceGui") && adornmentParent.Type == "Model")) node.Adornee = adornmentParent.Id;
         }
         if (className == "BillboardGui") node.Size = [200, 50, 1];
         if (className == "SurfaceGui") { node.PixelsPerStud = 50; node.MaxDistance = 1000; node.ClipsDescendants = true; }
         if (className == "UICorner") UICornerRadiusService.Set(node, "CornerRadius", 0, 8);
         if (className == "UIShadow") { node.Color = "#000000"; node.Transparency = .5f; node.ZIndex = -1; }
-        if (className is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" && args.Count > 1 && ReadNodeArgument(args[1]) is { } constraintParent && IsBasePart(constraintParent))
+        if (className is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" && requestedParent is { } constraintParent && IsBasePart(constraintParent))
             node.Part0 = constraintParent.Id;
-        if (className is "VectorForce" or "LineForce" or "LinearVelocity" or "AlignPosition" or "AlignOrientation" or "AngularVelocity" or "Torque" or "SpringConstraint" or "TorsionSpringConstraint" or "RopeConstraint" or "RodConstraint" or "BallSocketConstraint" or "HingeConstraint" or "PrismaticConstraint" or "CylindricalConstraint" or "PlaneConstraint" or "UniversalConstraint" or "RigidConstraint" && args.Count > 1 && ReadNodeArgument(args[1]) is { } forceParent)
+        if (className is "VectorForce" or "LineForce" or "LinearVelocity" or "AlignPosition" or "AlignOrientation" or "AngularVelocity" or "Torque" or "SpringConstraint" or "TorsionSpringConstraint" or "RopeConstraint" or "RodConstraint" or "BallSocketConstraint" or "HingeConstraint" or "PrismaticConstraint" or "CylindricalConstraint" or "PlaneConstraint" or "UniversalConstraint" or "RigidConstraint" && requestedParent is { } forceParent)
             node.Attachment0 = SceneNodeTypes.IsAttachment(forceParent) ? forceParent.Id
                 : IsBasePart(forceParent) ? forceParent.Children.FirstOrDefault(SceneNodeTypes.IsAttachment)?.Id ?? string.Empty : string.Empty;
         createdNodes[node.Id] = node;
@@ -6799,8 +6800,9 @@ public sealed partial class LuaXRuntime
                 Source = className == "ModuleScript" ? "local module = {}\nreturn module" : string.Empty
             });
         if (className == "Humanoid") humanoidWasAlive[node.Id] = true;
-        if (args.Count > 1 && TrySetParent(node, args[1]))
-            NotifyPropertyChanged(node, "Parent", DynValue.NewTable(instances[FindParentNode(node)!.Id]));
+        if (requestedParent is not null && TrySetParent(node, args[1])
+            && FindParentNode(node) is { } parent && instances.TryGetValue(parent.Id, out var parentInstance))
+            NotifyPropertyChanged(node, "Parent", DynValue.NewTable(parentInstance));
         return DynValue.NewTable(instance);
     }
 

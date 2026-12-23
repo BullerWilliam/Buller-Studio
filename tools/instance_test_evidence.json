@@ -1202,6 +1202,20 @@
           "Local authoring of enabled, far/near intensity, focus distance and radius, parent validation, change event, clone and persisted reload; no depth blur render"
         ]
       }
+    },
+    {
+      "id": "detached-constructor-headless",
+      "platform": "headless",
+      "project": "SmokeTests/DetachedConstructorSmoke/DetachedConstructorSmoke.csproj",
+      "source": "SmokeTests/DetachedConstructorSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Detached nil or omitted parent, valid reparenting, invalid instance reference rejection and persisted reload"
+        ],
+        "Folder": [
+          "Detached clone/reparent and independent subtree persistence"
+        ]
+      }
     }
   ]
 }
