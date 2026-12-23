@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace BullerStudio.Models;
@@ -20,6 +21,7 @@ public sealed class GameProject
     public SceneNode ServerStorage { get; set; } = new() { Id = "server-storage", Type = "ServerStorage", Name = "ServerStorage" };
     public SceneNode StarterPack { get; set; } = new() { Id = "starter-pack", Type = "StarterPack", Name = "StarterPack" };
     public SceneNode StarterPlayer { get; set; } = new() { Id = "starter-player", Type = "StarterPlayer", Name = "StarterPlayer", Children = [new SceneNode { Type = "Folder", Name = "StarterPlayerScripts" }, new SceneNode { Type = "Folder", Name = "StarterCharacterScripts" }] };
+    public SceneNode LocalizationService { get; set; } = new() { Id = "localization-service", Type = "LocalizationService", Name = "LocalizationService" };
     public SceneNode Gui { get; set; } = new() { Id = "gui", Type = "StarterGui", Name = "StarterGui", Children = [new SceneNode { Id = "screen-gui-main", Type = "ScreenGui", Name = "ScreenGui" }] };
     public List<ProjectAsset> Assets { get; set; } = [];
     public List<GameScript> Scripts { get; set; } = [];
@@ -60,6 +62,18 @@ public sealed class LocalizationEntryData
     public string Context { get; set; } = string.Empty;
     public string Example { get; set; } = string.Empty;
     public Dictionary<string, string> Values { get; set; } = new(StringComparer.Ordinal);
+}
+
+public sealed class ExperienceInviteOptionsData
+{
+    public string InviteMessageId { get; set; } = string.Empty;
+    public long InviteUser { get; set; }
+    public string LaunchData { get; set; } = string.Empty;
+    public string PromptMessage { get; set; } = string.Empty;
+
+    public static bool IsValidLaunchData(string text) => text.EnumerateRunes().Count() <= 200;
+    public static bool IsValidInviteUser(double value) => double.IsFinite(value) && value >= 0
+        && value <= 9007199254740991d && Math.Truncate(value) == value;
 }
 
 public sealed class TeleportOptionsData
@@ -122,6 +136,7 @@ public sealed class SceneNode
     public bool Archivable { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public ExperienceInviteOptionsData? ExperienceInviteOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TeleportOptionsData? TeleportOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public DepthOfFieldData? DepthOfField { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ColorGradingTonemapperPreset { get; set; }

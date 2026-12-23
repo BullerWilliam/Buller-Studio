@@ -1227,6 +1227,28 @@
           "Local preset/Enabled authoring, parent validation, change event, clone and persisted reload; no tone-map rendering"
         ]
       }
+    },
+    {
+      "id": "experience-invite-options-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ExperienceInviteOptionsSmoke/ExperienceInviteOptionsSmoke.csproj",
+      "source": "SmokeTests/ExperienceInviteOptionsSmoke/Program.cs",
+      "coverage": {
+        "ExperienceInviteOptions": [
+          "Typed local invite options, change events, clone and persisted reload; no invite delivery"
+        ]
+      }
+    },
+    {
+      "id": "local-translator-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTranslatorSmoke/LocalTranslatorSmoke.csproj",
+      "source": "SmokeTests/LocalTranslatorSmoke/Program.cs",
+      "coverage": {
+        "LocalizationTable": [
+          "Local translator lookup by locale, key formatting and context selection; persisted entries; no remote or automatic translation"
+        ]
+      }
     }
   ]
 }

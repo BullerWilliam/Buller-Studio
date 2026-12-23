@@ -228,7 +228,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -697,6 +697,7 @@ public sealed partial class LuaXRuntime
         InstallLuauTable();
         InstallLuauBit32();
         InstallLuauString();
+        InstallLuauStringPack();
         InstallLuauUtf8();
         InstallLuauBuffer();
         InstallVector3Metatable();
@@ -748,7 +749,7 @@ public sealed partial class LuaXRuntime
             var instance = CreateInstance(node);
             instances[node.Id] = instance;
             if (node.Type == "Humanoid") humanoidWasAlive[node.Id] = node.Health > 0;
-            if (node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui")) script.Globals.Set(node.Name, DynValue.NewTable(instance));
+            if (node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService")) script.Globals.Set(node.Name, DynValue.NewTable(instance));
         }
         foreach (var node in GameProjectStore.Flatten(project))
         {
@@ -780,6 +781,7 @@ public sealed partial class LuaXRuntime
         var starterPack = instances[project.StarterPack.Id];
         var starterPlayer = instances[project.StarterPlayer.Id];
         var gui = instances[project.Gui.Id];
+        var localizationService = instances[project.LocalizationService.Id];
         var httpService = CreateHttpService();
         var physicsService = CreatePhysicsService();
         var pathfindingService = CreatePathfindingService();
@@ -819,6 +821,7 @@ public sealed partial class LuaXRuntime
         game.Set("CollectionService", DynValue.NewTable(collectionService));
         game.Set("LogService", DynValue.NewTable(logService));
         game.Set("EncodingService", DynValue.NewTable(encodingService));
+        game.Set("LocalizationService", DynValue.NewTable(localizationService));
         game.Set("RunService", DynValue.NewTable(runService));
         game.Set("UserInputService", DynValue.NewTable(userInputService));
         game.Set("ContextActionService", DynValue.NewTable(contextActionService));
@@ -846,6 +849,7 @@ public sealed partial class LuaXRuntime
             "CollectionService" => DynValue.NewTable(collectionService),
             "LogService" => DynValue.NewTable(logService),
             "EncodingService" => DynValue.NewTable(encodingService),
+            "LocalizationService" => DynValue.NewTable(localizationService),
             "RunService" => DynValue.NewTable(runService),
             "UserInputService" => DynValue.NewTable(userInputService),
             "ContextActionService" => DynValue.NewTable(contextActionService),
@@ -1471,6 +1475,7 @@ public sealed partial class LuaXRuntime
         "ServerStorage" => project.ServerStorage,
         "StarterPack" => project.StarterPack,
         "StarterPlayer" => project.StarterPlayer,
+        "LocalizationService" => project.LocalizationService,
         "Gui" => project.Gui,
         "StarterGui" => project.Gui,
         _ => null
@@ -1480,7 +1485,7 @@ public sealed partial class LuaXRuntime
         ReferenceEquals(node, project.Workspace) || ReferenceEquals(node, project.Players)
         || ReferenceEquals(node, project.Teams) || ReferenceEquals(node, project.Lighting) || ReferenceEquals(node, project.SoundService) || ReferenceEquals(node, project.ReplicatedStorage) || ReferenceEquals(node, project.ReplicatedFirst)
         || ReferenceEquals(node, project.ServerScriptService) || ReferenceEquals(node, project.ServerStorage) || ReferenceEquals(node, project.StarterPack) || ReferenceEquals(node, project.StarterPlayer)
-        || ReferenceEquals(node, project.Gui);
+        || ReferenceEquals(node, project.LocalizationService) || ReferenceEquals(node, project.Gui);
 
     private DynValue LoadModule(CallbackArguments args)
     {
@@ -3574,6 +3579,7 @@ public sealed partial class LuaXRuntime
             instance.Set("SetSecondaryAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitY)));
         }
         if (node.Type == "LocalizationTable") InstallLocalizationTable(node, instance);
+        if (node.Type == "LocalizationService") InstallLocalLocalizationService(node, instance);
         if (node.Type == "TeleportOptions") InstallTeleportOptions(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
@@ -3588,6 +3594,8 @@ public sealed partial class LuaXRuntime
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "LocalizationTable" && name == "SourceLocaleId") return GetPropertyValue(node, name);
+            if (node.Type == "LocalizationService" && name is ("RobloxLocaleId" or "SystemLocaleId")) return DynValue.NewString("en-us");
+            if (IsExperienceInviteMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "TeleportOptions" && IsTeleportOptionMember(name)) return GetPropertyValue(node, name);
             if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)) return GetPropertyValue(node, name);
             if (node.Type == "ColorGradingEffect" && name == "TonemapperPreset") return GetPropertyValue(node, name);
@@ -3627,7 +3635,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -3635,6 +3643,8 @@ public sealed partial class LuaXRuntime
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "LocalizationTable" && args[1].String == "SourceLocaleId") return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "LocalizationService" && args[1].String is ("RobloxLocaleId" or "SystemLocaleId")) throw new ScriptRuntimeException("Local service locale properties are read-only.");
+                if (IsExperienceInviteMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "TeleportOptions" && IsTeleportOptionMember(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "ColorGradingEffect" && args[1].String == "TonemapperPreset") return SetPropertyValue(node, args[1].String, args[2]);
@@ -4006,7 +4016,9 @@ public sealed partial class LuaXRuntime
         || IsSoundAssetMember(node, name)
         || IsTextColorMember(node, name)
         || IsNumberPoseMember(node, name)
-        || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale")
+        || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale" or "GetTranslator")
+        || node.Type == "LocalizationService" && name is ("RobloxLocaleId" or "SystemLocaleId" or "GetTranslatorForLocaleAsync")
+        || IsExperienceInviteMember(node, name)
         || node.Type == "TeleportOptions" && (IsTeleportOptionMember(name) || name is "GetTeleportData" or "SetTeleportData")
         || node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"
@@ -4324,6 +4336,44 @@ public sealed partial class LuaXRuntime
         }
     }
 
+    private static string[] ExperienceInviteNames { get; } = ["InviteMessageId", "InviteUser", "LaunchData", "PromptMessage"];
+
+    private static bool IsExperienceInviteMember(SceneNode node, string name) =>
+        node.Type == "ExperienceInviteOptions" && ExperienceInviteNames.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    private static DynValue GetExperienceInviteOption(ExperienceInviteOptionsData options, string normalized) => normalized switch
+    {
+        "invitemessageid" => DynValue.NewString(options.InviteMessageId),
+        "inviteuser" => DynValue.NewNumber(options.InviteUser),
+        "launchdata" => DynValue.NewString(options.LaunchData),
+        "promptmessage" => DynValue.NewString(options.PromptMessage),
+        _ => DynValue.Nil
+    };
+
+    private DynValue SetExperienceInviteOption(SceneNode node, string normalized, DynValue value)
+    {
+        if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
+        var options = node.ExperienceInviteOptions ?? new ExperienceInviteOptionsData();
+        var previous = GetExperienceInviteOption(options, normalized);
+        if (previous.Type != value.Type) throw new ScriptRuntimeException("ExperienceInviteOptions property value has the wrong type.");
+        if (normalized == "inviteuser" && !ExperienceInviteOptionsData.IsValidInviteUser(value.Number))
+            throw new ScriptRuntimeException("InviteUser must be a nonnegative exact integer.");
+        if (normalized == "launchdata" && !ExperienceInviteOptionsData.IsValidLaunchData(value.String))
+            throw new ScriptRuntimeException("LaunchData may contain at most 200 characters.");
+        if (previous.Type == DataType.Number && previous.Number == value.Number ||
+            previous.Type == DataType.String && previous.String == value.String) return DynValue.Nil;
+        switch (normalized)
+        {
+            case "invitemessageid": options.InviteMessageId = value.String; break;
+            case "inviteuser": options.InviteUser = (long)value.Number; break;
+            case "launchdata": options.LaunchData = value.String; break;
+            case "promptmessage": options.PromptMessage = value.String; break;
+        }
+        node.ExperienceInviteOptions = options;
+        NotifyPropertyChanged(node, ExperienceInviteNames.Single(name => name.Equals(normalized, StringComparison.OrdinalIgnoreCase)), value);
+        return DynValue.Nil;
+    }
+
     private static string[] TeleportOptionNames { get; } =
         ["ReservedServerId", "VipServerId", "ReservedServerAccessCode", "ServerInstanceId", "ShouldReserveServer", "ForcePublicServer"];
 
@@ -4431,6 +4481,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalizationTable(SceneNode node, Table instance)
     {
+        instance.Set("GetTranslator", DynValue.NewCallback((_, args) => CreateLocalTranslatorFromArguments(node, instance, args)));
         instance.Set("GetEntries", DynValue.NewCallback((_, args) =>
         {
             var index = SearchArgumentIndex(instance, args);
@@ -6824,7 +6875,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue CloneInstance(SceneNode source)
     {
-        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" || source.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Type == "Camera" && camera.Id == source.Id) || !instances.ContainsKey(source.Id)) return DynValue.Nil;
+        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" || source.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Type == "Camera" && camera.Id == source.Id) || !instances.ContainsKey(source.Id)) return DynValue.Nil;
         SynchronizeInstances();
         if (!instances.ContainsKey(source.Id)) return DynValue.Nil;
         var clone = GameProjectStore.CloneSubtree(source, out var renewedIds);
@@ -6869,7 +6920,7 @@ public sealed partial class LuaXRuntime
     {
         var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, debris) ? 1 : 0;
         if (args.Count <= index || ReadNodeArgument(args[index]) is not { } node || !instances.ContainsKey(node.Id)
-            || node.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "Camera") return DynValue.Nil;
+            || node.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "Camera") return DynValue.Nil;
         var lifetime = args.Count > index + 1 && args[index + 1].Type == DataType.Number ? args[index + 1].Number : 10;
         if (!double.IsFinite(lifetime)) return DynValue.Nil;
         if (lifetime <= 0)
@@ -6899,7 +6950,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue DestroyInstance(SceneNode node, bool notifyParentChange = true, bool refreshParent = true)
     {
-        if (node.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" || node.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Type == "Camera" && camera.Id == node.Id) || !instances.ContainsKey(node.Id)) return DynValue.Nil;
+        if (node.Type is "Workspace" or "Players" or "PlayerGui" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" || node.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Type == "Camera" && camera.Id == node.Id) || !instances.ContainsKey(node.Id)) return DynValue.Nil;
         var wasAttached = IsAttached(node);
         var oldParent = FindParentNode(node);
         var sourceCollection = FindSourceCollection(node);
@@ -7739,7 +7790,7 @@ public sealed partial class LuaXRuntime
 
     private bool TrySetParent(SceneNode source, DynValue value, bool updateLinks = true)
     {
-        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui"
+        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService"
             || source.Type == "Camera" && project.Workspace.Children.Any(camera => camera.Type == "Camera" && camera.Id == source.Id)) return false;
         var wasAttached = IsAttached(source);
         if (value.Type == DataType.Nil)
@@ -7863,8 +7914,8 @@ public sealed partial class LuaXRuntime
 
     private SceneNode? FindParentNode(SceneNode target)
     {
-        if (ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.Gui)) return null;
-        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.Gui, target)
+        if (ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.LocalizationService) || ReferenceEquals(target, project.Gui)) return null;
+        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.Gui, target)
             ?? createdNodes.Values.Select(node => FindParentNode(node, target)).FirstOrDefault(parent => parent is not null);
     }
 
@@ -7891,7 +7942,7 @@ public sealed partial class LuaXRuntime
     }
 
     private List<SceneNode>? FindSourceCollection(SceneNode target) =>
-        FindParentCollection(project.Workspace, target) ?? FindParentCollection(project.Players, target) ?? FindParentCollection(project.Teams, target) ?? FindParentCollection(project.Lighting, target) ?? FindParentCollection(project.SoundService, target) ?? FindParentCollection(project.ReplicatedStorage, target) ?? FindParentCollection(project.ReplicatedFirst, target) ?? FindParentCollection(project.ServerScriptService, target) ?? FindParentCollection(project.ServerStorage, target) ?? FindParentCollection(project.StarterPack, target) ?? FindParentCollection(project.StarterPlayer, target) ?? FindParentCollection(project.Gui, target)
+        FindParentCollection(project.Workspace, target) ?? FindParentCollection(project.Players, target) ?? FindParentCollection(project.Teams, target) ?? FindParentCollection(project.Lighting, target) ?? FindParentCollection(project.SoundService, target) ?? FindParentCollection(project.ReplicatedStorage, target) ?? FindParentCollection(project.ReplicatedFirst, target) ?? FindParentCollection(project.ServerScriptService, target) ?? FindParentCollection(project.ServerStorage, target) ?? FindParentCollection(project.StarterPack, target) ?? FindParentCollection(project.StarterPlayer, target) ?? FindParentCollection(project.LocalizationService, target) ?? FindParentCollection(project.Gui, target)
         ?? createdNodes.Values.Select(node => FindParentCollection(node, target)).FirstOrDefault(collection => collection is not null);
 
     private void RefreshLinksForMove(SceneNode source, SceneNode? oldParent, SceneNode? newParent)
@@ -8388,6 +8439,8 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }
+        if (node.Type == "LocalizationService" && normalized is ("robloxlocaleid" or "systemlocaleid"))
+            throw new ScriptRuntimeException("Local service locale properties are read-only.");
         if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(property))
         {
             if (!instances.ContainsKey(node.Id) || value.Type != DataType.Number) return DynValue.Nil;
@@ -8405,6 +8458,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }
+        if (IsExperienceInviteMember(node, property)) return SetExperienceInviteOption(node, normalized, value);
         if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
             return SetTeleportOption(node, normalized, value);
         if (node.Type == "LocalizationTable" && normalized == "sourcelocaleid")
@@ -10112,7 +10166,7 @@ public sealed partial class LuaXRuntime
                     node.Archivable = value.Boolean;
                     break;
                 case "name":
-                    if (node.Type is "Workspace" or "Players" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui") return DynValue.Nil;
+                    if (node.Type is "Workspace" or "Players" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") return DynValue.Nil;
                     SetNodeName(node, value.CastToString() ?? node.Name);
                     break;
                 case "cameramode":
@@ -10536,7 +10590,7 @@ public sealed partial class LuaXRuntime
 
     private void SetNodeName(SceneNode node, string name)
     {
-        if (node.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui") return;
+        if (node.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") return;
         node.Name = name;
         if ((node.Type is "Script" or "LocalScript" or "ModuleScript") && project.Scripts.FirstOrDefault(item => item.Id == node.Id) is { } gameScript)
             gameScript.Name = name;
@@ -10873,8 +10927,10 @@ public sealed partial class LuaXRuntime
     {
         if (node.Type == "ColorGradingEffect" && property.Equals("TonemapperPreset", StringComparison.OrdinalIgnoreCase))
             return DynValue.NewString(node.ColorGradingTonemapperPreset ?? "Default");
+        if (node.Type == "LocalizationService" && property.ToLowerInvariant() is ("robloxlocaleid" or "systemlocaleid")) return DynValue.NewString("en-us");
         if (node.Type == "DepthOfFieldEffect" && (node.DepthOfField ?? new DepthOfFieldData()).Get(property) is { } depth)
             return DynValue.NewNumber(depth);
+        if (IsExperienceInviteMember(node, property)) return GetExperienceInviteOption(node.ExperienceInviteOptions ?? new ExperienceInviteOptionsData(), property.ToLowerInvariant());
         if (node.Type == "TeleportOptions" && IsTeleportOptionMember(property))
             return GetTeleportOption(node.TeleportOptions ?? new TeleportOptionsData(), property.ToLowerInvariant());
         if (node.Type == "LocalizationTable" && property.Equals("SourceLocaleId", StringComparison.OrdinalIgnoreCase))
@@ -14266,9 +14322,9 @@ public sealed partial class LuaXRuntime
                 instance.Set("CameraMaxZoomDistance", DynValue.NewNumber(node.CameraMaxZoomDistance));
                 if (priorMovement != (node.WalkSpeed, node.JumpPower, node.JumpHeight, node.UseJumpPower, node.AutoRotate)) ApplyStarterPlayerMovementSettings();
             }
-            if (node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "Terrain" or "Gui" or "StarterGui") && instance.Get("Name").CastToString() is { } name)
+            if (node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") && instance.Get("Name").CastToString() is { } name)
                 Assign(node, "Name", node.Name, name, value => SetNodeName(node, value));
-            else if (node.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "Terrain" or "Gui" or "StarterGui")
+            else if (node.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService")
                 instance.Set("Name", DynValue.NewString(node.Name));
             if (instance.Get("Archivable").Type == DataType.Boolean)
                 Assign(node, "Archivable", node.Archivable, instance.Get("Archivable").Boolean, value => node.Archivable = value);
