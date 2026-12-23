@@ -114,9 +114,8 @@ public static class GameProjectStore
         Directory.CreateDirectory(project.ProjectPath);
         Directory.CreateDirectory(Path.Combine(project.ProjectPath, "assets"));
         var file = Path.Combine(project.ProjectPath, GameFileName);
-        var temporary = file + ".tmp";
-        await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(project, JsonOptions));
-        File.Move(temporary, file, true);
+        var content = JsonSerializer.Serialize(project, JsonOptions);
+        await ProjectFileWriter.WriteAsync(file, content);
     }
 
     public static async Task<IReadOnlyList<ProjectAsset>> ImportAssetsAsync(GameProject project, IEnumerable<string> sourceFiles, string relativeFolder = "")
@@ -673,6 +672,7 @@ public static class GameProjectStore
             if (node.Type == "CFrameValue") node.CFrameValue = EnsureVector(node.CFrameValue, SceneNode.IdentityCFrame());
             if (node.Type == "RayValue") node.RayValue = EnsureVector(node.RayValue, [0, 0, 0, 0, 0, 0]);
             if (node.Type == "BrickColorValue") node.BrickColorNumber = BrickColorPalette.FromNumber(node.BrickColorNumber).Number;
+            if (node.Type == "CompositeValueCurve" && !Enum.IsDefined(node.CompositeCurveType)) node.CompositeCurveType = CompositeCurveType.ColorRGB;
             if (node.Type == "EulerRotationCurve" && !Enum.IsDefined(node.EulerCurveOrder)) node.EulerCurveOrder = CurveRotationOrder.XYZ;
             if (node.Type == "FloatCurve" && node.FloatCurveKeys is not null) node.FloatCurveKeys = FloatCurveEvaluator.Normalize(node.FloatCurveKeys);
             if (node.Type == "RotationCurve" && node.RotationCurveKeys is not null)
@@ -1074,7 +1074,7 @@ public static class GameProjectStore
         if (source.Type == "KeyframeSequence")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && source.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, source.Type));
-        if (source.Type is "CurveAnimation" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "CurveAnimation" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "KeyframeMarker") return destinationParent.Type == "Keyframe" && source.Children.Count == 0;
         if (source.Type == "Keyframe")
             return destinationParent.Type == "KeyframeSequence"
@@ -1193,7 +1193,7 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (destinationParent.Type == "Terrain") return SceneNodeTypes.IsBasePart(source)
             && IsWorkspaceSubtreeCompatible(source, "Terrain");
-        if (source.Type is "CurveAnimation" or "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "RotationCurve")
+        if (source.Type is "CurveAnimation" or "KeyframeSequence" or "Keyframe" or "KeyframeMarker" or "MarkerCurve" or "Pose" or "NumberPose" or "FloatCurve" or "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "RotationCurve")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
@@ -1389,10 +1389,10 @@ public static class GameProjectStore
         if (node.Type == "KeyframeSequence")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer"
                 && node.Children.All(child => child.Type == "Keyframe" && IsWorkspaceSubtreeCompatible(child, node.Type));
-        if (node.Type is "Vector3Curve" or "EulerRotationCurve")
+        if (node.Type is "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.All(child => child.Type == "FloatCurve" && IsWorkspaceSubtreeCompatible(child, node.Type));
-        if (node.Type == "FloatCurve") return (parentType is "Vector3Curve" or "EulerRotationCurve" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
+        if (node.Type == "FloatCurve") return (parentType is "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" or "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "RotationCurve") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService") && node.Children.Count == 0;
         if (node.Type == "MarkerCurve")
             return parentType is "Workspace" or "Folder" or "Configuration" or "Model"

@@ -11,7 +11,7 @@ internal static class CurveAnimationData
     private static bool IsChannelNode(SceneNode child) => child.Type switch
     {
         "Folder" => child.Children.All(IsChannelNode),
-        "Vector3Curve" or "EulerRotationCurve" => child.Children.All(node => node.Type == "FloatCurve" && node.Children.Count == 0),
+        "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" => child.Children.All(node => node.Type == "FloatCurve" && node.Children.Count == 0),
         "FloatCurve" or "RotationCurve" => child.Children.Count == 0,
         _ => false
     };
@@ -26,7 +26,7 @@ internal static class CurveAnimationData
     {
         "CurveAnimation" => IsDirectChild(source),
         "Folder" => IsChannelNode(source),
-        "Vector3Curve" or "EulerRotationCurve" => source.Type == "FloatCurve" && source.Children.Count == 0,
+        "Vector3Curve" or "EulerRotationCurve" or "CompositeValueCurve" => source.Type == "FloatCurve" && source.Children.Count == 0,
         _ => false
     };
 

@@ -307,6 +307,17 @@
           "Creation, clip properties, nested channel validation, computed read-only length, clone and persisted authoring data; no playback"
         ]
       }
+    },
+    {
+      "id": "composite-value-curve",
+      "platform": "windows",
+      "project": "SmokeTests/CompositeCurveSmoke/CompositeCurveSmoke.csproj",
+      "source": "SmokeTests/CompositeCurveSmoke/Program.cs",
+      "coverage": {
+        "CompositeValueCurve": [
+          "Creation, enum type selection, lazy named components, sampling, clone and persisted authoring data"
+        ]
+      }
     }
   ]
 }

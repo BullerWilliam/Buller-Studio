@@ -209,7 +209,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -939,6 +939,7 @@ public sealed partial class LuaXRuntime
         InstallFloatCurveTypes(enumTable);
         InstallRotationKeyType();
         InstallCurveRotationOrders(enumTable);
+        InstallCompositeCurveTypes(enumTable);
         script.Globals.Set("Enum", DynValue.NewTable(enumTable));
         var tweenInfoLibrary = new Table(script);
         tweenInfoLibrary.Set("new", DynValue.NewCallback((_, args) => CreateTweenInfo(args)));
@@ -3032,6 +3033,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
+        if (node.Type == "CompositeValueCurve") InstallCompositeCurve(node, instance);
         if (node.Type == "MarkerCurve") AddMarkerCurveMethods(node, instance);
         var instanceMetatable = new Table(script);
         instanceMetatable.Set("__index", DynValue.NewCallback((_, args) =>
@@ -3046,6 +3048,7 @@ public sealed partial class LuaXRuntime
                 || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
                 return GetPropertyValue(node, name);
             if (node.Type == "MarkerCurve" && name == "Length") return GetPropertyValue(node, name);
+            if (node.Type == "CompositeValueCurve" && name == "CurveType") return GetCompositeCurveType(node);
             if (node.Type == "EulerRotationCurve" && name == "RotationOrder") return GetEulerCurveOrder(node);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
@@ -3078,6 +3081,14 @@ public sealed partial class LuaXRuntime
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
+                instance.Set(args[1].String, args[2]);
+                return DynValue.Nil;
+            }));
+        if (node.Type == "CompositeValueCurve")
+            instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (args[1].String == "CurveType") return SetCompositeCurveType(node, args[2]);
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
@@ -3431,6 +3442,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
+        || node.Type == "CompositeValueCurve" && name is ("CurveType" or "GetComponentCurves" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
         || node.Type == "CurveAnimation" && name == "Length"
         || node.Type == "RotationCurve" && name is ("Length" or "GetKeys" or "GetKeyAtIndex" or "GetKeyIndicesAtTime" or "InsertKey" or "SetKeys" or "RemoveKeyAtIndex" or "GetValueAtTime");
@@ -8276,6 +8288,7 @@ public sealed partial class LuaXRuntime
             NotifyPropertyChanged(node, canonical, GetPropertyValue(node, canonical));
             return DynValue.Nil;
         }
+        if (normalized == "curvetype" && node.Type == "CompositeValueCurve") return SetCompositeCurveType(node, value);
         if (normalized == "rotationorder" && node.Type == "EulerRotationCurve") return SetEulerCurveOrder(node, value);
         if (normalized == "length" && node.Type is ("MarkerCurve" or "RotationCurve")) return DynValue.Nil;
         if (normalized == "oninvoke" && node.Type == "BindableFunction")
@@ -10489,6 +10502,7 @@ public sealed partial class LuaXRuntime
         "looped" => node.Type is "Sound" or "VideoFrame" ? DynValue.NewBoolean(node.Looped) : DynValue.Nil,
         "loop" => node.Type is ("KeyframeSequence" or "CurveAnimation") ? DynValue.NewBoolean(node.KeyframeSequenceLooped) : DynValue.Nil,
         "priority" => node.Type is ("KeyframeSequence" or "CurveAnimation") ? DynValue.NewString(node.KeyframeSequencePriority) : DynValue.Nil,
+        "curvetype" when node.Type == "CompositeValueCurve" => GetCompositeCurveType(node),
         "rotationorder" when node.Type == "EulerRotationCurve" => GetEulerCurveOrder(node),
         "length" when node.Type == "CurveAnimation" => DynValue.NewNumber(CurveAnimationData.Length(node)),
         "length" when node.Type == "FloatCurve" => DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0),

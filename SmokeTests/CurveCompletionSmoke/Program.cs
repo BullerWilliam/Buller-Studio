@@ -5,6 +5,7 @@ var expected = new Dictionary<string, (string[] Methods, string[] Properties)>
     ["FloatCurve"] = (["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"], ["Length"]),
     ["RotationCurve"] = (["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"], ["Length"]),
     ["MarkerCurve"] = (["GetMarkerAtIndex", "GetMarkers", "InsertMarkerAtTime", "RemoveMarkerAtIndex"], ["Length"]),
+    ["CompositeValueCurve"] = (["GetComponentCurves", "GetValueAtTime"], ["CurveType"]),
     ["Vector3Curve"] = (["X", "Y", "Z", "GetValueAtTime"], []),
     ["EulerRotationCurve"] = (["X", "Y", "Z", "GetAnglesAtTime", "GetRotationAtTime"], ["RotationOrder"]),
 };

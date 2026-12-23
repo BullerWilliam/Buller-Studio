@@ -7,6 +7,7 @@ internal static class LuaXCurveCompletion
         ["FloatCurve"] = ["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"],
         ["RotationCurve"] = ["GetKeyAtIndex", "GetKeys", "GetKeyIndicesAtTime", "GetValueAtTime", "InsertKey", "RemoveKeyAtIndex", "SetKeys"],
         ["MarkerCurve"] = ["GetMarkerAtIndex", "GetMarkers", "InsertMarkerAtTime", "RemoveMarkerAtIndex"],
+        ["CompositeValueCurve"] = ["GetComponentCurves", "GetValueAtTime"],
         ["Vector3Curve"] = ["X", "Y", "Z", "GetValueAtTime"],
         ["EulerRotationCurve"] = ["X", "Y", "Z", "GetAnglesAtTime", "GetRotationAtTime"],
     };
@@ -21,6 +22,7 @@ internal static class LuaXCurveCompletion
         {
             "FloatCurve" or "RotationCurve" or "MarkerCurve" => [.. methods, "Length"],
             "EulerRotationCurve" => [.. methods, "RotationOrder"],
+            "CompositeValueCurve" => [.. methods, "CurveType"],
             _ => [.. methods],
         };
     }
