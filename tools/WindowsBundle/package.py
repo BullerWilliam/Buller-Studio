@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import struct
+import stat
 import sys
 import tempfile
 from zipfile import ZipFile, ZIP_STORED
@@ -71,8 +72,19 @@ def check_output_space(root, names, directory):
             f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} payload bytes required before ZIP overhead.")
 
 
+def verify_regular_zip_members(archive):
+    for member in archive.infolist():
+        kind = stat.S_IFMT(member.external_attr >> 16)
+        # Some ZIP writers omit Unix file type bits. Accept those regular-file
+        # entries unless DOS directory or volume-label flags contradict them.
+        require(kind in (0, stat.S_IFREG) and not member.is_dir()
+                and not (member.external_attr & 0x18),
+                f"Nonregular ZIP member: {member.filename}")
+
+
 def verify_notices(path):
     with ZipFile(path) as archive:
+        verify_regular_zip_members(archive)
         members = archive.namelist()
         require(len(members) == len(set(members)), "Duplicate member in notice archive")
         require(len(members) == len({name.casefold() for name in members}), "Case-insensitive member collision in notice archive")

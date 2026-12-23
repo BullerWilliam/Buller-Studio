@@ -990,6 +990,8 @@ public sealed partial class LuaXRuntime
                 if (!position.All(float.IsFinite)) return DynValue.Nil;
                 Array.Copy(position, components, 3);
             }
+            else if (args.Count == 2 && TryReadRayVector(args[0], out var origin) && TryReadRayVector(args[1], out var target))
+                return CFrameDirection.TryLook(origin, target, Vector3.UnitY, true, out var look) ? MakeCFrame(look) : DynValue.Nil;
             else if (args.Count is 3 or 12)
             {
                 for (var index = 0; index < args.Count; index++)
@@ -1018,6 +1020,18 @@ public sealed partial class LuaXRuntime
             }
             return CFrameDirection.TryFromMatrix(position, x, y, z, out var matrix) ? MakeCFrame(matrix) : DynValue.Nil;
         }));
+        foreach (var name in new[] { "lookAt", "lookAlong" })
+        {
+            var usesTarget = name == "lookAt";
+            cframe.Set(name, DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count is < 2 or > 3 || !TryReadRayVector(args[0], out var position)
+                    || !TryReadRayVector(args[1], out var direction)) return DynValue.Nil;
+                var up = Vector3.UnitY;
+                if (args.Count == 3 && !TryReadRayVector(args[2], out up)) return DynValue.Nil;
+                return CFrameDirection.TryLook(position, direction, up, usesTarget, out var look) ? MakeCFrame(look) : DynValue.Nil;
+            }));
+        }
         script.Globals.Set("CFrame", DynValue.NewTable(cframe));
         var vector2 = new Table(script);
         vector2.Set("new", DynValue.NewCallback((_, args) => Vector2Value([NumberArgument(args, 0), NumberArgument(args, 1)])));

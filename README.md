@@ -345,6 +345,10 @@ BrickColorValue stores a documented BrickColor ID, exposes editable Value in the
 
 Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run --project SmokeTests/BrickColorPaletteSmoke/BrickColorPaletteSmoke.csproj -c Release` for portable palette tests and `dotnet run --project SmokeTests/BrickColorSmoke/BrickColorSmoke.csproj -c Release` on Windows for Lua and save tests.
 
+### CFrame look constructors
+
+`CFrame.lookAt(position, target, up)` and `CFrame.lookAlong(position, direction, up)` construct a rigid frame facing a point or direction. Up defaults to +Y; `CFrame.new(position, target)` also supports the two-vector overload. Buller Studio rejects zero or nonfinite directions and up vectors, and chooses a deterministic fallback axis for parallel inputs. Degenerate-input behavior is a local convention, not a claim of exact Roblox parity.
+
 ### CFrame rigid inverse
 
 `CFrame:Inverse()` transposes the rotation basis and transforms the negated translation into that basis. Buller Studio returns nil for nonrigid frames or inverse positions outside the finite float32 range.

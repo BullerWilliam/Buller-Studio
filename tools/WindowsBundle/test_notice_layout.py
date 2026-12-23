@@ -1,7 +1,8 @@
 from pathlib import Path
 import tempfile
+import stat
 import unittest
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import package
 
@@ -61,6 +62,24 @@ class NoticeLayoutTest(unittest.TestCase):
             with self.subTest(member=member):
                 self.make_archive(extra_member=member)
                 with self.assertRaisesRegex(ValueError, "Noncanonical notice member"):
+                    package.verify_notices(self.archive)
+
+    def test_nonregular_notice_members_rejected(self):
+        for mode in (stat.S_IFLNK, stat.S_IFIFO, stat.S_IFDIR):
+            with self.subTest(mode=mode):
+                self.make_archive()
+                with ZipFile(self.archive) as source:
+                    entries = [(item.filename, source.read(item)) for item in source.infolist()]
+                with ZipFile(self.archive, "w") as archive:
+                    for name, data in entries:
+                        if name == "INDEX.txt":
+                            item = ZipInfo(name)
+                            item.create_system = 3
+                            item.external_attr = (mode | 0o644) << 16
+                            archive.writestr(item, data)
+                        else:
+                            archive.writestr(name, data)
+                with self.assertRaisesRegex(ValueError, "Nonregular ZIP member"):
                     package.verify_notices(self.archive)
 
     def test_complete_runtime_pairs_pass(self):

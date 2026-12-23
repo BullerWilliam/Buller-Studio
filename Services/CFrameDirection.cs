@@ -84,6 +84,41 @@ internal static class CFrameDirection
         return true;
     }
 
+    internal static bool TryLook(Vector3 position, Vector3 targetOrDirection, Vector3 up, bool target, out float[] frame)
+    {
+        frame = [];
+        if (!Finite(position) || !Finite(targetOrDirection) || !Finite(up)) return false;
+        static bool Normalize(double x, double y, double z, out Vector3 unit)
+        {
+            var length = Math.Sqrt(x * x + y * y + z * z);
+            if (!(length > 0) || !double.IsFinite(length))
+            {
+                unit = default;
+                return false;
+            }
+            unit = new((float)(x / length), (float)(y / length), (float)(z / length));
+            return true;
+        }
+
+        if (!Normalize((double)targetOrDirection.X - (target ? position.X : 0),
+                (double)targetOrDirection.Y - (target ? position.Y : 0),
+                (double)targetOrDirection.Z - (target ? position.Z : 0), out var forward)
+            || !Normalize(up.X, up.Y, up.Z, out var upUnit)) return false;
+        var back = -forward;
+        var rightCross = Vector3.Cross(upUnit, back);
+        if (rightCross.LengthSquared() < 1e-12f)
+        {
+            var fallback = MathF.Abs(back.X) <= MathF.Abs(back.Y) && MathF.Abs(back.X) <= MathF.Abs(back.Z)
+                ? Vector3.UnitX : MathF.Abs(back.Y) <= MathF.Abs(back.Z) ? Vector3.UnitY : Vector3.UnitZ;
+            rightCross = Vector3.Cross(fallback, back);
+        }
+        var right = Vector3.Normalize(rightCross);
+        var correctedUp = Vector3.Normalize(Vector3.Cross(back, right));
+        return TryFromMatrix(position, right, correctedUp, back, out frame);
+    }
+
+    private static bool Finite(Vector3 vector) => float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
+
     internal static bool TryFromMatrix(Vector3 position, Vector3 x, Vector3 y, Vector3? z, out float[] frame)
     {
         if (!z.HasValue)

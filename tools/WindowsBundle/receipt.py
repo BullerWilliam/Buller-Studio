@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from package import verify_notices, verify_pe_stream
+from package import verify_notices, verify_pe_stream, verify_regular_zip_members
 
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
@@ -45,6 +45,7 @@ def verify(archive, repo, commit, tree, sha256):
         size = stream.tell()
         stream.seek(0)
         with ZipFile(stream) as package:
+            verify_regular_zip_members(package)
             paths = package.namelist()
             required = {SOURCE, START, "BullerStudio/LICENSE.txt", *EXECUTABLES.values()}
             optional = {"BullerStudio/Third-Party-Notices.zip"}

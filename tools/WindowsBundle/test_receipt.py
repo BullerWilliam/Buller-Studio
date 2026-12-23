@@ -4,12 +4,13 @@ import json
 from pathlib import Path
 import subprocess
 import struct
+import stat
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 import warnings
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import receipt
 from pe_fixture import pe_fixture
@@ -166,6 +167,28 @@ class ReceiptTest(unittest.TestCase):
                 self.assertIn("File is not a zip file", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+
+    def test_nonregular_outer_members_rejected(self):
+        for mode, dos in ((stat.S_IFLNK, 0), (stat.S_IFIFO, 0), (stat.S_IFDIR, 0), (stat.S_IFREG, 0x10)):
+            with self.subTest(mode=mode, dos=dos):
+                self.make_package()
+                with ZipFile(self.archive) as source:
+                    entries = [(item.filename, source.read(item)) for item in source.infolist()]
+                with ZipFile(self.archive, "w") as archive:
+                    for name, data in entries:
+                        if name == receipt.EXECUTABLES["player"]:
+                            item = ZipInfo(name)
+                            item.create_system = 3
+                            item.external_attr = ((mode | 0o755) << 16) | dos
+                            archive.writestr(item, data)
+                        else:
+                            archive.writestr(name, data)
+                self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                with self.assertRaisesRegex(ValueError, "Nonregular ZIP member"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package()
+        self.assertTrue(self.write().is_file())
 
     def test_exact_package_layout(self):
         for extra in ("BullerStudio/extra.dll", "../outside.exe", "BullerStudio/../extra.exe"):

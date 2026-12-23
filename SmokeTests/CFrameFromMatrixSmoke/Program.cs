@@ -27,6 +27,20 @@ var lua = new GameScript
         end
         check(CFrame.fromMatrix(p,x,y,z))
         check(CFrame.fromMatrix(p,x,y))
+        local origin = Vector3.new(3,5,7)
+        local target = Vector3.new(3,5,6)
+        local function look(f)
+            assert(typeof(f) == "CFrame")
+            vec(f.Position,3,5,7)
+            vec(f.LookVector,0,0,-1)
+            vec(f.UpVector,0,1,0)
+        end
+        look(CFrame.lookAt(origin,target))
+        look(CFrame.lookAlong(origin,Vector3.new(0,0,-4)))
+        look(CFrame.new(origin,target))
+        vec(CFrame.lookAlong(origin,Vector3.new(0,0,-1),Vector3.new(1,0,0)).UpVector,1,0,0)
+        vec(CFrame.lookAlong(origin,Vector3.new(0,1,0)).LookVector,0,1,0)
+        assert(CFrame.lookAt(origin,origin) == nil)
         print("CFRAME_FROM_MATRIX_OK")
         """
 };

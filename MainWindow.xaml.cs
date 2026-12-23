@@ -34,6 +34,8 @@ public partial class MainWindow : Window
     private sealed record SceneClipboardItem(SceneNode Snapshot, Dictionary<string, string> ScriptSources, string ParentId, string SourceId);
     private readonly List<SceneClipboardItem> sceneClipboard = [];
     private readonly GameBuildService buildService = new();
+    private readonly ProjectExitSave projectExitSave = new();
+    private int pendingProjectOperations;
     private readonly DispatcherTimer cameraMoveTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly DispatcherTimer explorerAutoScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(45) };
     private PlayerWindow? playerWindow;
@@ -4129,12 +4131,14 @@ public partial class MainWindow : Window
         if (project is null) return;
         var picker = new OpenFileDialog { Multiselect = true, Title = "Upload game assets", Filter = "All files|*.*" };
         if (picker.ShowDialog(this) != true) return;
+        pendingProjectOperations++;
         try
         {
             await GameProjectStore.ImportAssetsAsync(project, picker.FileNames, assetManagerFolder);
             ShowAssets(); SetStatus($"Imported {picker.FileNames.Length} asset(s)");
         }
         catch (Exception exception) { ShowError(exception); }
+        finally { pendingProjectOperations--; }
     }
 
     private void CreateAssetFolder_Click(object sender, RoutedEventArgs e)
@@ -4526,6 +4530,7 @@ public partial class MainWindow : Window
     private async Task MoveAssetToFolderAsync(ProjectAsset asset, string relativeFolder)
     {
         if (project is null) return;
+        pendingProjectOperations++;
         try
         {
             await GameProjectStore.MoveAssetAsync(project, asset, relativeFolder);
@@ -4536,6 +4541,7 @@ public partial class MainWindow : Window
             SetStatus($"Moved {asset.Name}");
         }
         catch (Exception exception) { ShowError(exception); }
+        finally { pendingProjectOperations--; }
     }
 
     private BitmapImage? LoadAssetThumbnail(ProjectAsset asset)
@@ -6552,6 +6558,7 @@ public partial class MainWindow : Window
     private async Task BuildAsync()
     {
         if (project is null) return;
+        pendingProjectOperations++;
         try
         {
             CommitScriptEditor();
@@ -6561,6 +6568,7 @@ public partial class MainWindow : Window
             StudioDialog.Show(this, "Build complete", $"Game built successfully:\n{executable}", StudioDialogKind.Success);
         }
         catch (Exception exception) { ShowError(exception); }
+        finally { pendingProjectOperations--; }
     }
 
     private void Included_Click(object sender, RoutedEventArgs e) { included = true; IncludedButton.Background = (Brush)FindResource("Accent"); ExcludedButton.Background = (Brush)FindResource("PanelRaised"); SetStatus("Build mode: Included assets"); }
@@ -6581,17 +6589,53 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
-    private async void ShowProjects_Click(object sender, RoutedEventArgs e)
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (project is not null)
+        if (project is not null && !projectExitSave.CanClose)
         {
-            try { CommitScriptEditor(); await GameProjectStore.SaveAsync(project); }
-            catch (Exception exception) { ShowError(exception); return; }
+            e.Cancel = true;
+            if (!projectExitSave.InProgress) _ = SaveAndExitAsync(false);
         }
-        var home = new HomeWindow();
-        Application.Current.MainWindow = home;
-        home.Show();
-        Close();
+        base.OnClosing(e);
+    }
+
+    private async void ShowProjects_Click(object sender, RoutedEventArgs e) => await SaveAndExitAsync(true);
+
+    private async Task SaveAndExitAsync(bool showHome)
+    {
+        if (pendingProjectOperations != 0)
+        {
+            SetStatus("Wait for the current asset operation or build to finish before closing.");
+            return;
+        }
+        try
+        {
+            var completed = await projectExitSave.TrySaveAsync(async () =>
+            {
+                IsEnabled = false;
+                await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+                StopCameraMovement();
+                StopGuiTransform();
+                StopExplorerAutoScroll();
+                CommitScriptEditor();
+                if (project is not null) await GameProjectStore.SaveAsync(project);
+            });
+            if (!completed) return;
+            playerWindow?.Close();
+            if (showHome)
+            {
+                var home = new HomeWindow();
+                Application.Current.MainWindow = home;
+                home.Show();
+            }
+            Close();
+        }
+        catch (Exception exception)
+        {
+            projectExitSave.Reset();
+            IsEnabled = true;
+            ShowError(exception);
+        }
     }
 
     private void FileMenu_Click(object sender, RoutedEventArgs e)

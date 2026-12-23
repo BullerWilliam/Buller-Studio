@@ -85,7 +85,32 @@ if (!CFrameDirection.IsRigid(nearRigid)
     || CFrameDirection.TryCompose(nearRigid, nearRigid, true, out var nonRigidObject) || nonRigidObject.Length != 0)
     throw new Exception("Near-rigid inputs must not produce an out-of-tolerance frame.");
 
-Console.WriteLine("CFrame world-direction math passed.");
+var lookOrigin = new Vector3(3, 5, 7);
+CheckLook(lookOrigin, new(3, 5, 6), Vector3.UnitY, true, -Vector3.UnitZ);
+CheckLook(lookOrigin, Vector3.UnitX, Vector3.UnitY, false, Vector3.UnitX);
+CheckLook(lookOrigin, new(0, 1, 0), Vector3.UnitY, false, Vector3.UnitY);
+CheckLook(new(-float.MaxValue, 0, 0), new(float.MaxValue, 0, 0), Vector3.UnitY, true, Vector3.UnitX);
+CheckLook(lookOrigin, new(1e-30f, 0, 0), Vector3.UnitY, false, Vector3.UnitX);
+CheckLook(lookOrigin, new(1, 2, 3), Vector3.UnitZ, false, Vector3.Normalize(new Vector3(1, 2, 3)));
+if (!CFrameDirection.TryLook(lookOrigin, -Vector3.UnitZ, Vector3.UnitX, false, out var roll)
+    || new Vector3(roll[4], roll[7], roll[10]) != Vector3.UnitX)
+    throw new Exception("Custom up did not control roll.");
+if (CFrameDirection.TryLook(lookOrigin, lookOrigin, Vector3.UnitY, true, out _)
+    || CFrameDirection.TryLook(lookOrigin, Vector3.Zero, Vector3.UnitY, false, out _)
+    || CFrameDirection.TryLook(lookOrigin, Vector3.UnitX, Vector3.Zero, false, out _)
+    || CFrameDirection.TryLook(lookOrigin, new(float.NaN, 0, 0), Vector3.UnitY, false, out _))
+    throw new Exception("Invalid look arguments accepted.");
+
+Console.WriteLine("CFrame world-direction and look constructor math passed.");
+
+static void CheckLook(Vector3 origin, Vector3 direction, Vector3 up, bool target, Vector3 expected)
+{
+    if (!CFrameDirection.TryLook(origin, direction, up, target, out var result)
+        || !CFrameDirection.IsRigid(result)
+        || new Vector3(result[0], result[1], result[2]) != origin
+        || Vector3.Distance(new Vector3(-result[5], -result[8], -result[11]), expected) > 1e-5f)
+        throw new Exception($"Look frame did not face {expected}.");
+}
 
 static void Check(float[] frame, Vector3 local, Vector3 expected)
 {
