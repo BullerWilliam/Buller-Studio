@@ -52,6 +52,25 @@ if (EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,0,out _) ||
     EulerCurveRotation.TryQuaternion(0,0,0,0,0,0,double.PositiveInfinity,out _) ||
     EulerCurveRotation.TryQuaternion(double.MaxValue,0,0,0,0,0,1,out _))
     throw new Exception("Invalid quaternion accepted.");
+foreach (var order in Enum.GetValues<CurveRotationOrder>())
+{
+    var middle = order.ToString()[1] - 'X';
+    foreach (var value in new[] { -Math.PI / 2, Math.PI / 2, Math.PI / 2 - 1e-4, -.72, 2.8 })
+    {
+        double[] input = [.23, -.54, 1.17];
+        input[middle] = value;
+        var frame = EulerCurveRotation.Compose(input[0], input[1], input[2], order);
+        frame[0] = 100;
+        if (!EulerCurveRotation.TryDecompose(frame, order, out var angles)) throw new Exception("Decomposition failed.");
+        var reconstructed = EulerCurveRotation.Compose(angles[0], angles[1], angles[2], order);
+        for (var index = 3; index < 12; index++) Check(reconstructed[index], frame[index]);
+    }
+}
+var invalidFrame = EulerCurveRotation.Compose(0, 0, 0, CurveRotationOrder.XYZ);
+invalidFrame[3] = 2;
+if (EulerCurveRotation.TryDecompose(invalidFrame, CurveRotationOrder.XYZ, out _) ||
+    EulerCurveRotation.TryDecompose(invalidFrame, (CurveRotationOrder)9, out _))
+    throw new Exception("Invalid decomposition accepted.");
 Console.WriteLine("Euler curve composition passed for all six rotation orders.");
 static void Check(float actual, double expected)
 {

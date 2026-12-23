@@ -26,7 +26,7 @@ if (LuaXCurveCompletion.GetMembers("Part").Length != 0
     || LuaXCurveCompletion.GetMethods(null, null, generic) is not null
     || LuaXCurveCompletion.GetMethods(null, "floatcurve", generic) is not null)
     throw new Exception("Non-curve receiver must retain existing fallback.");
-string[] cframeMethods = ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
+string[] cframeMethods = ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
 Check(["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation", "fromRotationBetweenVectors"], LuaXCFrameCompletion.Constructors, "CFrame constructor");
 if (LuaXCFrameCompletion.InferExpression("CFrame.lookAt(p,q)") != "CFrame" || LuaXCFrameCompletion.InferExpression("CFrame.lookAlong(p,d,u)") != "CFrame") throw new Exception("look constructor inference failed.");
 Check(cframeMethods, LuaXCFrameCompletion.Methods, "CFrame colon");

@@ -359,6 +359,10 @@ Palette data provenance is in Data/BrickColors.ATTRIBUTION.txt. Run `dotnet run 
 
 `CFrame.fromRotationBetweenVectors(from, to)` returns a zero-translation shortest-arc rotation between two nonzero finite vectors. Equal directions produce identity; opposite directions use a deterministic orthogonal axis. Buller Studio returns nil for zero or nonfinite inputs (local degenerate-input policy).
 
+### CFrame Euler decomposition
+
+`CFrame:ToEulerAngles(order)` returns three radians for a rigid frame in any of the six rotation orders (default XYZ). `ToEulerAnglesXYZ()` uses XYZ; `ToEulerAnglesYXZ()` and `ToOrientation()` use YXZ. Translation is ignored. At gimbal lock, Buller Studio sets the last rotation-axis angle to zero and returns an equivalent orientation. Numerical angle choices at singularities may differ from Roblox.
+
 ### CFrame rigid inverse
 
 `CFrame:Inverse()` transposes the rotation basis and transforms the negated translation into that basis. Buller Studio returns nil for nonrigid frames or inverse positions outside the finite float32 range.

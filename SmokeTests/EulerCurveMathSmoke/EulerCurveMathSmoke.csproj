@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Services/CFrameDirection.cs" Link="CFrameDirection.cs" />
     <Compile Include="../../Services/EulerCurveRotation.cs" Link="EulerCurveRotation.cs" />
     <Compile Include="../../Models/CurveRotationOrder.cs" Link="CurveRotationOrder.cs" />
   </ItemGroup>

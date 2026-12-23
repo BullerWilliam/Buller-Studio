@@ -10790,6 +10790,26 @@ public sealed partial class LuaXRuntime
                 return DynValue.Nil;
             return DynValue.NewTuple(VectorValue(VectorArray(axis)), DynValue.NewNumber(radians));
         }));
+        foreach (var name in new[] { "ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation" })
+        {
+            var defaultOrder = name is "ToEulerAnglesYXZ" or "ToOrientation" ? CurveRotationOrder.YXZ : CurveRotationOrder.XYZ;
+            table.Set(name, DynValue.NewCallback((_, args) =>
+            {
+                if ((args.Count != 1 && !(name == "ToEulerAngles" && args.Count == 2))
+                    || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table))
+                    return DynValue.Nil;
+                var order = defaultOrder;
+                if (args.Count == 2)
+                {
+                    if (args[1].Type != DataType.Table) return DynValue.Nil;
+                    var match = curveRotationItems.FirstOrDefault(pair => ReferenceEquals(pair.Value, args[1].Table));
+                    if (match.Value is null) return DynValue.Nil;
+                    order = match.Key;
+                }
+                return EulerCurveRotation.TryDecompose(components, order, out var angles)
+                    ? DynValue.NewTuple(angles.Select(DynValue.NewNumber).ToArray()) : DynValue.Nil;
+            }));
+        }
         table.Set("GetComponents", DynValue.NewCallback((_, _) =>
             DynValue.NewTuple(components.Select(x => DynValue.NewNumber(x)).ToArray())));
         table.ReadOnly = true;

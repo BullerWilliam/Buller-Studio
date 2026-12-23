@@ -17,6 +17,8 @@ public partial class HomeWindow : Window
     private readonly List<SceneRenderService> templatePreviewRenderers = [];
     private readonly ICollectionView projectView;
     private readonly GameBuildService buildService = new();
+    private readonly HomeProjectOperation projectOperation = new();
+    private bool transitioningToEditor;
     private string currentSection = "Home";
     private bool includeAssets = true;
 
@@ -53,7 +55,9 @@ public partial class HomeWindow : Window
         }
     }
 
-    private async Task RefreshProjectsAsync()
+    private Task RefreshProjectsAsync() => RunProjectOperationAsync(RefreshProjectsCoreAsync);
+
+    private async Task RefreshProjectsCoreAsync()
     {
         try
         {
@@ -159,26 +163,27 @@ public partial class HomeWindow : Window
 
     private async void CreateProject_Click(object sender, RoutedEventArgs e)
     {
+        if (projectOperation.IsBusy) return;
         var template = (sender as FrameworkElement)?.Tag as string;
         var initialName = template == "Baseplate" ? "Baseplate" : template == "Empty World" ? "Empty World" : template == "Asset Playground" ? "Asset Playground" : "My Game";
         var name = StudioDialog.Prompt(this, "New project", "Project name", initialName);
         if (string.IsNullOrWhiteSpace(name)) return;
-        try
+        await RunProjectOperationAsync(async () =>
         {
             var project = await GameProjectStore.CreateAsync(name);
             ProjectTemplateService.Apply(project, template ?? "Baseplate");
             await GameProjectStore.SaveAsync(project);
             await OpenProjectAsync(project);
-        }
-        catch (Exception exception) { ShowError(exception); }
+        });
     }
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not string path) return;
-        try { await OpenProjectAsync(await GameProjectStore.LoadAsync(path)); }
-        catch (Exception exception) { ShowError(exception); }
+        await OpenProjectPathAsync(path);
     }
+
+    private Task OpenProjectPathAsync(string path) => RunProjectOperationAsync(async () => await OpenProjectAsync(await GameProjectStore.LoadAsync(path)));
 
     private async Task OpenProjectAsync(GameProject game)
     {
@@ -186,6 +191,7 @@ public partial class HomeWindow : Window
         await editor.OpenProjectAsync(game);
         Application.Current.MainWindow = editor;
         editor.Show();
+        transitioningToEditor = true;
         Close();
     }
 
@@ -194,7 +200,7 @@ public partial class HomeWindow : Window
         if ((sender as FrameworkElement)?.Tag is not string path) return;
         var menu = new ContextMenu();
         var open = new MenuItem { Header = "Open project" };
-        open.Click += async (_, _) => { try { await OpenProjectAsync(await GameProjectStore.LoadAsync(path)); } catch (Exception exception) { ShowError(exception); } };
+        open.Click += async (_, _) => await OpenProjectPathAsync(path);
         var includeAssetsToggle = new MenuItem { Header = "Include assets in .exe", IsCheckable = true, IsChecked = includeAssets, StaysOpenOnClick = true };
         includeAssetsToggle.Click += (_, _) => includeAssets = includeAssetsToggle.IsChecked;
         var build = new MenuItem { Header = "Build game…" };
@@ -206,27 +212,52 @@ public partial class HomeWindow : Window
         menu.IsOpen = true;
     }
 
-    private async Task BuildProjectAsync(string path, bool included)
+    private Task BuildProjectAsync(string path, bool included) => RunProjectOperationAsync(async () =>
     {
-        try
-        {
-            var game = await GameProjectStore.LoadAsync(path);
-            StatusText.Text = $"Building {game.Name}…";
-            var executable = await buildService.BuildAsync(game, included, message => Dispatcher.Invoke(() => StatusText.Text = message));
-            StudioDialog.Show(this, "Build complete", $"Game built successfully:\n{executable}", StudioDialogKind.Success);
-            StatusText.Text = "Build complete";
-        }
-        catch (Exception exception) { ShowError(exception); }
-    }
+        var game = await GameProjectStore.LoadAsync(path);
+        StatusText.Text = $"Building {game.Name}…";
+        var executable = await buildService.BuildAsync(game, included, message => Dispatcher.Invoke(() => StatusText.Text = message));
+        StudioDialog.Show(this, "Build complete", $"Game built successfully:\n{executable}", StudioDialogKind.Success);
+        StatusText.Text = "Build complete";
+    });
 
     private async Task DeleteProjectAsync(string path)
     {
+        if (projectOperation.IsBusy) return;
         var target = Path.GetFullPath(path);
         var root = Path.GetFullPath(GameProjectStore.ProjectsRoot) + Path.DirectorySeparatorChar;
         if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { StudioDialog.Show(this, "Delete project", "This project is outside the local projects folder.", StudioDialogKind.Warning); return; }
         if (!StudioDialog.Confirm(this, "Delete project", "Delete this project and its local assets?")) return;
-        try { Directory.Delete(target, true); await RefreshProjectsAsync(); }
+        await RunProjectOperationAsync(async () =>
+        {
+            Directory.Delete(target, true);
+            await RefreshProjectsCoreAsync();
+        });
+    }
+
+    private async Task RunProjectOperationAsync(Func<Task> operation)
+    {
+        if (transitioningToEditor) return;
+        try
+        {
+            await projectOperation.TryRunAsync(async () =>
+            {
+                IsEnabled = false;
+                try { await operation(); }
+                finally { if (!transitioningToEditor) IsEnabled = true; }
+            });
+        }
         catch (Exception exception) { ShowError(exception); }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (projectOperation.IsBusy && !transitioningToEditor)
+        {
+            e.Cancel = true;
+            StatusText.Text = "Wait for the current project operation to finish.";
+        }
+        base.OnClosing(e);
     }
 
     private void OpenProjectsFolder_Click(object sender, RoutedEventArgs e)

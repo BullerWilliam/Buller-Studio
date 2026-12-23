@@ -30,6 +30,32 @@ internal static class EulerCurveRotation
         return true;
     }
 
+    internal static bool TryDecompose(float[] frame, CurveRotationOrder order, out double[] angles)
+    {
+        angles = [];
+        if (!Enum.IsDefined(order) || !CFrameDirection.IsRigid(frame)) return false;
+        int[] axes = order switch
+        {
+            CurveRotationOrder.XZY => [0, 2, 1],
+            CurveRotationOrder.YXZ => [1, 0, 2],
+            CurveRotationOrder.YZX => [1, 2, 0],
+            CurveRotationOrder.ZXY => [2, 0, 1],
+            CurveRotationOrder.ZYX => [2, 1, 0],
+            _ => [0, 1, 2]
+        };
+        var sign = order is CurveRotationOrder.XZY or CurveRotationOrder.YXZ or CurveRotationOrder.ZYX ? -1 : 1;
+        double M(int row, int column) => frame[3 + axes[row] * 3 + axes[column]];
+        var cosine = Math.Sqrt(M(0, 0) * M(0, 0) + M(0, 1) * M(0, 1));
+        var b = Math.Atan2(M(0, 2), cosine);
+        var a = cosine > 1e-6 ? Math.Atan2(-M(1, 2), M(2, 2)) : Math.Atan2(M(2, 1), M(1, 1));
+        var c = cosine > 1e-6 ? Math.Atan2(-M(0, 1), M(0, 0)) : 0;
+        angles = new double[3];
+        angles[axes[0]] = sign * a;
+        angles[axes[1]] = sign * b;
+        angles[axes[2]] = sign * c;
+        return true;
+    }
+
     internal static float[] Compose(double x, double y, double z, CurveRotationOrder order)
     {
         static float Radians(double angle) => double.IsFinite(angle)

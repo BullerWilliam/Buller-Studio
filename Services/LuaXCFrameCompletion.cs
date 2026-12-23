@@ -5,7 +5,7 @@ namespace BullerStudio.Services;
 internal static class LuaXCFrameCompletion
 {
     internal static string[] Constructors => ["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation", "fromRotationBetweenVectors"];
-    internal static string[] Methods => ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
+    internal static string[] Methods => ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "ToEulerAngles", "ToEulerAnglesXYZ", "ToEulerAnglesYXZ", "ToOrientation", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
     internal static string[] Members => ["Position", "X", "Y", "Z", "RightVector", "UpVector", "LookVector", .. Methods];
 
     internal static string? InferExpression(string expression)

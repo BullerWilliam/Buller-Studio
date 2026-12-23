@@ -63,6 +63,18 @@ var lua = new GameScript
         assert(math.abs(reversed.X+1)<.00001 and math.abs(reversed.Y)<.00001 and math.abs(reversed.Z)<.00001)
         assert(CFrame.fromRotationBetweenVectors(Vector3.new(0,0,0),Vector3.new(1,0,0)) == nil)
         assert(CFrame.fromRotationBetweenVectors({},Vector3.new(1,0,0)) == nil)
+        for _,order in ipairs({Enum.RotationOrder.XYZ,Enum.RotationOrder.XZY,Enum.RotationOrder.YXZ,Enum.RotationOrder.YZX,Enum.RotationOrder.ZXY,Enum.RotationOrder.ZYX}) do
+            local frame = CFrame.fromEulerAngles(rx,ry,rz,order)
+            local a,b,c = frame:ToEulerAngles(order)
+            equal(CFrame.fromEulerAngles(a,b,c,order),frame)
+        end
+        local xyz=CFrame.Angles(rx,ry,rz)
+        equal(CFrame.Angles(xyz:ToEulerAnglesXYZ()),xyz)
+        equal(CFrame.Angles(xyz:ToEulerAngles()),xyz)
+        local yxz=CFrame.fromOrientation(rx,ry,rz)
+        equal(CFrame.fromOrientation(yxz:ToEulerAnglesYXZ()),yxz)
+        equal(CFrame.fromOrientation(yxz:ToOrientation()),yxz)
+        assert(xyz:ToEulerAngles({})==nil)
         print("CFRAME_FROM_MATRIX_OK")
         """
 };
