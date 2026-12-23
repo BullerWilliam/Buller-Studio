@@ -65,6 +65,9 @@ def verify(archive, repo, commit, tree, sha256):
                 require(sorted(actual_names) == sorted(expected_zip.namelist()), "Source archive paths do not match the locally trusted commit.")
                 for path in actual_names:
                     actual_info, expected_info = source_zip.getinfo(path), expected_zip.getinfo(path)
+                    require(actual_info.create_system == expected_info.create_system
+                            and (actual_info.external_attr & 0x18) == (expected_info.external_attr & 0x18),
+                            f"Source archive platform metadata mismatch: {path}")
                     require((actual_info.external_attr >> 16) & 0o170111 == (expected_info.external_attr >> 16) & 0o170111,
                             f"Source archive mode mismatch: {path}")
                     with source_zip.open(path) as actual_file, expected_zip.open(path) as expected_file:

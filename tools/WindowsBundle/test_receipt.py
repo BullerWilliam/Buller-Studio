@@ -190,6 +190,32 @@ class ReceiptTest(unittest.TestCase):
         self.make_package()
         self.assertTrue(self.write().is_file())
 
+    def test_source_metadata_matches_trusted_git_archive(self):
+        for name, attr, system in (
+            ("Buller-Studio-source/fixture.txt", 0x10, None),
+            ("Buller-Studio-source/fixture.txt", 0x08, None),
+            ("Buller-Studio-source/", 0, None),
+            ("Buller-Studio-source/fixture.txt", None, 3),
+        ):
+            with self.subTest(name=name, attr=attr, system=system):
+                data = io.BytesIO()
+                with ZipFile(io.BytesIO(self.source)) as expected, ZipFile(data, "w") as source:
+                    source.comment = expected.comment
+                    for item in expected.infolist():
+                        content = expected.read(item)
+                        if item.filename == name:
+                            if attr is not None:
+                                item.external_attr = (item.external_attr & ~0x18) | attr
+                            if system is not None:
+                                item.create_system = system
+                        source.writestr(item, content)
+                self.make_package(source=data.getvalue())
+                with self.assertRaisesRegex(ValueError, "Source archive platform metadata mismatch"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package()
+        self.assertTrue(self.write().is_file())
+
     def test_exact_package_layout(self):
         for extra in ("BullerStudio/extra.dll", "../outside.exe", "BullerStudio/../extra.exe"):
             with self.subTest(extra=extra):

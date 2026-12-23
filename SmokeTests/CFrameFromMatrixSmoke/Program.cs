@@ -56,6 +56,13 @@ var lua = new GameScript
         vec(CFrame.new(3,4,5,0,0,0,1).Position,3,4,5)
         assert(CFrame.new(0,0,0,0,0,0,0) == nil)
         assert(CFrame.fromEulerAngles(0,0,0,{}) == nil)
+        local between = CFrame.fromRotationBetweenVectors(Vector3.new(2,0,0),Vector3.new(0,3,0))
+        equal(between,CFrame.Angles(0,0,math.pi/2))
+        equal(CFrame.fromRotationBetweenVectors(Vector3.new(2,0,0),Vector3.new(5,0,0)),CFrame.identity)
+        local reversed = CFrame.fromRotationBetweenVectors(Vector3.new(1,0,0),Vector3.new(-2,0,0)).RightVector
+        assert(math.abs(reversed.X+1)<.00001 and math.abs(reversed.Y)<.00001 and math.abs(reversed.Z)<.00001)
+        assert(CFrame.fromRotationBetweenVectors(Vector3.new(0,0,0),Vector3.new(1,0,0)) == nil)
+        assert(CFrame.fromRotationBetweenVectors({},Vector3.new(1,0,0)) == nil)
         print("CFRAME_FROM_MATRIX_OK")
         """
 };

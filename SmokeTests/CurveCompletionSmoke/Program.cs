@@ -27,11 +27,11 @@ if (LuaXCurveCompletion.GetMembers("Part").Length != 0
     || LuaXCurveCompletion.GetMethods(null, "floatcurve", generic) is not null)
     throw new Exception("Non-curve receiver must retain existing fallback.");
 string[] cframeMethods = ["VectorToWorldSpace", "PointToWorldSpace", "VectorToObjectSpace", "PointToObjectSpace", "Inverse", "ToAxisAngle", "GetComponents", "ToWorldSpace", "ToObjectSpace"];
-Check(["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation"], LuaXCFrameCompletion.Constructors, "CFrame constructor");
+Check(["identity", "new", "fromAxisAngle", "fromMatrix", "lookAt", "lookAlong", "fromEulerAngles", "fromEulerAnglesXYZ", "Angles", "fromEulerAnglesYXZ", "fromOrientation", "fromRotationBetweenVectors"], LuaXCFrameCompletion.Constructors, "CFrame constructor");
 if (LuaXCFrameCompletion.InferExpression("CFrame.lookAt(p,q)") != "CFrame" || LuaXCFrameCompletion.InferExpression("CFrame.lookAlong(p,d,u)") != "CFrame") throw new Exception("look constructor inference failed.");
 Check(cframeMethods, LuaXCFrameCompletion.Methods, "CFrame colon");
 Check(new[] { "Position", "X", "Y", "Z", "RightVector", "UpVector", "LookVector" }.Concat(cframeMethods), LuaXCFrameCompletion.Members, "CFrame dot");
-foreach (var value in new[] { "CFrame.Angles(1,2,3)", "CFrame.fromEulerAngles(1,2,3,Enum.RotationOrder.ZYX)", "CFrame.fromEulerAnglesXYZ(1,2,3)", "CFrame.fromEulerAnglesYXZ(1,2,3)", "CFrame.fromOrientation(1,2,3)", "CFrame.identity", "CFrame . new(1,2,3)", "CFrame.fromAxisAngle(Vector3.new(0,1,0), math.pi)", "CFrame.fromMatrix(v,x,y)", "CFrame.new(f(\")\"))" })
+foreach (var value in new[] { "CFrame.fromRotationBetweenVectors(a,b)", "CFrame.Angles(1,2,3)", "CFrame.fromEulerAngles(1,2,3,Enum.RotationOrder.ZYX)", "CFrame.fromEulerAnglesXYZ(1,2,3)", "CFrame.fromEulerAnglesYXZ(1,2,3)", "CFrame.fromOrientation(1,2,3)", "CFrame.identity", "CFrame . new(1,2,3)", "CFrame.fromAxisAngle(Vector3.new(0,1,0), math.pi)", "CFrame.fromMatrix(v,x,y)", "CFrame.new(f(\")\"))" })
     if (LuaXCFrameCompletion.InferExpression(value) != "CFrame") throw new Exception("CFrame inference failed: " + value);
 foreach (var value in new[] { "CFrame.AnglesX(1,2,3)", "CFrame.new().Position", "CFrame.new():PointToWorldSpace(v)", "CFrame.new(", "CFrame.identityX" })
     if (LuaXCFrameCompletion.InferExpression(value) is not null) throw new Exception("Incorrect CFrame inference: " + value);

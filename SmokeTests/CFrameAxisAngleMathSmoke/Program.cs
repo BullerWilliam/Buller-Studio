@@ -27,6 +27,30 @@ if (CFrameAxisAngle.TryDecompose([], out _, out _)
     || CFrameAxisAngle.TryDecompose([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, float.NaN, 1], out _, out _))
     throw new Exception("Invalid CFrame basis was accepted.");
 
+foreach (var scale in new[] { float.Epsilon, 1f, float.MaxValue })
+{
+    CheckBetween(new(scale, 0, 0), new(0, scale, 0), Vector3.UnitX, Vector3.UnitY, Math.PI / 2);
+    CheckBetween(new(scale, 0, 0), new(-scale, 0, 0), Vector3.UnitX, -Vector3.UnitX, Math.PI);
+    CheckBetween(new(scale, 0, 0), new(scale, 0, 0), Vector3.UnitX, Vector3.UnitX, 0);
+}
+CheckBetween(new(1, 2, 3), new(-3, 5, 1), Vector3.Normalize(new(1, 2, 3)), Vector3.Normalize(new(-3, 5, 1)),
+    Math.Acos(10 / Math.Sqrt(14 * 35)));
+CheckBetween(Vector3.UnitX, new(-1, 0.000001f, 0), Vector3.UnitX, new(-1, 0.000001f, 0), Math.PI - 0.000001);
+if (CFrameAxisAngle.TryBetween(Vector3.Zero, Vector3.UnitY, out _)
+    || CFrameAxisAngle.TryBetween(Vector3.UnitX, new(float.PositiveInfinity, 0, 0), out _))
+    throw new Exception("Invalid vector accepted.");
+
+static void CheckBetween(Vector3 from, Vector3 to, Vector3 unitFrom, Vector3 unitTo, double angle)
+{
+    if (!CFrameAxisAngle.TryBetween(from, to, out var result) || !CFrameDirection.IsRigid(result)
+        || result.Take(3).Any(n => n != 0)
+        || !CFrameDirection.TryToWorld(result, unitFrom, out var rotated)
+        || Vector3.Distance(rotated, unitTo) > 1e-5f
+        || !CFrameAxisAngle.TryDecompose(result, out _, out var actualAngle)
+        || Math.Abs(angle - actualAngle) > 1e-5)
+        throw new Exception("Invalid shortest rotation between vectors.");
+}
+
 Console.WriteLine("CFrame axis-angle portable math passed.");
 
 static void Assert(Vector3 axis, double angle, float[] expected)

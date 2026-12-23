@@ -29,6 +29,28 @@ internal static class CFrameAxisAngle
         return true;
     }
 
+    internal static bool TryBetween(Vector3 from, Vector3 to, out float[] components)
+    {
+        components = [];
+        if (!float.IsFinite(from.X) || !float.IsFinite(from.Y) || !float.IsFinite(from.Z)
+            || !float.IsFinite(to.X) || !float.IsFinite(to.Y) || !float.IsFinite(to.Z)
+            || from == Vector3.Zero || to == Vector3.Zero) return false;
+        var x = (double)from.Y * to.Z - (double)from.Z * to.Y;
+        var y = (double)from.Z * to.X - (double)from.X * to.Z;
+        var z = (double)from.X * to.Y - (double)from.Y * to.X;
+        var length = Math.Sqrt(x * x + y * y + z * z);
+        var dot = (double)from.X * to.X + (double)from.Y * to.Y + (double)from.Z * to.Z;
+        if (length == 0)
+        {
+            if (dot > 0) return TryCreate(Vector3.UnitX, 0, out components);
+            var fallback = MathF.Abs(from.X) <= MathF.Abs(from.Y) && MathF.Abs(from.X) <= MathF.Abs(from.Z)
+                ? Vector3.UnitX : MathF.Abs(from.Y) <= MathF.Abs(from.Z) ? Vector3.UnitY : Vector3.UnitZ;
+            return TryCreate(Vector3.Cross(from, fallback), Math.PI, out components);
+        }
+        return TryCreate(new Vector3((float)(x / length), (float)(y / length), (float)(z / length)),
+            Math.Atan2(length, dot), out components);
+    }
+
     internal static bool TryDecompose(float[] components, out Vector3 axis, out double radians)
     {
         axis = Vector3.UnitX;

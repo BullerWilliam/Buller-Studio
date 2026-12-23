@@ -1013,6 +1013,9 @@ public sealed partial class LuaXRuntime
             args.Count == 2 && TryReadRayVector(args[0], out var axis) && args[1].Type == DataType.Number
                 && CFrameAxisAngle.TryCreate(axis, args[1].Number, out var components)
                     ? MakeCFrame(components) : DynValue.Nil));
+        cframe.Set("fromRotationBetweenVectors", DynValue.NewCallback((_, args) =>
+            args.Count == 2 && TryReadRayVector(args[0], out var from) && TryReadRayVector(args[1], out var to)
+                && CFrameAxisAngle.TryBetween(from, to, out var components) ? MakeCFrame(components) : DynValue.Nil));
         cframe.Set("fromMatrix", DynValue.NewCallback((_, args) =>
         {
             if (args.Count is < 3 or > 4 || !TryReadRayVector(args[0], out var position)

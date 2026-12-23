@@ -4136,8 +4136,9 @@ public partial class MainWindow : Window
         {
             IsEnabled = false;
             CommitScriptEditor();
-            await GameProjectStore.ImportAssetsAsync(project, picker.FileNames, assetManagerFolder);
-            ShowAssets(); SetStatus($"Imported {picker.FileNames.Length} asset(s)");
+            var imported = await GameProjectStore.ImportAssetsAsync(project, picker.FileNames, assetManagerFolder);
+            var preserved = imported.Count == 0 || PreserveImportedAssetHistory(imported);
+            ShowAssets(); SetStatus(preserved ? $"Imported {imported.Count} asset(s)" : $"Imported {imported.Count} asset(s); invalid project undo history reset.");
         }
         catch (Exception exception)
         {
@@ -4535,19 +4536,31 @@ public partial class MainWindow : Window
 
     private async Task MoveAssetToFolderAsync(ProjectAsset asset, string relativeFolder)
     {
-        if (project is null) return;
+        if (project is null || pendingProjectOperations != 0 || projectExitSave.InProgress) return;
+        var currentFolder = Path.GetDirectoryName(asset.RelativePath.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar));
+        if (string.Equals(currentFolder, Path.Combine("assets", relativeFolder.Replace('/', Path.DirectorySeparatorChar)), StringComparison.OrdinalIgnoreCase)) return;
+        CommitScriptEditor();
+        if ((undo.Count != 0 || redo.Count != 0) && !StudioDialog.Confirm(this, "Move asset", "Moving an asset changes its file path and resets project undo history. Continue?", "Move")) return;
         pendingProjectOperations++;
         try
         {
+            IsEnabled = false;
+            var previousPath = asset.RelativePath;
             await GameProjectStore.MoveAssetAsync(project, asset, relativeFolder);
+            if (asset.RelativePath == previousPath) return;
+            RebaseAssetHistory();
             renderer?.Refresh(project);
             RefreshGuiPreview();
             RenderProperties();
             ShowAssets();
-            SetStatus($"Moved {asset.Name}");
+            SetStatus($"Moved {asset.Name}; project undo history reset.");
         }
-        catch (Exception exception) { ShowError(exception); }
-        finally { pendingProjectOperations--; }
+        catch (Exception exception)
+        {
+            IsEnabled = true;
+            ShowError(exception);
+        }
+        finally { IsEnabled = true; pendingProjectOperations--; }
     }
 
     private BitmapImage? LoadAssetThumbnail(ProjectAsset asset)
@@ -7876,6 +7889,28 @@ public partial class MainWindow : Window
     {
         foreach (var node in new[] { root }.Concat(GameProjectStore.Flatten(root.Children)))
             if (SceneNodeTypes.IsBasePart(node) || node.Type == "Model") node.Position[0] += 1;
+    }
+
+    private bool PreserveImportedAssetHistory(IReadOnlyList<ProjectAsset> imported)
+    {
+        if (project is null) return false;
+        var committed = JsonSerializer.Serialize(project, GameProjectStore.JsonOptions);
+        try
+        {
+            currentSnapshot = AssetHistoryBarrier.PreserveImports(undo, redo, imported, committed, GameProjectStore.JsonOptions);
+            return true;
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            currentSnapshot = AssetHistoryBarrier.Rebase(undo, redo, committed);
+            return false;
+        }
+    }
+
+    private void RebaseAssetHistory()
+    {
+        if (project is null) return;
+        currentSnapshot = AssetHistoryBarrier.Rebase(undo, redo, JsonSerializer.Serialize(project, GameProjectStore.JsonOptions));
     }
 
     private void RecordEdit()
