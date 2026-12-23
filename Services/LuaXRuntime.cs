@@ -1182,7 +1182,13 @@ public sealed partial class LuaXRuntime
         udim.Set("new", DynValue.NewCallback((_, args) => CreateUDim(NumberArgument(args, 0), NumberArgument(args, 1))));
         script.Globals.Set("UDim", DynValue.NewTable(udim));
         var udim2 = new Table(script);
-        udim2.Set("new", DynValue.NewCallback((_, args) => CreateUDim2(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2), NumberArgument(args, 3))));
+        udim2.Set("new", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 2 && TryReadUDim(args[0], out var x) && TryReadUDim(args[1], out var y))
+                return CreateUDim2(x[0], x[1], y[0], y[1]);
+            if (args.Count > 4 || Enumerable.Range(0, args.Count).Any(index => args[index].Type != DataType.Number || !double.IsFinite(args[index].Number) || Math.Abs(args[index].Number) > float.MaxValue)) return DynValue.Nil;
+            return CreateUDim2(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2), NumberArgument(args, 3));
+        }));
         udim2.Set("fromOffset", DynValue.NewCallback((_, args) => CreateUDim2(0, NumberArgument(args, 0), 0, NumberArgument(args, 1))));
         udim2.Set("fromScale", DynValue.NewCallback((_, args) => CreateUDim2(NumberArgument(args, 0), 0, NumberArgument(args, 1), 0)));
         udim2.Set("zero", CreateUDim2(0, 0, 0, 0));
@@ -14125,6 +14131,10 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(value, new LuaXTypeTag("UDim"));
         value.Set("Scale", DynValue.NewNumber(scale));
         value.Set("Offset", DynValue.NewNumber(offset));
+        var meta = new Table(script);
+        meta.Set("__add", DynValue.NewCallback((_, args) => AddUDimValues(args, false, false)));
+        meta.Set("__sub", DynValue.NewCallback((_, args) => AddUDimValues(args, false, true)));
+        value.MetaTable = meta;
         value.ReadOnly = true;
         return DynValue.NewTable(value);
     }
@@ -14135,8 +14145,44 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(value, new LuaXTypeTag("UDim2"));
         value.Set("X", CreateUDim(xScale, xOffset));
         value.Set("Y", CreateUDim(yScale, yOffset));
+        value.Set("Width", value.Get("X"));
+        value.Set("Height", value.Get("Y"));
+        var meta = new Table(script);
+        meta.Set("__add", DynValue.NewCallback((_, args) => AddUDimValues(args, true, false)));
+        meta.Set("__sub", DynValue.NewCallback((_, args) => AddUDimValues(args, true, true)));
+        value.MetaTable = meta;
+        var lerp = DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 3 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, value)
+                || !TryReadTypedUDim2Components(args[0], out var left) || !TryReadTypedUDim2Components(args[1], out var right)
+                || args[2].Type != DataType.Number || !UDimArithmetic.TryLerp(left, right, args[2].Number, out var result)) return DynValue.Nil;
+            return CreateUDim2(result[0], result[1], result[2], result[3]);
+        });
+        value.Set("Lerp", lerp);
+        value.Set("lerp", lerp);
         value.ReadOnly = true;
         return DynValue.NewTable(value);
+    }
+
+    private DynValue AddUDimValues(CallbackArguments args, bool twoDimensions, bool subtract)
+    {
+        if (args.Count != 2) return DynValue.Nil;
+        float[] left, right;
+        if (twoDimensions)
+        {
+            if (!TryReadTypedUDim2Components(args[0], out left) || !TryReadTypedUDim2Components(args[1], out right)) return DynValue.Nil;
+        }
+        else if (!TryReadUDim(args[0], out left) || !TryReadUDim(args[1], out right)) return DynValue.Nil;
+        if (!UDimArithmetic.TryAdd(left, right, subtract, out var result)) return DynValue.Nil;
+        return twoDimensions ? CreateUDim2(result[0], result[1], result[2], result[3]) : CreateUDim(result[0], result[1]);
+    }
+
+    private bool TryReadTypedUDim2Components(DynValue value, out float[] components)
+    {
+        components = [];
+        if (!IsTypedValue(value, "UDim2") || !TryReadUDim(value.Table.Get("X"), out var x) || !TryReadUDim(value.Table.Get("Y"), out var y)) return false;
+        components = [x[0], x[1], y[0], y[1]];
+        return true;
     }
 
     private string GetLuaXTypeName(DynValue value) => value.Type switch

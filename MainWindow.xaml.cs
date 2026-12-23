@@ -5378,7 +5378,7 @@ public partial class MainWindow : Window
             if (inferredType == "Color3") return ["B", "G", "Lerp", "R", "ToHex", "ToHSV"];
             if (inferredType == "PhysicalProperties") return ["Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight", "AcousticAbsorption"];
             if (inferredType == "UDim") return ["Offset", "Scale"];
-            if (inferredType == "UDim2") return ["X", "Y"];
+            if (inferredType == "UDim2") return ["X", "Y", "Width", "Height", "Lerp", "lerp"];
             if (inferredType == "RaycastParams") return ["FilterDescendantsInstances", "FilterType", "CollisionGroup", "RespectCanCollide"];
             if (inferredType == "OverlapParams") return ["FilterDescendantsInstances", "FilterType", "MaxParts", "CollisionGroup", "RespectCanCollide"];
             if (inferredType == "RaycastResult") return ["Instance", "Position", "Normal", "Distance", "Material"];
@@ -5606,6 +5606,7 @@ public partial class MainWindow : Window
         if (inferredType == "Vector3") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Vector2") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Color3") return ["Lerp", "ToHex", "ToHSV"];
+        if (inferredType == "UDim2") return ["Lerp", "lerp"];
         if (inferredType == "RBXScriptSignal") return ["Connect"];
         if (inferredType == "Lighting" || receiverNode?.Type == "Lighting") return ["GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA"];
         if (inferredType == "RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];

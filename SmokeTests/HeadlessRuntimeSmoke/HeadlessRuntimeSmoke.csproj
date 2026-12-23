@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Fixture Condition="'$(Fixture)' == ''">CFrameMultiplySmoke</Fixture>
+    <AssemblyName>Headless$(Fixture)</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="PlatformAdapters.cs"/>
+    <Compile Include="../$(Fixture)/Program.cs"/>
+    <Compile Include="../../Models/*.cs"/>
+    <Compile Include="../../Services/*.cs" Exclude="../../Services/GuiRenderService.cs;../../Services/SceneRenderService.cs;../../Services/StudioDialog.cs;../../Services/SoundPlaybackService.cs;../../Services/GltfMeshReader.cs;../../Services/TrailGeometryService.cs;../../Services/GamepadInputService.cs"/>
+    <EmbeddedResource Include="../../Data/BrickColors.tsv" LogicalName="BullerStudio.BrickColors.tsv"/>
+    <PackageReference Include="WattleScript.Interpreter.BullerStudio" Version="[1.0.0-buller.e3229a9.21bc8ef9]"/>
+  </ItemGroup>
+</Project>

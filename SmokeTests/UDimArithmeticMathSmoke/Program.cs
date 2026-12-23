@@ -1,0 +1,15 @@
+using BullerStudio.Services;
+using BullerStudio.Models;
+using System.Text.Json;
+float[] a=[.25f,40,.5f,-20],b=[.5f,-10,.25f,40];
+if(!UDimArithmetic.TryAdd(a,b,false,out var sum)||!sum.SequenceEqual(new float[]{.75f,30,.75f,20}))throw new Exception("add");
+if(!UDimArithmetic.TryAdd(a,b,true,out var difference)||!difference.SequenceEqual(new float[]{-.25f,50,.25f,-60}))throw new Exception("subtract");
+if(!UDimArithmetic.TryAdd([.25f,8],[.5f,4],true,out var one)||!one.SequenceEqual(new float[]{-.25f,4}))throw new Exception("one dimension");
+if(!UDimArithmetic.TryLerp(a,b,.5,out var middle)||!middle.SequenceEqual(new float[]{.375f,15,.375f,10}))throw new Exception("lerp");
+if(!UDimArithmetic.TryLerp(a,b,0,out var start)||!start.SequenceEqual(a)||ReferenceEquals(a,start))throw new Exception("start");
+if(!UDimArithmetic.TryLerp(a,b,1,out var end)||!end.SequenceEqual(b)||ReferenceEquals(b,end))throw new Exception("end");
+if(UDimArithmetic.TryAdd(a,[1,2],false,out _)||UDimArithmetic.TryAdd([float.MaxValue,1],[float.MaxValue,2],false,out _)||UDimArithmetic.TryLerp(a,b,double.NaN,out _)||UDimArithmetic.TryLerp(a,b,1.1,out _))throw new Exception("invalid operation");
+var node=new SceneNode{Type="Frame",PositionScale=[sum[0],sum[2]],Position=[sum[1],sum[3]]};
+var copy=JsonSerializer.Deserialize<SceneNode>(JsonSerializer.Serialize(node))!;
+if(!copy.PositionScale.SequenceEqual(node.PositionScale)||!copy.Position.SequenceEqual(node.Position))throw new Exception("round trip");
+Console.WriteLine("UDIM_ARITHMETIC_MATH_OK");
