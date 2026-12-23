@@ -2071,6 +2071,16 @@ public sealed partial class LuaXRuntime
         if (node.Type == "Player")
         {
             instance.Set("Character", GetCharacterValue(node));
+            instance.Set("DistanceFromCharacter", DynValue.NewCallback((_, args) =>
+            {
+                var index = GetInstanceMethodArgumentIndex(node, args);
+                if (!IsLiveInstance(node, instance) || index + 1 != args.Count || !TryReadVector3(args[index], out var point)) return DynValue.Nil;
+                var character = ReadLiveInstance(instance.Get("Character"));
+                var head = CharacterQuery.FindPart(character, "Head", LivePartName);
+                if (head is null || !instances.TryGetValue(head.Id, out var headInstance)) return DynValue.NewNumber(0);
+                var position = TryReadVector3(headInstance.Get("Position"), out var pending) ? VectorArray(pending) : head.Position;
+                return DynValue.NewNumber(CharacterQuery.Distance(position, VectorArray(point)));
+            }));
             instance.Set("CharacterAdded", DynValue.NewTable(CreateRemoteSignal(node, "CharacterAdded")));
             instance.Set("CharacterRemoving", DynValue.NewTable(CreateRemoteSignal(node, "CharacterRemoving")));
             instance.Set("Team", GetTeamValue(node));
@@ -3180,6 +3190,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
+            if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type is ("RotationCurve" or "CurveAnimation") && name == "Length") return GetPropertyValue(node, name);
@@ -3212,13 +3223,14 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
@@ -3567,7 +3579,8 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
+        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
+        || node.Type == "Player" && name == "DistanceFromCharacter"
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
@@ -7653,6 +7666,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Humanoid" && normalized is ("rootpart" or "seatpart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
         if (node.Type == "Model" && normalized == "worldpivot")
         {
             if (IsTypedValue(value, "CFrame") && cframeComponents.TryGetValue(value.Table, out var target) &&
@@ -9791,6 +9805,12 @@ public sealed partial class LuaXRuntime
         !string.IsNullOrEmpty(id) && FindNode(id) is { Type: "Sound" or "SoundGroup" } sideChain && instances.TryGetValue(sideChain.Id, out var instance)
             ? DynValue.NewTable(instance) : DynValue.Nil;
 
+    private string? LivePartName(SceneNode node) =>
+        instances.TryGetValue(node.Id, out var instance) ? instance.Get("Name").CastToString() : null;
+
+    private DynValue CharacterPartReference(SceneNode? part) =>
+        part is not null && instances.TryGetValue(part.Id, out var instance) ? DynValue.NewTable(instance) : DynValue.Nil;
+
     private DynValue GetCharacterValue(SceneNode player) =>
         player.Type == "Player" && !string.IsNullOrEmpty(player.Character)
         && FindNode(player.Character) is { Type: "Model" } model
@@ -10089,6 +10109,10 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "Humanoid" && property.Equals("RootPart", StringComparison.OrdinalIgnoreCase))
+            return CharacterPartReference(CharacterQuery.FindPart(FindParentNode(node), "HumanoidRootPart", LivePartName));
+        if (node.Type == "Humanoid" && property.Equals("SeatPart", StringComparison.OrdinalIgnoreCase))
+            return CharacterPartReference(CharacterQuery.FindSeat(KnownNodes().Where(candidate => instances.ContainsKey(candidate.Id)), node));
         if (node.Type == "Model" && property.Equals("WorldPivot", StringComparison.OrdinalIgnoreCase))
             return SceneModelService.TryGetPivotFrame(node, out var frame) ? MakeCFrame(frame) : DynValue.Nil;
         if (node.Type == "Sound" && property.Equals("IsPlaying", StringComparison.OrdinalIgnoreCase)) return DynValue.NewBoolean(ReadSoundPlaying(node));
