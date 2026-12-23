@@ -48,7 +48,7 @@ public sealed partial class LuaXRuntime
     private readonly Dictionary<string, List<ScriptCallback>> proximityPromptServiceCallbacks = new(StringComparer.Ordinal);
     private Table? proximityPromptService;
     private readonly Dictionary<string, List<ScriptCallback>> logServiceCallbacks = new(StringComparer.Ordinal);
-    private readonly Queue<(string Message, string MessageType, double Timestamp)> logHistory = new();
+    private readonly Queue<LocalLogEntry> logHistory = new();
     private bool dispatchingLogMessage;
     private readonly Dictionary<string, List<ScriptCallback>> clickDetectorCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> clickDetectorHoverEnterCallbacks = new(StringComparer.Ordinal);
@@ -813,6 +813,8 @@ public sealed partial class LuaXRuntime
         var starterPlayer = instances[project.StarterPlayer.Id];
         var gui = instances[project.Gui.Id];
         var localizationService = instances[project.LocalizationService.Id];
+        var reflectionCatalog = new Dictionary<string,bool>(StringComparer.Ordinal);
+        var reflectionService = CreateLocalReflectionService(reflectionCatalog);
         var httpService = CreateHttpService();
         var textService = CreateLocalTextService();
         var physicsService = CreatePhysicsService();
@@ -884,6 +886,7 @@ public sealed partial class LuaXRuntime
         game.Set("ContextActionService", DynValue.NewTable(contextActionService));
         game.Set("TweenService", DynValue.NewTable(tweenService));
         game.Set("HttpService", DynValue.NewTable(httpService));
+        game.Set("ReflectionService", DynValue.NewTable(reflectionService));
         game.Set("TextService", DynValue.NewTable(textService));
         game.Set("PhysicsService", DynValue.NewTable(physicsService));
         game.Set("PathfindingService", DynValue.NewTable(pathfindingService));
@@ -891,6 +894,7 @@ public sealed partial class LuaXRuntime
         game.Set("KeyframeSequenceProvider", DynValue.NewTable(keyframeSequenceProvider));
         game.Set("ProximityPromptService", DynValue.NewTable(proximityPromptService));
         game.Set("Stats", DynValue.NewTable(statsService));
+        CaptureLocalReflectionCatalog(game, reflectionCatalog);
         statsVirtualRootCount = CountLocalStatsVirtualRoots(game);
         DynValue ResolveService(string? serviceName) => serviceName switch
         {
@@ -925,6 +929,7 @@ public sealed partial class LuaXRuntime
             "ContextActionService" => DynValue.NewTable(contextActionService),
             "TweenService" => DynValue.NewTable(tweenService),
             "HttpService" => DynValue.NewTable(httpService),
+            "ReflectionService" => DynValue.NewTable(reflectionService),
             "TextService" => DynValue.NewTable(textService),
             "PhysicsService" => DynValue.NewTable(physicsService),
             "PathfindingService" => DynValue.NewTable(pathfindingService),
@@ -1998,6 +2003,27 @@ public sealed partial class LuaXRuntime
             double whole = Math.Truncate(number);
             double fraction = double.IsInfinity(number) || whole == number ? Math.CopySign(0.0, number) : number - whole;
             return DynValue.NewTuple(DynValue.NewNumber(whole), DynValue.NewNumber(fraction));
+        }));
+        foreach (var name in new[] { "min", "max" })
+        {
+            bool minimum = name == "min";
+            math.Set(name, DynValue.NewCallback((_, args) =>
+            {
+                double result = RequireLuauNumber(args, 0, name);
+                for (int i = 1; i < args.Count; i++)
+                {
+                    double next = RequireLuauNumber(args, i, name);
+                    if (minimum ? next < result : next > result) result = next;
+                }
+                return DynValue.NewNumber(result);
+            }));
+        }
+        math.Set("log", DynValue.NewCallback((_, args) =>
+        {
+            double number = RequireLuauNumber(args, 0, "log");
+            if (args.Count < 2 || args[1].IsNil()) return DynValue.NewNumber(Math.Log(number));
+            double basis = RequireLuauNumber(args, 1, "log");
+            return DynValue.NewNumber(basis == 2 ? Math.Log2(number) : basis == 10 ? Math.Log10(number) : Math.Log(number) / Math.Log(basis));
         }));
         math.Set("log10", DynValue.NewCallback((_, args) => DynValue.NewNumber(Math.Log10(RequireLuauNumber(args, 0, "log10")))));
         math.Set("noise", DynValue.NewCallback((_, args) => DynValue.NewNumber(LuauNoise(args))));
@@ -4784,16 +4810,20 @@ public sealed partial class LuaXRuntime
             if (args.Count != GetServiceMethodArgumentIndex(service, args)) return DynValue.Nil;
             var result = new Table(script);
             var position = 1;
-            foreach (var (message, messageType, timestamp) in logHistory)
+            foreach (var (message, messageType, timestamp, context) in logHistory)
             {
                 var entry = new Table(script);
                 entry.Set("message", DynValue.NewString(message));
                 entry.Set("messageType", DynValue.NewString(messageType));
                 entry.Set("timestamp", DynValue.NewNumber(timestamp));
+                if (context is not null) entry.Set("context", MakeLogContext(context));
                 result.Set(position++, DynValue.NewTable(entry));
             }
             return DynValue.NewTable(result);
         }));
+        service.Set("Output", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageOutput")));
+        service.Set("Info", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageInfo")));
+        service.Set("Warn", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageWarning")));
         service.Set("ClearOutput", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != GetServiceMethodArgumentIndex(service, args))
@@ -4815,9 +4845,9 @@ public sealed partial class LuaXRuntime
         return service;
     }
 
-    private void RecordScriptLog(string message, string messageType)
+    private void RecordScriptLog(string message, string messageType, Dictionary<string, object>? context = null)
     {
-        logHistory.Enqueue((message, messageType, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d));
+        logHistory.Enqueue(new LocalLogEntry(message, messageType, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d, context));
         if (logHistory.Count > 512) logHistory.Dequeue();
         output?.Invoke(messageType == "MessageWarning" ? $"Warning: {message}" : message);
         if (dispatchingLogMessage || !logServiceCallbacks.TryGetValue("MessageOut", out var callbacks)) return;
@@ -4825,7 +4855,7 @@ public sealed partial class LuaXRuntime
         try
         {
             foreach (var callback in callbacks.ToArray())
-                StartConnectedInteractionCallback(callback, DynValue.NewString(message), DynValue.NewString(messageType), DynValue.Nil);
+                StartConnectedInteractionCallback(callback, DynValue.NewString(message), DynValue.NewString(messageType), MakeLogContext(context));
         }
         finally { dispatchingLogMessage = false; }
     }
