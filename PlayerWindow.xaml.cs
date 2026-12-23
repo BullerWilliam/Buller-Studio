@@ -212,7 +212,7 @@ public partial class PlayerWindow : Window
             {
                 Title = project.Name;
                 clearScriptOutput?.Invoke();
-            }));
+            }), textMeasurement: request => Dispatcher.Invoke(() => GuiRenderService.MeasureLocalText(request, VisualTreeHelper.GetDpi(GameGuiCanvas).PixelsPerDip)));
         runtime = gameRuntime;
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;

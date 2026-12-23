@@ -21,7 +21,7 @@ internal static class InstanceClassHierarchy
         "Accoutrement" => node.Type == "Accessory",
         "Attachment" => SceneNodeTypes.IsAttachment(node),
         "Clothing" => node.Type is "Shirt" or "Pants",
-        "CharacterAppearance" => node.Type is "BodyColors" or "Shirt" or "Pants" or "ShirtGraphic",
+        "CharacterAppearance" => node.Type is "CharacterMesh" or "BodyColors" or "Shirt" or "Pants" or "ShirtGraphic",
         "BodyMover" => node.Type is "BodyForce" or "BodyThrust" or "BodyVelocity" or "BodyPosition" or "BodyGyro" or "BodyAngularVelocity" or "RocketPropulsion",
         "JointInstance" => node.Type is "Weld" or "Motor6D",
         "Motor" => node.Type is "Motor" or "Motor6D",

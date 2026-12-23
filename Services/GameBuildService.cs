@@ -23,9 +23,11 @@ public sealed class GameBuildService
         await GameProjectStore.SaveAsync(project);
         var downloads = GetDownloadsFolder();
         Directory.CreateDirectory(downloads);
-        var safeProjectName = GameProjectStore.SanitizeName(project.Name);
-        if (IsWindowsDeviceName(safeProjectName)) safeProjectName = "_" + safeProjectName;
-        var buildFolderName = $"{safeProjectName}-Build-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
+        var buildSuffix = $"-Build-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
+        var titleLimit = 255 - System.Text.Encoding.UTF8.GetByteCount(buildSuffix);
+        var safeProjectName = LimitBuildName(GameProjectStore.SanitizeName(project.Name), titleLimit);
+        if (IsWindowsDeviceName(safeProjectName)) safeProjectName = LimitBuildName("_" + safeProjectName, titleLimit);
+        var buildFolderName = safeProjectName + buildSuffix;
         var output = Path.Combine(downloads, buildFolderName);
         var assemblyName = safeProjectName.Replace(' ', '-');
         if (IsWindowsDeviceName(assemblyName)) assemblyName = "_" + assemblyName;
@@ -226,6 +228,19 @@ public sealed class GameBuildService
             name.Any(character => character < 32 || "<>:\\\"/|?*".Contains(character)))
             return false;
         return !IsWindowsDeviceName(name);
+    }
+
+    private static string LimitBuildName(string name, int maximumBytes)
+    {
+        int bytes = 0, characters = 0;
+        foreach (var rune in name.EnumerateRunes())
+        {
+            if (bytes + rune.Utf8SequenceLength > maximumBytes) break;
+            bytes += rune.Utf8SequenceLength;
+            characters += rune.Utf16SequenceLength;
+        }
+        var result = name[..characters].TrimEnd(' ', '.');
+        return string.IsNullOrWhiteSpace(result) ? "Untitled Game" : result;
     }
 
     private static bool IsWindowsDeviceName(string name)

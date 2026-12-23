@@ -1089,7 +1089,7 @@ public static class GameProjectStore
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
                 && source.Children.Count == 0;
-        if (source.Type is "Shirt" or "Pants" or "ShirtGraphic") return destinationParent.Type == "Model" && source.Children.Count == 0;
+        if (source.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return destinationParent.Type == "Model" && source.Children.Count == 0;
         if (source.Type == "AnimationController")
             return destinationParent.Type == "Model" && source.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
                 && !destinationParent.Children.Any(child => child.Type == "AnimationController" && child.Id != source.Id);
@@ -1218,7 +1218,7 @@ public static class GameProjectStore
         if (source.Type == "Animation")
             return (destinationParent.Type is "Workspace" or "Folder" or "Configuration" or "Model" or "Humanoid" or "Tool" or "ReplicatedStorage" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer" or "StarterGui" or "Backpack" or "PlayerScripts" or "PlayerGui" || SceneNodeTypes.IsBasePart(destinationParent))
                 && source.Children.Count == 0;
-        if (source.Type is "Shirt" or "Pants" or "ShirtGraphic") return destinationParent.Type == "Model" && source.Children.Count == 0;
+        if (source.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return destinationParent.Type == "Model" && source.Children.Count == 0;
         if (source.Type == "AnimationController")
             return destinationParent.Type == "Model" && source.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
                 && !destinationParent.Children.Any(child => child.Type == "AnimationController");
@@ -1482,7 +1482,7 @@ public static class GameProjectStore
             && node.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
         if (node.Type == "Animator") return parentType is "Humanoid" or "AnimationController" && node.Children.Count == 0;
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;
-        if (node.Type is "Shirt" or "Pants" or "ShirtGraphic") return parentType == "Model" && node.Children.Count == 0;
+        if (node.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type == "PathfindingModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (node.Type == "PathfindingLink") return (parentType is "Workspace" or "Folder" or "Model" or "Configuration") && node.Children.Count == 0;
         if (node.Type == "Bone")

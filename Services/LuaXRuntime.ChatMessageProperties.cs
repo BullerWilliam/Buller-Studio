@@ -53,6 +53,12 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("Invalid font weight or style.");
                 return MakeChatFont(new LocalFontFaceData { Family = family, Weight = weight, Style = style });
             }));
+        font.Set("fromEnum", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || args[0].Type != DataType.String || !LocalTextFontMap.TryLegacyFont(args[0].String, out var face))
+                throw new ScriptRuntimeException("Font.fromEnum expects a supported local Enum.Font.");
+            return MakeChatFont(face);
+        }));
         script.Globals.Set("Font", DynValue.NewTable(font));
     }
 

@@ -167,6 +167,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TextBoundsParametersData? TextBoundsParameters { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HapticEffectData? HapticEffect { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HumanoidDescriptionData? HumanoidDescription { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CharacterMeshData? CharacterMesh { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarDescriptionPartData? AvatarDescriptionPart { get; set; }
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;

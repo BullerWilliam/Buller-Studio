@@ -296,6 +296,27 @@ foreach (var reserved in new[] { "CON", "nul.txt", "COM¹", "CONIN$", "CONOUT$.g
 }
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 22, "all reserved-name exports completed");
 
+foreach (var title in new[] { new string('A', 240), new string('B', 300), new string('C', 221) + "😀😀😀😀" })
+{
+    var longProject = new GameProject(title, projectDirectory);
+    var longExport = await service.BuildAsync(longProject, false, null);
+    Require(System.Text.Encoding.UTF8.GetByteCount(Path.GetFileName(longExport)) <= 255, "long title executable component fits Windows limit");
+    Require(System.Text.Encoding.UTF8.GetByteCount(Path.GetFileName(Path.GetDirectoryName(longExport)!)) <= 255, "long title build folder component fits Windows limit");
+    Require(Path.GetFileName(longExport).StartsWith(title[..200], StringComparison.Ordinal), "long title retains meaningful prefix");
+    Require(!Path.GetFileName(longExport).Contains("\uFFFD", StringComparison.Ordinal), "long title is not split inside a Unicode character");
+    Equal(longExport, template);
+    File.Delete(templatePath);
+    foreach (var included in new[] { true, false })
+    {
+        var sdkLong = await fakeService.BuildAsync(longProject, included, null);
+        Require(System.Text.Encoding.UTF8.GetByteCount(Path.GetFileName(sdkLong)) <= 255, "SDK long title executable component fits Windows limit");
+        Require(System.Text.Encoding.UTF8.GetByteCount(Path.GetFileName(Path.GetDirectoryName(sdkLong)!)) <= 255, "SDK long title build folder component fits Windows limit");
+        Equal(sdkLong, template);
+    }
+    await File.WriteAllBytesAsync(templatePath, template);
+}
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 31, "long title exports leave only completed output folders");
+
 Console.WriteLine("Passed: byte preservation, nested assets, independent exports, malformed asset-root and link rejection, optional missing assets, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
 
 static byte[] PlayerFixture()

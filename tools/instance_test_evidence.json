@@ -1424,6 +1424,17 @@
           "Typed local CFrame transform, virtual aliases, property signals, clone and local animation playback; native visual not tested"
         ]
       }
+    },
+    {
+      "id": "character-mesh-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CharacterMeshSmoke/CharacterMeshSmoke.csproj",
+      "source": "SmokeTests/CharacterMeshSmoke/Program.cs",
+      "coverage": {
+        "CharacterMesh": [
+          "Typed local R6 appearance metadata, exact asset ID and URI aliases, change signals, clone and persisted reload; no native rendering or platform assets"
+        ]
+      }
     }
   ]
 }

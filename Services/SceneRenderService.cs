@@ -1840,9 +1840,9 @@ public sealed class SceneRenderService
             catch { viewport.BackgroundColor = background; }
         }
         else viewport.BackgroundColor = background;
-        var phase = (lighting.ClockTime - 6) * Math.PI / 12;
-        var elevation = Math.Sin(phase);
-        sunLight.Direction = new Vector3D(-Math.Cos(phase), -Math.Max(.08, elevation), -.45);
+        var solar = LightingSolarPath.TowardSun(lighting.ClockTime);
+        var elevation = solar.Y;
+        sunLight.Direction = new Vector3D(-solar.X, -Math.Max(.08, elevation), -solar.Z);
         var intensity = Math.Clamp(lighting.Brightness, 0, 8) * (elevation > 0 ? 1 : .12);
         sunLight.Color = System.Windows.Media.Color.FromScRgb(1, (float)intensity, (float)intensity, (float)intensity);
     }

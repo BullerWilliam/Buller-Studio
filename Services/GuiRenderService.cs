@@ -840,6 +840,22 @@ public static class GuiRenderService
         }
     }
 
+    public static (double Width, double Height) MeasureLocalText(LocalTextMeasureRequest request, double pixelsPerDip)
+    {
+        if (request.Text.Length == 0) return (0, 0);
+        var face = new Typeface(new FontFamily(request.NativeFamily),
+            request.Italic ? FontStyles.Italic : FontStyles.Normal,
+            FontWeight.FromOpenTypeWeight(request.Weight), FontStretches.Normal);
+        var text = new FormattedText(request.Text, System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight, face, request.Size, Brushes.Black, pixelsPerDip)
+        {
+            Trimming = TextTrimming.None
+        };
+        if (request.Width > 0) text.MaxTextWidth = request.Width;
+        if (request.Height > 0) text.MaxTextHeight = request.Height;
+        return (text.WidthIncludingTrailingWhitespace, text.Height);
+    }
+
     private static double FontSizeFor(SceneNode node, double width, double height)
     {
         if (node.Type is not ("TextLabel" or "TextButton" or "TextBox")) return 1;
