@@ -46,6 +46,40 @@ class BundleStorageTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"previous")
 
     @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
+    def test_dangling_output_link_is_rejected_before_publishing(self):
+        script = Path(__file__).with_name("build.sh").resolve()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            fake_sdk = root / "dotnet"
+            fake_sdk.write_text("#!/bin/sh\nexit 99\n")
+            fake_sdk.chmod(0o700)
+            target = root / "missing.zip"
+            output = root / "output.zip"
+            output.symlink_to(target)
+            env = os.environ | {"BULLER_BUNDLE_TMPDIR": str(root), "DOTNET": str(fake_sdk)}
+            result = subprocess.run(["bash", str(script), str(output)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("Existing output will not be overwritten", result.stderr)
+            self.assertTrue(output.is_symlink())
+            self.assertFalse(target.exists())
+
+            target.write_bytes(b"previous")
+            result = subprocess.run(["bash", str(script), str(output)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(target.read_bytes(), b"previous")
+            self.assertTrue(output.is_symlink())
+
+            alias = root / "alias"
+            alias.symlink_to(root, target_is_directory=True)
+            result = subprocess.run(["bash", str(script), str(alias / "new.zip")], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 99, result.stderr)
+            self.assertFalse((root / "new.zip").exists())
+
+            result = subprocess.run(["bash", str(script), str(root / "new.zip") + "/"], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse((root / "new.zip").exists())
+
+    @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
     def test_workspace_staging_is_used_and_cleaned_on_failure(self):
         script = Path(__file__).with_name("build.sh").resolve()
         with tempfile.TemporaryDirectory() as work:

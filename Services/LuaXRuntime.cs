@@ -117,11 +117,12 @@ public sealed partial class LuaXRuntime
         public float Elapsed { get; set; }
         public bool Triggered { get; set; }
     }
-    private sealed class AnimationTrackState(Table instance, SceneNode controller, AnimationClip clip)
+    private sealed class AnimationTrackState(Table instance, SceneNode controller, AnimationClip clip, string animationId)
     {
         public Table Instance { get; } = instance;
         public SceneNode Controller { get; } = controller;
         public AnimationClip Clip { get; } = clip;
+        public string AnimationId { get; } = animationId;
         public double TimePosition { get; set; }
         public float Speed { get; set; } = 1;
         public float WeightCurrent { get; set; }
@@ -2733,6 +2734,8 @@ public sealed partial class LuaXRuntime
             animator.Set("Name", DynValue.NewString("Animator"));
             animator.Set("ClassName", DynValue.NewString("Animator"));
             animator.Set("LoadAnimation", DynValue.NewCallback((_, args) => LoadAnimationFromController(node, animator, args)));
+            animator.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracksForController(node)));
+            animator.Set("GetTrackByAnimationId", DynValue.NewCallback((_, args) => GetTrackByAnimationId(node, animator, args)));
             fallbackAnimatorTables[node.Id] = animator;
             instance.Set("MoveTo", DynValue.NewCallback((_, args) =>
             {
@@ -3137,8 +3140,11 @@ public sealed partial class LuaXRuntime
                 return DynValue.Nil;
             }));
         }
+        if (node.Type is "Humanoid" or "AnimationController")
+            instance.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracksForController(node)));
         if (node.Type == "Animator")
         {
+            instance.Set("GetTrackByAnimationId", DynValue.NewCallback((_, args) => GetTrackByAnimationId(FindAnimationController(node), instance, args)));
             instance.Set("LoadAnimation", DynValue.NewCallback((_, args) => LoadAnimationFromAnimator(node, instance, args)));
             instance.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracks(node)));
         }
@@ -3413,6 +3419,8 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
+        || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
+        || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize")
         || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name == "GetPivot"
         || node.Type == "Seat" && name == "Disabled"
@@ -6336,16 +6344,35 @@ public sealed partial class LuaXRuntime
         return ancestor is null ? DynValue.Nil : LoadAnimationFromController(ancestor, animatorInstance, args);
     }
 
-    private DynValue GetPlayingAnimationTracks(SceneNode animator)
+    private SceneNode? FindAnimationController(SceneNode animator)
     {
         var controller = FindParentNode(animator);
         while (controller is not null && controller.Type is not ("Humanoid" or "AnimationController")) controller = FindParentNode(controller);
+        return controller;
+    }
+
+    private DynValue GetPlayingAnimationTracks(SceneNode animator) =>
+        GetPlayingAnimationTracksForController(FindAnimationController(animator));
+
+    private IEnumerable<AnimationTrackState> ActiveAnimationTracks(SceneNode controller) =>
+        AnimationTrackQueries.Active(animationTracks, controller.Id, state => state.Controller.Id, state => state.Playing);
+
+    private DynValue GetPlayingAnimationTracksForController(SceneNode? controller)
+    {
         var result = new Table(script);
         if (controller is null) return DynValue.NewTable(result);
         var index = 1;
-        foreach (var state in animationTracks.Where(track => track.Playing && track.Controller.Id == controller.Id))
+        foreach (var state in ActiveAnimationTracks(controller))
             result.Set(index++, DynValue.NewTable(state.Instance));
         return DynValue.NewTable(result);
+    }
+
+    private DynValue GetTrackByAnimationId(SceneNode? controller, Table receiver, CallbackArguments args)
+    {
+        var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, receiver) ? 1 : 0;
+        if (controller is null || args.Count != index + 1 || args[index].Type != DataType.String) return DynValue.Nil;
+        var state = AnimationTrackQueries.ById(ActiveAnimationTracks(controller), args[index].String, item => item.AnimationId);
+        return state is null ? DynValue.Nil : DynValue.NewTable(state.Instance);
     }
 
     private SceneNode? FindAnimationModel(SceneNode controller)
@@ -6361,7 +6388,7 @@ public sealed partial class LuaXRuntime
             || !TryLoadAnimationClip(animation, out var clip)) return DynValue.Nil;
         var track = new Table(script);
         runtimeTypeTags.Add(track, new LuaXTypeTag("AnimationTrack"));
-        var state = new AnimationTrackState(track, controller, clip);
+        var state = new AnimationTrackState(track, controller, clip, ReadPendingAnimationString(animation, "AnimationId", animation.AnimationId));
         var trackMetatable = new Table(script);
         trackMetatable.Set("__index", DynValue.NewCallback((_, callbackArgs) =>
         {

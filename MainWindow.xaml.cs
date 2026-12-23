@@ -7707,15 +7707,15 @@ public partial class MainWindow : Window
         var model = selected;
         var parent = FindParentNode(model);
         if (parent is null) return;
-        var index = parent.Children.IndexOf(model);
-        if (index < 0) return;
-        parent.Children.RemoveAt(index);
-        var children = model.Children.ToArray();
-        model.Children.Clear();
-        parent.Children.InsertRange(index, children);
-        foreach (var objectValue in GameProjectStore.Flatten(project).Where(node => node.Type == "ObjectValue" && node.ObjectValueId == model.Id))
-            objectValue.ObjectValueId = string.Empty;
+        if (!ModelUngroupEditor.TryUngroup(model, parent, (child, destination) => GameProjectStore.CanParentNode(project, child, destination),
+            () => GameProjectStore.Flatten(project), out var children))
+        {
+            SetStatus("Cannot ungroup: one or more children cannot be moved to the model's parent.");
+            return;
+        }
         selected = children.FirstOrDefault() ?? parent;
+        selectedObjectIds.Clear();
+        selectedObjectIds.AddRange(children.Length > 0 ? children.Select(child => child.Id) : [parent.Id]);
         RecordEdit();
         RefreshEditor();
         SelectTreeNode(selected.Id);

@@ -9,8 +9,8 @@ fi
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(git -C "$here" rev-parse --show-toplevel)
 revision=$(git -C "$repo" rev-parse HEAD)
-output=$(realpath -m -- "$1")
-if [[ -e "$output" || -L "$output" || "$output" != *.zip ]]; then
+output="$(realpath -m -- "$(dirname -- "$1")")/$(basename -- "$1")"
+if [[ "$1" == */ || -e "$output" || -L "$output" || "$output" != *.zip ]]; then
     printf '%s\n' 'Choose a new .zip file. Existing output will not be overwritten.' >&2
     exit 2
 fi
