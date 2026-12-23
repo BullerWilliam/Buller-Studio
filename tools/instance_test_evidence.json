@@ -1488,6 +1488,17 @@
           "Local selector/priority metadata and common typed UI declarations, nested rules, signals and reload; no selector parser or style application"
         ]
       }
+    },
+    {
+      "id": "ik-control-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/IKControlAuthoringSmoke/IKControlAuthoringSmoke.csproj",
+      "source": "SmokeTests/IKControlAuthoringSmoke/Program.cs",
+      "coverage": {
+        "IKControl": [
+          "Typed local configuration, Motor6D/Bone chain count/length, references, clone/remap/destroy and persisted reload; no procedural IK or solved pose"
+        ]
+      }
     }
   ]
 }

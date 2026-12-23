@@ -896,6 +896,9 @@ public static class GameProjectStore
             physical.AcousticAbsorption = float.IsFinite(physical.AcousticAbsorption) ? Math.Clamp(physical.AcousticAbsorption, 0, 1) : .5f;
         }
         var validObjectIds = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var control in Flatten(project).Where(node => node.IKControl is not null))
+            foreach (var key in control.IKControl!.ReferenceIds.Where(pair => !validObjectIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+                control.IKControl.ReferenceIds[key] = string.Empty;
         var validTeamIds = project.Teams.Children.Where(node => node.Type == "Team").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
@@ -1018,6 +1021,9 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
             if (idMap.TryGetValue(node.Occupant, out var occupant)) node.Occupant = occupant;
+            if (node.IKControl is { } control)
+                foreach (var key in control.ReferenceIds.Keys.ToArray())
+                    if (idMap.TryGetValue(control.ReferenceIds[key], out var mapped)) control.ReferenceIds[key] = mapped;
             if (idMap.TryGetValue(node.ObjectValueId, out var referencedObject)) node.ObjectValueId = referencedObject;
             if (idMap.TryGetValue(node.SoundGroupId, out var soundGroup)) node.SoundGroupId = soundGroup;
             if (idMap.TryGetValue(node.Adornee, out var adornee)) node.Adornee = adornee;
@@ -1042,6 +1048,7 @@ public static class GameProjectStore
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1050,7 +1057,7 @@ public static class GameProjectStore
         if (destinationParent.Type == "Terrain") return source.Type == "Clouds" && source.Children.Count == 0
             || SceneNodeTypes.IsBasePart(source) && IsWorkspaceSubtreeCompatible(source, "Terrain");
         if (source.Type == "Humanoid")
-            return destinationParent.Type == "Model" && source.Children.Count == 0
+            return destinationParent.Type == "Model" && source.Children.Count(child => child.Type == "Animator") <= 1 && source.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "Humanoid"))
                 && !destinationParent.Children.Any(child => child.Type == "Humanoid" && child.Id != source.Id);
         if (source.Type == "BodyColors")
             return destinationParent.Type == "Model" && source.Children.Count == 0
@@ -1093,7 +1100,7 @@ public static class GameProjectStore
                 && source.Children.Count == 0;
         if (source.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return destinationParent.Type == "Model" && source.Children.Count == 0;
         if (source.Type == "AnimationController")
-            return destinationParent.Type == "Model" && source.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
+            return destinationParent.Type == "Model" && source.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
                 && !destinationParent.Children.Any(child => child.Type == "AnimationController" && child.Id != source.Id);
         if (source.Type == "Animator")
             return destinationParent.Type is "Humanoid" or "AnimationController" && source.Children.Count == 0
@@ -1189,6 +1196,7 @@ public static class GameProjectStore
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1224,7 +1232,7 @@ public static class GameProjectStore
                 && source.Children.Count == 0;
         if (source.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return destinationParent.Type == "Model" && source.Children.Count == 0;
         if (source.Type == "AnimationController")
-            return destinationParent.Type == "Model" && source.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
+            return destinationParent.Type == "Model" && source.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"))
                 && !destinationParent.Children.Any(child => child.Type == "AnimationController");
         if (source.Type == "Animator")
             return destinationParent.Type is "Humanoid" or "AnimationController" && source.Children.Count == 0
@@ -1244,7 +1252,7 @@ public static class GameProjectStore
         if (source.Type is "Sky" or "Atmosphere") return false;
         if (destinationParent.Type == "PlayerGui") return source.Type == "LocalScript" && source.Children.Count == 0 || source.Type == "ScreenGui" && IsGuiSubtreeCompatible(source, true);
         if (source.Type == "Humanoid")
-            return destinationParent.Type == "Model" && source.Children.Count == 0
+            return destinationParent.Type == "Model" && source.Children.Count(child => child.Type == "Animator") <= 1 && source.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "Humanoid"))
                 && !destinationParent.Children.Any(child => child.Type == "Humanoid" && child.Id != source.Id);
         if (destinationParent.Type is "Model" or "Accessory" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePart(destinationParent))
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1492,9 +1500,10 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType))
                 && node.Children.All(child => IsGuiSubtreeCompatible(child, false, node.Type));
         if (node.Type == "Humanoid") return parentType == "Model" && node.Children.Count(child => child.Type == "Animator") <= 1
-            && node.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "Humanoid"));
+            && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "Humanoid"));
         if (node.Type == "AnimationController") return parentType == "Model" && node.Children.Count(child => child.Type == "Animator") <= 1
-            && node.Children.All(child => child.Type == "Animator" && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
+            && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
+        if (node.Type == "IKControl") return parentType is ("Humanoid" or "AnimationController") && node.Children.Count == 0;
         if (node.Type == "Animator") return parentType is "Humanoid" or "AnimationController" && node.Children.Count == 0;
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return parentType == "Model" && node.Children.Count == 0;
