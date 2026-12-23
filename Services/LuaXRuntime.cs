@@ -209,7 +209,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -2136,7 +2136,7 @@ public sealed partial class LuaXRuntime
             instance.Set("EasingStyle", DynValue.NewString(node.PoseEasingStyle));
             instance.Set("EasingDirection", DynValue.NewString(node.PoseEasingDirection));
         }
-        if (node.Type == "KeyframeSequence")
+        if (node.Type is "KeyframeSequence" or "CurveAnimation")
         {
             instance.Set("Loop", DynValue.NewBoolean(node.KeyframeSequenceLooped));
             instance.Set("Priority", DynValue.NewString(node.KeyframeSequencePriority));
@@ -3041,7 +3041,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
-            if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
+            if (node.Type is ("RotationCurve" or "CurveAnimation") && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
                 || ConstrainedValues.IsConstrained(node) && name is ("ConstrainedValue" or "MinValue" or "MaxValue"))
                 return GetPropertyValue(node, name);
@@ -3089,7 +3089,7 @@ public sealed partial class LuaXRuntime
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
-        if (node.Type is "FloatCurve" or "RotationCurve")
+        if (node.Type is "FloatCurve" or "RotationCurve" or "CurveAnimation")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count >= 3 && args[1].Type == DataType.String && args[1].String != "Length") instance.Set(args[1].String, args[2]);
@@ -3432,6 +3432,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
+        || node.Type == "CurveAnimation" && name == "Length"
         || node.Type == "RotationCurve" && name is ("Length" or "GetKeys" or "GetKeyAtIndex" or "GetKeyIndicesAtTime" or "InsertKey" or "SetKeys" or "RemoveKeyAtIndex" or "GetValueAtTime");
 
     private void SetBindableFunctionCallback(SceneNode node, DynValue value)
@@ -6877,6 +6878,7 @@ public sealed partial class LuaXRuntime
         var parent = ReadNodeArgument(value);
         if (parent is null) return false;
         var parentIsAttached = GameProjectStore.Flatten(project).Any(node => node.Id == parent.Id);
+        if (!parentIsAttached && CurveAnimationData.IsInside(parent, createdNodes.Values) && !CurveAnimationData.CanInsert(source, parent)) return false;
         if (parentIsAttached ? !GameProjectStore.CanParentNode(project, source, parent)
             : !createdNodes.ContainsKey(parent.Id) || !GameProjectStore.CanParentDetachedNode(source, parent)) return false;
         var oldParent = FindParentNode(source);
@@ -7490,6 +7492,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "CurveAnimation" && normalized == "length") return DynValue.Nil;
         if (node.Type == "NumberPose" && normalized is ("value" or "weight" or "easingstyle" or "easingdirection"))
         {
             switch (normalized)
@@ -8877,9 +8880,9 @@ public sealed partial class LuaXRuntime
                 case "duty": if (node.Type != "TremoloSoundEffect" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.TremoloDuty = (float)Math.Clamp(value.Number, 0, 1); break;
                 case "frequency": if (node.Type != "TremoloSoundEffect" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.TremoloFrequency = (float)Math.Clamp(value.Number, .1, 20); break;
                 case "looped": if (node.Type is not ("Sound" or "VideoFrame")) return DynValue.Nil; node.Looped = value.CastToBool(); break;
-                case "loop": if (node.Type != "KeyframeSequence" || value.Type != DataType.Boolean) return DynValue.Nil; node.KeyframeSequenceLooped = value.Boolean; break;
+                case "loop": if (node.Type is not ("KeyframeSequence" or "CurveAnimation") || value.Type != DataType.Boolean) return DynValue.Nil; node.KeyframeSequenceLooped = value.Boolean; break;
                 case "priority":
-                    if (node.Type != "KeyframeSequence" || value.Type != DataType.String || value.String is not ("Core" or "Idle" or "Movement" or "Action" or "Action2" or "Action3" or "Action4")) return DynValue.Nil;
+                    if (node.Type is not ("KeyframeSequence" or "CurveAnimation") || value.Type != DataType.String || value.String is not ("Core" or "Idle" or "Movement" or "Action" or "Action2" or "Action3" or "Action4")) return DynValue.Nil;
                     node.KeyframeSequencePriority = value.String;
                     break;
                 case "time": if (node.Type != "Keyframe" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil; node.KeyframeTime = (float)Math.Clamp(value.Number, 0, 60); break;
@@ -10484,9 +10487,10 @@ public sealed partial class LuaXRuntime
         "diffusion" => node.Type == "ReverbSoundEffect" ? DynValue.NewNumber(node.ReverbDiffusion) : DynValue.Nil,
         "soundgroup" => node.Type == "Sound" ? GetSoundGroupReferenceValue(node.SoundGroupId) : DynValue.Nil,
         "looped" => node.Type is "Sound" or "VideoFrame" ? DynValue.NewBoolean(node.Looped) : DynValue.Nil,
-        "loop" => node.Type == "KeyframeSequence" ? DynValue.NewBoolean(node.KeyframeSequenceLooped) : DynValue.Nil,
-        "priority" => node.Type == "KeyframeSequence" ? DynValue.NewString(node.KeyframeSequencePriority) : DynValue.Nil,
+        "loop" => node.Type is ("KeyframeSequence" or "CurveAnimation") ? DynValue.NewBoolean(node.KeyframeSequenceLooped) : DynValue.Nil,
+        "priority" => node.Type is ("KeyframeSequence" or "CurveAnimation") ? DynValue.NewString(node.KeyframeSequencePriority) : DynValue.Nil,
         "rotationorder" when node.Type == "EulerRotationCurve" => GetEulerCurveOrder(node),
+        "length" when node.Type == "CurveAnimation" => DynValue.NewNumber(CurveAnimationData.Length(node)),
         "length" when node.Type == "FloatCurve" => DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0),
         "length" when node.Type == "RotationCurve" => DynValue.NewNumber(node.RotationCurveKeys?.Count ?? 0),
         "length" when node.Type == "MarkerCurve" => DynValue.NewNumber(node.MarkerCurvePoints?.Count ?? 0),
@@ -11078,6 +11082,7 @@ public sealed partial class LuaXRuntime
     private static bool IsA(SceneNode node, string className) => className switch
     {
         "Instance" => true,
+        "AnimationClip" => node.Type is "KeyframeSequence" or "CurveAnimation",
         "WorldRoot" => node.Type is "Workspace" or "WorldModel",
         "Model" => node.Type is "Workspace" or "Model" or "WorldModel",
         "PVInstance" => node.Type is "Workspace" or "Model" or "WorldModel" or "Camera" or "Terrain" || IsBasePart(node),
@@ -12035,7 +12040,7 @@ public sealed partial class LuaXRuntime
                 instance.Set("EasingStyle", DynValue.NewString(node.PoseEasingStyle));
                 instance.Set("EasingDirection", DynValue.NewString(node.PoseEasingDirection));
             }
-            if (node.Type == "KeyframeSequence")
+            if (node.Type is "KeyframeSequence" or "CurveAnimation")
             {
                 if (instance.Get("Loop").Type == DataType.Boolean)
                     Assign(node, "Loop", node.KeyframeSequenceLooped, instance.Get("Loop").Boolean, value => node.KeyframeSequenceLooped = value);

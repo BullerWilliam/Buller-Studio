@@ -1,0 +1,21 @@
+using BullerStudio.Models;
+using BullerStudio.Services;
+using System.Text.Json;
+
+var clip = new SceneNode { Type = "CurveAnimation", KeyframeSequenceLooped = true, KeyframeSequencePriority = "Action" };
+var folder = new SceneNode { Type = "Folder" };
+var floatCurve = new SceneNode { Type = "FloatCurve", FloatCurveKeys = [new(2, 1, CurveInterpolation.Linear), new(1, 0, CurveInterpolation.Linear)] };
+var rotation = new SceneNode { Type = "RotationCurve", RotationCurveKeys = [new(3, 0, 0, 0, 1, CurveInterpolation.Linear)] };
+var marker = new SceneNode { Type = "MarkerCurve", MarkerCurvePoints = [new(4, "end")] };
+folder.Children.AddRange([floatCurve, rotation]); clip.Children.AddRange([folder, marker]);
+if (!CurveAnimationData.IsDirectChild(folder) || CurveAnimationData.IsDirectChild(new SceneNode { Type = "Part" }) || CurveAnimationData.Length(clip) != 4) throw new Exception("Hierarchy/length failed");
+if (!CurveAnimationData.IsInside(folder, [clip]) || CurveAnimationData.CanInsert(new SceneNode { Type = "Part" }, folder) || !CurveAnimationData.CanInsert(new SceneNode { Type = "FloatCurve" }, folder)) throw new Exception("Nested validation");
+marker.MarkerCurvePoints.Clear();
+if (CurveAnimationData.Length(clip) != 3) throw new Exception("Length failed after marker removal");
+var restored = JsonSerializer.Deserialize<SceneNode>(JsonSerializer.Serialize(clip))!;
+if (CurveAnimationData.Length(restored) != 3 || !restored.KeyframeSequenceLooped || restored.KeyframeSequencePriority != "Action") throw new Exception("Persistence failed");
+folder.Children.Remove(rotation);
+if (CurveAnimationData.Length(clip) != 2) throw new Exception("Length failed after detachment");
+clip.Children.Clear();
+if (CurveAnimationData.Length(clip) != 0) throw new Exception("Empty length");
+Console.WriteLine("CURVE_ANIMATION_DATA_OK");

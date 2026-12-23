@@ -14,15 +14,15 @@ if [[ "$1" == */ || -e "$output" || -L "$output" || "$output" != *.zip ]]; then
     printf '%s\n' 'Choose a new .zip file. Existing output will not be overwritten.' >&2
     exit 2
 fi
+for sidecar in "$output.json" "$output.build.json"; do
+    if [[ -e "$sidecar" || -L "$sidecar" ]]; then
+        printf 'Existing bundle sidecar will not be overwritten: %s\n' "$sidecar" >&2
+        exit 2
+    fi
+done
 build_info=${BULLER_BUNDLE_BUILD_METADATA:-0}
 case "$build_info" in
-    0) ;;
-    1)
-        if [[ -e "$output.build.json" || -L "$output.build.json" ]]; then
-            printf '%s\n' 'Existing build metadata will not be overwritten.' >&2
-            exit 2
-        fi
-        ;;
+    0|1) ;;
     *)
         printf '%s\n' 'BULLER_BUNDLE_BUILD_METADATA must be 0 or 1.' >&2
         exit 2

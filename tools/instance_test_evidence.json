@@ -223,6 +223,90 @@
           "Scalar pose data creation, legal hierarchy, Lua reads and writes, clone and persisted authoring data; no animation evaluation"
         ]
       }
+    },
+    {
+      "id": "model-bounds",
+      "platform": "windows",
+      "project": "SmokeTests/ModelBoundingBoxSmoke/ModelBoundingBoxSmoke.csproj",
+      "source": "SmokeTests/ModelBoundingBoxSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Pivot-aligned bounding boxes and extents; nested models and method name collision"
+        ]
+      }
+    },
+    {
+      "id": "instance-pivot",
+      "platform": "windows",
+      "project": "SmokeTests/InstancePivotSmoke/InstancePivotSmoke.csproj",
+      "source": "SmokeTests/InstancePivotSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Primary-part, automatic and explicit pivot fixture"
+        ],
+        "Part": [
+          "Position and rotation pivot fixture"
+        ]
+      }
+    },
+    {
+      "id": "humanoid-accessories",
+      "platform": "windows",
+      "project": "SmokeTests/HumanoidAccessoriesSmoke/HumanoidAccessoriesSmoke.csproj",
+      "source": "SmokeTests/HumanoidAccessoriesSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Direct accessory enumeration and removal; nested and unrelated children preserved"
+        ]
+      }
+    },
+    {
+      "id": "animation-track-query",
+      "platform": "windows",
+      "project": "SmokeTests/AnimationTrackQuerySmoke/AnimationTrackQuerySmoke.csproj",
+      "source": "SmokeTests/AnimationTrackQuerySmoke/Program.cs",
+      "coverage": {
+        "Animator": [
+          "Active track identity lookup and controller scope"
+        ],
+        "AnimationController": [
+          "Playing-track list"
+        ],
+        "Humanoid": [
+          "Playing-track list and fallback Animator query"
+        ]
+      }
+    },
+    {
+      "id": "animation-hierarchy",
+      "platform": "windows",
+      "project": "SmokeTests/AnimationHierarchySmoke/AnimationHierarchySmoke.csproj",
+      "source": "SmokeTests/AnimationHierarchySmoke/Program.cs",
+      "coverage": {
+        "KeyframeSequence": [
+          "Detach and reattach keyframe; wrong parent remains unchanged"
+        ],
+        "Keyframe": [
+          "Detach and reattach poses and markers"
+        ],
+        "Pose": [
+          "Detach and reattach nested pose"
+        ],
+        "NumberPose": [
+          "Detach and reattach numeric pose"
+        ]
+      }
+    },
+    {
+      "id": "curve-animation",
+      "platform": "windows",
+      "project": "SmokeTests/CurveAnimationSmoke/CurveAnimationSmoke.csproj",
+      "source": "SmokeTests/CurveAnimationSmoke/Program.cs",
+      "coverage": {
+        "CurveAnimation": [
+          "Creation, clip properties, nested channel validation, computed read-only length, clone and persisted authoring data; no playback"
+        ]
+      }
     }
   ]
 }
