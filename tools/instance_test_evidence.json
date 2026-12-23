@@ -1100,6 +1100,39 @@
           "Simulated trigger, prompt shown and hold began payloads, typed connections and service cleanup; no hardware input claim"
         ]
       }
+    },
+    {
+      "id": "axis-face-value-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AxisFaceValueSmoke/AxisFaceValueSmoke.csproj",
+      "source": "SmokeTests/AxisFaceValueSmoke/Program.cs",
+      "coverage": {
+        "Vector3Value": [
+          "Vector3 axes/normal directions, typed immutable Axes and Faces masks, Vector3Value clone and persisted reload"
+        ]
+      }
+    },
+    {
+      "id": "tool-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ToolConnectionSmoke/ToolConnectionSmoke.csproj",
+      "source": "SmokeTests/ToolConnectionSmoke/Program.cs",
+      "coverage": {
+        "Tool": [
+          "Simulated equipped, activated, deactivated and unequipped typed connection lifecycle, reentrant disconnect and destruction cleanup"
+        ]
+      }
+    },
+    {
+      "id": "humanoid-signal-connection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/HumanoidSignalConnectionSmoke/HumanoidSignalConnectionSmoke.csproj",
+      "source": "SmokeTests/HumanoidSignalConnectionSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Logical health/death event dispatch, reentrant disconnect, stale health/death/state/movement registrations rejected after destruction"
+        ]
+      }
     }
   ]
 }

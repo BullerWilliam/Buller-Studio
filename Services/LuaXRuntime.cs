@@ -280,8 +280,11 @@ public sealed partial class LuaXRuntime
         guiMouseLeaveCallbacks.Clear();
         DisconnectCallbacksInRegistry(uiDragCallbacks);
         uiDragCallbacks.Clear();
+        DisconnectCallbacksInRegistry(toolEquippedCallbacks);
         toolEquippedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(toolUnequippedCallbacks);
         toolUnequippedCallbacks.Clear();
+        DisconnectCallbacksInRegistry(toolDeactivatedCallbacks);
         toolDeactivatedCallbacks.Clear();
         DisconnectCallbacksInRegistry(guiTextChangedCallbacks);
         guiTextChangedCallbacks.Clear();
@@ -968,6 +971,9 @@ public sealed partial class LuaXRuntime
         foreach (var face in new[] { "Top", "Bottom", "Front", "Back", "Left", "Right" })
             normalIdEnum.Set(face, DynValue.NewString(face));
         enumTable.Set("NormalId", DynValue.NewTable(normalIdEnum));
+        var axisEnum = new Table(script);
+        foreach (var axis in AxisFaceGeometry.AxisNames) axisEnum.Set(axis, DynValue.NewString(axis));
+        enumTable.Set("Axis", DynValue.NewTable(axisEnum));
         var textureModeEnum = new Table(script);
         foreach (var mode in new[] { "Stretch", "Wrap", "Static" }) textureModeEnum.Set(mode, DynValue.NewString(mode));
         enumTable.Set("TextureMode", DynValue.NewTable(textureModeEnum));
@@ -1028,6 +1034,26 @@ public sealed partial class LuaXRuntime
         vector3.Set("new", DynValue.NewCallback((_, args) => VectorValue([NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2)])));
         vector3.Set("zero", VectorValue([0, 0, 0]));
         vector3.Set("one", VectorValue([1, 1, 1]));
+        vector3.Set("xAxis", VectorValue([1, 0, 0]));
+        vector3.Set("yAxis", VectorValue([0, 1, 0]));
+        vector3.Set("zAxis", VectorValue([0, 0, 1]));
+        var fromAxis = DynValue.NewCallback((_, args) =>
+            args.Count == 1 && args[0].Type == DataType.String && AxisFaceGeometry.TryAxis(args[0].String, out var unit)
+                ? VectorValue(VectorArray(unit)) : DynValue.Nil);
+        var fromNormalId = DynValue.NewCallback((_, args) =>
+            args.Count == 1 && args[0].Type == DataType.String && AxisFaceGeometry.TryFace(args[0].String, out var unit)
+                ? VectorValue(VectorArray(unit)) : DynValue.Nil);
+        vector3.Set("FromAxis", fromAxis);
+        vector3.Set("fromAxis", fromAxis);
+        vector3.Set("FromNormalId", fromNormalId);
+        vector3.Set("fromNormalId", fromNormalId);
+        foreach (var name in new[] { "Axes", "Faces" })
+        {
+            var axes = name == "Axes";
+            var library = new Table(script);
+            library.Set("new", DynValue.NewCallback((_, args) => CreateAxisFaceValue(args, axes)));
+            script.Globals.Set(name, DynValue.NewTable(library));
+        }
         script.Globals.Set("Vector3", DynValue.NewTable(vector3));
         var ray = new Table(script);
         ray.Set("new", DynValue.NewCallback((_, args) =>
@@ -1121,6 +1147,8 @@ public sealed partial class LuaXRuntime
         vector2.Set("new", DynValue.NewCallback((_, args) => Vector2Value([NumberArgument(args, 0), NumberArgument(args, 1)])));
         vector2.Set("zero", Vector2Value([0, 0]));
         vector2.Set("one", Vector2Value([1, 1]));
+        vector2.Set("xAxis", Vector2Value([1, 0]));
+        vector2.Set("yAxis", Vector2Value([0, 1]));
         script.Globals.Set("Vector2", DynValue.NewTable(vector2));
         var rect = new Table(script);
         rect.Set("new", DynValue.NewCallback((_, args) =>
@@ -2282,7 +2310,7 @@ public sealed partial class LuaXRuntime
             stateChanged.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, stateChanged) ? 1 : 0;
-                return args.Count > index && args[index].Type == DataType.Function
+                return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(node.Id)
                     ? ConnectScriptCallback(humanoidStateChangedCallbacks, node.Id, args[index], "StateChanged") : DynValue.Nil;
             }));
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
@@ -2970,15 +2998,16 @@ public sealed partial class LuaXRuntime
             healthChanged.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, healthChanged) ? 1 : 0;
-                return args.Count > index && args[index].Type == DataType.Function
+                return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(node.Id)
                     ? ConnectScriptCallback(humanoidHealthChangedCallbacks, node.Id, args[index], "HealthChanged") : DynValue.Nil;
             }));
             instance.Set("HealthChanged", DynValue.NewTable(healthChanged));
             var died = new Table(script);
+            runtimeTypeTags.Add(died, new LuaXTypeTag("RBXScriptSignal"));
             died.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-                return args.Count > index && args[index].Type == DataType.Function
+                return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(node.Id)
                     ? ConnectScriptCallback(humanoidDiedCallbacks, node.Id, args[index], "Died") : DynValue.Nil;
             }));
             instance.Set("Died", DynValue.NewTable(died));
@@ -2987,7 +3016,7 @@ public sealed partial class LuaXRuntime
             moveToFinished.Set("Connect", DynValue.NewCallback((_, args) =>
             {
                 var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, moveToFinished) ? 1 : 0;
-                return args.Count > index && args[index].Type == DataType.Function
+                return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(node.Id)
                     ? ConnectScriptCallback(humanoidMoveToFinishedCallbacks, node.Id, args[index], "MoveToFinished") : DynValue.Nil;
             }));
             instance.Set("MoveToFinished", DynValue.NewTable(moveToFinished));
@@ -5553,7 +5582,7 @@ public sealed partial class LuaXRuntime
     public void DeactivateTool(string nodeId)
     {
         if (!activatedToolIds.Remove(nodeId) || !toolDeactivatedCallbacks.TryGetValue(nodeId, out var callbacks)) return;
-        foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     private void ActivateTool(string nodeId)
@@ -5565,6 +5594,7 @@ public sealed partial class LuaXRuntime
 
     public void InvokeToolEquipped(string nodeId, bool equipped)
     {
+        if (!instances.ContainsKey(nodeId) || FindNode(nodeId) is not { Type: "Tool" }) return;
         if (equipped) equippedToolIds.Add(nodeId);
         else
         {
@@ -5573,7 +5603,7 @@ public sealed partial class LuaXRuntime
         }
         var callbacks = equipped ? toolEquippedCallbacks : toolUnequippedCallbacks;
         if (!callbacks.TryGetValue(nodeId, out var listeners)) return;
-        foreach (var callback in listeners.ToArray()) StartCallback(callback);
+        foreach (var callback in listeners.ToArray()) StartConnectedInteractionCallback(callback);
     }
 
     public void UpdateHumanoidDeaths()
@@ -5588,7 +5618,7 @@ public sealed partial class LuaXRuntime
                 humanoidLastHealth[humanoid.Id] = currentHealth;
                 SynchronizeExternalProperty(humanoid, "Health");
                 if (humanoidHealthChangedCallbacks.TryGetValue(humanoid.Id, out var changedCallbacks))
-                    foreach (var callback in changedCallbacks.ToArray()) StartCallback(callback, DynValue.NewNumber(currentHealth));
+                    foreach (var callback in changedCallbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewNumber(currentHealth));
             }
             var alive = humanoid.Health > 0;
             var wasAlive = humanoidWasAlive.GetValueOrDefault(humanoid.Id, alive);
@@ -5596,7 +5626,7 @@ public sealed partial class LuaXRuntime
             if (alive || !wasAlive) continue;
             FinishHumanoidMoveTo(humanoid.Id, false);
             if (humanoidDiedCallbacks.TryGetValue(humanoid.Id, out var callbacks))
-                foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+                foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
         }
     }
 
@@ -5706,7 +5736,7 @@ public sealed partial class LuaXRuntime
         if (root is null && FindNode(humanoidId) is { Type: "Humanoid" } humanoid && TryGetHumanoidRoot(humanoid, out var resolvedRoot)) root = resolvedRoot;
         if (root is not null) SetHumanoidHorizontalVelocity(root, Vector3.Zero);
         if (humanoidMoveToFinishedCallbacks.TryGetValue(humanoidId, out var callbacks))
-            foreach (var callback in callbacks.ToArray()) StartCallback(callback, DynValue.NewBoolean(reached));
+            foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewBoolean(reached));
     }
 
     private void SetHumanoidHorizontalVelocity(SceneNode root, Vector3 horizontalVelocity)
@@ -6351,9 +6381,9 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(guiMouseEnterCallbacks, removed.Id);
             DisconnectCallbacksForNode(guiMouseLeaveCallbacks, removed.Id);
             DisconnectCallbacksForNode(uiDragCallbacks, removed.Id);
-            toolEquippedCallbacks.Remove(removed.Id);
-            toolUnequippedCallbacks.Remove(removed.Id);
-            toolDeactivatedCallbacks.Remove(removed.Id);
+            DisconnectCallbacksForNode(toolEquippedCallbacks, removed.Id);
+            DisconnectCallbacksForNode(toolUnequippedCallbacks, removed.Id);
+            DisconnectCallbacksForNode(toolDeactivatedCallbacks, removed.Id);
             equippedToolIds.Remove(removed.Id);
             activatedToolIds.Remove(removed.Id);
             DisconnectCallbacksForNode(guiTextChangedCallbacks, removed.Id);
@@ -10030,7 +10060,7 @@ public sealed partial class LuaXRuntime
             humanoidStates[humanoid.Id] = state;
             if (instances.TryGetValue(humanoid.Id, out var instance)) instance.Set("State", DynValue.NewString(state));
             if (humanoidStateChangedCallbacks.TryGetValue(humanoid.Id, out var callbacks))
-                foreach (var callback in callbacks.ToArray()) StartCallback(callback, DynValue.NewString(previous), DynValue.NewString(state));
+                foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewString(previous), DynValue.NewString(state));
         }
     }
 
@@ -11743,13 +11773,12 @@ public sealed partial class LuaXRuntime
     private Table CreateToolSignal(string id, string eventName, Dictionary<string, List<ScriptCallback>> registry)
     {
         var signal = new Table(script);
+        runtimeTypeTags.Add(signal, new LuaXTypeTag("RBXScriptSignal"));
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
-            var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-            if (currentGameScript is null || args.Count <= index || args[index].Type != DataType.Function) return DynValue.Nil;
-            if (!registry.TryGetValue(id, out var callbacks)) registry[id] = callbacks = [];
-            callbacks.Add(new ScriptCallback(currentGameScript, args[index], eventName));
-            return DynValue.Nil;
+            var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, signal) ? 1 : 0;
+            return args.Count > index && args[index].Type == DataType.Function && instances.ContainsKey(id)
+                ? ConnectScriptCallback(registry, id, args[index], eventName) : DynValue.Nil;
         }));
         return signal;
     }
@@ -14090,6 +14119,26 @@ public sealed partial class LuaXRuntime
         rectangle[2] = Math.Max(rectangle[0], rectangle[2]);
         rectangle[3] = Math.Max(rectangle[1], rectangle[3]);
         return rectangle;
+    }
+
+    private DynValue CreateAxisFaceValue(CallbackArguments args, bool axes)
+    {
+        var names = new string[args.Count];
+        for (var index = 0; index < args.Count; index++)
+        {
+            if (args[index].Type != DataType.String) return DynValue.Nil;
+            names[index] = args[index].String;
+        }
+        if (!AxisFaceGeometry.TryMask(names, axes, out var mask)) return DynValue.Nil;
+        var value = new Table(script);
+        runtimeTypeTags.Add(value, new LuaXTypeTag(axes ? "Axes" : "Faces"));
+        if (axes)
+            for (var index = 0; index < AxisFaceGeometry.AxisNames.Length; index++)
+                value.Set(AxisFaceGeometry.AxisNames[index], DynValue.NewBoolean((mask & (1 << index)) != 0));
+        for (var index = 0; index < AxisFaceGeometry.FaceNames.Length; index++)
+            value.Set(AxisFaceGeometry.FaceNames[index], DynValue.NewBoolean((mask & (1 << (axes ? index % 3 : index))) != 0));
+        value.ReadOnly = true;
+        return DynValue.NewTable(value);
     }
 
     private static float[] VectorArray(Vector3 vector) => [vector.X, vector.Y, vector.Z];
