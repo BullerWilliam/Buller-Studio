@@ -20,7 +20,8 @@ class ReceiptTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         receipt.git(self.root, "init", "-q")
         (self.root / "fixture.txt").write_text("exact fixture", encoding="utf-8")
-        receipt.git(self.root, "add", "fixture.txt")
+        (self.root / "LICENSE").write_text("fixture license", encoding="utf-8")
+        receipt.git(self.root, "add", "fixture.txt", "LICENSE")
         receipt.git(self.root, "-c", "user.name=QA", "-c", "user.email=qa@users.noreply.github.com", "commit", "-qm", "Fixture")
         self.commit = receipt.git(self.root, "rev-parse", "HEAD").decode().strip()
         self.tree = receipt.git(self.root, "rev-parse", "HEAD^{tree}").decode().strip()
@@ -28,11 +29,11 @@ class ReceiptTest(unittest.TestCase):
         self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
         self.make_package()
 
-    def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False):
+    def make_package(self, *, source=None, revision=None, duplicate=False, extra=None, notices=False, license_bytes=b"fixture license"):
         with ZipFile(self.archive, "w") as archive:
             archive.writestr(receipt.SOURCE, self.source if source is None else source)
             archive.writestr(receipt.START, f"Source revision: {revision or self.commit}\n")
-            archive.writestr("BullerStudio/LICENSE.txt", "fixture license")
+            archive.writestr("BullerStudio/LICENSE.txt", license_bytes)
             if notices:
                 archive.writestr("BullerStudio/Third-Party-Notices.zip", "fixture notice data")
             if extra:
@@ -79,6 +80,14 @@ class ReceiptTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tree does not match"):
             self.write(tree="0" * 40)
         self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+
+    def test_outer_license_must_match_source(self):
+        self.make_package(license_bytes=b"modified license")
+        with self.assertRaisesRegex(ValueError, "Bundle license bytes mismatch"):
+            self.write()
+        self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package()
+        self.assertTrue(self.write().is_file())
 
     def test_bad_revision_metadata(self):
         self.make_package(revision="0" * 40)

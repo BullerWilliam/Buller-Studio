@@ -73,3 +73,5 @@ jobs:
         run: dotnet run --project SmokeTests/MarkerSmoke/MarkerSmoke.csproj -c Release
       - name: Test animation marker JSON
         run: dotnet run --project SmokeTests/MarkerJsonSmoke/MarkerJsonSmoke.csproj -c Release
+      - name: Compile full smoke test after focused tests
+        run: dotnet build SmokeTests/SmokeTests.csproj -c Release

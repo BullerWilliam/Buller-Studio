@@ -3,7 +3,7 @@ set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 dotnet_bin=$(command -v "${DOTNET:-dotnet}")
-for name in RayMathSmoke BrickColorPaletteSmoke FloatCurveMathSmoke MarkerCurveMathSmoke EulerCurveMathSmoke MarkerJsonSmoke CFrameAxisAngleMathSmoke CFrameDirectionMathSmoke RotationCurveMathSmoke CurveCompletionSmoke PathfindingLabelSmoke GuiUDimTextSmoke GradientTransparencySmoke GradientColorSmoke; do
+for name in RayMathSmoke BrickColorPaletteSmoke FloatCurveMathSmoke MarkerCurveMathSmoke EulerCurveMathSmoke MarkerJsonSmoke CFrameAxisAngleMathSmoke CFrameDirectionMathSmoke RotationCurveMathSmoke CurveCompletionSmoke PathfindingLabelSmoke GuiUDimTextSmoke GradientTransparencySmoke GradientColorSmoke ParticleSizeSequenceSmoke; do
     printf '\n== %s ==\n' "$name"
     "$dotnet_bin" run --project "$here/$name/$name.csproj" -c Release
 done

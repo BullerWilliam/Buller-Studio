@@ -64,6 +64,10 @@ def verify(archive, repo, commit, tree, sha256):
                             f"Source archive mode mismatch: {path}")
                     with source_zip.open(path) as actual_file, expected_zip.open(path) as expected_file:
                         require(digest(actual_file) == digest(expected_file), f"Source archive bytes mismatch: {path}")
+                license_path = "Buller-Studio-source/LICENSE"
+                require(license_path in expected_zip.namelist(), "Trusted source license missing.")
+                require(package.read("BullerStudio/LICENSE.txt") == expected_zip.read(license_path),
+                        "Bundle license bytes mismatch.")
             lines = package.read(START).decode("utf-8").splitlines()
             rev_lines = [line for line in lines if line.startswith("Source revision: ")]
             require(rev_lines == [f"Source revision: {commit}"], "Start here source revision mismatch.")

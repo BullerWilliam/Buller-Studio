@@ -3032,6 +3032,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
+            if (IsSoundPlaybackStateMember(node, name)) return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type == "RotationCurve" && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3062,12 +3063,13 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node))
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
+                if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
             }));
@@ -3362,6 +3364,13 @@ public sealed partial class LuaXRuntime
 
     private static bool UsesVirtualVisible(SceneNode node) => node.Type is "SelectionBox" or "SelectionSphere" or "ForceField";
 
+    private static bool IsSoundPlaybackStateMember(SceneNode node, string name) =>
+        node.Type == "Sound" && name is ("IsPlaying" or "isPlaying" or "IsPaused");
+
+    private bool ReadSoundPlaying(SceneNode node) =>
+        instances.TryGetValue(node.Id, out var instance) && instance.Get("Playing") is { Type: DataType.Boolean } playing
+            ? playing.Boolean : node.Playing && !node.SoundPaused;
+
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
@@ -3369,6 +3378,8 @@ public sealed partial class LuaXRuntime
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
+        || IsSoundPlaybackStateMember(node, name)
+        || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
@@ -7389,6 +7400,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Sound" && normalized is ("isplaying" or "ispaused")) throw new ScriptRuntimeException("Sound playback state is read-only.");
         if (UsesVirtualVisible(node) && normalized == "visible")
         {
             if (value.Type != DataType.Boolean || node.Visible == value.Boolean) return DynValue.Nil;
@@ -9759,6 +9771,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "Sound" && property.Equals("IsPlaying", StringComparison.OrdinalIgnoreCase)) return DynValue.NewBoolean(ReadSoundPlaying(node));
+        if (node.Type == "Sound" && property.Equals("IsPaused", StringComparison.OrdinalIgnoreCase)) return DynValue.NewBoolean(!ReadSoundPlaying(node));
         if (node.Type == "UIStroke")
         {
             if (property.Equals("Thickness", StringComparison.OrdinalIgnoreCase)) return DynValue.NewNumber(node.StrokeThickness);

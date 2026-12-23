@@ -1186,7 +1186,7 @@ public partial class MainWindow : Window
                 AddTextField("Color", selected.Type == "ParticleEmitter"
                     ? ParticleSequenceService.FormatColor(selected.ColorSequence, selected.Color) : selected.Color);
                 AddTextField("Size", selected.Type == "ParticleEmitter"
-                    ? ParticleSequenceService.FormatNumber(selected.SizeSequence, selected.EffectSize)
+                    ? ParticleSizeSequenceEditor.Format(selected)
                     : selected.EffectSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             AddTextField("TimeScale", selected.TimeScale.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -1268,7 +1268,7 @@ public partial class MainWindow : Window
             AddTextField("Lifetime", selected.TrailLifetime.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("MinLength", selected.TrailMinLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("MaxLength", selected.TrailMaxLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            AddTextField("WidthScale", ParticleSequenceService.FormatNumber(selected.TrailWidthSequence, selected.TrailWidth));
+            AddTextField("WidthScale", ParticleSizeSequenceEditor.Format(selected));
             AddTextField("Color", ParticleSequenceService.FormatColor(selected.ColorSequence, selected.Color));
             AddTextField("Transparency", TransparencySequenceEditor.Format(selected));
             AddTextField("Texture", selected.Texture);
@@ -2324,6 +2324,20 @@ public partial class MainWindow : Window
             RecordEdit();
             return;
         }
+        if (ParticleSizeSequenceEditor.Handles(target, property))
+        {
+            var valid = ParticleSizeSequenceEditor.TryApply(target, text, out var changed);
+            box.Text = ParticleSizeSequenceEditor.Format(target);
+            if (!valid)
+            {
+                SetStatus("Enter a number or keypoints such as 0:1, 1:0.");
+                return;
+            }
+            if (!changed) return;
+            renderer?.UpdateNode(target, project);
+            RecordEdit();
+            return;
+        }
         var currentNumber = NumericPropertyText(target, property);
         if (ConstrainedValues.IsConstrained(target) && property is ("Value" or "MinValue" or "MaxValue"))
         {
@@ -2679,31 +2693,15 @@ public partial class MainWindow : Window
                 target.Size = [values[1], values[3], target.Size[2]];
             }
         }
-        else if (property == "Size" && (SceneNodeTypes.IsSizedParticleEffect(target) || target.Type is "ParticleEmitter" or "BlurEffect" or "BloomEffect"))
+        else if (property == "Size" && (SceneNodeTypes.IsSizedParticleEffect(target) || target.Type is "BlurEffect" or "BloomEffect"))
         {
-            if (target.Type == "ParticleEmitter" && text.Contains(':'))
-            {
-                if (!ParticleSequenceService.TryParseNumberText(text, 0, 100, out var points))
-                {
-                    SetStatus("Use keypoints from time 0 to 1, such as 0:1, 0.5:2, 1:0.");
-                    box.Text = ParticleSequenceService.FormatNumber(target.SizeSequence, target.EffectSize);
-                    return;
-                }
-                target.SizeSequence = points;
-                target.EffectSize = points[0].Value;
-            }
-            else
-            {
             if (!float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var effectSize) || !float.IsFinite(effectSize))
             {
                 SetStatus("Enter a valid number for Size.");
-                box.Text = target.Type == "ParticleEmitter" ? ParticleSequenceService.FormatNumber(target.SizeSequence, target.EffectSize)
-                    : target.EffectSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                box.Text = target.EffectSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return;
             }
             target.EffectSize = Math.Clamp(effectSize, target.Type == "Fire" ? 2 : target.Type is "BlurEffect" or "BloomEffect" ? 0 : .1f, target.Type == "Fire" ? 30 : target.Type is "BlurEffect" or "BloomEffect" ? 56 : 100);
-            if (target.Type == "ParticleEmitter") target.SizeSequence = [];
-            }
         }
         else if (target.Type == "ParticleEmitter" && property is "Speed" or "Lifetime" or "SpreadAngle")
         {
@@ -3024,26 +3022,6 @@ public partial class MainWindow : Window
         {
             if (property == "Width0") target.Width0 = Math.Clamp(beamWidth, 0, 100);
             else target.Width1 = Math.Clamp(beamWidth, 0, 100);
-        }
-        else if (target.Type == "Trail" && property == "WidthScale")
-        {
-            if (text.Contains(':'))
-            {
-                if (!ParticleSequenceService.TryParseNumberText(text, 0, 1, out var points))
-                {
-                    SetStatus("Use width keypoints such as 0:1, 1:0.");
-                    box.Text = ParticleSequenceService.FormatNumber(target.TrailWidthSequence, target.TrailWidth);
-                    return;
-                }
-                target.TrailWidthSequence = points;
-                target.TrailWidth = points[0].Value;
-            }
-            else if (float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) && float.IsFinite(width))
-            {
-                target.TrailWidth = Math.Clamp(width, 0, 1);
-                target.TrailWidthSequence = [];
-            }
-            else { SetStatus("Enter a width from 0 to 1."); return; }
         }
         else if (target.Type == "Trail" && property is ("Lifetime" or "MinLength" or "MaxLength" or "TextureLength")
             && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var trailLength) && float.IsFinite(trailLength))
@@ -5432,7 +5410,7 @@ public partial class MainWindow : Window
         if (node.Type == "Pants") members.Add("PantsTemplate");
         if (node.Type == "ShirtGraphic") members.Add("Graphic");
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic") members.Add("Color3");
-        if (node.Type == "Sound") members.AddRange(["Asset", "Volume", "PlaybackSpeed", "TimePosition", "SoundGroup", "Looped", "Playing", "Played", "Paused", "Resumed", "Stopped", "Ended", "DidLoop", "RollOffMinDistance", "RollOffMaxDistance", "RollOffMode", "Play", "Pause", "Resume", "Stop"]);
+        if (node.Type == "Sound") members.AddRange(["Asset", "Volume", "PlaybackSpeed", "TimePosition", "SoundGroup", "Looped", "Playing", "IsPlaying", "IsPaused", "Played", "Paused", "Resumed", "Stopped", "Ended", "DidLoop", "RollOffMinDistance", "RollOffMaxDistance", "RollOffMode", "Play", "Pause", "Resume", "Stop"]);
         if (node.Type == "SoundGroup") members.Add("Volume");
         if (node.Type == "SoundService") members.Add("Volume");
         if (node.Type == "PitchShiftSoundEffect") members.Add("Octave");
