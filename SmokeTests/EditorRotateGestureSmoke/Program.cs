@@ -1,0 +1,26 @@
+using BullerStudio.Models;
+using BullerStudio.Services;
+using System.Numerics;
+void Check(bool ok, string description) { if (!ok) throw new Exception(description); }
+var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../MainWindow.xaml.cs"));
+var start = source.IndexOf("private void SceneViewport_PreviewMouseMove(", StringComparison.Ordinal);
+var end = source.IndexOf("var previousPosition =", start, StringComparison.Ordinal);
+Check(source[start..end].Contains("rotateGesture.Apply(delta)") && !source[start..end].Contains("SceneModelService.RotateTo"), "Model rotation must use original descendant snapshots, not incremental RotateTo calls");
+Console.WriteLine("Editor rotate gesture wiring passed.");
+var attachment = new SceneNode { Type = "Attachment", Position = [1, 0, 0], Rotation = [10, 20, 30] };
+var a = new SceneNode { Type = "Part", Position = [2, 0, 0], Rotation = [10, 20, 30], Children = [attachment] };
+var nested = new SceneNode { Type = "Model", Position = [2, 0, 0], Children = [a], HasModelPivot = true };
+var group = new SceneNode { Type = "Model", Position = [99, 99, 99], Rotation = [12, 34, 56], Children = [nested] };
+var b = new SceneNode { Type = "Part", Position = [-2, 0, 0] };
+var gesture = new EditorRotateGesture([group, b, nested, a], [0, 0, 0], root => [2, 0, 0]);
+Check(!gesture.Apply([0, 0, 0]), "Neutral first pointer must be no-op");
+Check(gesture.Apply([0, 90, 0]), "Rotation must change geometry");
+Check(Near(a.Position, [0, 0, -2]) && Near(b.Position, [0, 0, 2]) && Near(group.Position, [0, 0, -2]) && Near(nested.Position, [0, 0, -2]), "Rotate once about common pivot, use effective model origin");
+Check(Near(attachment.Position, [1, 0, 0]) && Near(attachment.Rotation, [10, 20, 30]), "Local attachments must not be rotated twice");
+Check(!gesture.Apply([0, 90, 0]), "Same pointer no-op");
+Check(gesture.Apply([45, 70, 0]), "Different pointer changes positions");
+Check(gesture.Apply([0, 90, 0]) && Near(a.Position, [0, 0, -2]), "Mixed rotation round trip must use initial geometry");
+Check(gesture.Apply([0, 0, 0]) && a.Position.SequenceEqual(new float[] {2, 0, 0}) && a.Rotation.SequenceEqual(new float[] {10, 20, 30}) && group.Position.SequenceEqual(new float[] {99,99,99}) && group.Rotation.SequenceEqual(new float[] {12,34,56}) && !group.HasModelPivot && nested.HasModelPivot, "Returning to origin restores exact raw pose and pivot policy");
+Check(!gesture.Apply([0, 0, 0]), "Neutral repetition no-op");
+Console.WriteLine("Editor rotate gesture passed.");
+static bool Near(float[] a, float[] b) => a.Zip(b, (x,y) => Math.Abs(x-y)).All(x => x < 0.0001f);

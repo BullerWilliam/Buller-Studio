@@ -67,6 +67,7 @@ public partial class MainWindow : Window
     private float[] transformStartSize = [1, 1, 1];
     private float[] transformStartModelPivot = [0, 0, 0];
     private EditorScaleGesture? transformScaleGesture;
+    private EditorRotateGesture? transformRotateGesture;
     private List<(SceneNode Node, float[] Position, float[] Rotation)> transformStartSelectionNodes = [];
     private float[] transformStartSelectionPivot = [0, 0, 0];
     private bool isGuiTransformDragging;
@@ -5401,9 +5402,9 @@ public partial class MainWindow : Window
         if (node.Type == "TweenService") members.Add("Create");
         if (node.Type == "HttpService") members.AddRange(["GenerateGUID", "UrlEncode", "UrlDecode", "JSONEncode", "JSONDecode"]);
         if (node.Type == "PathfindingService") members.Add("CreatePath");
-        if (node.Type == "Model") members.AddRange(["Position", "Rotation", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetScale", "ScaleTo"]);
+        if (node.Type == "Model") members.AddRange(["Position", "Rotation", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetPivot", "PivotTo", "GetScale", "ScaleTo"]);
         if (node.Type == "Model") members.Add("PrimaryPart");
-        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "Size", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
+        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "GetPivot", "PivotTo", "Size", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
         if (node.Type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup") members.AddRange(["MouseEnter", "MouseLeave"]);
         if (node.Type == "Part") members.AddRange(["Shape", "Texture"]);
         if (node.Type == "MeshPart") members.AddRange(["MeshId", "TextureId"]);
@@ -5609,7 +5610,7 @@ public partial class MainWindow : Window
         if (inferredType == "Path") return ["ComputeAsync", "GetWaypoints", "CheckOcclusionAsync", "Destroy"];
         if (inferredType == "Tween") return ["Play", "Pause", "Cancel"];
         if (inferredType == "Workspace") return ["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "ClearAllChildren"];
-        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetScale", "ScaleTo"];
+        if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "GetPivot", "PivotTo", "GetScale", "ScaleTo"];
         if (inferredType is "number" or "string" or "boolean" or "table") return [];
         if (inferredType is "Seat" or "VehicleSeat" || receiverNode?.Type is "Seat" or "VehicleSeat") return ["Sit"];
         if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy"];
@@ -7304,6 +7305,10 @@ public partial class MainWindow : Window
             ? new EditorScaleGesture(transformRoots, transformRoots.Length > 1
                 ? transformStartSelectionPivot : SceneModelService.GetPivot(transformRoots[0]))
             : null;
+        transformRotateGesture = selectedTool == "Rotate" && (transformRoots.Length > 1 || transformRoots[0].Type == "Model")
+            ? new EditorRotateGesture(transformRoots, transformRoots.Length > 1
+                ? transformStartSelectionPivot : SceneModelService.GetPivot(transformRoots[0]), SceneModelService.GetPivot)
+            : null;
         if (!SceneViewport.CaptureMouse()) StopSceneTransform();
         e.Handled = true;
     }
@@ -7362,6 +7367,15 @@ public partial class MainWindow : Window
                 transformChanged = true;
                 return;
             }
+            if (selectedTool == "Rotate" && transformRotateGesture is { } rotateGesture)
+            {
+                var delta = new[] { SnapTransformDelta(-deltaY * .5f, rotateSnapIncrement), SnapTransformDelta(deltaX * .5f, rotateSnapIncrement), 0f };
+                if (!rotateGesture.Apply(delta)) return;
+                renderer?.Refresh(project);
+                UpdateBillboardGuiPreviewPositions();
+                transformChanged = true;
+                return;
+            }
             if (transformStartSelectionNodes.Count > 1)
             {
                 var changed = false;
@@ -7373,29 +7387,6 @@ public partial class MainWindow : Window
                         var position = Enumerable.Range(0, 3).Select(axis => entry.Position[axis] + move[axis]).ToArray();
                         if (entry.Node.Type == "Model") changed |= SceneModelService.MoveTo(entry.Node, position);
                         else if (!entry.Node.Position.SequenceEqual(position)) { entry.Node.Position = position; changed = true; }
-                    }
-                }
-                else if (selectedTool == "Rotate")
-                {
-                    var delta = new[] { SnapTransformDelta(-deltaY * .5f, rotateSnapIncrement), SnapTransformDelta(deltaX * .5f, rotateSnapIncrement), 0f };
-                    var rotationDelta = RotationMath.FromDegrees(delta);
-                    var pivot = new Vector3(transformStartSelectionPivot[0], transformStartSelectionPivot[1], transformStartSelectionPivot[2]);
-                    foreach (var entry in transformStartSelectionNodes)
-                    {
-                        var start = new Vector3(entry.Position[0], entry.Position[1], entry.Position[2]);
-                        var rotated = pivot + Vector3.TransformNormal(start - pivot, rotationDelta);
-                        var position = new[] { rotated.X, rotated.Y, rotated.Z };
-                        var rotation = RotationMath.ToDegrees(RotationMath.FromDegrees(entry.Rotation) * rotationDelta);
-                        if (entry.Node.Type == "Model")
-                        {
-                            changed |= SceneModelService.RotateTo(entry.Node, rotation);
-                            changed |= SceneModelService.MoveTo(entry.Node, position);
-                        }
-                        else
-                        {
-                            if (!entry.Node.Position.SequenceEqual(position)) { entry.Node.Position = position; changed = true; }
-                            if (!entry.Node.Rotation.SequenceEqual(rotation)) { entry.Node.Rotation = rotation; changed = true; }
-                        }
                     }
                 }
                 if (!changed) return;
@@ -7413,11 +7404,6 @@ public partial class MainWindow : Window
                     var moveY = SnapTransformDelta(-deltaY * .02f, moveSnapIncrement);
                     modelTransformChanged = SceneModelService.MoveTo(selected, [transformStartModelPivot[0] + moveX, transformStartModelPivot[1] + moveY, transformStartModelPivot[2]]);
                 }
-                if (selectedTool == "Rotate")
-                    modelTransformChanged = SceneModelService.RotateTo(selected,
-                        [transformStartRotation[0] + SnapTransformDelta(-deltaY * .5f, rotateSnapIncrement),
-                         transformStartRotation[1] + SnapTransformDelta(deltaX * .5f, rotateSnapIncrement),
-                         transformStartRotation[2]]);
                 if (!modelTransformChanged) return;
                 renderer?.Refresh(project);
                 UpdateBillboardGuiPreviewPositions();

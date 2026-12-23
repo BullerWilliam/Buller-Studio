@@ -2660,6 +2660,57 @@ public sealed partial class LuaXRuntime
         if (node.Type == "Model" || SceneNodeTypes.IsBasePart(node))
             instance.Set("GetPivot", DynValue.NewCallback((_, _) =>
                 SceneModelService.TryGetPivotFrame(node, out var pivot) ? MakeCFrame(pivot) : DynValue.Nil));
+        if (PivotToMath.IsPhysical(node))
+            instance.Set("PivotTo", DynValue.NewCallback((_, args) =>
+            {
+                var index = GetInstanceMethodArgumentIndex(node, args);
+                if (!IsLiveInstance(node, instance) || index + 1 != args.Count ||
+                    !IsTypedValue(args[index], "CFrame") || !cframeComponents.TryGetValue(args[index].Table, out var target))
+                    return DynValue.Nil;
+                var moved = PivotToMath.Walk(node).Where(PivotToMath.IsPhysical).ToArray();
+                var pendingParts = moved.Where(SceneNodeTypes.IsBasePart).Where(part => instances.ContainsKey(part.Id))
+                    .Select(part => (Part: part, Position: part.Position, Rotation: part.Rotation)).ToArray();
+                var translated = false;
+                try
+                {
+                    foreach (var (part, position, rotation) in pendingParts)
+                    {
+                        if (TryReadVector3(instances[part.Id].Get("Position"), out var pendingPosition))
+                            part.Position = [pendingPosition.X, pendingPosition.Y, pendingPosition.Z];
+                        if (TryReadVector3(instances[part.Id].Get("Rotation"), out var pendingRotation))
+                            part.Rotation = [pendingRotation.X, pendingRotation.Y, pendingRotation.Z];
+                    }
+                    translated = PivotToMath.TryMove(node, target, SceneModelService.TryGetPivotFrame);
+                }
+                finally
+                {
+                    if (!translated)
+                        foreach (var (part, position, rotation) in pendingParts)
+                        {
+                            part.Position = position;
+                            part.Rotation = rotation;
+                        }
+                }
+                if (!translated) return DynValue.Nil;
+                foreach (var child in moved)
+                {
+                    if (instances.TryGetValue(child.Id, out var childInstance))
+                    {
+                        childInstance.Set("Position", VectorValue(child.Type == "Model" ? SceneModelService.GetPivot(child) : child.Position));
+                        childInstance.Set("Rotation", VectorValue(child.Rotation));
+                    }
+                    if (SceneNodeTypes.IsBasePart(child)) scriptDrivenTransformChanges.Add(child.Id);
+                }
+                foreach (var child in moved)
+                    if (instances.ContainsKey(child.Id))
+                    {
+                        propertyChanged?.Invoke(child, "Position", GetPropertyValue(child, "Position"));
+                        propertyChanged?.Invoke(child, "Rotation", GetPropertyValue(child, "Rotation"));
+                        if (SceneModelService.TryGetPivotFrame(child, out var frame))
+                            NotifyPropertyChanged(child, child.Type == "Model" ? "WorldPivot" : "CFrame", MakeCFrame(frame));
+                    }
+                return DynValue.Nil;
+            }));
         if (node.Type == "Model")
         {
             instance.Set("GetExtentsSize", DynValue.NewCallback((_, _) => SceneModelService.TryGetBoundingBox(node, out _, out var size) ? VectorValue(size) : DynValue.Nil));
@@ -3518,7 +3569,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy")
-        || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name == "GetPivot"
+        || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name is ("GetPivot" or "PivotTo")
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
         || IsSoundPlaybackStateMember(node, name)
