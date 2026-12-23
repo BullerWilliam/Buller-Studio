@@ -1,0 +1,14 @@
+using BullerStudio.Services;
+using System.Numerics;
+var source=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"../../../../../Services/LuaXRuntime.cs"));
+var start=source.IndexOf("private DynValue MakeCFrame(",StringComparison.Ordinal);
+var end=source.IndexOf("table.MetaTable = metaTable;",start,StringComparison.Ordinal);
+if(!source[start..end].Contains("metaTable.Set(\"__mul\",")||!source[start..end].Contains("CFrameDirection.TryCompose(")||!source[start..end].Contains("CFrameDirection.TryPointToWorld("))throw new Exception("missing typed multiplication wiring");
+float[] lhs=[2,4,6,0,0,1,0,1,0,-1,0,0];
+float[] rhs=[2,0,0,1,0,0,0,1,0,0,0,1];
+if(!CFrameDirection.TryCompose(lhs,rhs,false,out var combined)||!combined[..3].SequenceEqual(new float[]{2,4,4}))throw new Exception("frame product");
+if(!CFrameDirection.TryCompose(rhs,lhs,false,out var reversed)||!reversed[..3].SequenceEqual(new float[]{4,4,6}))throw new Exception("order");
+if(!CFrameDirection.TryPointToWorld(lhs,new Vector3(2,0,0),out var point)||point!=new Vector3(2,4,4))throw new Exception("point product");
+var invalid=(float[])lhs.Clone();invalid[3]=3;
+if(CFrameDirection.TryCompose(invalid,rhs,false,out _))throw new Exception("nonrigid result");
+Console.WriteLine("CFRAME_MULTIPLY_MATH_OK");

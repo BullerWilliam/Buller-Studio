@@ -743,6 +743,7 @@ public partial class MainWindow : Window
             AddTextField("FogEnd", selected.FogEnd.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("Brightness", selected.Brightness.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("ClockTime", selected.ClockTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("TimeOfDay", LightingClock.Format(selected.ClockTime));
             AddCheckField("GlobalShadows", project.Settings.Shadows);
         }
         if (selected.Type == "Sky")
@@ -3246,7 +3247,13 @@ public partial class MainWindow : Window
         else if (property == "Intensity" && target.Type == "BloomEffect" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bloomIntensity) && float.IsFinite(bloomIntensity)) target.BloomIntensity = Math.Clamp(bloomIntensity, 0, 1);
         else if (property == "Threshold" && target.Type == "BloomEffect" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bloomThreshold) && float.IsFinite(bloomThreshold)) target.BloomThreshold = Math.Clamp(bloomThreshold, 0, 2);
         else if (property == "EmissiveStrength" && SceneNodeTypes.IsSurfaceAppearance(target) && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var emissiveStrength) && float.IsFinite(emissiveStrength)) target.SurfaceAppearanceEmissiveStrength = Math.Clamp(emissiveStrength, 0, 100);
-        else if (property == "ClockTime" && target.Type == "Lighting" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var clockTime) && float.IsFinite(clockTime)) target.ClockTime = Math.Clamp(clockTime, 0, 24);
+        else if (property == "ClockTime" && target.Type == "Lighting" && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var clockTime) && LightingClock.TryFromHours(clockTime, out var clockHours)) target.ClockTime = clockHours;
+        else if (property == "TimeOfDay" && target.Type == "Lighting")
+        {
+            if (!LightingClock.TryParse(text, out var clockHoursParsed) || target.ClockTime == clockHoursParsed) { box.Text = LightingClock.Format(target.ClockTime); return; }
+            target.ClockTime = clockHoursParsed;
+            box.Text = LightingClock.Format(target.ClockTime);
+        }
         else if (property == "FogStart" && target.Type == "Lighting" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fogStart) && float.IsFinite(fogStart)) target.FogStart = Math.Clamp(fogStart, 0, Math.Min(999999, target.FogEnd - 1));
         else if (property == "FogEnd" && target.Type == "Lighting" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fogEnd) && float.IsFinite(fogEnd)) target.FogEnd = Math.Clamp(fogEnd, target.FogStart + 1, 1000000);
         else if (target.Type == "Atmosphere" && property is ("Density" or "Haze" or "Glare" or "Offset")
@@ -3417,7 +3424,7 @@ public partial class MainWindow : Window
         else renderer?.UpdateNode(target, project);
         RecordEdit();
         if (property == "Name") RefreshEditor();
-        else if (target.Type == "UICorner" && UICornerRadiusService.IsRadiusProperty(property)
+        else if (target.Type == "Lighting" && property is ("ClockTime" or "TimeOfDay") || target.Type == "UICorner" && UICornerRadiusService.IsRadiusProperty(property)
             || target.Type == "UIGradient" && property is ("Color" or "StartColor" or "EndColor")) RenderProperties();
     }
 
@@ -5378,6 +5385,7 @@ public partial class MainWindow : Window
             if (inferredType == "Tween") return ["Instance", "PlaybackState", "Completed", "Play", "Pause", "Cancel"];
             if (inferredType == "TweenInfo") return ["Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime"];
             if (inferredType == "RBXScriptSignal") return ["Connect"];
+            if (inferredType == "Lighting") return ["ClockTime", "TimeOfDay", "GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA"];
             if (inferredType == "RunService") return ["Name", "ClassName", "IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "PreSimulation", "Stepped", "PostSimulation", "Heartbeat", "PreRender", "RenderStepped", "BindToRenderStep", "UnbindFromRenderStep"];
             if (inferredType == "HttpService") return ["Name", "ClassName", "GenerateGUID", "UrlEncode", "UrlDecode", "JSONEncode", "JSONDecode"];
             if (inferredType == "PhysicsService") return ["Name", "ClassName", "RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup", "CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "IsCollisionGroupRegistered", "GetMaxCollisionGroups", "GetCollisionGroups", "GetRegisteredCollisionGroups"];
@@ -5511,7 +5519,7 @@ public partial class MainWindow : Window
         if (node.Type == "Workspace") members.AddRange(["Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
         if (node.Type == "WorldModel") members.AddRange(["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius"]);
         if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "ClearBlock", "Clear"]);
-        if (node.Type == "Lighting") members.AddRange(["Ambient", "FogColor", "FogStart", "FogEnd", "Brightness", "ClockTime", "GlobalShadows"]);
+        if (node.Type == "Lighting") members.AddRange(["Ambient", "FogColor", "FogStart", "FogEnd", "Brightness", "ClockTime", "TimeOfDay", "GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GlobalShadows"]);
         if (node.Type == "Atmosphere") members.AddRange(["Color", "Decay", "Density", "Haze", "Glare", "Offset", "Enabled"]);
         if (node.Type == "Clouds") members.AddRange(["Enabled", "Cover", "Density", "Color"]);
         if (node.Type == "Sky") members.AddRange(["SkyboxFt", "SkyboxBk", "SkyboxLf", "SkyboxRt", "SkyboxUp", "SkyboxDn"]);
@@ -5599,6 +5607,7 @@ public partial class MainWindow : Window
         if (inferredType == "Vector2") return ["Abs", "Angle", "Ceil", "ClampMagnitude", "Cross", "Dot", "Floor", "FuzzyEq", "Lerp", "Max", "Min", "Sign"];
         if (inferredType == "Color3") return ["Lerp", "ToHex", "ToHSV"];
         if (inferredType == "RBXScriptSignal") return ["Connect"];
+        if (inferredType == "Lighting" || receiverNode?.Type == "Lighting") return ["GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA"];
         if (inferredType == "RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];
         if (inferredType == "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
         if (inferredType == "ContextActionService") return ["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];

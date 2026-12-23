@@ -88,6 +88,23 @@ File.CreateSymbolicLink(assetFile, projectFile);
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, null));
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "staging cleanup");
 File.Delete(assetFile);
+var invalidPEs = new Dictionary<string, byte[]>();
+foreach (var (name, offset, value) in new (string, int, int)[] {
+    ("zero-entry", 104, 0), ("entry-in-headers", 104, 16), ("outside-image", 328 + 12, 0x3000),
+    ("nonexec-section", 328 + 36, 0x40000040), ("invalid-alignment", 124, 513),
+    ("headers-overlap", 148, 768), ("not-desktop", 156, 1)
+})
+{
+    var invalid = template.ToArray();
+    if (name == "not-desktop") BinaryPrimitives.WriteUInt16LittleEndian(invalid.AsSpan(offset), (ushort)value);
+    else BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
+    invalidPEs.Add(name, invalid);
+    await File.WriteAllBytesAsync(templatePath, invalid);
+    var invalidReports = new List<string>();
+    await Expect<InvalidDataException>(() => service.BuildAsync(project, false, invalidReports.Add), "Re-extract the full Buller Studio ZIP");
+    Require(!invalidReports.Any(report => report.StartsWith("Build ready:", StringComparison.Ordinal)), name + " not ready");
+    Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, name + " leaves no output");
+}
 await File.WriteAllBytesAsync(templatePath, template[..^1]);
 var reports = new List<string>();
 await Expect<InvalidDataException>(() => service.BuildAsync(project, false, reports.Add), "Re-extract the full Buller Studio ZIP");
@@ -106,6 +123,7 @@ var sdkFixture = Path.Combine(root, "sdk-player.exe");
 await File.WriteAllBytesAsync(sdkFixture, template);
 Environment.SetEnvironmentVariable("BULLER_TEST_PE", sdkFixture);
 await File.WriteAllBytesAsync(sdkFixture + ".truncated", template[..^1]);
+foreach (var (name, invalid) in invalidPEs) await File.WriteAllBytesAsync(sdkFixture + "." + name, invalid);
 await File.WriteAllTextAsync(fakeSdk, """
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
@@ -126,6 +144,7 @@ if [ ! -f "$game" ] || [ ! -f "$assets/textures/sample.bin" ] || [ -L "$assets/t
 if [ "$BULLER_TEST_PUBLISH" = "badexe" ]; then printf 'synthetic executable' > "$out/$assembly.exe"; exit 0; fi
 if [ "$BULLER_TEST_PUBLISH" = "truncated" ]; then /bin/cp "$BULLER_TEST_PE.truncated" "$out/$assembly.exe"; exit 0; fi
 if [ "$BULLER_TEST_PUBLISH" = "linkexe" ]; then /bin/ln -s "$BULLER_TEST_PE" "$out/$assembly.exe"; exit 0; fi
+if [ -f "$BULLER_TEST_PE.$BULLER_TEST_PUBLISH" ]; then /bin/cp "$BULLER_TEST_PE.$BULLER_TEST_PUBLISH" "$out/$assembly.exe"; exit 0; fi
 /bin/cp "$BULLER_TEST_PE" "$out/$assembly.exe"
 """);
 File.SetUnixFileMode(fakeSdk, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -156,7 +175,7 @@ Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "SDK invalid asset leaves no output");
 File.Delete(sdkInvalid);
 await File.WriteAllBytesAsync(assetFile, asset);
-foreach (var mode in new[] { "badexe", "truncated", "linkexe" })
+foreach (var mode in new[] { "badexe", "truncated", "linkexe" }.Concat(invalidPEs.Keys))
 {
     Environment.SetEnvironmentVariable("BULLER_TEST_PUBLISH", mode);
     foreach (var included in new[] { true, false })
@@ -209,7 +228,16 @@ static byte[] PlayerFixture()
     BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(84), 240);
     BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(86), 2);
     BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(88), 0x020b);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(104), 0x1000);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(120), 0x1000);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(124), 512);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(144), 0x2000);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(148), 512);
+    BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(156), 3);
     ".text"u8.CopyTo(image.AsSpan(328));
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(336), 512);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(340), 0x1000);
+    BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(364), 0x60000020);
     BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(344), 512);
     BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(348), 512);
     return image;

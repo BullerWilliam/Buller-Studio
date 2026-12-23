@@ -124,14 +124,34 @@ public sealed class GameBuildService
             PEHeaders headers;
             try { headers = reader.PEHeaders; }
             catch (BadImageFormatException error) { throw new InvalidDataException(message, error); }
+            var pe = headers.PEHeader;
             if (headers.CoffHeader.Machine != Machine.Amd64 ||
-                headers.PEHeader?.Magic != PEMagic.PE32Plus ||
+                pe?.Magic != PEMagic.PE32Plus ||
                 (headers.CoffHeader.Characteristics & Characteristics.ExecutableImage) == 0 ||
                 (headers.CoffHeader.Characteristics & Characteristics.Dll) != 0 ||
-                !headers.SectionHeaders.Any(section => section.SizeOfRawData > 0) ||
-                headers.SectionHeaders.Any(section => section.SizeOfRawData != 0 &&
-                    (section.SizeOfRawData < 0 || section.PointerToRawData <= 0 ||
-                        (long)section.PointerToRawData + section.SizeOfRawData > source.Length)))
+                headers.SectionHeaders.Length is < 1 or > 96 ||
+                headers.CoffHeader.SizeOfOptionalHeader < 112 ||
+                pe.Subsystem is not (Subsystem.WindowsCui or Subsystem.WindowsGui) ||
+                pe.FileAlignment is < 512 or > 65536 ||
+                (pe.FileAlignment & (pe.FileAlignment - 1)) != 0 ||
+                pe.SectionAlignment < pe.FileAlignment ||
+                (pe.SectionAlignment < 4096 && pe.SectionAlignment != pe.FileAlignment) ||
+                pe.SizeOfHeaders < (long)headers.PEHeaderStartOffset + headers.CoffHeader.SizeOfOptionalHeader + 40L * headers.SectionHeaders.Length ||
+                pe.SizeOfHeaders > source.Length ||
+                pe.SizeOfImage < pe.SizeOfHeaders ||
+                pe.SizeOfImage % pe.SectionAlignment != 0 ||
+                headers.SectionHeaders.Any(section =>
+                    section.VirtualAddress < 0 || section.VirtualSize < 0 || section.SizeOfRawData < 0 ||
+                    (long)section.VirtualAddress + Math.Max(section.VirtualSize, section.SizeOfRawData) > pe.SizeOfImage ||
+                    (section.SizeOfRawData != 0 &&
+                        (section.PointerToRawData < pe.SizeOfHeaders ||
+                            (long)section.PointerToRawData + section.SizeOfRawData > source.Length))) ||
+                pe.AddressOfEntryPoint <= 0 ||
+                !headers.SectionHeaders.Any(section =>
+                    (section.SectionCharacteristics & SectionCharacteristics.MemExecute) != 0 &&
+                    pe.AddressOfEntryPoint >= section.VirtualAddress &&
+                    (long)pe.AddressOfEntryPoint - section.VirtualAddress <
+                        Math.Min(section.VirtualSize == 0 ? section.SizeOfRawData : section.VirtualSize, section.SizeOfRawData)))
                 throw new InvalidDataException(message);
         }
         source.Position = 0;

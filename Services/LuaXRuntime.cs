@@ -2065,7 +2065,18 @@ public sealed partial class LuaXRuntime
             instance.Set("FogColor", ColorValue(node.FogColor));
             instance.Set("FogStart", DynValue.NewNumber(node.FogStart));
             instance.Set("FogEnd", DynValue.NewNumber(node.FogEnd));
-            instance.Set("ClockTime", DynValue.NewNumber(node.ClockTime));
+            instance.Set("GetMinutesAfterMidnight", DynValue.NewCallback((_, args) =>
+            {
+                return IsLiveInstance(node, instance) && GetInstanceMethodArgumentIndex(node, args) == args.Count
+                    ? DynValue.NewNumber(LightingClock.Minutes(node.ClockTime)) : DynValue.Nil;
+            }));
+            instance.Set("SetMinutesAfterMidnight", DynValue.NewCallback((_, args) =>
+            {
+                var index = GetInstanceMethodArgumentIndex(node, args);
+                if (IsLiveInstance(node, instance) && index + 1 == args.Count && args[index].Type == DataType.Number &&
+                    LightingClock.TryFromMinutes(args[index].Number, out var time)) SetLightingClock(node, time);
+                return DynValue.Nil;
+            }));
             instance.Set("GlobalShadows", DynValue.NewBoolean(project.Settings.Shadows));
         }
         if (node.Type == "Player")
@@ -3190,6 +3201,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
+            if (node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay")) return GetPropertyValue(node, name);
             if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
@@ -3223,13 +3235,14 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
@@ -3581,6 +3594,7 @@ public sealed partial class LuaXRuntime
         || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
         || node.Type == "Player" && name == "DistanceFromCharacter"
+        || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
         || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
@@ -7666,6 +7680,15 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Lighting" && normalized is ("clocktime" or "timeofday"))
+        {
+            if (instances.TryGetValue(node.Id, out var clockInstance) && IsLiveInstance(node, clockInstance))
+            {
+                if (normalized == "clocktime" && value.Type == DataType.Number && LightingClock.TryFromHours(value.Number, out var hours)) SetLightingClock(node, hours);
+                else if (normalized == "timeofday" && value.Type == DataType.String && LightingClock.TryParse(value.String, out var parsed)) SetLightingClock(node, parsed);
+            }
+            return DynValue.Nil;
+        }
         if (node.Type == "Humanoid" && normalized is ("rootpart" or "seatpart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
         if (node.Type == "Model" && normalized == "worldpivot")
         {
@@ -9210,10 +9233,6 @@ public sealed partial class LuaXRuntime
                     if (node.Type != "Lighting" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
                     node.FogEnd = (float)Math.Clamp(value.Number, node.FogStart + 1, 1000000);
                     break;
-                case "clocktime":
-                    if (node.Type != "Lighting" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
-                    node.ClockTime = (float)Math.Clamp(value.Number, 0, 24);
-                    break;
                 case "globalshadows":
                     if (node.Type != "Lighting" || value.Type != DataType.Boolean) return DynValue.Nil;
                     project.Settings.Shadows = value.Boolean;
@@ -9611,7 +9630,6 @@ public sealed partial class LuaXRuntime
             else if (node.Type == "Lighting" && normalized == "fogstart") instance.Set("FogStart", DynValue.NewNumber(node.FogStart));
             else if (node.Type == "Lighting" && normalized == "fogend") instance.Set("FogEnd", DynValue.NewNumber(node.FogEnd));
             else if (node.Type == "Lighting" && normalized == "brightness") instance.Set("Brightness", DynValue.NewNumber(node.Brightness));
-            else if (node.Type == "Lighting" && normalized == "clocktime") instance.Set("ClockTime", DynValue.NewNumber(node.ClockTime));
             else if (node.Type == "Lighting" && normalized == "globalshadows") instance.Set("GlobalShadows", DynValue.NewBoolean(project.Settings.Shadows));
             else WriteInstanceProperty(node, instance, normalized);
             if (node.Type == "UICorner" && normalized is ("cornerradius" or "topleftradius" or "toprightradius" or "bottomrightradius" or "bottomleftradius"))
@@ -10109,6 +10127,10 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "Lighting" && property.Equals("ClockTime", StringComparison.OrdinalIgnoreCase))
+            return DynValue.NewNumber(LightingClock.Hours(node.ClockTime));
+        if (node.Type == "Lighting" && property.Equals("TimeOfDay", StringComparison.OrdinalIgnoreCase))
+            return DynValue.NewString(LightingClock.Format(node.ClockTime));
         if (node.Type == "Humanoid" && property.Equals("RootPart", StringComparison.OrdinalIgnoreCase))
             return CharacterPartReference(CharacterQuery.FindPart(FindParentNode(node), "HumanoidRootPart", LivePartName));
         if (node.Type == "Humanoid" && property.Equals("SeatPart", StringComparison.OrdinalIgnoreCase))
@@ -10518,7 +10540,6 @@ public sealed partial class LuaXRuntime
                 "fogstart" => "FogStart",
                 "fogend" => "FogEnd",
                 "brightness" => "Brightness",
-                "clocktime" => "ClockTime",
                 "globalshadows" => "GlobalShadows",
                 _ => property
             });
@@ -10527,7 +10548,6 @@ public sealed partial class LuaXRuntime
             if (property.Equals("FogStart", StringComparison.OrdinalIgnoreCase) && pendingLighting.Type == DataType.Number && double.IsFinite(pendingLighting.Number)) return pendingLighting;
             if (property.Equals("FogEnd", StringComparison.OrdinalIgnoreCase) && pendingLighting.Type == DataType.Number && double.IsFinite(pendingLighting.Number)) return pendingLighting;
             if (property.Equals("Brightness", StringComparison.OrdinalIgnoreCase) && pendingLighting.Type == DataType.Number && double.IsFinite(pendingLighting.Number)) return pendingLighting;
-            if (property.Equals("ClockTime", StringComparison.OrdinalIgnoreCase) && pendingLighting.Type == DataType.Number && double.IsFinite(pendingLighting.Number)) return pendingLighting;
             if (property.Equals("GlobalShadows", StringComparison.OrdinalIgnoreCase) && pendingLighting.Type == DataType.Boolean) return pendingLighting;
         }
         if (node.Type != "ObjectValue" && property.Equals("Value", StringComparison.OrdinalIgnoreCase) && instances.TryGetValue(node.Id, out var valueInstance))
@@ -10885,6 +10905,16 @@ public sealed partial class LuaXRuntime
             Array.Clear(rotation, 0, 3);
             return MakeCFrame(rotation);
         }));
+        metaTable.Set("__mul", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 2 || !IsTypedValue(args[0], "CFrame") ||
+                !cframeComponents.TryGetValue(args[0].Table, out var left) || !CFrameDirection.IsRigid(left)) return DynValue.Nil;
+            if (IsTypedValue(args[1], "CFrame") && cframeComponents.TryGetValue(args[1].Table, out var right))
+                return CFrameDirection.TryCompose(left, right, false, out var composed) ? MakeCFrame(composed) : DynValue.Nil;
+            if (TryReadVector3(args[1], out var local) && CFrameDirection.TryPointToWorld(left, local, out var point))
+                return VectorValue(VectorArray(point));
+            return DynValue.Nil;
+        }));
         table.MetaTable = metaTable;
         table.Set("AngleBetween", DynValue.NewCallback((_, args) =>
         {
@@ -11207,6 +11237,17 @@ public sealed partial class LuaXRuntime
     {
         if (propertyChangedSignalCallbacks.TryGetValue($"{node.Id}::property::{property}", out var callbacks))
             foreach (var callback in callbacks.ToArray()) StartCallback(callback);
+    }
+
+    private void SetLightingClock(SceneNode node, float time)
+    {
+        if (node.ClockTime.Equals(time)) return;
+        var previousText = LightingClock.Format(node.ClockTime);
+        var currentText = LightingClock.Format(time);
+        node.ClockTime = time;
+        NotifyPropertyChanged(node, "ClockTime", DynValue.NewNumber(time));
+        if (node.ClockTime.Equals(time) && previousText != currentText)
+            NotifyPropertyChanged(node, "TimeOfDay", DynValue.NewString(currentText));
     }
 
     private void NotifyPropertyChanged(SceneNode node, string property, DynValue value)
@@ -12177,8 +12218,6 @@ public sealed partial class LuaXRuntime
                     Assign(node, "FogStart", node.FogStart, (float)Math.Clamp(instance.Get("FogStart").Number, 0, Math.Min(999999, node.FogEnd - 1)), value => node.FogStart = value);
                 if (instance.Get("FogEnd").Type == DataType.Number && double.IsFinite(instance.Get("FogEnd").Number))
                     Assign(node, "FogEnd", node.FogEnd, (float)Math.Clamp(instance.Get("FogEnd").Number, node.FogStart + 1, 1000000), value => node.FogEnd = value);
-                if (instance.Get("ClockTime").Type == DataType.Number && double.IsFinite(instance.Get("ClockTime").Number))
-                    Assign(node, "ClockTime", node.ClockTime, (float)Math.Clamp(instance.Get("ClockTime").Number, 0, 24), value => node.ClockTime = value);
                 if (instance.Get("GlobalShadows").Type == DataType.Boolean)
                     Assign(node, "GlobalShadows", project.Settings.Shadows, instance.Get("GlobalShadows").Boolean, value => project.Settings.Shadows = value);
             }
