@@ -2679,6 +2679,39 @@ public sealed partial class LuaXRuntime
                 propertyChanged?.Invoke(node, "Scale", DynValue.NewNumber(node.ModelScale));
                 return DynValue.Nil;
             }));
+            instance.Set("TranslateBy", DynValue.NewCallback((_, args) =>
+            {
+                var index = GetInstanceMethodArgumentIndex(node, args);
+                if (!IsLiveInstance(node, instance) || index + 1 != args.Count || !TryReadVector3(args[index], out var delta))
+                    return DynValue.Nil;
+                if (delta == Vector3.Zero) return DynValue.Nil;
+                var pendingParts = GameProjectStore.Flatten(node.Children).Where(SceneNodeTypes.IsBasePart)
+                    .Where(part => instances.ContainsKey(part.Id)).Select(part => (Part: part, Original: part.Position)).ToArray();
+                var translated = false;
+                try
+                {
+                    foreach (var (part, original) in pendingParts)
+                        if (TryReadVector3(instances[part.Id].Get("Position"), out var pendingPosition))
+                            part.Position = [pendingPosition.X, pendingPosition.Y, pendingPosition.Z];
+                    translated = SceneModelService.TryGetPivotFrame(node, out var pivotFrame)
+                        && ModelTranslation.TryTranslate(node, pivotFrame[..3], [delta.X, delta.Y, delta.Z]);
+                }
+                finally
+                {
+                    if (!translated)
+                        foreach (var (part, original) in pendingParts) part.Position = original;
+                }
+                if (!translated) return DynValue.Nil;
+                var moved = GameProjectStore.Flatten(node.Children).Where(child => child.Type == "Model" || SceneNodeTypes.IsBasePart(child)).Prepend(node).ToArray();
+                foreach (var child in moved)
+                    if (instances.TryGetValue(child.Id, out var childInstance))
+                        childInstance.Set("Position", VectorValue(child.Type == "Model" ? SceneModelService.GetPivot(child) : child.Position));
+                instance.Set("Rotation", VectorValue(node.Rotation));
+                MarkScriptDrivenTransform(node);
+                foreach (var child in moved)
+                    if (instances.ContainsKey(child.Id)) NotifyPropertyChanged(child, "Position", GetPropertyValue(child, "Position"));
+                return DynValue.Nil;
+            }));
             instance.Set("MoveTo", DynValue.NewCallback((_, args) =>
             {
                 var index = GetInstanceMethodArgumentIndex(node, args);
@@ -3484,7 +3517,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
-        || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize")
+        || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy")
         || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name == "GetPivot"
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"

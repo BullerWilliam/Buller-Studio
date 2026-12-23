@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import struct
 import stat
+import shutil
 import sys
 import tempfile
 import unittest
@@ -67,6 +68,46 @@ class ReceiptTest(unittest.TestCase):
                     rows.append(f"  Included: {member}")
             archive.writestr("INDEX.txt", "\n".join(rows))
         return data.getvalue()
+
+    def test_private_interpreter_notices_match_tracked_source(self):
+        tracked = Path(__file__).resolve().parents[2] / "third_party" / "wattle"
+        target = self.root / "third_party" / "wattle"
+        target.mkdir(parents=True)
+        for name in ("package.nuspec", "LICENSE", "NOTICE"):
+            shutil.copyfile(tracked / name, target / name)
+        receipt.git(self.root, "add", "third_party")
+        receipt.git(self.root, "-c", "user.name=QA", "-c", "user.email=qa@users.noreply.github.com", "commit", "-qm", "Private interpreter")
+        self.commit = receipt.git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.tree = receipt.git(self.root, "rev-parse", "HEAD^{tree}").decode().strip()
+        self.source = receipt.git(self.root, "archive", "--format=zip", "--prefix=Buller-Studio-source/", self.commit)
+        for missing in (False, True):
+            with self.subTest(missing=missing):
+                self.make_package(notices=True if missing else False)
+                with self.assertRaisesRegex(ValueError, "Private interpreter"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        key = "wattlescript.interpreter.bullerstudio/1.0.0-buller.e3229a9.21bc8ef9"
+        def private_notices(altered=None):
+            data = io.BytesIO()
+            with ZipFile(io.BytesIO(self.notice_zip())) as base, ZipFile(data, "w") as archive:
+                rows = [base.read("INDEX.txt").decode(), key]
+                for item in base.infolist():
+                    if item.filename != "INDEX.txt":
+                        archive.writestr(item, base.read(item))
+                for name in ("LICENSE", "NOTICE"):
+                    member = f"packages/{key}/{name}"
+                    rows.append(f"  Included: {member}")
+                    archive.writestr(member, b"altered" if altered == name else (target / name).read_bytes())
+                archive.writestr("INDEX.txt", "\n".join(rows))
+            return data.getvalue()
+        for name in ("LICENSE", "NOTICE"):
+            with self.subTest(altered=name):
+                self.make_package(notices=private_notices(name))
+                with self.assertRaisesRegex(ValueError, "Private interpreter"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=private_notices())
+        self.assertTrue(self.write().is_file())
 
     def test_notice_archive_is_verified_when_present(self):
         self.make_package(notices=self.notice_zip(omit_license=True))

@@ -1,4 +1,6 @@
 import hashlib
+import re
+import xml.etree.ElementTree as ET
 import os
 from pathlib import Path
 import shutil
@@ -133,6 +135,35 @@ def verify_notices(path):
             require(required <= actual, f"Missing required runtime notices: {pack}")
 
 
+def verify_private_interpreter_notices(source, notice_path):
+    prefix = "Buller-Studio-source/third_party/wattle/"
+    spec_path = prefix + "package.nuspec"
+    if spec_path not in source.namelist():
+        return
+    require(notice_path is not None, "Private interpreter requires a notice archive.")
+    try:
+        metadata = ET.fromstring(source.read(spec_path)).find("{*}metadata")
+        package_id = metadata.findtext("{*}id").lower()
+        version = metadata.findtext("{*}version").lower()
+    except (ET.ParseError, AttributeError) as error:
+        raise ValueError("Private interpreter package metadata is invalid.") from error
+    require(package_id == "wattlescript.interpreter.bullerstudio"
+            and re.fullmatch(r"[a-z0-9][a-z0-9.-]*", version) is not None,
+            "Private interpreter package identity is invalid.")
+    key = f"{package_id}/{version}"
+    with ZipFile(notice_path) as archive:
+        rows = archive.read("INDEX.txt").decode("utf-8").splitlines()
+        require(rows.count(key) == 1, "Private interpreter version missing from notice inventory.")
+        for name in ("LICENSE", "NOTICE"):
+            tracked = prefix + name
+            included = f"packages/{key}/{name}"
+            require(tracked in source.namelist() and included in archive.namelist(),
+                    f"Private interpreter {name} missing.")
+            expected = source.read(tracked)
+            require(bool(expected) and archive.read(included) == expected,
+                    f"Private interpreter {name} differs from tracked source.")
+
+
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
     required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
@@ -144,6 +175,8 @@ def main(root, output):
         require(source.testzip() is None, "Source archive failed CRC verification")
         require("Buller-Studio-source/BullerStudio.csproj" in source.namelist(), "Source project missing")
     verify_notices(root / "Third-Party-Notices.zip")
+    with ZipFile(root / "Source.zip") as source:
+        verify_private_interpreter_notices(source, root / "Third-Party-Notices.zip")
     output.parent.mkdir(parents=True, exist_ok=True)
     check_output_space(root, required, output.parent)
     with tempfile.TemporaryDirectory(prefix=".buller-bundle-", dir=output.parent) as temp:

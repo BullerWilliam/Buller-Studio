@@ -1,0 +1,23 @@
+using BullerStudio.Models;
+using BullerStudio.Services;
+var model = new SceneNode { Type = "Model", Position = [0,0,0], Rotation = [5,90,25], HasModelPivot = true };
+var a = new SceneNode { Type = "Part", Position = [10,20,30], Rotation = [15,45,20], Size = [2,3,4] };
+var nested = new SceneNode { Type = "Model", Position = [10,20,24], HasModelPivot = true };
+var b = new SceneNode { Type = "Part", Position = [10,20,24] };
+var attachment = new SceneNode { Type = "Attachment", Position = [1,2,3] };
+a.Children.Add(attachment); nested.Children.Add(b); model.Children.Add(a); model.Children.Add(nested);
+if (!ModelTranslation.TryTranslate(model, [10,20,27], [2,-4,8])) throw new Exception("Translation failed");
+Check(model.Position, [12,16,35]); Check(a.Position, [12,16,38]); Check(nested.Position,[12,16,32]); Check(b.Position,[12,16,32]);
+Check(a.Rotation,[15,45,20]); Check(model.Rotation,[5,90,25]); Check(attachment.Position,[1,2,3]); Check(a.Size,[2,3,4]);
+if (!model.HasModelPivot || !nested.HasModelPivot) throw new Exception("Pivot lost");
+if (ModelTranslation.TryTranslate(model,model.Position,[0,0,0]) || ModelTranslation.TryTranslate(model,model.Position,[float.NaN,0,0]) || ModelTranslation.TryTranslate(model,model.Position,[float.MaxValue,0,0])) throw new Exception("Invalid translation accepted");
+Check(a.Position,[12,16,38]); Check(model.Position,[12,16,35]);
+var reloaded = System.Text.Json.JsonSerializer.Deserialize<SceneNode>(System.Text.Json.JsonSerializer.Serialize(model))!;
+Check(reloaded.Children[1].Children[0].Position,[12,16,32]);
+var implicitRoot = new SceneNode { Type = "Model", Rotation = [10,20,30] };
+var implicitChild = new SceneNode { Type = "Model", Position = [3,4,5] };
+implicitRoot.Children.Add(implicitChild);
+if (!ModelTranslation.TryTranslate(implicitRoot,[3,4,5],[1,2,3]) || !implicitRoot.HasModelPivot || implicitChild.HasModelPivot) throw new Exception("Implicit pivot invalid");
+Check(implicitRoot.Rotation,[0,0,0]); Check(implicitRoot.Position,[4,6,8]); Check(implicitChild.Position,[4,6,8]);
+Console.WriteLine("MODEL_TRANSLATE_MATH_OK");
+static void Check(float[] actual,float[] expected) { if (!actual.SequenceEqual(expected)) throw new Exception(string.Join(",",actual)); }

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from package import verify_notices, verify_pe_stream, verify_regular_zip_members
+from package import verify_notices, verify_pe_stream, verify_regular_zip_members, verify_private_interpreter_notices
 
 EXECUTABLES = {
     "editor": "BullerStudio/BullerStudio.exe",
@@ -72,6 +72,9 @@ def verify(archive, repo, commit, tree, sha256):
                             f"Source archive mode mismatch: {path}")
                     with source_zip.open(path) as actual_file, expected_zip.open(path) as expected_file:
                         require(digest(actual_file) == digest(expected_file), f"Source archive bytes mismatch: {path}")
+                notice_member = "BullerStudio/Third-Party-Notices.zip"
+                verify_private_interpreter_notices(expected_zip, io.BytesIO(package.read(notice_member))
+                                                   if notice_member in paths else None)
                 license_path = "Buller-Studio-source/LICENSE"
                 require(license_path in expected_zip.namelist(), "Trusted source license missing.")
                 require(package.read("BullerStudio/LICENSE.txt") == expected_zip.read(license_path),
