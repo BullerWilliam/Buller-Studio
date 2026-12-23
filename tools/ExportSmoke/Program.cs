@@ -24,6 +24,29 @@ await File.WriteAllBytesAsync(templatePath, template);
 await File.WriteAllBytesAsync(assetFile, asset);
 var service = new GameBuildService();
 
+if (root.IndexOfAny(['%', ',', ';']) >= 0)
+{
+    var templateExport = await service.BuildAsync(project, false, null);
+    Equal(templateExport, template);
+    Equal(Path.Combine(Path.GetDirectoryName(templateExport)!, "assets", "textures", "sample.bin"), asset);
+    File.Delete(templatePath);
+    await File.WriteAllTextAsync(Path.Combine(root, "BullerStudio.csproj"), "<Project />");
+    var neverInvoke = Path.Combine(root, "unexpected-sdk");
+    await File.WriteAllTextAsync(neverInvoke, "#!/bin/sh\nexit 99\n");
+    File.SetUnixFileMode(neverInvoke, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    var guarded = new GameBuildService(neverInvoke);
+    var guardedReports = new List<string>();
+    foreach (var included in new[] { true, false })
+    {
+        await Expect<InvalidDataException>(() => guarded.BuildAsync(project, included, guardedReports.Add), "MSBuild");
+        Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 1, "unsafe SDK path leaves no output");
+        Require(!guardedReports.Any(report => report.StartsWith("Publishing ", StringComparison.Ordinal)), "unsafe SDK path rejected before invocation");
+        Equal(templateExport, template);
+    }
+    Console.WriteLine("Passed: unsafe SDK staging path rejected; SDK-free template export unaffected.");
+    return;
+}
+
 var first = await service.BuildAsync(project, false, null);
 Require(first.EndsWith("Export-Fixture.exe", StringComparison.Ordinal), "filename");
 var firstDirectory = Path.GetDirectoryName(first)!;

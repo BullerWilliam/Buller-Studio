@@ -35,6 +35,9 @@ public sealed class GameBuildService
             return exported;
         }
 
+        if (downloads.IndexOfAny(['%', ',', ';']) >= 0)
+            throw new InvalidDataException("The SDK export cannot safely use a Downloads path containing %, comma or semicolon (MSBuild can misinterpret resource paths). Choose a Downloads folder without these characters, or use the SDK-free external-assets export.");
+
         var projectFile = FindProjectFile();
         var compilerAssemblyName = assemblyName.IndexOfAny(['%', ',', ';']) >= 0 ? "BullerStudioGame" : assemblyName;
         var staging = Path.Combine(downloads, $".buller-export-{Guid.NewGuid():N}");

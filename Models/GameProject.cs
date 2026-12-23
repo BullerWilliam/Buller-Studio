@@ -88,7 +88,8 @@ public sealed class SceneNode
     public float[] Size { get; set; } = [2, 2, 2];
     public float[] SizeScale { get; set; } = [0, 0];
     public string AutomaticSize { get; set; } = "None";
-    public bool ClipsDescendants { get; set; } = true;
+    private bool clipsDescendants = true;
+    public bool ClipsDescendants { get => Type == "CanvasGroup" || clipsDescendants; set => clipsDescendants = value; }
     public string BorderColor3 { get; set; } = "#000000";
     public int BorderSizePixel { get; set; } = 1;
     public int ZIndex { get; set; } = 1;
@@ -134,6 +135,7 @@ public sealed class SceneNode
     public float Transparency { get; set; }
     public float BackgroundTransparency { get; set; }
     public float GroupTransparency { get; set; }
+    public string GroupColor3 { get; set; } = "#FFFFFF";
     public float TextTransparency { get; set; }
     public float ImageTransparency { get; set; }
     public float[] ImageRectOffset { get; set; } = [0, 0];

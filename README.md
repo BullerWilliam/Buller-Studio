@@ -424,3 +424,7 @@ Vector2 and Vector3 derived Unit values retain vector methods and arithmetic, in
 ### Region3
 
 `Region3.new(min, max)` creates an axis-aligned region using typed Vector3 bounds (default zero); `CFrame` is the midpoint with identity rotation and `Size` is max minus min, including negative components. `ExpandToGrid(resolution)` floors the minimum and ceils the maximum at positive grid resolution without mutating the source. Invalid arguments or unrepresentable finite bounds return nil (local policy). This is standalone geometry, not support for terrain or deprecated Region3 workspace queries.
+
+### CanvasGroup compatibility
+
+`CanvasGroup` is now creatable under GUI containers and preserves its class name, GroupTransparency and GroupColor3 in the scene model. Rendering reuses the existing grouped opacity and clips the canonical CanvasGroup to its bounds. The legacy `UICanvasGroup` name remains available and retains its configurable clipping. GroupColor3 is stored and script-readable/writable but its tint is not yet rendered; Roblox-specific flattened texture, ZIndexBehavior and memory cap semantics are not implemented.

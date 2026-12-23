@@ -18,3 +18,13 @@ DOTNET_CLI_HOME="$root" DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_NOLOGO=1 \
     cd -- "$root"
     HOME="$root" PATH="$root/no-tools" "$dotnet_bin" "$root/app/ExportSmoke.dll" "$root"
 )
+
+for punctuation in '%20' ';' ','; do
+    unsafe="$root/sdk-path${punctuation}fixture"
+    mkdir -p -- "$unsafe/app"
+    cp -a -- "$root/app/." "$unsafe/app/"
+    (
+        cd -- "$unsafe"
+        HOME="$unsafe" PATH="$unsafe/no-tools" "$dotnet_bin" "$unsafe/app/ExportSmoke.dll" "$unsafe"
+    )
+done

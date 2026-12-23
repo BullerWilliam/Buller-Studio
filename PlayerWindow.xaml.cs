@@ -912,7 +912,7 @@ public partial class PlayerWindow : Window
 
     private static bool IsInteractiveGuiObject(SceneNode node) => node.Type is
         "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton"
-        or "TextLabel" or "TextButton" or "TextBox" or "UICanvasGroup";
+        or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup";
 
     private void AddBillboardGuis()
     {

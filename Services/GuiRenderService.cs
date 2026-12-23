@@ -422,10 +422,10 @@ public static class GuiRenderService
                 ? new Thickness(node.BackgroundTransparency >= 1 ? 0 : Math.Clamp(node.BorderSizePixel, 0, 64))
                 : new Thickness(Math.Max(0, outline.StrokeThickness)),
             CornerRadius = rounded is null ? new CornerRadius(0) : UICornerRadiusService.Render(rounded, width, height),
-            ClipToBounds = rounded is not null,
+            ClipToBounds = rounded is not null || node.Type == "CanvasGroup",
             RenderTransform = transform
         };
-        if (node.Type == "UICanvasGroup") root.Opacity = 1 - Math.Clamp(node.GroupTransparency, 0, 1);
+        if ((node.Type is "CanvasGroup" or "UICanvasGroup")) root.Opacity = 1 - Math.Clamp(node.GroupTransparency, 0, 1);
         var content = new Grid();
         root.Child = content;
         var element = CreateVisual(node, project, width, height, activated, textChanged, propertyChanged, mouseButtonSignal, textFocusSignal, textStrokes);
@@ -752,7 +752,7 @@ public static class GuiRenderService
         }
         FrameworkElement? visual = node.Type switch
         {
-            "Frame" or "UICanvasGroup" => new Border { Background = background },
+            "Frame" or "CanvasGroup" or "UICanvasGroup" => new Border { Background = background },
             "ScrollingFrame" => new Border { Background = background },
             "ViewportFrame" => CreateViewportFrame(node, project),
             "VideoFrame" => CreateVideoFrame(node, project, background, propertyChanged),
@@ -1287,7 +1287,7 @@ public static class GuiRenderService
         mesh.TriangleIndices.Add(start); mesh.TriangleIndices.Add(start + 1); mesh.TriangleIndices.Add(start + 2);
     }
 
-    private static bool IsRenderable(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "UICanvasGroup";
+    private static bool IsRenderable(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup";
 
     private static IEnumerable<SceneNode> GetRenderableChildren(SceneNode parent)
     {
@@ -1679,7 +1679,7 @@ public static class GuiRenderService
         Color.FromArgb((byte)Math.Round(color.A * (1 - Math.Clamp(transparency, 0, 1))), color.R, color.G, color.B);
 
     private static SceneNode? ActiveGradient(SceneNode node) =>
-        node.Type is "Frame" or "TextLabel" or "TextButton" or "ImageLabel" or "ImageButton" or "UICanvasGroup"
+        node.Type is "Frame" or "TextLabel" or "TextButton" or "ImageLabel" or "ImageButton" or "CanvasGroup" or "UICanvasGroup"
             ? node.Children.FirstOrDefault(child => child.Type == "UIGradient" && child.Enabled)
             : null;
 

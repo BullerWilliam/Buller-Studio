@@ -46,8 +46,8 @@ internal static class InstanceClassHierarchy
         "DataModelMesh" => node.Type is "SpecialMesh" or "FileMesh" or "BlockMesh" or "CylinderMesh",
         "FileMesh" => node.Type is "FileMesh" or "SpecialMesh",
         "BevelMesh" => node.Type is "BlockMesh" or "CylinderMesh",
-        "GuiObject" => node.Type is "Frame" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox",
-        "GuiBase2d" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Frame" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox",
+        "GuiObject" => node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox",
+        "GuiBase2d" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox",
         "LayerCollector" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui",
         _ => node.Type == className
     };

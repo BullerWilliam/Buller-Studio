@@ -214,7 +214,7 @@ public sealed partial class LuaXRuntime
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
-        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
+        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
@@ -1748,7 +1748,11 @@ public sealed partial class LuaXRuntime
         if (IsBasePart(node) || node.Type is "Decal" or "Texture" or "Beam" or "SelectionBox" or "SelectionSphere" or "UIShadow")
             instance.Set("Transparency", DynValue.NewNumber(node.Transparency));
         if (IsGuiObject(node)) instance.Set("BackgroundTransparency", DynValue.NewNumber(node.BackgroundTransparency));
-        if (node.Type == "UICanvasGroup") instance.Set("GroupTransparency", DynValue.NewNumber(node.GroupTransparency));
+        if (node.Type is "CanvasGroup" or "UICanvasGroup")
+        {
+            instance.Set("GroupTransparency", DynValue.NewNumber(node.GroupTransparency));
+            instance.Set("GroupColor3", ColorValue(node.GroupColor3));
+        }
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") instance.Set("TextTransparency", DynValue.NewNumber(node.TextTransparency));
         if (node.Type is "ImageLabel" or "ImageButton")
         {
@@ -7296,6 +7300,7 @@ public sealed partial class LuaXRuntime
             "bordercolor3" => "BorderColor3",
             "bordersizepixel" => "BorderSizePixel",
             "grouptransparency" => "GroupTransparency",
+            "groupcolor3" => "GroupColor3",
             "texttransparency" => "TextTransparency",
             "imagetransparency" => "ImageTransparency",
             "imagecolor3" => "ImageColor3",
@@ -8622,6 +8627,7 @@ public sealed partial class LuaXRuntime
                     break;
                 case "clipsdescendants":
                     if (!(IsGuiObject(node) || node.Type is "BillboardGui" or "SurfaceGui") || value.Type != DataType.Boolean) return DynValue.Nil;
+                    if (node.Type == "CanvasGroup" && !value.Boolean) return DynValue.Nil;
                     node.ClipsDescendants = value.Boolean;
                     break;
                 case "anchorpoint":
@@ -8705,8 +8711,12 @@ public sealed partial class LuaXRuntime
                     if (!IsGuiObject(node) || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
                     node.BorderSizePixel = (int)Math.Clamp(Math.Round(value.Number), 0, 64);
                     break;
+                case "groupcolor3":
+                    if (node.Type is not ("CanvasGroup" or "UICanvasGroup") || !IsTypedValue(value, "Color3")) return DynValue.Nil;
+                    node.GroupColor3 = ReadColor(value, node.GroupColor3);
+                    break;
                 case "grouptransparency":
-                    if (node.Type != "UICanvasGroup" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
+                    if (node.Type is not ("CanvasGroup" or "UICanvasGroup") || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
                     node.GroupTransparency = (float)Math.Clamp(value.Number, 0, 1);
                     break;
                 case "texttransparency":
@@ -10474,7 +10484,8 @@ public sealed partial class LuaXRuntime
         "backgroundtransparency" => IsGuiObject(node) ? DynValue.NewNumber(node.BackgroundTransparency) : DynValue.Nil,
         "bordercolor3" => IsGuiObject(node) ? ColorValue(node.BorderColor3) : DynValue.Nil,
         "bordersizepixel" => IsGuiObject(node) ? DynValue.NewNumber(node.BorderSizePixel) : DynValue.Nil,
-        "grouptransparency" => node.Type == "UICanvasGroup" ? DynValue.NewNumber(node.GroupTransparency) : DynValue.Nil,
+        "grouptransparency" => (node.Type is "CanvasGroup" or "UICanvasGroup") ? DynValue.NewNumber(node.GroupTransparency) : DynValue.Nil,
+        "groupcolor3" => (node.Type is "CanvasGroup" or "UICanvasGroup") ? ColorValue(node.GroupColor3) : DynValue.Nil,
         "texttransparency" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewNumber(node.TextTransparency) : DynValue.Nil,
         "isfocused" => node.Type == "TextBox" ? DynValue.NewBoolean(focusedTextBoxIds.Contains(node.Id) && IsAttached(node)) : DynValue.Nil,
         "imagetransparency" => IsGuiObject(node) && node.Type is "ImageLabel" or "ImageButton" ? DynValue.NewNumber(node.ImageTransparency) : DynValue.Nil,
@@ -11651,7 +11662,10 @@ public sealed partial class LuaXRuntime
                 instance.Set("AnchorPoint", Vector2Value(node.AnchorPoint));
             }
             if ((IsGuiObject(node) || node.Type is "BillboardGui" or "SurfaceGui") && instance.Get("ClipsDescendants").Type == DataType.Boolean)
-                Assign(node, "ClipsDescendants", node.ClipsDescendants, instance.Get("ClipsDescendants").Boolean, value => node.ClipsDescendants = value);
+                {
+                if (node.Type == "CanvasGroup") instance.Set("ClipsDescendants", DynValue.NewBoolean(true));
+                else Assign(node, "ClipsDescendants", node.ClipsDescendants, instance.Get("ClipsDescendants").Boolean, value => node.ClipsDescendants = value);
+            }
             if (IsGuiObject(node) && IsTypedValue(instance.Get("BorderColor3"), "Color3"))
                 Assign(node, "BorderColor3", node.BorderColor3, ReadColor(instance.Get("BorderColor3"), node.BorderColor3), value => node.BorderColor3 = value);
             if (IsGuiObject(node) && instance.Get("BorderSizePixel").Type == DataType.Number
@@ -11939,7 +11953,9 @@ public sealed partial class LuaXRuntime
                 Assign(node, "Transparency", node.Transparency, (float)Math.Clamp(instance.Get("Transparency").Number, 0, 1), value => node.Transparency = value);
             if (IsGuiObject(node) && instance.Get("BackgroundTransparency") is { Type: DataType.Number } backgroundTransparency && double.IsFinite(backgroundTransparency.Number))
                 Assign(node, "BackgroundTransparency", node.BackgroundTransparency, (float)Math.Clamp(backgroundTransparency.Number, 0, 1), value => node.BackgroundTransparency = value);
-            if (node.Type == "UICanvasGroup" && instance.Get("GroupTransparency") is { Type: DataType.Number } groupTransparency && double.IsFinite(groupTransparency.Number))
+            if (node.Type is "CanvasGroup" or "UICanvasGroup")
+                Assign(node, "GroupColor3", node.GroupColor3, ReadColor(instance.Get("GroupColor3"), node.GroupColor3), value => node.GroupColor3 = value);
+            if ((node.Type is "CanvasGroup" or "UICanvasGroup") && instance.Get("GroupTransparency") is { Type: DataType.Number } groupTransparency && double.IsFinite(groupTransparency.Number))
                 Assign(node, "GroupTransparency", node.GroupTransparency, (float)Math.Clamp(groupTransparency.Number, 0, 1), value => node.GroupTransparency = value);
             if (node.Type is "TextLabel" or "TextButton" or "TextBox" && instance.Get("TextTransparency") is { Type: DataType.Number } textTransparency && double.IsFinite(textTransparency.Number))
                 Assign(node, "TextTransparency", node.TextTransparency, (float)Math.Clamp(textTransparency.Number, 0, 1), value => node.TextTransparency = value);
@@ -14022,7 +14038,7 @@ public sealed partial class LuaXRuntime
 
     private bool IsGuiObject(SceneNode node)
     {
-        if (node.Type is not ("Frame" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox")) return false;
+        if (node.Type is not ("Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox")) return false;
         if (node.Type != "ImageLabel") return true;
         var parent = FindParentNode(node);
         while (parent is not null)
