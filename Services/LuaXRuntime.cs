@@ -228,7 +228,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -695,6 +695,7 @@ public sealed partial class LuaXRuntime
         script = new Script(CoreModules.Preset_SoftSandbox);
         InstallLuauMath();
         InstallLuauTable();
+        InstallLuauString();
         InstallVector3Metatable();
         color3Metatable = new Table(script);
         color3Metatable.Set("__eq", DynValue.NewCallback((_, args) =>
@@ -1683,11 +1684,78 @@ public sealed partial class LuaXRuntime
         }));
     }
 
+    private static double RequireLuauNumber(CallbackArguments args, int index, string method)
+    {
+        if (args.Count > index && args[index].CastToNumber() is { } number) return number;
+        throw new ScriptRuntimeException($"math.{method} expects a number at argument {index + 1}.");
+    }
+
+    private void InstallLuauString()
+    {
+        if (script.Globals.Get("string").Type != DataType.Table) return;
+        var library = script.Globals.Get("string").Table;
+        library.Set("split", DynValue.NewCallback((_, args) =>
+        {
+            static string? ReadString(DynValue value) =>
+                value.Type is (DataType.String or DataType.Number) ? value.CastToString() : null;
+            var source = args.Count > 0 ? ReadString(args[0]) : null;
+            var separator = args.Count < 2 || args[1].IsNil() ? "," : ReadString(args[1]);
+            if (source is null || separator is null)
+                throw new ScriptRuntimeException("string.split expects a string and an optional string separator.");
+            var result = new Table(script);
+            if (separator.Length == 0)
+            {
+                for (var index = 0; index < source.Length; index++)
+                    result.Set(index + 1, DynValue.NewString(source.Substring(index, 1)));
+                return DynValue.NewTable(result);
+            }
+            var start = 0;
+            var part = 1;
+            while (true)
+            {
+                var match = source.IndexOf(separator, start, StringComparison.Ordinal);
+                if (match < 0)
+                {
+                    result.Set(part, DynValue.NewString(source[start..]));
+                    break;
+                }
+                result.Set(part++, DynValue.NewString(source[start..match]));
+                start = match + separator.Length;
+            }
+            return DynValue.NewTable(result);
+        }));
+    }
+
     private void InstallLuauMath()
     {
         var value = script.Globals.Get("math");
         if (value.Type != DataType.Table) return;
         var math = value.Table;
+        math.Set("lerp", DynValue.NewCallback((_, args) =>
+        {
+            var a = RequireLuauNumber(args, 0, "lerp");
+            var b = RequireLuauNumber(args, 1, "lerp");
+            var t = RequireLuauNumber(args, 2, "lerp");
+            return DynValue.NewNumber(t == 1 ? b : a + (b - a) * t);
+        }));
+        math.Set("map", DynValue.NewCallback((_, args) =>
+        {
+            var x = RequireLuauNumber(args, 0, "map");
+            var inMin = RequireLuauNumber(args, 1, "map");
+            var inMax = RequireLuauNumber(args, 2, "map");
+            var outMin = RequireLuauNumber(args, 3, "map");
+            var outMax = RequireLuauNumber(args, 4, "map");
+            return DynValue.NewNumber(outMin + (x - inMin) * (outMax - outMin) / (inMax - inMin));
+        }));
+        math.Set("isnan", DynValue.NewCallback((_, args) => DynValue.NewBoolean(double.IsNaN(RequireLuauNumber(args, 0, "isnan")))));
+        math.Set("isinf", DynValue.NewCallback((_, args) => DynValue.NewBoolean(double.IsInfinity(RequireLuauNumber(args, 0, "isinf")))));
+        math.Set("isfinite", DynValue.NewCallback((_, args) => DynValue.NewBoolean(double.IsFinite(RequireLuauNumber(args, 0, "isfinite")))));
+        math.Set("huge", DynValue.NewNumber(double.PositiveInfinity));
+        math.Set("nan", DynValue.NewNumber(double.NaN));
+        math.Set("e", DynValue.NewNumber(Math.E));
+        math.Set("phi", DynValue.NewNumber((1 + Math.Sqrt(5)) / 2));
+        math.Set("sqrt2", DynValue.NewNumber(Math.Sqrt(2)));
+        math.Set("tau", DynValue.NewNumber(Math.Tau));
         math.Set("atan2", DynValue.NewCallback((_, args) => args.Count >= 2 ? DynValue.NewNumber(Math.Atan2(args[0].Number, args[1].Number)) : DynValue.Nil));
         math.Set("clamp", DynValue.NewCallback((_, args) =>
         {
@@ -3377,6 +3445,7 @@ public sealed partial class LuaXRuntime
             instance.Set("SetAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitX)));
             instance.Set("SetSecondaryAxis", DynValue.NewCallback((_, args) => SetAttachmentAxisFromArguments(node, instance, args, Vector3.UnitY)));
         }
+        if (node.Type == "LocalizationTable") InstallLocalizationTable(node, instance);
         if (node.Type == "FloatCurve") InstallFloatCurve(node, instance);
         if (node.Type == "RotationCurve") InstallRotationCurve(node, instance);
         if (node.Type is "Vector3Curve" or "EulerRotationCurve") InstallChannelCurve(node, instance);
@@ -3389,6 +3458,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
+            if (node.Type == "LocalizationTable" && name == "SourceLocaleId") return GetPropertyValue(node, name);
             if (node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay")) return GetPropertyValue(node, name);
             if (node.Type == "Humanoid" && name is ("RootPart" or "SeatPart")) return GetPropertyValue(node, name);
             if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
@@ -3425,13 +3495,14 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "LocalizationTable" && args[1].String == "SourceLocaleId") return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
@@ -3800,6 +3871,7 @@ public sealed partial class LuaXRuntime
         || IsSoundAssetMember(node, name)
         || IsTextColorMember(node, name)
         || IsNumberPoseMember(node, name)
+        || node.Type == "LocalizationTable" && name is ("SourceLocaleId" or "GetEntries" or "SetEntries" or "RemoveTargetLocale")
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
@@ -4112,6 +4184,93 @@ public sealed partial class LuaXRuntime
                 if (connection.Connected)
                     scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), arguments, 0, true));
         }
+    }
+
+    private static bool TryLocalizationLocale(DynValue value, out string locale)
+    {
+        locale = value.Type == DataType.String ? value.String.ToLowerInvariant() : string.Empty;
+        return locale.Length > 0 && locale.Length <= 64
+            && locale.Split('-').All(part => part.Length > 0 && part.All(char.IsAsciiLetterOrDigit));
+    }
+
+    private void InstallLocalizationTable(SceneNode node, Table instance)
+    {
+        instance.Set("GetEntries", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance) || args.Count != index) return DynValue.Nil;
+            var result = new Table(script);
+            int position = 1;
+            foreach (var entry in node.LocalizationEntries ?? [])
+            {
+                var value = new Table(script);
+                value.Set("Key", DynValue.NewString(entry.Key));
+                value.Set("Source", DynValue.NewString(entry.Source));
+                value.Set("Context", DynValue.NewString(entry.Context));
+                value.Set("Example", DynValue.NewString(entry.Example));
+                var translations = new Table(script);
+                foreach (var (locale, text) in entry.Values)
+                    translations.Set(locale, DynValue.NewString(text));
+                value.Set("Values", DynValue.NewTable(translations));
+                result.Set(position++, DynValue.NewTable(value));
+            }
+            return DynValue.NewTable(result);
+        }));
+        instance.Set("SetEntries", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance)) return DynValue.Nil;
+            if (args.Count != index + 1 || args[index].Type != DataType.Table)
+                throw new ScriptRuntimeException("SetEntries expects an array of localization entries.");
+            var supplied = args[index].Table;
+            var count = supplied.Pairs.Count();
+            if (count > 10000 || supplied.Pairs.Any(pair => pair.Key.Type != DataType.Number || pair.Key.Number < 1
+                || pair.Key.Number > count || pair.Key.Number != Math.Truncate(pair.Key.Number)))
+                throw new ScriptRuntimeException("SetEntries expects a contiguous array of localization entries.");
+            var entries = new List<LocalizationEntryData>();
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            var unkeyed = new HashSet<(string Source, string Context)>();
+            for (var n = 1; n <= count; n++)
+            {
+                var item = supplied.Get(n);
+                if (item.Type != DataType.Table) throw new ScriptRuntimeException("Localization entries must be dictionaries.");
+                var record = item.Table;
+                string Field(string name)
+                {
+                    var value = record.Get(name);
+                    if (value.IsNil()) return string.Empty;
+                    if (value.Type != DataType.String) throw new ScriptRuntimeException($"Localization entry {name} must be a string.");
+                    return value.String;
+                }
+                var entry = new LocalizationEntryData { Key = Field("Key"), Source = Field("Source"), Context = Field("Context"), Example = Field("Example") };
+                if (entry.Key.Length > 0 ? !keys.Add(entry.Key) : entry.Source.Length == 0 || !unkeyed.Add((entry.Source, entry.Context)))
+                    throw new ScriptRuntimeException("Localization entries need unique keys or unique source/context pairs.");
+                var values = record.Get("Values");
+                if (!values.IsNil())
+                {
+                    if (values.Type != DataType.Table) throw new ScriptRuntimeException("Localization entry Values must be a dictionary.");
+                    foreach (var pair in values.Table.Pairs)
+                    {
+                        if (!TryLocalizationLocale(pair.Key, out var locale) || pair.Value.Type != DataType.String
+                            || !entry.Values.TryAdd(locale, pair.Value.String))
+                            throw new ScriptRuntimeException("Localization translations must use unique locale IDs and string values.");
+                    }
+                }
+                entries.Add(entry);
+            }
+            node.LocalizationEntries = entries;
+            return DynValue.Nil;
+        }));
+        instance.Set("RemoveTargetLocale", DynValue.NewCallback((_, args) =>
+        {
+            var index = SearchArgumentIndex(instance, args);
+            if (!IsLiveInstance(node, instance)) return DynValue.Nil;
+            if (args.Count != index + 1 || !TryLocalizationLocale(args[index], out var locale))
+                throw new ScriptRuntimeException("RemoveTargetLocale expects a locale ID.");
+            foreach (var entry in node.LocalizationEntries ?? [])
+                entry.Values.Remove(locale);
+            return DynValue.Nil;
+        }));
     }
 
     private Table CreateLogService()
@@ -7981,6 +8140,16 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "LocalizationTable" && normalized == "sourcelocaleid")
+        {
+            if (!instances.ContainsKey(node.Id) || !TryLocalizationLocale(value, out var locale)) return DynValue.Nil;
+            if (locale != (node.LocalizationSourceLocaleId ?? "en-us"))
+            {
+                node.LocalizationSourceLocaleId = locale;
+                NotifyPropertyChanged(node, "SourceLocaleId", DynValue.NewString(locale));
+            }
+            return DynValue.Nil;
+        }
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
             return SetAttachmentFrameValue(node, value, normalized == "worldcframe");
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("worldposition" or "orientation" or "worldorientation" or "worldrotation"))
@@ -10435,6 +10604,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "LocalizationTable" && property.Equals("SourceLocaleId", StringComparison.OrdinalIgnoreCase))
+            return DynValue.NewString(node.LocalizationSourceLocaleId ?? "en-us");
         if (SceneNodeTypes.IsAttachment(node) && (property.Equals("CFrame", StringComparison.OrdinalIgnoreCase) || property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase)))
             return GetAttachmentFrameValue(node, property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase));
         if (node.Type == "Lighting" && property.Equals("ClockTime", StringComparison.OrdinalIgnoreCase))

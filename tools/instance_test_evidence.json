@@ -1169,6 +1169,17 @@
           "Loaded track Stopped and Ended connection lifecycle and replay"
         ]
       }
+    },
+    {
+      "id": "localization-table-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalizationTableSmoke/LocalizationTableSmoke.csproj",
+      "source": "SmokeTests/LocalizationTableSmoke/Program.cs",
+      "coverage": {
+        "LocalizationTable": [
+          "Local entry authoring, source locale, atomic validation, independent snapshots and clones, locale removal and persisted reload; no translator or cloud support"
+        ]
+      }
     }
   ]
 }

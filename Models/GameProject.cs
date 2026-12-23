@@ -53,12 +53,23 @@ public sealed class ProjectSettings
     public float ScaleSnapIncrement { get; set; } = 1;
 }
 
+public sealed class LocalizationEntryData
+{
+    public string Key { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
+    public string Context { get; set; } = string.Empty;
+    public string Example { get; set; } = string.Empty;
+    public Dictionary<string, string> Values { get; set; } = new(StringComparer.Ordinal);
+}
+
 public sealed class SceneNode
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Type { get; set; } = "Folder";
     public string Name { get; set; } = "Folder";
     public bool Archivable { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
     public float[] Position { get; set; } = [0, 0, 0];
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;
