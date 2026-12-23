@@ -3180,6 +3180,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
             if (IsSoundPlaybackStateMember(node, name) || IsSoundAssetMember(node, name) || IsTextColorMember(node, name) || IsNumberPoseMember(node, name)) return GetPropertyValue(node, name);
+            if (node.Type == "Model" && name == "WorldPivot") return GetPropertyValue(node, name);
             if (node.Type == "FloatCurve" && name == "Length") return DynValue.NewNumber(node.FloatCurveKeys?.Count ?? 0);
             if (node.Type is ("RotationCurve" or "CurveAnimation") && name == "Length") return GetPropertyValue(node, name);
             if (UsesVirtualValue(node) && name == "Value"
@@ -3211,13 +3212,14 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type == "NumberPose")
+        if (node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
                     return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundAssetMember(node, args[1].String) || IsTextColorMember(node, args[1].String) || IsNumberPoseMember(node, args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "Model" && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
                 return DynValue.Nil;
@@ -3568,7 +3570,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
-        || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy")
+        || node.Type == "Model" && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
         || (node.Type == "Model" || SceneNodeTypes.IsBasePart(node)) && name is ("GetPivot" or "PivotTo")
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
@@ -7651,6 +7653,18 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (node.Type == "Model" && normalized == "worldpivot")
+        {
+            if (IsTypedValue(value, "CFrame") && cframeComponents.TryGetValue(value.Table, out var target) &&
+                instances.TryGetValue(node.Id, out var pivotInstance) && IsLiveInstance(node, pivotInstance) &&
+                SceneModelService.TrySetWorldPivot(node, target))
+            {
+                pivotInstance.Set("Position", VectorValue(node.Position));
+                pivotInstance.Set("Rotation", VectorValue(node.Rotation));
+                NotifyPropertyChanged(node, "WorldPivot", MakeCFrame(target));
+            }
+            return DynValue.Nil;
+        }
         if (node.Type == "CurveAnimation" && normalized == "length") return DynValue.Nil;
         if (node.Type == "NumberPose" && normalized is ("value" or "weight" or "easingstyle" or "easingdirection"))
         {
@@ -10075,6 +10089,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (node.Type == "Model" && property.Equals("WorldPivot", StringComparison.OrdinalIgnoreCase))
+            return SceneModelService.TryGetPivotFrame(node, out var frame) ? MakeCFrame(frame) : DynValue.Nil;
         if (node.Type == "Sound" && property.Equals("IsPlaying", StringComparison.OrdinalIgnoreCase)) return DynValue.NewBoolean(ReadSoundPlaying(node));
         if (node.Type == "Sound" && property.Equals("IsPaused", StringComparison.OrdinalIgnoreCase)) return DynValue.NewBoolean(!ReadSoundPlaying(node));
         if (node.Type == "UIStroke")

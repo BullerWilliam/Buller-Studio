@@ -46,6 +46,30 @@ class BundleStorageTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b"previous")
 
     @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
+    def test_unsafe_msbuild_staging_is_rejected_before_sdk(self):
+        script = Path(__file__).with_name("build.sh").resolve()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            fake_sdk = root / "dotnet"
+            fake_sdk.write_text("#!/bin/sh\nexit 99\n")
+            fake_sdk.chmod(0o700)
+            output = root / "output.zip"
+            for name in ("literal%3Bpercent", "literal,comma", "literal;semicolon"):
+                scratch = root / name
+                scratch.mkdir()
+                alias = root / "safe-alias"
+                alias.symlink_to(scratch, target_is_directory=True)
+                for value in (scratch, alias):
+                    with self.subTest(value=value):
+                        env = os.environ | {"BULLER_BUNDLE_TMPDIR": str(value), "DOTNET": str(fake_sdk)}
+                        result = subprocess.run(["bash", str(script), str(output)], env=env, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 2, result.stderr)
+                        self.assertIn("MSBuild staging path", result.stderr)
+                        self.assertFalse(output.exists())
+                        self.assertEqual(list(scratch.iterdir()), [])
+                alias.unlink()
+
+    @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
     def test_dangling_output_link_is_rejected_before_publishing(self):
         script = Path(__file__).with_name("build.sh").resolve()
         with tempfile.TemporaryDirectory() as work:

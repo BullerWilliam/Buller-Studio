@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup Condition="Exists('../../Services/EditorMoveGesture.cs')"><DefineConstants>$(DefineConstants);HAS_MOVE</DefineConstants></PropertyGroup>
+  <ItemGroup><Compile Include="../../Models/*.cs"/><Compile Include="../../Services/EditorMoveGesture.cs" Condition="Exists('../../Services/EditorMoveGesture.cs')"/></ItemGroup>
+</Project>

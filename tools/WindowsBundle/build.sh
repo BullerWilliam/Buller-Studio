@@ -33,6 +33,13 @@ if [[ "$scratch" != /* || ! -d "$scratch" || ! -w "$scratch" ]]; then
     printf 'Bundle staging requires an existing writable absolute directory: %s\n' "$scratch" >&2
     exit 2
 fi
+scratch=$(realpath -e -- "$scratch")
+case "$scratch" in
+    *%*|*,*|*";"*)
+        printf 'Unsafe MSBuild staging path: %s. Choose a directory without %%, comma or semicolon.\n' "$scratch" >&2
+        exit 2
+        ;;
+esac
 dotnet_bin=$(realpath -- "$(command -v "${DOTNET:-dotnet}")")
 root=$(mktemp -d -- "$scratch/buller-bundle.XXXXXX")
 trap 'rm -rf -- "$root"' EXIT

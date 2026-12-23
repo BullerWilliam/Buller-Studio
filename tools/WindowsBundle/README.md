@@ -29,7 +29,7 @@ Set `BULLER_BUNDLE_TMPDIR` to an existing writable absolute directory if `/tmp` 
 BULLER_BUNDLE_TMPDIR=/path/to/workspace/tmp bash tools/WindowsBundle/build.sh /path/to/BullerStudio-win-x64.zip
 ```
 
-The staging directory is removed on exit. The ZIP is staged in its destination directory for atomic, no-overwrite publication. Before writing the ZIP, the builder checks the free space in that directory against the actual stored payload bytes, a lower bound before ZIP overhead. This does not predict SDK restore space or protect against concurrent writes, quotas, or space changing during the build.
+The staging path is resolved to its actual directory before use and must not contain percent signs, commas or semicolons. MSBuild can misinterpret these characters; a literal percent escape in a staging directory can silently omit source or resource items. Spaces remain supported, and the final ZIP filename is not subject to this SDK staging restriction. The staging directory is removed on exit. The ZIP is staged in its destination directory for atomic, no-overwrite publication. Before writing the ZIP, the builder checks the free space in that directory against the actual stored payload bytes, a lower bound before ZIP overhead. This does not predict SDK restore space or protect against concurrent writes, quotas, or space changing during the build.
 
 The outer ZIP and notice ZIP use fixed timestamps, fixed entry permissions and sorted paths. Identical inputs produce identical container bytes under the same ZIP tooling. This does not guarantee that separate SDK restores or compilations produce identical inputs; toolchain or compression implementation changes can also alter bytes.
 

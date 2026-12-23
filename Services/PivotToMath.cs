@@ -30,7 +30,7 @@ internal static class PivotToMath
         return true;
     }
 
-    private static float[] Degrees(float[] frame)
+    internal static float[] Degrees(float[] frame)
     {
         var c=Math.Sqrt((double)frame[6]*frame[6]+(double)frame[7]*frame[7]);
         var x=Math.Atan2(-frame[8],c);

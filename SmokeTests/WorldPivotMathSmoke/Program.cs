@@ -1,0 +1,23 @@
+using BullerStudio.Models;
+using BullerStudio.Services;
+using System.Text.Json;
+var model = new SceneNode { Type="Model" };
+var part = new SceneNode { Type="Part", Position=[12,13,14], Rotation=[14,23,71] };
+model.Children.Add(part);
+InstancePivotMath.TryFrame([3,5,8],[10,70,-55],out var target);
+if(!SceneModelService.TrySetWorldPivot(model,target)||!model.HasModelPivot)throw new Exception("set");
+Check(model,target);
+if(!part.Position.SequenceEqual(new float[]{12,13,14})||!part.Rotation.SequenceEqual(new float[]{14,23,71}))throw new Exception("moved geometry");
+part.Position=[1,2,3];
+Check(model,target);
+if(SceneModelService.TrySetWorldPivot(model,target))throw new Exception("unchanged");
+var invalid=(float[])target.Clone();invalid[3]=3;
+if(SceneModelService.TrySetWorldPivot(model,invalid))throw new Exception("invalid");
+var copy=JsonSerializer.Deserialize<SceneNode>(JsonSerializer.Serialize(model))!;
+Check(copy,target);
+model.PrimaryPart=part.Id;
+if(SceneModelService.TrySetWorldPivot(model,SceneNode.IdentityCFrame()))throw new Exception("primary");
+SceneModelService.TryGetPivotFrame(part,out var primaryFrame);
+Check(model,primaryFrame);
+Console.WriteLine("WORLD_PIVOT_MATH_OK");
+void Check(SceneNode node,float[] expected){if(!SceneModelService.TryGetPivotFrame(node,out var actual)||!actual.Zip(expected).All(pair=>Math.Abs(pair.First-pair.Second)<.002f))throw new Exception("frame");}

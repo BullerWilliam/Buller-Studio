@@ -62,6 +62,20 @@ public static class SceneModelService
         ];
     }
 
+    public static bool TrySetWorldPivot(SceneNode model, float[] target)
+    {
+        if (model.Type != "Model" || ContainsPrimaryPart(model, model.PrimaryPart) ||
+            !CFrameDirection.IsRigid(target) || target.Take(3).Any(value => Math.Abs(value) > 1000000)) return false;
+        var position = target[..3];
+        var rotation = PivotToMath.Degrees(target);
+        if (!rotation.All(float.IsFinite)) return false;
+        if (model.HasModelPivot && model.Position.SequenceEqual(position) && model.Rotation.SequenceEqual(rotation)) return false;
+        model.Position = position;
+        model.Rotation = rotation;
+        model.HasModelPivot = true;
+        return true;
+    }
+
     public static bool TryGetPivotFrame(SceneNode node, out float[] frame)
     {
         frame = [];

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><Compile Include="../../Models/*.cs"/><Compile Include="../../Services/PivotToMath.cs" Condition="Exists('../../Services/PivotToMath.cs')"/><Compile Include="../../Services/InstancePivotMath.cs"/><Compile Include="../../Services/RotationMath.cs"/><Compile Include="../../Services/CFrameDirection.cs"/><Compile Include="../../Services/SceneModelService.cs"/><Compile Include="../../Services/ModelBoundsMath.cs"/></ItemGroup>
+</Project>
