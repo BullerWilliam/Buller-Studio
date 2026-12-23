@@ -2963,7 +2963,7 @@ public sealed partial class LuaXRuntime
             instance.Set("TextChanged", DynValue.NewTable(textChanged));
             instance.Set("Focused", DynValue.NewTable(CreateGuiTextFocusSignal(node.Id, "Focused")));
             instance.Set("FocusLost", DynValue.NewTable(CreateGuiTextFocusSignal(node.Id, "FocusLost")));
-            instance.Set("IsFocused", DynValue.NewBoolean(focusedTextBoxIds.Contains(node.Id)));
+            instance.Set("IsFocused", DynValue.NewCallback((_, _) => DynValue.NewBoolean(focusedTextBoxIds.Contains(node.Id) && IsAttached(node))));
             instance.Set("CaptureFocus", DynValue.NewCallback((_, _) => { focusTextBox?.Invoke(node.Id, true); return DynValue.Nil; }));
             instance.Set("ReleaseFocus", DynValue.NewCallback((_, _) => { focusTextBox?.Invoke(node.Id, false); return DynValue.Nil; }));
         }
@@ -3385,6 +3385,7 @@ public sealed partial class LuaXRuntime
         || IsSoundPlaybackStateMember(node, name)
         || IsSoundAssetMember(node, name)
         || IsTextColorMember(node, name)
+        || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
         || node.Type == "ObjectValue" && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
@@ -4470,6 +4471,12 @@ public sealed partial class LuaXRuntime
         service.Set("TouchEnabled", DynValue.NewBoolean(false));
         service.Set("GamepadEnabled", DynValue.NewBoolean(false));
         service.Set("GetMouseLocation", DynValue.NewCallback((_, _) => Vector2Value(mouseLocation)));
+        service.Set("GetFocusedTextBox", DynValue.NewCallback((_, _) =>
+        {
+            var id = focusedTextBoxIds.FirstOrDefault();
+            return id is not null && GameProjectStore.Flatten(project).Any(node => node.Id == id && node.Type == "TextBox")
+                && instances.TryGetValue(id, out var focused) ? DynValue.NewTable(focused) : DynValue.Nil;
+        }));
         service.Set("IsKeyDown", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, service) ? 1 : 0;
@@ -5514,9 +5521,12 @@ public sealed partial class LuaXRuntime
 
     public void InvokeGuiTextFocus(string nodeId, string eventName, bool enterPressed = false)
     {
-        if (eventName == "Focused") focusedTextBoxIds.Add(nodeId);
+        if (eventName == "Focused" && GameProjectStore.Flatten(project).Any(node => node.Id == nodeId && node.Type == "TextBox"))
+        {
+            focusedTextBoxIds.Clear();
+            focusedTextBoxIds.Add(nodeId);
+        }
         else if (eventName == "FocusLost") focusedTextBoxIds.Remove(nodeId);
-        if (instances.TryGetValue(nodeId, out var instance)) instance.Set("IsFocused", DynValue.NewBoolean(focusedTextBoxIds.Contains(nodeId)));
         if (!guiTextFocusCallbacks.TryGetValue(nodeId, out var callbacks)) return;
         var arguments = eventName == "FocusLost" ? new[] { DynValue.NewBoolean(enterPressed) } : Array.Empty<DynValue>();
         foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartCallback(callback, arguments);
@@ -6794,7 +6804,11 @@ public sealed partial class LuaXRuntime
             if (oldCollection is null) return createdNodes.ContainsKey(source.Id);
             oldCollection.Remove(source);
             createdNodes[source.Id] = source;
-            if (wasAttached) FireSubtreeTagChanges(source, false);
+            if (wasAttached)
+            {
+                focusedTextBoxIds.RemoveWhere(id => !GameProjectStore.Flatten(project).Any(node => node.Id == id));
+                FireSubtreeTagChanges(source, false);
+            }
             if (updateLinks) RefreshLinksForMove(source, detachedOldParent, null);
             StopInactiveScripts(source);
             return true;
@@ -6811,7 +6825,11 @@ public sealed partial class LuaXRuntime
         sourceCollection?.Remove(source);
         parent.Children.Add(source);
         var isAttached = IsAttached(source);
-        if (wasAttached != isAttached) FireSubtreeTagChanges(source, isAttached);
+        if (wasAttached != isAttached)
+        {
+            if (!isAttached) focusedTextBoxIds.RemoveWhere(id => !GameProjectStore.Flatten(project).Any(node => node.Id == id));
+            FireSubtreeTagChanges(source, isAttached);
+        }
         if (updateLinks) RefreshLinksForMove(source, oldParent, parent);
         StopInactiveScripts(source);
         QueueRunnableScripts(source);
@@ -10310,7 +10328,7 @@ public sealed partial class LuaXRuntime
         "bordersizepixel" => IsGuiObject(node) ? DynValue.NewNumber(node.BorderSizePixel) : DynValue.Nil,
         "grouptransparency" => node.Type == "UICanvasGroup" ? DynValue.NewNumber(node.GroupTransparency) : DynValue.Nil,
         "texttransparency" => node.Type is "TextLabel" or "TextButton" or "TextBox" ? DynValue.NewNumber(node.TextTransparency) : DynValue.Nil,
-        "isfocused" => node.Type == "TextBox" ? DynValue.NewBoolean(focusedTextBoxIds.Contains(node.Id)) : DynValue.Nil,
+        "isfocused" => node.Type == "TextBox" ? DynValue.NewBoolean(focusedTextBoxIds.Contains(node.Id) && IsAttached(node)) : DynValue.Nil,
         "imagetransparency" => IsGuiObject(node) && node.Type is "ImageLabel" or "ImageButton" ? DynValue.NewNumber(node.ImageTransparency) : DynValue.Nil,
         "imagecolor3" => node.Type is "ImageLabel" or "ImageButton" ? ColorValue(node.ImageColor3) : DynValue.Nil,
         "scaletype" => node.Type is "ImageLabel" or "ImageButton" ? DynValue.NewString(node.ScaleType) : DynValue.Nil,

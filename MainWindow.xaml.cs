@@ -2500,7 +2500,7 @@ public partial class MainWindow : Window
         }
         if (currentNumber is not null)
         {
-            var valid = property is "TableColumns" or "FillDirectionMaxCells" or "CurrentPageIndex" or "ZIndex" or "LayoutOrder"
+            var valid = GuiIntegerPropertyText.RequiresInteger(property)
                 ? int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _)
                 : float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) && float.IsFinite(number);
             if (!valid)
@@ -3437,6 +3437,7 @@ public partial class MainWindow : Window
 
     private static string? NumericPropertyText(SceneNode node, string property)
     {
+        if (GuiIntegerPropertyText.Format(node, property) is { } integerText) return integerText;
         var value = property switch
         {
             "CustomDensity" => node.CustomPhysicalProperties?.Density,
@@ -3574,14 +3575,6 @@ public partial class MainWindow : Window
             "RollOffMinDistance" => node.RollOffMinDistance,
             "RollOffMaxDistance" => node.RollOffMaxDistance,
             "LayoutSpacing" => node.LayoutSpacing,
-            "TableColumns" => node.TableColumns,
-            "ScrollBarThickness" => node.Type == "ScrollingFrame" ? node.ScrollBarThickness : (int?)null,
-            "BorderSizePixel" => node.BorderSizePixel,
-            "FillDirectionMaxCells" => node.FillDirectionMaxCells,
-            "CurrentPageIndex" => node.Type == "UIPageLayout" ? node.CurrentPageIndex : (int?)null,
-            "ZIndex" => node.ZIndex,
-            "DisplayOrder" => node.Type == "ScreenGui" ? node.DisplayOrder : (int?)null,
-            "LayoutOrder" => node.LayoutOrder,
             "AspectRatio" => node.AspectRatio,
             "Scale" => node.Type == "UIScale" ? node.Scale : (float?)null,
             "StrokeThickness" => node.StrokeThickness,
@@ -5263,7 +5256,7 @@ public partial class MainWindow : Window
         if (receiver == "game") return ["GetService", "FindService", "Gui", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "Workspace", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
         if (receiver is "game.PhysicsService" or "PhysicsService") return ["Name", "ClassName", "RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup", "CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "IsCollisionGroupRegistered", "GetMaxCollisionGroups", "GetCollisionGroups", "GetRegisteredCollisionGroups"];
         if (receiver is "game.ProximityPromptService" or "ProximityPromptService") return ["Name", "ClassName", "Enabled", "PromptTriggered"];
-        if (receiver is "game.UserInputService" or "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
+        if (receiver is "game.UserInputService" or "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
         if (receiver is "game.ContextActionService" or "ContextActionService") return ["Name", "ClassName", "BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
         if (receiver == "game.SoundService") return ["Name", "ClassName", "Volume", "Children", "GetChildren", "FindFirstChild", "FindFirstDescendant", "WaitForChild"];
         if (receiver == "game.Debris") return ["Name", "ClassName", "AddItem"];
@@ -5349,7 +5342,7 @@ public partial class MainWindow : Window
             if (inferredType == "ProximityPromptService") return ["Name", "ClassName", "Enabled", "PromptTriggered"];
             if (inferredType == "Path") return ["Name", "ClassName", "Status", "Blocked", "Unblocked", "ComputeAsync", "GetWaypoints", "CheckOcclusionAsync", "Destroy"];
             if (inferredType == "PathWaypoint") return ["Position", "Action", "Label"];
-            if (inferredType == "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
+            if (inferredType == "UserInputService") return ["Name", "ClassName", "InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
             if (inferredType == "ContextActionService") return ["Name", "ClassName", "BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
             if (inferredType is "number" or "string" or "boolean" or "table") return [];
             node = ResolveLuaXReceiverNode(receiver, editor);
@@ -5390,7 +5383,7 @@ public partial class MainWindow : Window
         if (node.Type == "Debris") members.Add("AddItem");
         if (node.Type == "CollectionService") members.AddRange(["AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"]);
         if (node.Type == "RunService") members.AddRange(["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "PreSimulation", "Stepped", "PostSimulation", "Heartbeat", "PreRender", "RenderStepped", "BindToRenderStep", "UnbindFromRenderStep"]);
-        if (node.Type == "UserInputService") members.AddRange(["InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation"]);
+        if (node.Type == "UserInputService") members.AddRange(["InputBegan", "InputChanged", "InputEnded", "MouseEnabled", "KeyboardEnabled", "TouchEnabled", "GamepadEnabled", "IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"]);
         if (node.Type == "ContextActionService") members.AddRange(["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"]);
         if (SceneNodeTypes.IsValueObject(node) || node.Type == "ValueBase") members.AddRange(["Value", "Changed"]);
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
@@ -5529,7 +5522,7 @@ public partial class MainWindow : Window
     private string[] GetLuaXMethods(string receiver, TextEditor editor)
     {
         if (receiver == "game") return ["GetService", "FindService"];
-        if (receiver is "game.UserInputService" or "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
+        if (receiver is "game.UserInputService" or "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
         if (receiver is "game.ContextActionService" or "ContextActionService") return ["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
         if (receiver == "game.RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];
         if (receiver == "game.TweenService") return ["Create"];
@@ -5561,7 +5554,7 @@ public partial class MainWindow : Window
         if (inferredType == "Color3") return ["Lerp", "ToHex", "ToHSV"];
         if (inferredType == "RBXScriptSignal") return ["Connect"];
         if (inferredType == "RunService") return ["IsRunning", "IsServer", "IsClient", "IsEdit", "IsStudio", "BindToRenderStep", "UnbindFromRenderStep"];
-        if (inferredType == "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation"];
+        if (inferredType == "UserInputService") return ["IsKeyDown", "GetKeysPressed", "GetMouseLocation", "GetFocusedTextBox"];
         if (inferredType == "ContextActionService") return ["BindAction", "BindActionAtPriority", "UnbindAction", "UnbindAllActions", "GetBoundActionInfo", "GetAllBoundActionInfo"];
         if (inferredType == "TweenService") return ["Create"];
         if (inferredType == "PhysicsService") return ["RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup", "CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "IsCollisionGroupRegistered", "GetMaxCollisionGroups", "GetCollisionGroups", "GetRegisteredCollisionGroups"];
@@ -7998,6 +7991,8 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["IsKeyDown"] = "IsKeyDown(keyCode: Enum.KeyCode): boolean — Returns whether the key is currently held in the game preview.",
         ["GetKeysPressed"] = "GetKeysPressed(): {InputObject} — Returns keyboard keys currently held in the game preview.",
         ["GetMouseLocation"] = "GetMouseLocation(): Vector2 — Returns the current pointer position in the game viewport.",
+        ["GetFocusedTextBox"] = "GetFocusedTextBox(): TextBox? — Returns the current focused text box or nil.",
+        ["IsFocused"] = "IsFocused(): boolean — Returns whether the TextBox currently has focus.",
         ["BindAction"] = "BindAction(name: string, callback: function, createTouchButton: boolean, ...inputs: Enum.KeyCode | Enum.UserInputType): () — Binds an action callback to one or more inputs.",
         ["BindActionAtPriority"] = "BindActionAtPriority(name: string, callback: function, createTouchButton: boolean, priority: number, ...inputs): () — Binds an action at an explicit priority.",
         ["UnbindAction"] = "UnbindAction(name: string): () — Removes a named input action.",

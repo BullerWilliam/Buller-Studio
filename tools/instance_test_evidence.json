@@ -164,6 +164,54 @@
           "SoundId and Asset alias writes, signal/no-op, child collision, clone and persisted identifier"
         ]
       }
+    },
+    {
+      "id": "text-color3",
+      "platform": "windows",
+      "project": "SmokeTests/TextColor3Smoke/TextColor3Smoke.csproj",
+      "source": "SmokeTests/TextColor3Smoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ],
+        "TextButton": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ],
+        "TextBox": [
+          "Typed RGB and legacy text color access, equivalent-color signals, clone and persisted color fixture"
+        ]
+      }
+    },
+    {
+      "id": "literal-text-editor",
+      "platform": "portable",
+      "project": "SmokeTests/LiteralTextSmoke/LiteralTextSmoke.csproj",
+      "source": "SmokeTests/LiteralTextSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Literal Text property edit and model serialization helper"
+        ],
+        "TextButton": [
+          "Literal Text property edit and model serialization helper"
+        ],
+        "TextBox": [
+          "Literal Text and PlaceholderText edit and model serialization helper"
+        ],
+        "ProximityPrompt": [
+          "Literal ActionText and ObjectText edit and model serialization helper"
+        ]
+      }
+    },
+    {
+      "id": "textbox-focus",
+      "platform": "windows",
+      "project": "SmokeTests/TextBoxFocusSmoke/TextBoxFocusSmoke.csproj",
+      "source": "SmokeTests/TextBoxFocusSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Simulated host focus gain, switch, late loss, detachment, and destruction; IsFocused method and service lookup"
+        ]
+      }
     }
   ]
 }
