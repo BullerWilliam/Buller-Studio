@@ -191,6 +191,7 @@ public sealed partial class LuaXRuntime
             Array.Copy(source, 0, bytes, offset, count);
             return DynValue.Void;
         }));
+        InstallBufferVectors(library);
         script.Globals.Set("buffer", DynValue.NewTable(library));
     }
 

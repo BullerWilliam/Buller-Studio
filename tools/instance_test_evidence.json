@@ -1291,6 +1291,20 @@
           "Nested choice authoring, typed response/goodbye, clone and persisted reload"
         ]
       }
+    },
+    {
+      "id": "legacy-announcement-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LegacyAnnouncementSmoke/LegacyAnnouncementSmoke.csproj",
+      "source": "SmokeTests/LegacyAnnouncementSmoke/Program.cs",
+      "coverage": {
+        "Message": [
+          "Typed Text, clone and persisted reload, local/global presentation and attachment scope; native visual not tested"
+        ],
+        "Hint": [
+          "Message inheritance, typed Text, scoped display and persisted reload; native visual not tested"
+        ]
+      }
     }
   ]
 }

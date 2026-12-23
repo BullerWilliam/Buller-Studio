@@ -7,6 +7,7 @@ internal static class InstanceClassHierarchy
     internal static bool IsA(SceneNode node, string className) => className switch
     {
         "Instance" => true,
+        "Message" => node.Type is "Message" or "Hint",
         "AnimationClip" => node.Type is "KeyframeSequence" or "CurveAnimation",
         "WorldRoot" => node.Type is "Workspace" or "WorldModel",
         "Model" => node.Type is "Workspace" or "Model" or "WorldModel",

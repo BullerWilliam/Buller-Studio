@@ -103,7 +103,7 @@ public partial class PlayerWindow : Window
                 CopyLocalScripts(clonedScript, renewedIds);
             }
         playerGui = new SceneNode { Type = "PlayerGui", Name = "PlayerGui" };
-        foreach (var starterScreen in project.Gui.Children.Where(node => node.Type == "ScreenGui"))
+        foreach (var starterScreen in project.Gui.Children.Where(node => node.Type == "ScreenGui" || LegacyAnnouncementService.IsAnnouncement(node)))
             if (GameProjectStore.CloneSubtree(starterScreen, out var renewedIds, respectArchivable: true) is { } screen)
             {
                 playerGui.Children.Add(screen);
@@ -164,6 +164,7 @@ public partial class PlayerWindow : Window
                     if (FindRuntimeNode(node.Character) is { Type: "Model" }) ResetPlayerGui();
                     return;
                 }
+                if (LegacyAnnouncementService.IsAnnouncement(node)) { RefreshLegacyAnnouncements(); return; }
                 if (node.Type == "Sound") return;
                 var isGuiNode = node.Id == project.Gui.Id
                     || GameProjectStore.Flatten(project.Gui.Children).Any(guiNode => guiNode.Id == node.Id)
@@ -321,10 +322,10 @@ public partial class PlayerWindow : Window
         resettingPlayerGui = true;
         try
         {
-            foreach (var oldScreen in playerGui.Children.Where(node => node.Type == "ScreenGui" && node.ResetOnSpawn).ToArray())
+            foreach (var oldScreen in playerGui.Children.Where(node => (node.Type == "ScreenGui" || LegacyAnnouncementService.IsAnnouncement(node)) && node.ResetOnSpawn).ToArray())
                 runtime.RemoveExternalSubtree(oldScreen);
             var localScripts = new List<SceneNode>();
-            foreach (var template in project.Gui.Children.Where(node => node.Type == "ScreenGui" && node.ResetOnSpawn))
+            foreach (var template in project.Gui.Children.Where(node => (node.Type == "ScreenGui" || LegacyAnnouncementService.IsAnnouncement(node)) && node.ResetOnSpawn))
             {
                 if (GameProjectStore.CloneSubtree(template, out var renewedIds, respectArchivable: true) is not { } screen) continue;
                 playerGui.Children.Add(screen);
@@ -883,8 +884,18 @@ public partial class PlayerWindow : Window
 
     private static SceneNode? FindToolHandle(SceneNode tool) => tool.Children.FirstOrDefault(node => node.Name == "Handle" && SceneNodeTypes.IsBasePart(node));
 
+    private void RefreshLegacyAnnouncements()
+    {
+        var presentation = LegacyAnnouncementService.GetPresentation(project.Workspace, playerGui);
+        LegacyMessageText.Text = presentation.Message;
+        LegacyHintText.Text = presentation.Hint;
+        LegacyMessageOverlay.Visibility = presentation.Message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        LegacyHintOverlay.Visibility = presentation.Hint.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void RefreshGameGui()
     {
+        RefreshLegacyAnnouncements();
         var rendered = GuiRenderService.Render(
             project,
             true,

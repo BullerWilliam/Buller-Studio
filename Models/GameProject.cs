@@ -497,6 +497,7 @@ public sealed class SceneNode
     public string TextureMode { get; set; } = "Stretch";
     public float TextureLength { get; set; } = 1;
     [JsonIgnore] public int TrailClearVersion { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LegacyAnnouncementText { get; set; }
     public string Text { get; set; } = "Text";
     public string PlaceholderText { get; set; } = string.Empty;
     public string TextColor { get; set; } = "#FFFFFF";

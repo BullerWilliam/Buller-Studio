@@ -1036,6 +1036,8 @@ public static class GameProjectStore
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
         if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
+        if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
         if (destinationParent.Type == "NumberPose") return false;
         if (destinationParent.Type == "Terrain") return source.Type == "Clouds" && source.Children.Count == 0
             || SceneNodeTypes.IsBasePart(source) && IsWorkspaceSubtreeCompatible(source, "Terrain");
@@ -1174,6 +1176,8 @@ public static class GameProjectStore
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "Terrain") return false;
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
+        if (LegacyAnnouncementService.IsAnnouncement(destinationParent)) return false;
         if (destinationParent.Type == "CurveAnimation") return CurveAnimationData.IsDirectChild(source);
         if (AdornmentMetadata.IsRoot(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "WorldModel")
@@ -1383,6 +1387,7 @@ public static class GameProjectStore
 
     private static bool IsWorkspaceSubtreeCompatible(SceneNode node, string? parentType)
     {
+        if (LegacyAnnouncementService.IsAnnouncement(node)) return LegacyAnnouncementService.CanParent(node, parentType);
         if (node.Type == "Model" && (node.Children.Count(child => child.Type == "Humanoid") > 1
             || node.Children.Count(child => child.Type == "AnimationController") > 1
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;

@@ -204,6 +204,7 @@ public sealed partial class LuaXRuntime
         public DynValue[] Arguments { get; } = arguments;
         public float Remaining { get; set; } = remaining;
         public bool Deferred { get; } = deferred;
+        public BindableConnection? SourceConnection { get; init; }
     }
     private sealed record TweenInfoData(float Time, string EasingStyle, string EasingDirection, int RepeatCount, bool Reverses, float DelayTime);
     private sealed class HumanoidMoveTarget(Vector3 position)
@@ -228,7 +229,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -263,6 +264,7 @@ public sealed partial class LuaXRuntime
         foreach (var callbacks in tagCallbacks.Values)
             foreach (var connection in callbacks) connection.Disconnect();
         tagCallbacks.Clear();
+        ClearGlobalTagListeners();
         foreach (var callbacks in runServiceCallbacks.Values)
             foreach (var connection in callbacks) connection.Disconnect();
         runServiceCallbacks.Clear();
@@ -1600,7 +1602,7 @@ public sealed partial class LuaXRuntime
 
     private void StartScheduledTask(ScheduledTask scheduled)
     {
-        if (!IsTaskOwnerActive(scheduled.Owner)) return;
+        if (!IsTaskOwnerActive(scheduled.Owner) || scheduled.SourceConnection is { Connected: false }) return;
         var previousScript = currentGameScript;
         BindCurrentScript(scheduled.Owner);
         try
@@ -3607,6 +3609,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)) return GetPropertyValue(node, name);
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (DialogProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (node.Type == "Seat" && name == "Disabled" || UsesVirtualVisible(node) && name == "Visible") return GetPropertyValue(node, name);
@@ -3653,10 +3656,11 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.Type is "Dialog" or "DialogChoice" || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
+        if (node.Type is "Dialog" or "DialogChoice" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "NumberPose" or "Model" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DataStoreReadOptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (DialogProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Seat" && args[1].String == "Disabled" || UsesVirtualVisible(node) && args[1].String == "Visible")
@@ -4042,6 +4046,7 @@ public sealed partial class LuaXRuntime
         || SceneNodeTypes.IsDataStoreMetadataOption(node) && name is ("GetMetadata" or "SetMetadata")
         || node.Type == "TeleportOptions" && (IsTeleportOptionMember(name) || name is "GetTeleportData" or "SetTeleportData")
         || node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(name)
+        || LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)
         || DataStoreReadOptionProperty(node, name) is not null
         || node.Type == "DataStoreOptions" && name == "SetExperimentalFeatures"
         || DialogProperty(node, name) is not null
@@ -4645,6 +4650,8 @@ public sealed partial class LuaXRuntime
         runtimeTypeTags.Add(service, new LuaXTypeTag("CollectionService"));
         service.Set("Name", DynValue.NewString("CollectionService"));
         service.Set("ClassName", DynValue.NewString("CollectionService"));
+        service.Set("TagAdded", DynValue.NewTable(CreateGlobalTagSignal(true)));
+        service.Set("TagRemoved", DynValue.NewTable(CreateGlobalTagSignal(false)));
         int ArgumentIndex(CallbackArguments args) => args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, service) ? 1 : 0;
         service.Set("AddTag", DynValue.NewCallback((_, args) =>
         {
@@ -5966,13 +5973,21 @@ public sealed partial class LuaXRuntime
     {
         if (!instances.ContainsKey(node.Id) || string.IsNullOrWhiteSpace(tag) || tag.Length > 256 || node.Tags.Contains(tag, StringComparer.Ordinal)) return;
         node.Tags.Add(tag);
-        if (IsAttached(node)) FireTagChanged(node, tag, true);
+        if (IsAttached(node))
+        {
+            FireTagChanged(node, tag, true);
+            CheckSingleGlobalTagTransition(node, tag, true);
+        }
     }
 
     private void RemoveTag(SceneNode node, string tag)
     {
         if (!instances.ContainsKey(node.Id) || !node.Tags.Remove(tag)) return;
-        if (IsAttached(node)) FireTagChanged(node, tag, false);
+        if (IsAttached(node))
+        {
+            FireTagChanged(node, tag, false);
+            CheckSingleGlobalTagTransition(node, tag, false);
+        }
     }
 
     private Table GetTagSignal(string tag, bool added)
@@ -6013,8 +6028,10 @@ public sealed partial class LuaXRuntime
 
     private void FireSubtreeTagChanges(SceneNode source, bool added)
     {
-        foreach (var node in new[] { source }.Concat(GameProjectStore.Flatten(source.Children)))
+        var subtree = new[] { source }.Concat(GameProjectStore.Flatten(source.Children)).ToArray();
+        foreach (var node in subtree)
             foreach (var tag in node.Tags) FireTagChanged(node, tag, added);
+        CheckSubtreeGlobalTagTransitions(subtree, added);
     }
 
     private DynValue AttributeValueToLua(SceneAttributeValue value) => value.Type switch
@@ -7207,6 +7224,7 @@ public sealed partial class LuaXRuntime
                 connection.Disconnect();
                 callbacks.Remove(connection);
             }
+        RemoveGlobalTagListenersOwnedBy(scriptIds);
         foreach (var callbacks in runServiceCallbacks.Values)
             foreach (var connection in callbacks.Where(item => scriptIds.Contains(item.Owner.Id)).ToArray())
             {
@@ -8465,6 +8483,17 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         var normalized = property.ToLowerInvariant();
+        if (LegacyAnnouncementService.IsAnnouncement(node) && normalized == "text")
+        {
+            if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
+            if (value.Type != DataType.String) throw new ScriptRuntimeException("Announcement Text must be a string.");
+            if ((node.LegacyAnnouncementText ?? string.Empty) != value.String)
+            {
+                node.LegacyAnnouncementText = value.String;
+                NotifyPropertyChanged(node, "Text", value);
+            }
+            return DynValue.Nil;
+        }
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return SetDataStoreReadOption(node, optionName, value);
         if (DialogProperty(node, property) is { } dialogName) return SetDialogProperty(node, dialogName, value);
         if (node.Type == "ColorGradingEffect" && normalized == "tonemapperpreset")
@@ -10963,6 +10992,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (LegacyAnnouncementService.IsAnnouncement(node) && property.Equals("Text", StringComparison.OrdinalIgnoreCase)) return DynValue.NewString(node.LegacyAnnouncementText ?? string.Empty);
         if (DataStoreReadOptionProperty(node, property) is { } optionName) return GetDataStoreReadOption(node, optionName);
         if (DialogProperty(node, property) is { } dialogName) return GetDialogProperty(node, dialogName);
         if (node.Type == "ColorGradingEffect" && property.Equals("TonemapperPreset", StringComparison.OrdinalIgnoreCase))
