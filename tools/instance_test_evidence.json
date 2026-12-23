@@ -1474,6 +1474,20 @@
           "Local scriptable Fire, typed settings, clone/reload; no automatic hardware binding"
         ]
       }
+    },
+    {
+      "id": "style-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/StyleAuthoringSmoke/StyleAuthoringSmoke.csproj",
+      "source": "SmokeTests/StyleAuthoringSmoke/Program.cs",
+      "coverage": {
+        "StyleSheet": [
+          "Local ordered rules and typed declaration authoring, snapshots, clone and persisted reload; no cascade/rendering"
+        ],
+        "StyleRule": [
+          "Local selector/priority metadata and common typed UI declarations, nested rules, signals and reload; no selector parser or style application"
+        ]
+      }
     }
   ]
 }

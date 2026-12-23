@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using WattleScript.Interpreter;
 
 namespace BullerStudio.Services;
@@ -130,6 +131,96 @@ public sealed partial class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
+    private static string FormatDateTimeTokens(DateTimeOffset date, string format, bool english)
+    {
+        if (format.Length > 4096) throw DateTimeError("format exceeds the local 4096-character limit.");
+        var result = new StringBuilder();
+        var culture = CultureInfo.InvariantCulture;
+        string Number(int number, int width = 1) => number.ToString("D" + width, culture);
+        int hour12 = (date.Hour + 11) % 12 + 1;
+        string Token(string token)
+        {
+            string? numeric = token switch
+            {
+                "YY" => Number(date.Year % 100, 2), "YYYY" => Number(date.Year, 4),
+                "M" => Number(date.Month), "MM" => Number(date.Month, 2),
+                "D" => Number(date.Day), "DD" => Number(date.Day, 2),
+                "DDD" => Number(date.DayOfYear), "DDDD" => Number(date.DayOfYear, 3),
+                "d" => Number((int)date.DayOfWeek),
+                "H" => Number(date.Hour), "HH" => Number(date.Hour, 2),
+                "h" => Number(hour12), "hh" => Number(hour12, 2),
+                "m" => Number(date.Minute), "mm" => Number(date.Minute, 2),
+                "s" => Number(date.Second), "ss" => Number(date.Second, 2),
+                "S" => Number(date.Millisecond / 100), "SS" => Number(date.Millisecond / 10, 2),
+                "SSS" => Number(date.Millisecond, 3),
+                _ => null
+            };
+            if (numeric is not null) return numeric;
+            if (!english) throw DateTimeError($"token {token} is not implemented for this locale.");
+            return token switch
+            {
+                "MMM" => date.ToString("MMM", culture),
+                "MMMM" => date.ToString("MMMM", culture),
+                "dd" => date.ToString("ddd", culture)[..2],
+                "ddd" => date.ToString("ddd", culture),
+                "dddd" => date.ToString("dddd", culture),
+                "A" => date.Hour < 12 ? "AM" : "PM",
+                "a" => date.Hour < 12 ? "am" : "pm",
+                "LT" => FormatDateTimeTokens(date, "h:mm A", true),
+                "LTS" => FormatDateTimeTokens(date, "h:mm:ss A", true),
+                "L" => FormatDateTimeTokens(date, "MM/DD/YYYY", true),
+                "l" => FormatDateTimeTokens(date, "M/D/YYYY", true),
+                "LL" => FormatDateTimeTokens(date, "MMMM D, YYYY", true),
+                "ll" => FormatDateTimeTokens(date, "MMM D, YYYY", true),
+                "LLL" => FormatDateTimeTokens(date, "MMMM D, YYYY h:mm A", true),
+                "lll" => FormatDateTimeTokens(date, "MMM D, YYYY h:mm A", true),
+                "LLLL" => FormatDateTimeTokens(date, "dddd, MMMM D, YYYY h:mm A", true),
+                "llll" => FormatDateTimeTokens(date, "ddd, MMM D, YYYY h:mm A", true),
+                _ => throw DateTimeError($"unsupported format token {token}.")
+            };
+        }
+        for (int i = 0; i < format.Length;)
+        {
+            char current = format[i];
+            if (current == '[')
+            {
+                int end = format.IndexOf(']', i + 1);
+                if (end < 0) throw DateTimeError("unterminated bracketed format literal.");
+                result.Append(format, i + 1, end - i - 1);
+                i = end + 1;
+            }
+            else if (char.IsAsciiLetter(current))
+            {
+                int end = i + 1;
+                if (current == 'L' && end < format.Length && format[end] == 'T')
+                {
+                    end++;
+                    if (end < format.Length && format[end] == 'S') end++;
+                }
+                else while (end < format.Length && format[end] == current) end++;
+                result.Append(Token(format[i..end]));
+                i = end;
+            }
+            else
+            {
+                result.Append(current);
+                i++;
+            }
+        }
+        return result.ToString();
+    }
+
+    private DynValue DateTimeFormat(CallbackArguments args, bool local)
+    {
+        if (args.Count != 3 || args[1].Type != DataType.String || args[2].Type != DataType.String)
+            throw DateTimeError("expected format and locale strings.");
+        bool english = args[2].String.Equals("en-us", StringComparison.OrdinalIgnoreCase);
+        if (!english && !args[2].String.Equals("da-dk", StringComparison.OrdinalIgnoreCase) &&
+            !args[2].String.Equals("zh-cn", StringComparison.OrdinalIgnoreCase))
+            throw DateTimeError("unsupported locale; en-US supported, da-DK and zh-CN numeric tokens only.");
+        return DynValue.NewString(FormatDateTimeTokens(LocalDateTimeOffset(DateTimeReceiver(args), local), args[1].String, english));
+    }
+
     private void InstallRobloxDateTime()
     {
         var methods = new Table(script);
@@ -149,6 +240,8 @@ public sealed partial class LuaXRuntime
             var date = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeReceiver(args));
             return DynValue.NewString(date.ToString(date.Millisecond == 0 ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
         }));
+        methods.Set("FormatUniversalTime", DynValue.NewCallback((_, args) => DateTimeFormat(args, false)));
+        methods.Set("FormatLocalTime", DynValue.NewCallback((_, args) => DateTimeFormat(args, true)));
         methods.ReadOnly = true;
         dateTimeMetatable = new Table(script);
         dateTimeMetatable.Set("__index", DynValue.NewCallback((_, args) =>
