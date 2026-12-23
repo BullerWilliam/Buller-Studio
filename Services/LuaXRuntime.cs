@@ -46,6 +46,9 @@ public sealed partial class LuaXRuntime
     private readonly Dictionary<string, PromptHoldState> promptHoldStates = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> proximityPromptServiceCallbacks = new(StringComparer.Ordinal);
     private Table? proximityPromptService;
+    private readonly Dictionary<string, List<ScriptCallback>> logServiceCallbacks = new(StringComparer.Ordinal);
+    private readonly Queue<(string Message, string MessageType, double Timestamp)> logHistory = new();
+    private bool dispatchingLogMessage;
     private readonly Dictionary<string, List<ScriptCallback>> clickDetectorCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> clickDetectorHoverEnterCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> clickDetectorHoverLeaveCallbacks = new(StringComparer.Ordinal);
@@ -299,6 +302,10 @@ public sealed partial class LuaXRuntime
         promptEventCallbacks.Clear();
         DisconnectCallbacksInRegistry(proximityPromptServiceCallbacks);
         proximityPromptServiceCallbacks.Clear();
+        DisconnectCallbacksInRegistry(logServiceCallbacks);
+        logServiceCallbacks.Clear();
+        logHistory.Clear();
+        dispatchingLogMessage = false;
         promptHoldStates.Clear();
         DisconnectCallbacksInRegistry(clickDetectorCallbacks);
         clickDetectorCallbacks.Clear();
@@ -687,6 +694,7 @@ public sealed partial class LuaXRuntime
     {
         script = new Script(CoreModules.Preset_SoftSandbox);
         InstallLuauMath();
+        InstallLuauTable();
         InstallVector3Metatable();
         color3Metatable = new Table(script);
         color3Metatable.Set("__eq", DynValue.NewCallback((_, args) =>
@@ -783,6 +791,7 @@ public sealed partial class LuaXRuntime
         debris.Set("ClassName", DynValue.NewString("Debris"));
         debris.Set("AddItem", DynValue.NewCallback((_, args) => AddDebrisItem(debris, args)));
         var collectionService = CreateCollectionService();
+        var logService = CreateLogService();
         var runService = CreateRunService();
         var userInputService = CreateUserInputService();
         this.userInputService = userInputService;
@@ -803,6 +812,7 @@ public sealed partial class LuaXRuntime
         game.Set("StarterGui", DynValue.NewTable(gui));
         game.Set("Debris", DynValue.NewTable(debris));
         game.Set("CollectionService", DynValue.NewTable(collectionService));
+        game.Set("LogService", DynValue.NewTable(logService));
         game.Set("RunService", DynValue.NewTable(runService));
         game.Set("UserInputService", DynValue.NewTable(userInputService));
         game.Set("ContextActionService", DynValue.NewTable(contextActionService));
@@ -828,6 +838,7 @@ public sealed partial class LuaXRuntime
             "StarterGui" => DynValue.NewTable(gui),
             "Debris" => DynValue.NewTable(debris),
             "CollectionService" => DynValue.NewTable(collectionService),
+            "LogService" => DynValue.NewTable(logService),
             "RunService" => DynValue.NewTable(runService),
             "UserInputService" => DynValue.NewTable(userInputService),
             "ContextActionService" => DynValue.NewTable(contextActionService),
@@ -892,6 +903,10 @@ public sealed partial class LuaXRuntime
         var automaticSizeEnum = new Table(script);
         foreach (var size in new[] { "None", "X", "Y", "XY" }) automaticSizeEnum.Set(size, DynValue.NewString(size));
         var enumTable = new Table(script);
+        var messageTypeEnum = new Table(script);
+        foreach (var level in new[] { "MessageOutput", "MessageInfo", "MessageWarning", "MessageError" })
+            messageTypeEnum.Set(level, DynValue.NewString(level));
+        enumTable.Set("MessageType", DynValue.NewTable(messageTypeEnum));
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
         enumTable.Set("KeyCode", DynValue.NewTable(keyCodeEnum));
@@ -1291,8 +1306,8 @@ public sealed partial class LuaXRuntime
         script.Globals.Set("GetAssetPath", DynValue.NewCallback((_, args) => GetAssetPath(args)));
         script.Globals.Set("ConnectTouched", DynValue.NewCallback(ConnectTouched));
         script.Globals.Set("typeof", DynValue.NewCallback((_, args) => DynValue.NewString(args.Count == 0 ? "nil" : GetLuaXTypeName(args[0]))));
-        script.Globals.Set("print", DynValue.NewCallback((_, args) => { var values = new List<string>(); for (var index = 0; index < args.Count; index++) values.Add(args[index].ToPrintString()); output?.Invoke(string.Join("\t", values)); return DynValue.Nil; }));
-        script.Globals.Set("warn", DynValue.NewCallback((_, args) => { var values = new List<string>(); for (var index = 0; index < args.Count; index++) values.Add(args[index].ToPrintString()); output?.Invoke($"Warning: {string.Join("\t", values)}"); return DynValue.Nil; }));
+        script.Globals.Set("print", DynValue.NewCallback((_, args) => { var values = new List<string>(); for (var index = 0; index < args.Count; index++) values.Add(args[index].ToPrintString()); RecordScriptLog(string.Join("\t", values), "MessageOutput"); return DynValue.Nil; }));
+        script.Globals.Set("warn", DynValue.NewCallback((_, args) => { var values = new List<string>(); for (var index = 0; index < args.Count; index++) values.Add(args[index].ToPrintString()); RecordScriptLog(string.Join("\t", values), "MessageWarning"); return DynValue.Nil; }));
         InstallWaitForChild();
         InstallTaskLibrary();
         InstallModuleRequire();
@@ -1595,6 +1610,77 @@ public sealed partial class LuaXRuntime
             StartScheduledTask(scheduled);
         }
         RunDeferredTasks();
+    }
+
+    private Table RequireLuauTable(DynValue value, string method)
+    {
+        if (value.Type != DataType.Table || runtimeTypeTags.TryGetValue(value.Table, out _))
+            throw new ScriptRuntimeException($"table.{method} expects a table.");
+        return value.Table;
+    }
+
+    private void InstallLuauTable()
+    {
+        if (script.Globals.Get("table").Type != DataType.Table) return;
+        var library = script.Globals.Get("table").Table;
+        library.Set("create", DynValue.NewCallback((_, args) =>
+        {
+            var count = Math.Truncate(args.Count > 0 ? args[0].CastToNumber() ?? double.NaN : double.NaN);
+            if (!double.IsFinite(count) || count < 0 || count > 1000000)
+                throw new ScriptRuntimeException("table.create expects a non-negative count of at most 1000000.");
+            var table = new Table(script);
+            if (args.Count > 1 && !args[1].IsNil())
+                for (var index = 1; index <= (int)count; index++) table.Set(index, args[1]);
+            return DynValue.NewTable(table);
+        }));
+
+        var findFactory = script.DoString("""
+            local rawget = rawget
+            return function(validate)
+                return function(t, value, init)
+                    local i = validate(t, init)
+                    while true do
+                        local current = rawget(t, i)
+                        if current == nil then return nil end
+                        if current == value then return i end
+                        i = i + 1
+                    end
+                end
+            end
+            """);
+        var validateFind = DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.find expects a table.");
+            RequireLuauTable(args[0], "find");
+            var index = args.Count < 2 || args[1].IsNil() ? 1 : args[1].CastToNumber() ?? double.NaN;
+            if (!double.IsFinite(index) || index < 1 || index > int.MaxValue)
+                throw new ScriptRuntimeException("table.find expects a positive starting index.");
+            return DynValue.NewNumber(Math.Truncate(index));
+        });
+        library.Set("find", script.Call(findFactory, validateFind));
+
+        library.Set("clone", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.clone expects a table.");
+            var source = RequireLuauTable(args[0], "clone");
+            if (source.MetaTable is { } meta && !meta.Get("__metatable").IsNil())
+                throw new ScriptRuntimeException("table.clone cannot clone a table with a protected metatable.");
+            var clone = new Table(script);
+            foreach (var pair in source.Pairs)
+                if (!pair.Value.IsNil()) clone.Set(pair.Key, pair.Value);
+            clone.MetaTable = source.MetaTable;
+            return DynValue.NewTable(clone);
+        }));
+
+        library.Set("clear", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.clear expects a table.");
+            var table = RequireLuauTable(args[0], "clear");
+            if (table.ReadOnly) throw new ScriptRuntimeException("table.clear cannot modify a read-only table.");
+            foreach (var pair in table.Pairs.ToArray())
+                if (!pair.Value.IsNil()) table.Set(pair.Key, DynValue.Nil);
+            return DynValue.Void;
+        }));
     }
 
     private void InstallLuauMath()
@@ -4026,6 +4112,61 @@ public sealed partial class LuaXRuntime
                 if (connection.Connected)
                     scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), arguments, 0, true));
         }
+    }
+
+    private Table CreateLogService()
+    {
+        var service = new Table(script);
+        runtimeTypeTags.Add(service, new LuaXTypeTag("LogService"));
+        service.Set("Name", DynValue.NewString("LogService"));
+        service.Set("ClassName", DynValue.NewString("LogService"));
+        service.Set("IsA", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetServiceMethodArgumentIndex(service, args);
+            return DynValue.NewBoolean(args.Count == index + 1 && args[index].Type == DataType.String
+                && args[index].String is "Instance" or "LogService");
+        }));
+        service.Set("GetLogHistory", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != GetServiceMethodArgumentIndex(service, args)) return DynValue.Nil;
+            var result = new Table(script);
+            var position = 1;
+            foreach (var (message, messageType, timestamp) in logHistory)
+            {
+                var entry = new Table(script);
+                entry.Set("message", DynValue.NewString(message));
+                entry.Set("messageType", DynValue.NewString(messageType));
+                entry.Set("timestamp", DynValue.NewNumber(timestamp));
+                result.Set(position++, DynValue.NewTable(entry));
+            }
+            return DynValue.NewTable(result);
+        }));
+        var signal = new Table(script);
+        runtimeTypeTags.Add(signal, new LuaXTypeTag("RBXScriptSignal"));
+        signal.Set("Connect", DynValue.NewCallback((_, args) =>
+        {
+            var index = GetServiceMethodArgumentIndex(signal, args);
+            return args.Count == index + 1
+                ? ConnectScriptCallback(logServiceCallbacks, "MessageOut", args[index], "LogService.MessageOut")
+                : DynValue.Nil;
+        }));
+        service.Set("MessageOut", DynValue.NewTable(signal));
+        return service;
+    }
+
+    private void RecordScriptLog(string message, string messageType)
+    {
+        logHistory.Enqueue((message, messageType, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d));
+        if (logHistory.Count > 512) logHistory.Dequeue();
+        output?.Invoke(messageType == "MessageWarning" ? $"Warning: {message}" : message);
+        if (dispatchingLogMessage || !logServiceCallbacks.TryGetValue("MessageOut", out var callbacks)) return;
+        dispatchingLogMessage = true;
+        try
+        {
+            foreach (var callback in callbacks.ToArray())
+                StartConnectedInteractionCallback(callback, DynValue.NewString(message), DynValue.NewString(messageType), DynValue.Nil);
+        }
+        finally { dispatchingLogMessage = false; }
     }
 
     private Table CreateCollectionService()
@@ -6553,6 +6694,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, promptTriggeredCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, promptEventCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, proximityPromptServiceCallbacks);
+        RemoveCallbacksOwnedBy(scriptIds, logServiceCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorHoverEnterCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorHoverLeaveCallbacks);
