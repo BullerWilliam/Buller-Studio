@@ -1216,6 +1216,17 @@
           "Detached clone/reparent and independent subtree persistence"
         ]
       }
+    },
+    {
+      "id": "color-grading-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ColorGradingEffectSmoke/ColorGradingEffectSmoke.csproj",
+      "source": "SmokeTests/ColorGradingEffectSmoke/Program.cs",
+      "coverage": {
+        "ColorGradingEffect": [
+          "Local preset/Enabled authoring, parent validation, change event, clone and persisted reload; no tone-map rendering"
+        ]
+      }
     }
   ]
 }

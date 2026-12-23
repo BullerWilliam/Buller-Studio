@@ -124,6 +124,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public List<LocalizationEntryData>? LocalizationEntries { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TeleportOptionsData? TeleportOptions { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public DepthOfFieldData? DepthOfField { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ColorGradingTonemapperPreset { get; set; }
     public float[] Position { get; set; } = [0, 0, 0];
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;

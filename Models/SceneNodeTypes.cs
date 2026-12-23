@@ -84,7 +84,7 @@ public static class SceneNodeTypes
 
     public static bool IsPostEffect(SceneNode? node) => node?.Type is "BlurEffect" or "BloomEffect";
 
-    public static bool IsPostEffectClass(SceneNode? node) => node?.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect" or "DepthOfFieldEffect";
+    public static bool IsPostEffectClass(SceneNode? node) => node?.Type is "BlurEffect" or "BloomEffect" or "ColorCorrectionEffect" or "SunRaysEffect" or "DepthOfFieldEffect" or "ColorGradingEffect";
 
     public static bool IsSurfaceAppearance(SceneNode? node) => node?.Type == "SurfaceAppearance";
 
