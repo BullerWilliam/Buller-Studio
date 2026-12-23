@@ -1832,7 +1832,7 @@ public partial class MainWindow : Window
                     "Number" => attribute.NumberValue.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     "Vector3" => VectorText(attribute.Vector3Value),
                     "Color3" => attribute.Color3Value,
-                    _ => attribute.StringValue
+                    _ => AttributeComponents.Count(attribute.Type) > 0 ? AttributeComponents.Format(attribute.Components) : attribute.StringValue
                 };
                 var box = new TextBox { Text = text, Tag = property, DataContext = node.Id, MinWidth = 80, Padding = new Thickness(5, 3, 5, 3), ToolTip = attribute.Type };
                 box.LostFocus += PropertyText_LostFocus;
@@ -1860,7 +1860,7 @@ public partial class MainWindow : Window
         add.Click += (_, _) =>
         {
             var menu = new ContextMenu { PlacementTarget = add };
-            foreach (var type in new[] { "String", "Boolean", "Number", "Vector3", "Color3" })
+            foreach (var type in new[] { "String", "Boolean", "Number", "Vector3", "Color3", "Vector2", "UDim", "UDim2", "NumberRange", "CFrame" })
             {
                 var item = new MenuItem { Header = type };
                 item.Click += (_, _) =>
@@ -1871,7 +1871,7 @@ public partial class MainWindow : Window
                         if (name is not null) SetStatus("Enter a unique attribute name of at most 256 characters.");
                         return;
                     }
-                    node.Attributes[name] = new SceneAttributeValue { Type = type };
+                    node.Attributes[name] = new SceneAttributeValue { Type = type, Components = AttributeComponents.Default(type) };
                     RecordEdit();
                     RenderProperties();
                 };
@@ -3462,7 +3462,18 @@ public partial class MainWindow : Window
                 }
                 attribute.Color3Value = text.ToUpperInvariant();
                 break;
-            default: return;
+            default:
+                if (AttributeComponents.Count(attribute.Type) == 0) return;
+                if (!AttributeComponents.TryParse(attribute.Type, text, out var components))
+                {
+                    SetStatus($"Enter {AttributeComponents.Count(attribute.Type)} valid comma-separated numbers for this attribute.");
+                    box.Text = AttributeComponents.Format(attribute.Components);
+                    return;
+                }
+                box.Text = AttributeComponents.Format(components);
+                if (attribute.Components is not null && attribute.Components.SequenceEqual(components)) return;
+                attribute.Components = components;
+                break;
         }
         RecordEdit();
     }

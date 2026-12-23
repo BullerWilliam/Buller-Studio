@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -35,7 +36,7 @@ def test_index(manifest, repo_root, classes):
             raise ValueError("evidence test IDs must be unique non-empty strings")
         seen_ids.add(test_id)
         platform = test.get("platform")
-        if platform not in ("windows", "portable"):
+        if platform not in ("windows", "portable", "headless"):
             raise ValueError(f"{test_id}: invalid platform")
         project = repo_file(repo_root, test.get("project"), ".csproj")
         source = repo_file(repo_root, test.get("source"), ".cs")
@@ -47,9 +48,29 @@ def test_index(manifest, repo_root, classes):
         coverage = test.get("coverage")
         if not isinstance(coverage, dict) or not coverage:
             raise ValueError(f"{test_id}: coverage must specify API class names and behaviors")
-        command = ["dotnet", "run", "--project", project.relative_to(repo_root).as_posix(), "-c", "Release"]
-        if args:
-            command.extend(["--", *args])
+        headless = {}
+        if platform == "headless":
+            fixture = project.parent.name
+            if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*Smoke", fixture)
+                or project.relative_to(repo_root).as_posix() != f"SmokeTests/{fixture}/{fixture}.csproj"
+                or source.name != "Program.cs" or args):
+                raise ValueError(f"{test_id}: invalid headless fixture path or arguments")
+            base = "SmokeTests/HeadlessRuntimeSmoke"
+            runner = repo_file(repo_root, f"{base}/run.sh", ".sh")
+            harness = repo_file(repo_root, f"{base}/HeadlessRuntimeSmoke.csproj", ".csproj")
+            adapters = repo_file(repo_root, f"{base}/PlatformAdapters.cs", ".cs")
+            command = ["bash", runner.relative_to(repo_root).as_posix(), fixture]
+            headless = {
+                "harness_project": harness.relative_to(repo_root).as_posix(),
+                "harness_project_sha256": hashlib.sha256(harness.read_bytes()).hexdigest(),
+                "runner_sha256": hashlib.sha256(runner.read_bytes()).hexdigest(),
+                "adapters_sha256": hashlib.sha256(adapters.read_bytes()).hexdigest(),
+                "scope": "Production Lua runtime with headless platform adapters; not Windows UI or executable launch.",
+            }
+        else:
+            command = ["dotnet", "run", "--project", project.relative_to(repo_root).as_posix(), "-c", "Release"]
+            if args:
+                command.extend(["--", *args])
         for name, behaviors in coverage.items():
             if name not in classes:
                 raise ValueError(f"{test_id}: {name} is not registered and creatable in the audited snapshot")
@@ -65,6 +86,7 @@ def test_index(manifest, repo_root, classes):
                 "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                 "command": command,
                 "behaviors": behaviors,
+                **headless,
             })
     return index
 

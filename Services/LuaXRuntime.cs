@@ -105,6 +105,7 @@ public sealed partial class LuaXRuntime
     private bool simulationPaused;
     private Table vector3Metatable = null!;
     private Table vector2Metatable = null!;
+    private Table color3Metatable = null!;
 
     private sealed record LuaXTypeTag(string Name);
     private sealed record ScriptCallback(GameScript GameScript, DynValue Function, string Name, Table? Connection = null);
@@ -654,6 +655,13 @@ public sealed partial class LuaXRuntime
         script = new Script(CoreModules.Preset_SoftSandbox);
         InstallLuauMath();
         InstallVector3Metatable();
+        color3Metatable = new Table(script);
+        color3Metatable.Set("__eq", DynValue.NewCallback((_, args) =>
+            DynValue.NewBoolean(args.Count == 2 && IsTypedValue(args[0], "Color3") && IsTypedValue(args[1], "Color3")
+                && args[0].Table.Get("R").Number == args[1].Table.Get("R").Number
+                && args[0].Table.Get("G").Number == args[1].Table.Get("G").Number
+                && args[0].Table.Get("B").Number == args[1].Table.Get("B").Number)));
+        color3Metatable.ReadOnly = true;
         bindableInvokeFactory = script.DoString("""
             local function pack(...)
                 return { n = select('#', ...), ... }
@@ -5296,6 +5304,11 @@ public sealed partial class LuaXRuntime
         "Number" => DynValue.NewNumber(value.NumberValue),
         "Vector3" => VectorValue(value.Vector3Value),
         "Color3" => ColorValue(value.Color3Value),
+        "Vector2" when AttributeComponents.IsValid(value.Type, value.Components) => Vector2Value(value.Components!),
+        "UDim" when AttributeComponents.IsValid(value.Type, value.Components) => CreateUDim(value.Components![0], value.Components[1]),
+        "UDim2" when AttributeComponents.IsValid(value.Type, value.Components) => CreateUDim2(value.Components![0], value.Components[1], value.Components[2], value.Components[3]),
+        "NumberRange" when AttributeComponents.IsValid(value.Type, value.Components) => NumberRangeValue(value.Components!),
+        "CFrame" when AttributeComponents.IsValid(value.Type, value.Components) => MakeCFrame(value.Components!),
         _ => DynValue.Nil
     };
 
@@ -5319,7 +5332,20 @@ public sealed partial class LuaXRuntime
             attribute.Color3Value = ReadColor(value, "#000000");
             return true;
         }
-        return false;
+        var type = GetLuaXTypeName(value);
+        float[]? components = null;
+        switch (type)
+        {
+            case "Vector2" when TryReadVector2(value, out var vector2): components = vector2; break;
+            case "UDim" when TryReadUDim(value, out var udim): components = udim; break;
+            case "UDim2" when TryReadTypedUDim2Components(value, out var udim2): components = udim2; break;
+            case "NumberRange" when TryReadNumberRange(value, out var range): components = range; break;
+            case "CFrame" when cframeComponents.TryGetValue(value.Table, out var frame): components = frame; break;
+        }
+        if (!AttributeComponents.IsValid(type, components)) return false;
+        attribute.Type = type;
+        attribute.Components = (float[])components!.Clone();
+        return true;
     }
 
     private static bool AttributeValuesEqual(SceneAttributeValue left, SceneAttributeValue right) =>
@@ -5330,7 +5356,7 @@ public sealed partial class LuaXRuntime
             "Number" => left.NumberValue == right.NumberValue,
             "Vector3" => left.Vector3Value.SequenceEqual(right.Vector3Value),
             "Color3" => left.Color3Value == right.Color3Value,
-            _ => false
+            _ => AttributeComponents.IsValid(left.Type, left.Components) && AttributeComponents.IsValid(right.Type, right.Components) && left.Components!.SequenceEqual(right.Components!)
         });
 
     public void InvokePromptTriggered(string promptId, string playerId)
@@ -14121,6 +14147,7 @@ public sealed partial class LuaXRuntime
             var hsv = RgbToHsv(channels[0], channels[1], channels[2]);
             return DynValue.NewTuple(DynValue.NewNumber(hsv[0]), DynValue.NewNumber(hsv[1]), DynValue.NewNumber(hsv[2]));
         }));
+        color.MetaTable = color3Metatable;
         color.ReadOnly = true;
         return DynValue.NewTable(color);
     }

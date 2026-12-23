@@ -5,8 +5,11 @@ Run from the repository with .NET 8 (Linux or Windows with Bash):
 ```sh
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh
 bash SmokeTests/HeadlessRuntimeSmoke/run.sh CFrameMultiplySmoke PivotToSmoke WorldPivotSmoke
+bash SmokeTests/HeadlessRuntimeSmoke/run.sh --extended
 ```
 
 The runner compiles each selected existing script fixture unchanged against production LuaXRuntime, actual model and non-UI service source, and the same exact WattleScript.Interpreter.BullerStudio version as the Windows application. The repository NuGet.Config and tracked third-party package supply the private interpreter. Its original license, provenance and NOTICE live under third_party/wattle. No source extraction or copied implementation is used. It stops on the first failed compilation or nonzero fixture exit; each fixture runs independently. Restore can use caches and disables the network vulnerability-audit query for this offline runtime test only; it is not a vulnerability assessment.
 
 The only WPF stand-ins are a four-channel color data type/hex and named-color parser, white color constant, and CornerRadius data type. Native graphics, actual WPF colors and rendering, audio playback, gamepad interaction, mesh import, windows, keyboard/mouse handling and packaged player startup are not tested by this harness. Core geometry, model operations, data and script dispatch use the original implementation. Windows runtime/UI and packaged-player validation remain separate release requirements. Do not extend the fixture list to APIs which depend on these stand-ins' platform-specific semantics without separate verification.
+
+The optional extended suite exercises instance hierarchy and services; Region3, Ray and model bounds/pivots; SunRaysEffect and CanvasGroup authoring; NumberPose, animation hierarchy/tracks, and humanoid accessories; and typed Color3 value equality. CanvasGroup and Color3 fixtures use exact byte-channel values so their data comparisons are valid with the headless color adapter; they do not prove WPF rendering. The default suite remains shorter. Both groups stop on the first failure.

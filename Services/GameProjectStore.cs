@@ -840,7 +840,8 @@ public static class GameProjectStore
             foreach (var (name, attribute) in node.Attributes.ToArray())
             {
                 if (string.IsNullOrWhiteSpace(name) || name.Length > 256 || attribute is null
-                    || attribute.Type is not ("String" or "Boolean" or "Number" or "Vector3" or "Color3"))
+                    || attribute.Type is not ("String" or "Boolean" or "Number" or "Vector3" or "Color3")
+                        && !AttributeComponents.IsValid(attribute.Type, attribute.Components))
                 {
                     node.Attributes.Remove(name);
                     continue;

@@ -318,6 +318,258 @@
           "Creation, enum type selection, lazy named components, sampling, clone and persisted authoring data"
         ]
       }
+    },
+    {
+      "id": "object-value-dispatch-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ObjectValueSmoke/ObjectValueSmoke.csproj",
+      "source": "SmokeTests/ObjectValueSmoke/Program.cs",
+      "coverage": {
+        "ObjectValue": [
+          "Typed reference assignment, exact Changed and property signal argument counts, equivalent writes, child shadowing and target destruction"
+        ]
+      }
+    },
+    {
+      "id": "object-value-clone-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ObjectValueCloneReloadSmoke/ObjectValueCloneReloadSmoke.csproj",
+      "source": "SmokeTests/ObjectValueCloneReloadSmoke/Program.cs",
+      "coverage": {
+        "ObjectValue": [
+          "Internal and external reference remapping during clone, saved reference identity and scoped destruction notifications"
+        ]
+      }
+    },
+    {
+      "id": "model-pivot-to-headless",
+      "platform": "headless",
+      "project": "SmokeTests/PivotToSmoke/PivotToSmoke.csproj",
+      "source": "SmokeTests/PivotToSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "PivotTo with nested parts and primary-part basis, mixed rotation, invalid argument"
+        ],
+        "Part": [
+          "PivotTo and world-space part transform while attachment local position is preserved"
+        ]
+      }
+    },
+    {
+      "id": "model-world-pivot-headless",
+      "platform": "headless",
+      "project": "SmokeTests/WorldPivotSmoke/WorldPivotSmoke.csproj",
+      "source": "SmokeTests/WorldPivotSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Typed WorldPivot read/write without moving descendants, effective primary-part pivot, invalid argument"
+        ]
+      }
+    },
+    {
+      "id": "model-translate-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ModelTranslateSmoke/ModelTranslateSmoke.csproj",
+      "source": "SmokeTests/ModelTranslateSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "TranslateBy nested parts, preserves rotation, named child does not shadow method, invalid argument"
+        ]
+      }
+    },
+    {
+      "id": "character-query-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CharacterQuerySmoke/CharacterQuerySmoke.csproj",
+      "source": "SmokeTests/CharacterQuerySmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Read-only RootPart and SeatPart queries, live reference removal"
+        ]
+      }
+    },
+    {
+      "id": "udim-position-headless",
+      "platform": "headless",
+      "project": "SmokeTests/UDimArithmeticSmoke/UDimArithmeticSmoke.csproj",
+      "source": "SmokeTests/UDimArithmeticSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Typed UDim and UDim2 arithmetic result assigned to Position and read back"
+        ]
+      }
+    },
+    {
+      "id": "ray-value-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RaySmoke/RaySmoke.csproj",
+      "source": "SmokeTests/RaySmoke/Program.cs",
+      "coverage": {
+        "RayValue": [
+          "Typed Lua value writes and Changed/property signals; equal or invalid writes leave the value unchanged",
+          "Selected ray geometry and project serialization round trip"
+        ]
+      }
+    },
+    {
+      "id": "number-pose-headless",
+      "platform": "headless",
+      "project": "SmokeTests/NumberPoseSmoke/NumberPoseSmoke.csproj",
+      "source": "SmokeTests/NumberPoseSmoke/Program.cs",
+      "coverage": {
+        "NumberPose": [
+          "Scalar pose data creation, legal hierarchy, Lua reads and writes, clone and persisted authoring data; no animation evaluation"
+        ]
+      }
+    },
+    {
+      "id": "model-bounds-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ModelBoundingBoxSmoke/ModelBoundingBoxSmoke.csproj",
+      "source": "SmokeTests/ModelBoundingBoxSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Pivot-aligned bounding boxes and extents; nested models and method name collision"
+        ]
+      }
+    },
+    {
+      "id": "instance-pivot-headless",
+      "platform": "headless",
+      "project": "SmokeTests/InstancePivotSmoke/InstancePivotSmoke.csproj",
+      "source": "SmokeTests/InstancePivotSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Primary-part, automatic and explicit pivot fixture"
+        ],
+        "Part": [
+          "Position and rotation pivot fixture"
+        ]
+      }
+    },
+    {
+      "id": "humanoid-accessories-headless",
+      "platform": "headless",
+      "project": "SmokeTests/HumanoidAccessoriesSmoke/HumanoidAccessoriesSmoke.csproj",
+      "source": "SmokeTests/HumanoidAccessoriesSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Direct accessory enumeration and removal; nested and unrelated children preserved"
+        ]
+      }
+    },
+    {
+      "id": "animation-track-query-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationTrackQuerySmoke/AnimationTrackQuerySmoke.csproj",
+      "source": "SmokeTests/AnimationTrackQuerySmoke/Program.cs",
+      "coverage": {
+        "Animator": [
+          "Active track identity lookup and controller scope"
+        ],
+        "AnimationController": [
+          "Playing-track list"
+        ],
+        "Humanoid": [
+          "Playing-track list and fallback Animator query"
+        ]
+      }
+    },
+    {
+      "id": "animation-hierarchy-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationHierarchySmoke/AnimationHierarchySmoke.csproj",
+      "source": "SmokeTests/AnimationHierarchySmoke/Program.cs",
+      "coverage": {
+        "KeyframeSequence": [
+          "Detach and reattach keyframe; wrong parent remains unchanged"
+        ],
+        "Keyframe": [
+          "Detach and reattach poses and markers"
+        ],
+        "Pose": [
+          "Detach and reattach nested pose"
+        ],
+        "NumberPose": [
+          "Detach and reattach numeric pose"
+        ]
+      }
+    },
+    {
+      "id": "sun-rays-headless",
+      "platform": "headless",
+      "project": "SmokeTests/SunRaysSmoke/SunRaysSmoke.csproj",
+      "source": "SmokeTests/SunRaysSmoke/Program.cs",
+      "coverage": {
+        "SunRaysEffect": [
+          "PostEffect inheritance, typed authoring property writes, local Spread clamp and clone; no ray rendering"
+        ]
+      }
+    },
+    {
+      "id": "instance-hierarchy-headless",
+      "platform": "headless",
+      "project": "SmokeTests/InstanceHierarchySmoke/InstanceHierarchySmoke.csproj",
+      "source": "SmokeTests/InstanceHierarchySmoke/Program.cs",
+      "coverage": {
+        "Folder": [
+          "Exact live name searches, ancestor relationships, detached/reparented subtrees, clone/reload and WaitForChild scheduling"
+        ],
+        "Part": [
+          "Live ancestry/name search, clone identity and destroy behavior"
+        ],
+        "TextButton": [
+          "GuiButton and GuiBase inheritance and hierarchy lookup"
+        ],
+        "ImageButton": [
+          "GuiButton inheritance"
+        ],
+        "ScreenGui": [
+          "GuiBase and LayerCollector inheritance, not GuiObject"
+        ],
+        "UIListLayout": [
+          "UILayout, UIGridStyleLayout and UIBase inheritance"
+        ],
+        "UISizeConstraint": [
+          "UIConstraint and ancestor lookup"
+        ],
+        "UICorner": [
+          "UIComponent inheritance"
+        ]
+      }
+    },
+    {
+      "id": "typed-attributes-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AttributeComponentsSmoke/AttributeComponentsSmoke.csproj",
+      "source": "SmokeTests/AttributeComponentsSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Vector2, UDim, UDim2, NumberRange and CFrame attributes; typed lookalike rejection, equivalent writes and removal signals, clone and persistent reload"
+        ]
+      }
+    },
+    {
+      "id": "canvas-group-headless",
+      "platform": "headless",
+      "project": "SmokeTests/CanvasGroupSmoke/CanvasGroupSmoke.csproj",
+      "source": "SmokeTests/CanvasGroupSmoke/Program.cs",
+      "coverage": {
+        "CanvasGroup": [
+          "GroupTransparency, GroupColor3 values, permanent clipping and clone; no rendering"
+        ]
+      }
+    },
+    {
+      "id": "color-equality-headless",
+      "platform": "headless",
+      "project": "SmokeTests/Color3EqualitySmoke/Color3EqualitySmoke.csproj",
+      "source": "SmokeTests/Color3EqualitySmoke/Program.cs",
+      "coverage": {
+        "CanvasGroup": [
+          "Typed exact represented Color3 channel equality on assigned property and clone, rejects untyped lookalike and different channels"
+        ]
+      }
     }
   ]
 }

@@ -399,7 +399,7 @@ Run `dotnet run --project SmokeTests/FloatCurveMathSmoke/FloatCurveMathSmoke.csp
 
 ## Find a compatibility test by class
 
-Run `python tools/instance_test_matrix.py ../API-Dump.json --class CFrameValue` to find the test command, platform, source file and covered behavior for a class. Omit `--class` for the whole matrix. The registry status and test mapping are separate: this tool never runs tests and does not infer a pass or full Roblox compatibility. The curated mappings are in `tools/instance_test_evidence.json`; unmapped classes may still be exercised by other tests.
+Run `python tools/instance_test_matrix.py ../API-Dump.json --class CFrameValue` to find the test command, platform, source file and covered behavior for a class. Omit `--class` for the whole matrix. The registry status and test mapping are separate: this tool never runs tests and does not infer a pass or full Roblox compatibility. The curated mappings are in `tools/instance_test_evidence.json`; unmapped classes may still be exercised by other tests. Headless entries identify the original fixture, executable Bash runner and hashes of the test harness and its minimal platform adapters; they cover production Lua runtime behavior, not Windows rendering or packaged player startup.
 
 ### MarkerCurve
 

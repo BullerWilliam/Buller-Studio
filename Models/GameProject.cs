@@ -568,6 +568,7 @@ public sealed class SceneAttributeValue
     public bool BooleanValue { get; set; }
     public double NumberValue { get; set; }
     public float[] Vector3Value { get; set; } = [0, 0, 0];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float[]? Components { get; set; }
     public string Color3Value { get; set; } = "#000000";
 }
 
