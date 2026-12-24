@@ -83,6 +83,7 @@ public sealed partial class LuaXRuntime
             "Volume" => DynValue.NewNumber(data.Volume),
             "Level" => DynValue.NewNumber(data.Level),
             "Threshold" when node.Type == "AudioGate" => NumberRangeValue([.. data.GateThreshold]),
+            "MidRange" when node.Type == "AudioEqualizer" => NumberRangeValue([.. data.EqualizerMidRange]),
             _ when LocalAudioGraphData.IsDynamics(node) => DynValue.NewNumber(data.GetDynamicsNumber(node.Type, name)),
             _ => DynValue.Nil
         };
@@ -125,6 +126,12 @@ public sealed partial class LuaXRuntime
                 var beforeRange = data.GateThreshold;
                 if (!data.TrySetGateThreshold(range)) throw new ScriptRuntimeException("Invalid gate threshold range.");
                 if (beforeRange.SequenceEqual(data.GateThreshold)) return DynValue.Nil;
+                break;
+            case "MidRange" when node.Type == "AudioEqualizer":
+                if (!TryReadNumberRange(value, out var midRange)) throw new ScriptRuntimeException("Expected a finite NumberRange.");
+                var beforeMidRange = data.EqualizerMidRange;
+                if (!data.TrySetEqualizerMidRange(midRange)) throw new ScriptRuntimeException("Invalid equalizer crossover range.");
+                if (beforeMidRange.SequenceEqual(data.EqualizerMidRange)) return DynValue.Nil;
                 break;
             default:
                 if (LocalAudioGraphData.IsDynamics(node) && value.Type == DataType.Number)

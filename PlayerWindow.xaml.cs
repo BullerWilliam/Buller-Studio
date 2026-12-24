@@ -238,6 +238,10 @@ public partial class PlayerWindow : Window
             GameGuiCanvas.UpdateLayout();
             return GuiRenderService.GetGuiTextMetrics(GameGuiCanvas, node);
         }));
+        var originalGameCursor = GameSurface.Cursor;
+        var originalGameForceCursor = GameSurface.ForceCursor;
+        gameRuntime.SetLocalMouseIconHost(enabled => Dispatcher.Invoke(() =>
+            GuiRenderService.SetLocalMouseIconVisibility(GameSurface, enabled, originalGameCursor, originalGameForceCursor)));
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();

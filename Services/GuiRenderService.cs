@@ -18,6 +18,13 @@ public static class GuiRenderService
 {
     private static readonly HashSet<string> Components = ["UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"];
 
+    public static void SetLocalMouseIconVisibility(FrameworkElement surface, bool enabled, Cursor? originalCursor, bool originalForceCursor)
+    {
+        surface.Cursor = enabled ? originalCursor : Cursors.None;
+        surface.ForceCursor = enabled ? originalForceCursor : true;
+        if (surface.IsMouseOver) Mouse.UpdateCursor();
+    }
+
     public static Canvas Render(GameProject project, bool isInteractive, double viewportWidth, double viewportHeight, string? selectedId = null, Action<SceneNode>? activated = null, Action<SceneNode, string>? textChanged = null, SceneNode? screenGuiRoot = null, Action<SceneNode, string>? propertyChanged = null, Action<SceneNode, string, double, double>? dragSignal = null, Action<SceneNode, string>? mouseButtonSignal = null, Action<SceneNode, string, bool>? textFocusSignal = null)
     {
         var canvas = new Canvas { Background = Brushes.Transparent, ClipToBounds = true, IsHitTestVisible = isInteractive };
@@ -168,7 +175,15 @@ public static class GuiRenderService
         var width = (transform.Transform(new Point(visual.RenderSize.Width, 0)) - origin).Length;
         var height = (transform.Transform(new Point(0, visual.RenderSize.Height)) - origin).Length;
         var center = transform.Transform(new Point(visual.RenderSize.Width / 2, visual.RenderSize.Height / 2));
-        return [center.X - width / 2, center.Y - height / 2, width, height];
+        var axis = transform.Transform(new Point(1, 0)) - origin;
+        var rotation = Math.Atan2(axis.Y, axis.X) * 180 / Math.PI;
+        var authoredRotation = 0d;
+        var seen = new HashSet<SceneNode>();
+        for (DependencyObject? current = visual; current is not null && !ReferenceEquals(current, viewport); current = VisualTreeHelper.GetParent(current))
+            if (current is FrameworkElement { Tag: SceneNode node } && node.Type != "ScreenGui" && seen.Add(node))
+                authoredRotation += node.Rotation[2];
+        rotation += 360 * Math.Round((authoredRotation - rotation) / 360);
+        return [center.X - width / 2, center.Y - height / 2, width, height, rotation];
     }
 
     public static IReadOnlyList<SceneNode> GetGuiObjectsAtPosition(Canvas canvas, double x, double y)

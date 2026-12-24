@@ -5,7 +5,7 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private string localPreferredInput="KeyboardAndMouse";
-    private static readonly string[] LocalInputCapabilityProperties=["PreferredInput","KeyboardEnabled","MouseEnabled","TouchEnabled","GamepadEnabled"];
+    private static readonly string[] LocalInputCapabilityProperties=["PreferredInput","KeyboardEnabled","MouseEnabled","TouchEnabled","GamepadEnabled","MouseIconEnabled"];
 
     private void InstallPreferredInputEnum(Table enums)
     {
@@ -34,11 +34,13 @@ public sealed partial class LuaXRuntime
             "KeyboardEnabled" or "MouseEnabled"=>DynValue.True,
             "TouchEnabled"=>DynValue.False,
             "GamepadEnabled"=>DynValue.NewBoolean(gamepadAvailable),
+            "MouseIconEnabled"=>DynValue.NewBoolean(localMouseIconEnabled),
             _=>DynValue.Nil
         }:DynValue.Nil));
         meta.Set("__newindex",DynValue.NewCallback((_,args)=>
         {
             if(args.Count!=3 || args[1].Type!=DataType.String) return DynValue.Nil;
+            if(args[1].String=="MouseIconEnabled") return SetLocalMouseIconEnabled(args[2]);
             if(LocalInputCapabilityProperties.Contains(args[1].String,StringComparer.Ordinal))
                 throw new ScriptRuntimeException("UserInputService capability properties are read-only.");
             service.Set(args[1].String,args[2]);

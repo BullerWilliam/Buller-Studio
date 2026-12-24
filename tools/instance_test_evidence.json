@@ -1779,6 +1779,45 @@
           "Typed common and shape fields, clone/reference cleanup, persisted reload, approximate local sector/annulus/cone geometry; no native renderer or interaction claims"
         ]
       }
+    },
+    {
+      "id": "local-gui-rotation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiRotationSmoke/LocalGuiRotationSmoke.csproj",
+      "source": "SmokeTests/LocalGuiRotationSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Canonical numeric GUI rotation, legacy setter, actual tween, nested rendered angle adapter; no native visual test claim"
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-running-signal-headless",
+      "platform": "headless",
+      "project": "SmokeTests/HumanoidRunningSignalSmoke/HumanoidRunningSignalSmoke.csproj",
+      "source": "SmokeTests/HumanoidRunningSignalSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual grounded horizontal velocity from local physics frame, change/stop, detach/death/owner lifecycle signal; no locomotion solver claim"
+        ]
+      }
+    },
+    {
+      "id": "local-audio-spectral-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioSpectralSmoke/LocalAudioSpectralSmoke.csproj",
+      "source": "SmokeTests/LocalAudioSpectralSmoke/Program.cs",
+      "coverage": {
+        "AudioEqualizer": [
+          "Typed local audio graph configuration, pin and wire lifecycle, clone/remap/persistence; no DSP or playback claims"
+        ],
+        "AudioChorus": [
+          "Typed local audio graph configuration, pin and wire lifecycle, clone/remap/persistence; no DSP or playback claims"
+        ],
+        "AudioEcho": [
+          "Typed local audio graph configuration, pin and wire lifecycle, clone/remap/persistence; no DSP or playback claims"
+        ]
+      }
     }
   ]
 }

@@ -95,6 +95,7 @@ public sealed partial class LuaXRuntime
 
     private void ClearLocalInputDeviceState()
     {
+        ResetLocalMouseIcon();
         ClearLocalGamepadSample();
         pressedInputTypes.Clear();
         pressedMouseButtons.Clear();

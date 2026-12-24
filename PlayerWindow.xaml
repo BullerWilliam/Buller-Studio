@@ -5,13 +5,15 @@
         Title="Buller Game" Width="1280" Height="800" MinWidth="640" MinHeight="400"
         Background="#101522" Foreground="#DCE3EF" PreviewKeyDown="Window_PreviewKeyDown" PreviewKeyUp="Window_PreviewKeyUp">
   <Grid>
-    <hx:Viewport3DX x:Name="GameViewport" BackgroundColor="#101522" MSAA="Maximum"
+    <Grid x:Name="GameSurface">
+      <hx:Viewport3DX x:Name="GameViewport" BackgroundColor="#101522" MSAA="Maximum"
                     MouseDown3D="Viewport_MouseDown3D"
                     PreviewMouseRightButtonDown="Viewport_RightButtonDown"
                     PreviewMouseRightButtonUp="Viewport_RightButtonUp"
                     PreviewMouseMove="Viewport_MouseMove" LostMouseCapture="Viewport_LostMouseCapture" MouseLeave="Viewport_MouseLeave" PreviewMouseWheel="Viewport_MouseWheel"
                     Focusable="True" />
-    <Canvas x:Name="GameGuiCanvas"/>
+      <Canvas x:Name="GameGuiCanvas"/>
+    </Grid>
     <Border x:Name="LegacyMessageOverlay" Background="#99555555" IsHitTestVisible="False" Visibility="Collapsed">
       <TextBlock x:Name="LegacyMessageText" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"
                  Foreground="White" FontSize="26" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>

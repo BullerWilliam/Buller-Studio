@@ -12,17 +12,21 @@ public sealed class LocalAudioGraphData
     public float Volume { get; set; } = 1;
     public float Level { get; set; } = .5f;
 
-    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor"];
+    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho"];
     public static readonly IReadOnlyDictionary<string, string[]> DynamicProperties = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["AudioGate"] = ["Attack", "Release", "Threshold"],
         ["AudioLimiter"] = ["MaxLevel", "Release"],
-        ["AudioCompressor"] = ["Attack", "Threshold", "Ratio", "Release", "MakeupGain"]
+        ["AudioCompressor"] = ["Attack", "Threshold", "Ratio", "Release", "MakeupGain"],
+        ["AudioEqualizer"] = ["LowGain", "MidGain", "HighGain", "MidRange"],
+        ["AudioChorus"] = ["Depth", "Mix", "Rate"],
+        ["AudioEcho"] = ["DelayTime", "DryLevel", "WetLevel", "Feedback", "RampTime"]
     };
     public Dictionary<string, float> DynamicsValues { get; set; } = new(StringComparer.Ordinal);
     public float[] GateThreshold { get; set; } = [-36, -24];
+    public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type == "AudioCompressor" ? ["Input", "Sidechain"] : ["Input"];
@@ -45,6 +49,13 @@ public sealed class LocalAudioGraphData
         ("AudioCompressor", "Ratio") => (1, 50, 4),
         ("AudioCompressor", "Release") => (.01f, 5, .1f),
         ("AudioCompressor", "MakeupGain") => (-30, 30, 0),
+        ("AudioEqualizer", "LowGain" or "MidGain" or "HighGain") => (-80, 10, 0),
+        ("AudioChorus", "Depth" or "Mix") => (0, 1, .5f),
+        ("AudioChorus", "Rate") => (0, 20, .5f),
+        ("AudioEcho", "DelayTime") => (.001f, 5, 1),
+        ("AudioEcho", "DryLevel" or "WetLevel") => (-80, 10, 0),
+        ("AudioEcho", "Feedback") => (0, 1, .5f),
+        ("AudioEcho", "RampTime") => (0, 60000, 0),
         _ => null
     };
 
@@ -60,6 +71,13 @@ public sealed class LocalAudioGraphData
     {
         if (values.Length != 2 || values.Any(value => !float.IsFinite(value)) || values[0] > values[1]) return false;
         GateThreshold = [Math.Clamp(values[0], -80, 30), Math.Clamp(values[1], -80, 30)];
+        return true;
+    }
+
+    public bool TrySetEqualizerMidRange(float[] values)
+    {
+        if (values.Length != 2 || values.Any(value => !float.IsFinite(value)) || values[0] > values[1]) return false;
+        EqualizerMidRange = [Math.Clamp(values[0], 200, 20000), Math.Clamp(values[1], 200, 20000)];
         return true;
     }
 
