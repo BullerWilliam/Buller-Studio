@@ -2479,6 +2479,28 @@
           "Typed local channel target/configuration, bounded transient history and plain-text local window rendering data; no online filtering or native visuals"
         ]
       }
+    },
+    {
+      "id": "local-animation-player-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAnimationPlayerSmoke/LocalAnimationPlayerSmoke.csproj",
+      "source": "SmokeTests/LocalAnimationPlayerSmoke/Program.cs",
+      "coverage": {
+        "AnimationPlayer": [
+          "Typed local GIF playback frame timing, real bounded decoding and delta/disposal pixel verification, clone/reload and lifecycle; no remote assets, audio, or native visuals"
+        ]
+      }
+    },
+    {
+      "id": "local-list-flex-distribution-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalListFlexDistributionSmoke/LocalListFlexDistributionSmoke.csproj",
+      "source": "SmokeTests/LocalListFlexDistributionSmoke/Program.cs",
+      "coverage": {
+        "UIListLayout": [
+          "Typed HorizontalFlex/VerticalFlex, real local distribution and fill, wrapped line extents; WPF native visual fixture compile only"
+        ]
+      }
     }
   ]
 }

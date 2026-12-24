@@ -154,6 +154,12 @@ public static class GameProjectStore
         var changedReferences = new List<(SceneNode Node, string Property, string Value)>();
         foreach (var node in Flatten(project))
         {
+            if(node.LocalAnimationPlayer is {} animated&&LocalImageAdornmentAsset.LocalPath(animated.Uri) is {} animatedPath&&
+                string.Equals(animatedPath,"assets/"+oldAssetsRelativePath,StringComparison.OrdinalIgnoreCase))
+            {
+                changedReferences.Add((node,"AnimationContent",animated.Uri));
+                SetReference(node,"AnimationContent","rbxasset://assets/"+newAssetsRelativePath);
+            }
             UpdateReference(node, "Asset", node.Asset, newRelativePath);
             UpdateReference(node, "Video", node.Video, newAssetsRelativePath);
             UpdateReference(node, "HoverImage", node.HoverImage, newAssetsRelativePath);
@@ -199,6 +205,7 @@ public static class GameProjectStore
         {
             switch (property)
             {
+                case "AnimationContent" when node.LocalAnimationPlayer is {} animated: animated.Uri=value;node.LocalAnimationPlayback=null;break;
                 case "Asset": node.Asset = value; break;
                 case "Video": node.Video = value; break;
                 case "HoverImage": node.HoverImage = value; break;
@@ -539,6 +546,12 @@ public static class GameProjectStore
             node.ImageRectSize = NormalizeImageRectPair(node.ImageRectSize);
             if(node.TextXAlignment is not ("Left" or "Center" or "Right"))node.TextXAlignment="Center";
             if(node.TextYAlignment is not ("Top" or "Center" or "Bottom"))node.TextYAlignment="Center";
+            if(node.LocalAnimationPlayer is {} animated)
+            {
+                if(!CharacterMeshData.IsUri(animated.Uri??string.Empty))animated.Uri=string.Empty;
+                animated.Uri??=string.Empty;
+                animated.Speed=float.IsFinite(animated.Speed)?Math.Clamp(animated.Speed,-16,16):1;
+            }
             if(node.GuiFontFace is { } guiFont)
             {
                 if(!LocalTextFontMap.TryNativeFont(guiFont,out _,out _,out _))
@@ -1146,6 +1159,9 @@ public static class GameProjectStore
         if (destinationParent.Id == project.LocalizationService.Id) return source.Type == "LocalizationTable" && source.Children.Count == 0;
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
         if(destinationParent.Type=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(source);
+        if(source.Type=="AnimationPlayer")return destinationParent.Type=="ImageLabel"&&source.Children.Count==0
+            &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
+        if(destinationParent.Type=="AnimationPlayer")return false;
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1331,6 +1347,9 @@ public static class GameProjectStore
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService" or "Terrain") return false;
         if(destinationParent.Type=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(source);
+        if(source.Type=="AnimationPlayer")return destinationParent.Type=="ImageLabel"&&source.Children.Count==0
+            &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
+        if(destinationParent.Type=="AnimationPlayer")return false;
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1559,6 +1578,7 @@ public static class GameProjectStore
         if(destinationType=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(node);
         if(node.Type=="TextChannelWindow")return !isGuiServiceChild&&destinationType is not null&&
             (IsGuiObject(destinationType)||destinationType is "ScreenGui" or "SurfaceGui" or "BillboardGui")&&node.Children.All(LocalChatWindowData.AcceptedChild);
+        if(node.Type=="AnimationPlayer")return !isGuiServiceChild&&destinationType=="ImageLabel"&&node.Children.Count==0;
         if (LocalHandleAdornmentData.IsLocalAdornment(node)) return LocalHandleAdornmentData.CanParent(node, isGuiServiceChild ? "StarterGui" : destinationType);
         if (node.Type == "HapticEffect") return isGuiServiceChild ? node.Children.Count == 0 : CanParentHapticEffect(node, destinationType);
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))

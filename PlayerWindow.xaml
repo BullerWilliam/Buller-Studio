@@ -59,5 +59,21 @@
         </StackPanel>
       </StackPanel>
     </Border>
+    <Border x:Name="LocalNotificationOverlay" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+            Margin="12" Padding="12" Width="305" Background="#F21C2638"
+            BorderBrush="#6689B9FF" BorderThickness="1" CornerRadius="7" Visibility="Collapsed">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="LocalNotificationClose" DockPanel.Dock="Right" Content="×"
+                  Padding="8,2" MinWidth="30" Click="LocalNotificationClose_Click"/>
+          <TextBlock x:Name="LocalNotificationTitle" FontSize="15" VerticalAlignment="Center"
+                     FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" Margin="0,0,8,0"/>
+        </DockPanel>
+        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto" Margin="0,8,0,8">
+          <TextBlock x:Name="LocalNotificationText" Foreground="#DCE3EF" TextWrapping="Wrap"/>
+        </ScrollViewer>
+        <StackPanel x:Name="LocalNotificationButtons"/>
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

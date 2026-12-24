@@ -35,6 +35,7 @@ public partial class PlayerWindow : Window
     private readonly Dictionary<string, EquippedPartState> equippedToolParts = new(StringComparer.Ordinal);
     private SeatInteractionService? seats;
     private readonly SoundPlaybackService soundPlayback;
+    private string? localDisplayedNotificationId;
     private LuaXRuntime? runtime;
     private readonly DispatcherTimer updateTimer;
     private bool isDragging;
@@ -290,6 +291,7 @@ public partial class PlayerWindow : Window
             runtime?.SynchronizeExternalProperty(node, "TimePosition");
         }, (node, signal) => runtime?.FireSoundSignal(node, signal));
         soundPlayback.Update(runtime is null ? camera.Position : runtime.GetLocalSoundListenerPosition());
+        RefreshLocalGameNotification();
         RefreshGameGui();
         updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
         lastUpdateTimestamp = Stopwatch.GetTimestamp();
@@ -572,6 +574,7 @@ public partial class PlayerWindow : Window
         else VehicleHud.Visibility = Visibility.Collapsed;
         soundPlayback.Update(runtime is null ? project.Workspace.Children.First(node => node.Type == "Camera").Position : runtime.GetLocalSoundListenerPosition());
         UpdateBillboardGuiPositions();
+        RefreshLocalGameNotification();
     }
 
     private void PausePlayTest_Click(object sender, RoutedEventArgs e)
@@ -580,6 +583,7 @@ public partial class PlayerWindow : Window
         {
             isPaused = true;
             runtime?.SetSimulationPaused(true);
+            RefreshLocalGameNotification();
             gamepadInput.Reset();
             updateTimer.Stop();
             soundPlayback.Pause();
@@ -603,6 +607,7 @@ public partial class PlayerWindow : Window
         lastUpdateTimestamp = Stopwatch.GetTimestamp();
         isPaused = false;
         runtime?.SetSimulationPaused(false);
+        RefreshLocalGameNotification();
         PauseButton.Content = "Ⅱ  Pause";
         GameTitle.Text = project.Name;
         Title = project.Name;

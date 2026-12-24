@@ -108,6 +108,7 @@ public sealed partial class LuaXRuntime
         meta.Set("__newindex",DynValue.NewCallback((_,_)=>throw new ScriptRuntimeException("Local GuiService host-derived properties are read-only.")));
         meta.ReadOnly=true;
         service.MetaTable=meta;
+        InstallLocalGuiNotificationMethods(service);
         service.ReadOnly=true;
         return service;
     }

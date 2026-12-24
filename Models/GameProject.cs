@@ -186,6 +186,8 @@ public sealed class SceneNode
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatWindowData? LocalChatWindow { get; set; }
     [JsonIgnore] public List<LocalChatRow>? LocalChatHistory { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAnimationPlayerData? LocalAnimationPlayer { get; set; }
+    [JsonIgnore] public LocalAnimationPlayback? LocalAnimationPlayback { get; set; }
 
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAccoutrementData? LocalAccoutrement {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool LocalAccessoryWeld {get;set;}
@@ -580,6 +582,8 @@ public sealed class SceneNode
     public float LayoutSpacing { get; set; }
     public float ListPaddingScale { get; set; }
     public bool ListWraps { get; set; }
+    public string HorizontalFlex { get; set; } = "None";
+    public string VerticalFlex { get; set; } = "None";
     public string GridStartCorner { get; set; } = "TopLeft";
     public float[] CellSize { get; set; } = [100, 100];
     public float[] CellSizeScale { get; set; } = [0, 0];

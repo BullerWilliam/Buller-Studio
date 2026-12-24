@@ -553,7 +553,7 @@ public static class GuiRenderService
         var nominalGridHeight=gridRows*grid.CellHeight+Math.Max(0,gridRows-1)*grid.GapY;
         var gridOriginX=gridLayout is null?0:AlignmentOffset(innerWidth,nominalGridWidth,gridLayout.HorizontalAlignment);
         var gridOriginY=gridLayout is null?0:AlignmentOffset(innerHeight,nominalGridHeight,gridLayout.VerticalAlignment);
-        var wrappedList=listLayout is {ListWraps:true} && gridLayout is null?GetWrappedListLayout(children,listLayout,innerWidth,innerHeight):null;
+        var wrappedList=listLayout is not null && UsesFlexListPlan(listLayout) && gridLayout is null?GetWrappedListLayout(children,listLayout,innerWidth,innerHeight):null;
         var listSizes = wrappedList?.Sizes ?? (listLayout is null ? [] : GetListSizes(children, listLayout, innerWidth, innerHeight));
         var listSpacing = listLayout is null ? 0 : GetListSpacing(listLayout, innerWidth, innerHeight);
         var listCrossSize = listLayout is null || listSizes.Length == 0 ? 0 :
@@ -1874,7 +1874,7 @@ public static class GuiRenderService
             children = listLayout.SortOrder == "Name"
                 ? children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray()
                 : children.OrderBy(node => node.LayoutOrder).ToArray();
-        if(listLayout is {ListWraps:true} && !parent.Children.Any(node=>node.Type=="UIGridLayout"))
+        if(listLayout is not null && UsesFlexListPlan(listLayout) && !parent.Children.Any(node=>node.Type=="UIGridLayout"))
         {
             var plan=GetWrappedListLayout(children,listLayout,innerWidth,innerHeight);
             return new Size(Math.Max(availableWidth,padding.Left+plan.Content.Width+padding.Right),
@@ -2056,6 +2056,8 @@ public static class GuiRenderService
         Math.Max(0, layout.ListPaddingScale * (layout.LayoutDirection == "Horizontal" ? availableWidth : availableHeight) + layout.LayoutSpacing);
 
     private sealed record WrappedListPlan(Size[] Sizes,Point[] Positions,Size Content);
+    private static bool UsesFlexListPlan(SceneNode layout)=>layout.ListWraps||layout.HorizontalFlex!="None"||layout.VerticalFlex!="None";
+
 
     private static WrappedListPlan GetWrappedListLayout(SceneNode[] children,SceneNode layout,double availableWidth,double availableHeight)
     {
@@ -2064,13 +2066,15 @@ public static class GuiRenderService
         var crossCapacity=horizontal?availableHeight:availableWidth;
         var mainAlignment=horizontal?layout.HorizontalAlignment:layout.VerticalAlignment;
         var crossAlignment=horizontal?layout.VerticalAlignment:layout.HorizontalAlignment;
+        var mainFlex=horizontal?layout.HorizontalFlex:layout.VerticalFlex;
+        var crossFlex=horizontal?layout.VerticalFlex:layout.HorizontalFlex;
         var spacing=GetListSpacing(layout,availableWidth,availableHeight);
         var basis=children.Select(child=>
         {
             var size=GetElementSize(child,availableWidth,availableHeight);
             return (horizontal?size.Width:size.Height)*GetScale(child);
         }).ToArray();
-        var ranges=LocalListWrapping.Split(basis,mainCapacity,spacing);
+        var ranges=layout.ListWraps?LocalListWrapping.Split(basis,mainCapacity,spacing):children.Length==0?[]:new[]{(0,children.Length)};
         var sizes=new Size[children.Length];
         var positions=new Point[children.Length];
         var lineMain=new double[ranges.Length];
@@ -2081,28 +2085,52 @@ public static class GuiRenderService
             var items=children[start..(start+count)];
             var fitted=GetListSizes(items,layout,availableWidth,availableHeight);
             fitted.CopyTo(sizes,start);
-            lineMain[line]=items.Select((child,index)=>(horizontal?fitted[index].Width:fitted[index].Height)*GetScale(child)).Sum()+spacing*Math.Max(0,count-1);
             lineCross[line]=items.Select((child,index)=>(horizontal?fitted[index].Height:fitted[index].Width)*GetScale(child)).Max();
         }
-        var contentMain=lineMain.Length==0?0:lineMain.Max();
-        var contentCross=lineCross.Sum()+spacing*Math.Max(0,ranges.Length-1);
-        var crossCursor=AlignmentOffset(crossCapacity,contentCross,crossAlignment);
+        if(crossFlex=="Fill" && ranges.Length>0)
+        {
+            var free=Math.Max(0,crossCapacity-lineCross.Sum()-spacing*Math.Max(0,ranges.Length-1));
+            for(var line=0;line<ranges.Length;line++)
+            {
+                lineCross[line]+=free/ranges.Length;
+                var (start,count)=ranges[line];
+                for(var index=start;index<start+count;index++)
+                {
+                    if(GetItemLineAlignment(children[index],layout,"Stretch")!="Stretch")continue;
+                    var size=sizes[index];
+                    var cross=Math.Max(1,lineCross[line]/GetScale(children[index]));
+                    sizes[index]=horizontal?ApplyLayoutConstraints(children[index],size.Width,cross,availableWidth,availableHeight)
+                        :ApplyLayoutConstraints(children[index],cross,size.Height,availableWidth,availableHeight);
+                    lineCross[line]=Math.Max(lineCross[line],(horizontal?sizes[index].Height:sizes[index].Width)*GetScale(children[index]));
+                }
+            }
+        }
         for(var line=0;line<ranges.Length;line++)
         {
             var (start,count)=ranges[line];
-            var mainCursor=AlignmentOffset(mainCapacity,lineMain[line],mainAlignment);
+            lineMain[line]=Enumerable.Range(start,count).Sum(index=>(horizontal?sizes[index].Width:sizes[index].Height)*GetScale(children[index]));
+        }
+        var crossPlan=LocalListFlexDistribution.Position(crossFlex,crossCapacity,lineCross.Sum(),ranges.Length,spacing,crossAlignment);
+        var crossCursor=crossPlan.Leading;
+        var contentMain=0d;
+        for(var line=0;line<ranges.Length;line++)
+        {
+            var (start,count)=ranges[line];
+            var mainPlan=LocalListFlexDistribution.Position(mainFlex,mainCapacity,lineMain[line],count,spacing,mainAlignment);
+            contentMain=Math.Max(contentMain,mainPlan.Content);
+            var mainCursor=mainPlan.Leading;
             for(var index=start;index<start+count;index++)
             {
                 var size=sizes[index];
                 var scale=GetScale(children[index]);
                 var cross=(horizontal?size.Height:size.Width)*scale;
-                var crossPosition=crossCursor+AlignmentOffset(lineCross[line],cross,GetItemLineAlignment(children[index],layout,crossAlignment));
+                var crossPosition=crossCursor+AlignmentOffset(lineCross[line],cross,GetItemLineAlignment(children[index],layout,crossFlex=="Fill"?"Stretch":crossAlignment));
                 positions[index]=horizontal?new Point(mainCursor,crossPosition):new Point(crossPosition,mainCursor);
-                mainCursor+=(horizontal?size.Width:size.Height)*scale+spacing;
+                mainCursor+=(horizontal?size.Width:size.Height)*scale+mainPlan.Spacing;
             }
-            crossCursor+=lineCross[line]+spacing;
+            crossCursor+=lineCross[line]+crossPlan.Spacing;
         }
-        return new WrappedListPlan(sizes,positions,horizontal?new Size(contentMain,contentCross):new Size(contentCross,contentMain));
+        return new WrappedListPlan(sizes,positions,horizontal?new Size(contentMain,crossPlan.Content):new Size(crossPlan.Content,contentMain));
     }
 
     private static Size[] GetListSizes(SceneNode[] children, SceneNode layout, double availableWidth, double availableHeight)
@@ -2111,6 +2139,22 @@ public static class GuiRenderService
         if (sizes.Length == 0) return sizes;
         var horizontal = layout.LayoutDirection == "Horizontal";
         var capacity = horizontal ? availableWidth : availableHeight;
+        if((horizontal?layout.HorizontalFlex:layout.VerticalFlex)=="Fill")
+        {
+            var defaults=Enumerable.Range(0,children.Length).Where(index=>!children[index].Children.Any(child=>child.Type=="UIFlexItem")).ToArray();
+            if(defaults.Length>0)
+            {
+                var fixedBasis=Enumerable.Range(0,children.Length).Where(index=>children[index].Children.Any(child=>child.Type=="UIFlexItem"))
+                    .Sum(index=>(horizontal?sizes[index].Width:sizes[index].Height)*GetScale(children[index]));
+                var equal=Math.Max(0,capacity-fixedBasis-GetListSpacing(layout,availableWidth,availableHeight)*Math.Max(0,children.Length-1))/defaults.Length;
+                foreach(var index in defaults)
+                {
+                    var dimension=Math.Max(1,equal/GetScale(children[index]));
+                    sizes[index]=horizontal?ApplyLayoutConstraints(children[index],dimension,sizes[index].Height,availableWidth,availableHeight)
+                        :ApplyLayoutConstraints(children[index],sizes[index].Width,dimension,availableWidth,availableHeight);
+                }
+            }
+        }
         var occupied = children.Select((node, index) => (horizontal ? sizes[index].Width : sizes[index].Height) * GetScale(node)).Sum()
             + GetListSpacing(layout, availableWidth, availableHeight) * (sizes.Length - 1);
         var free = capacity - occupied;
@@ -2307,7 +2351,19 @@ public static class GuiRenderService
 
     private static ImageSource? ImageFor(SceneNode node, GameProject project, string? assetOverride = null)
     {
-        var source = LoadImage(project, assetOverride ?? node.Asset);
+        ImageSource? source=null;
+        if(assetOverride is null&&node.Type=="ImageLabel"&&node.Children.FirstOrDefault(n=>n.Type=="AnimationPlayer"&&n.Enabled) is {} player)
+        {
+            var state=player.LocalAnimationPlayback;
+            var clip=state?.Clip??(state is null?LocalGifAnimation.Load(project,player.LocalAnimationPlayer?.Uri??string.Empty):null);
+            if(clip is not null&&clip.Frames.Length>0)
+            {
+                var index=state?.FrameIndex??0;
+                var frame=BitmapSource.Create(clip.Width,clip.Height,96,96,PixelFormats.Bgra32,null,clip.Frames[index].Bgra,clip.Width*4);
+                frame.Freeze();source=frame;
+            }
+        }
+        source??=LoadImage(project,assetOverride??node.Asset);
         if (source is not BitmapSource image) return source;
         var gradient = ActiveGradient(node);
         var baseColor = ColorFrom(node.ImageColor3, Colors.White);
