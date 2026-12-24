@@ -11,6 +11,7 @@ internal static class InstanceClassHierarchy
         "SensorBase" or "ControllerSensor" => node.Type == "ControllerPartSensor",
         "StyleBase" => StyleRuleData.IsStyleBase(node),
         "FaceControls" => FaceControlsData.IsFaceControls(node),
+        "ClickDetector" => node.Type is "ClickDetector" or "DragDetector",
         "BaseWrap" => LocalWrapData.IsWrap(node),
         "Message" => node.Type is "Message" or "Hint",
         "TextChatMessageProperties" => node.Type is "TextChatMessageProperties" or "BubbleChatMessageProperties",

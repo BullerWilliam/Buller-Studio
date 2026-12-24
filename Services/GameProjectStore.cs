@@ -547,6 +547,8 @@ public static class GameProjectStore
             node.AspectRatio = float.IsFinite(node.AspectRatio) ? Math.Clamp(node.AspectRatio, .001f, 1000) : 1;
             if (node.AspectType is not ("FitWithinMaxSize" or "ScaleWithParentSize")) node.AspectType = "FitWithinMaxSize";
             if (node.DominantAxis is not ("Width" or "Height")) node.DominantAxis = "Width";
+            if(node.GuiDragStyle is not ("TranslatePlane" or "TranslateLine"))node.GuiDragStyle="TranslatePlane";
+            if(!LocalGuiDragProjection.ValidAxis(node.GuiDragAxis))node.GuiDragAxis=[1,0];
             if (node.GridStartCorner is not ("TopLeft" or "TopRight" or "BottomLeft" or "BottomRight")) node.GridStartCorner = "TopLeft";
             if (node.HorizontalAlignment is not ("Left" or "Center" or "Right")) node.HorizontalAlignment = "Left";
             if (node.VerticalAlignment is not ("Top" or "Center" or "Bottom")) node.VerticalAlignment = "Top";
@@ -914,6 +916,13 @@ public static class GameProjectStore
             physical.AcousticAbsorption = float.IsFinite(physical.AcousticAbsorption) ? Math.Clamp(physical.AcousticAbsorption, 0, 1) : .5f;
         }
         var validObjectIds = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var drag in Flatten(project).Where(node=>node.LocalDragDetector is not null))
+        {
+            var data=drag.LocalDragDetector!;
+            if(!validObjectIds.Contains(data.ReferenceId))data.ReferenceId=string.Empty;
+            if(!CFrameDirection.IsRigid(data.MotionFrame))data.MotionFrame=SceneNode.IdentityCFrame();
+            if(!CFrameDirection.IsRigid(data.DragFrame))data.DragFrame=SceneNode.IdentityCFrame();
+        }
         foreach (var control in Flatten(project).Where(node => node.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => !validObjectIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 control.IKControl.ReferenceIds[key] = string.Empty;
@@ -1079,6 +1088,7 @@ public static class GameProjectStore
             if(node.LocalRigDescription is {} rig)
                 foreach(var key in rig.ReferenceIds.Keys.ToArray())
                     if(idMap.TryGetValue(rig.ReferenceIds[key],out var mappedRigJoint))rig.ReferenceIds[key]=mappedRigJoint;
+            if(node.LocalDragDetector is {} dragData&&idMap.TryGetValue(dragData.ReferenceId,out var mappedDragReference))dragData.ReferenceId=mappedDragReference;
             if (node.LocalController is { } controller)
                 foreach (var key in controller.ReferenceIds.Keys.ToArray())
                     if (idMap.TryGetValue(controller.ReferenceIds[key], out var mappedControllerRef)) controller.ReferenceIds[key] = mappedControllerRef;
@@ -1118,6 +1128,8 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if(LocalRigDescriptionData.IsRig(source))return LocalRigDescriptionData.CanParent(source,destinationParent.Type);
         if(LocalRigDescriptionData.IsRig(destinationParent))return false;
+        if (LocalDragDetectorData.IsDrag(source)) return LocalDragDetectorData.CanParent(source,destinationParent);
+        if (LocalDragDetectorData.IsDrag(destinationParent)) return false;
         if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
         if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1294,6 +1306,8 @@ public static class GameProjectStore
         if (destinationParent.Type == "HapticEffect") return false;
         if(LocalRigDescriptionData.IsRig(source))return LocalRigDescriptionData.CanParent(source,destinationParent.Type);
         if(LocalRigDescriptionData.IsRig(destinationParent))return false;
+        if (LocalDragDetectorData.IsDrag(source)) return LocalDragDetectorData.CanParent(source,destinationParent);
+        if (LocalDragDetectorData.IsDrag(destinationParent)) return false;
         if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
         if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1552,6 +1566,8 @@ public static class GameProjectStore
         if (parentType == "HapticEffect") return false;
         if(LocalRigDescriptionData.IsRig(node))return LocalRigDescriptionData.CanParent(node,parentType);
         if(parentType=="HumanoidRigDescription")return false;
+        if (LocalDragDetectorData.IsDrag(node)) return node.Children.Count==0&&(SceneNodeTypes.IsBasePartType(parentType)||parentType is "Model" or "Actor");
+        if (parentType=="DragDetector") return false;
         if (LocalWrapData.IsWrap(node)) return LocalWrapData.CanParent(node,parentType);
         if (parentType is "WrapLayer" or "WrapTarget") return false;
         if (FaceControlsData.IsFaceControls(node)) return parentType == "MeshPart" && node.Children.Count == 0;

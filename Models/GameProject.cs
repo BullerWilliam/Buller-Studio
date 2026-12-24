@@ -181,6 +181,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AnimationConstraintData? AnimationConstraint { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalRigDescriptionData? LocalRigDescription { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarRuleData? AvatarRule { get; set; }
@@ -591,6 +592,8 @@ public sealed class SceneNode
     public string ItemLineAlignment { get; set; } = "Automatic";
     public bool Visible { get; set; } = true;
     public bool GuiInteractable { get; set; } = true;
+    public string GuiDragStyle { get; set; } = "TranslatePlane";
+    public float[] GuiDragAxis { get; set; } = [1,0];
     public bool AutoButtonColor { get; set; } = true;
     public string SkyboxFront { get; set; } = string.Empty;
     public string SkyboxBack { get; set; } = string.Empty;

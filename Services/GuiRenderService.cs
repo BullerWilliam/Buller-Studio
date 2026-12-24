@@ -814,16 +814,19 @@ public static class GuiRenderService
         var dragging = false;
         SceneNode? activeDetector = null;
         var pointerStart = new Point();
+        var lastPointer = new Point();
+        TouchDevice? activeTouchDevice=null;
         var leftStart = 0d;
         var topStart = 0d;
         var xStart = node.Position[0];
         var yStart = node.Position[1];
-        bool BeginDrag(Point pointer, Func<bool> capture)
+        bool BeginDrag(Point pointer, Func<bool> capture,TouchDevice? touchDevice=null)
         {
             if (dragging) return false;
             activeDetector = detectors.FirstOrDefault(detector => detector.Enabled);
             if (activeDetector is null) return false;
-            pointerStart = pointer;
+            pointerStart = lastPointer = pointer;
+            activeTouchDevice=touchDevice;
             leftStart = Canvas.GetLeft(visual);
             topStart = Canvas.GetTop(visual);
             if (!double.IsFinite(leftStart)) leftStart = 0;
@@ -834,6 +837,7 @@ public static class GuiRenderService
             if (!dragging)
             {
                 activeDetector = null;
+                activeTouchDevice=null;
                 return false;
             }
             dragSignal?.Invoke(activeDetector, "DragStart", pointer.X, pointer.Y);
@@ -842,16 +846,14 @@ public static class GuiRenderService
         void UpdateDrag(Point pointer, Action releaseCapture)
         {
             if (!dragging) return;
-            if (activeDetector is null || !activeDetector.Enabled)
+            lastPointer=pointer;
+            if (activeDetector is null || !activeDetector.Enabled || !node.Children.Contains(activeDetector))
             {
-                if (activeDetector is not null) dragSignal?.Invoke(activeDetector, "DragEnd", pointer.X, pointer.Y);
-                dragging = false;
-                activeDetector = null;
-                releaseCapture();
+                EndDrag(pointer,releaseCapture);
                 return;
             }
-            var deltaX = pointer.X - pointerStart.X;
-            var deltaY = pointer.Y - pointerStart.Y;
+            var (deltaX,deltaY)=LocalGuiDragProjection.Project(activeDetector.GuiDragStyle,activeDetector.GuiDragAxis,node.Rotation[2],
+                pointer.X-pointerStart.X,pointer.Y-pointerStart.Y);
             Canvas.SetLeft(visual, leftStart + deltaX);
             Canvas.SetTop(visual, topStart + deltaY);
             node.Position[0] = (float)(xStart + deltaX);
@@ -863,8 +865,10 @@ public static class GuiRenderService
         {
             if (!dragging) return;
             dragging = false;
-            if (activeDetector is not null) dragSignal?.Invoke(activeDetector, "DragEnd", pointer.X, pointer.Y);
-            activeDetector = null;
+            var detector=activeDetector;
+            activeDetector=null;
+            activeTouchDevice=null;
+            if(detector is not null)dragSignal?.Invoke(detector,"DragEnd",pointer.X,pointer.Y);
             releaseCapture();
         }
         visual.MouseLeftButtonDown += (_, args) =>
@@ -874,13 +878,13 @@ public static class GuiRenderService
         };
         visual.MouseMove += (_, args) =>
         {
-            if (!dragging || ParentCanvas(visual) is not { } canvas) return;
+            if (!dragging || activeTouchDevice is not null || ParentCanvas(visual) is not { } canvas) return;
             UpdateDrag(args.GetPosition(canvas), visual.ReleaseMouseCapture);
             args.Handled = true;
         };
         visual.MouseLeftButtonUp += (_, args) =>
         {
-            if (!dragging) return;
+            if (!dragging || activeTouchDevice is not null) return;
             var position = ParentCanvas(visual) is { } canvas ? args.GetPosition(canvas) : new Point();
             EndDrag(position, visual.ReleaseMouseCapture);
             args.Handled = true;
@@ -888,19 +892,27 @@ public static class GuiRenderService
         visual.TouchDown += (_, args) =>
         {
             if (dragging || ParentCanvas(visual) is not { } canvas) return;
-            if (BeginDrag(args.GetTouchPoint(canvas).Position, () => visual.CaptureTouch(args.TouchDevice))) args.Handled = true;
+            if (BeginDrag(args.GetTouchPoint(canvas).Position, () => visual.CaptureTouch(args.TouchDevice),args.TouchDevice)) args.Handled = true;
         };
         visual.TouchMove += (_, args) =>
         {
-            if (!dragging || ParentCanvas(visual) is not { } canvas) return;
+            if (!dragging || !ReferenceEquals(activeTouchDevice,args.TouchDevice) || ParentCanvas(visual) is not { } canvas) return;
             UpdateDrag(args.GetTouchPoint(canvas).Position, () => visual.ReleaseTouchCapture(args.TouchDevice));
             args.Handled = true;
         };
         visual.TouchUp += (_, args) =>
         {
-            if (!dragging || ParentCanvas(visual) is not { } canvas) return;
+            if (!dragging || !ReferenceEquals(activeTouchDevice,args.TouchDevice) || ParentCanvas(visual) is not { } canvas) return;
             EndDrag(args.GetTouchPoint(canvas).Position, () => visual.ReleaseTouchCapture(args.TouchDevice));
             args.Handled = true;
+        };
+        visual.LostMouseCapture+=(_,args) =>
+        {
+            if(dragging&&activeTouchDevice is null&&ReferenceEquals(args.OriginalSource,visual))EndDrag(lastPointer,()=>{});
+        };
+        visual.LostTouchCapture+=(_,args) =>
+        {
+            if(dragging&&ReferenceEquals(activeTouchDevice,args.TouchDevice)&&ReferenceEquals(args.OriginalSource,visual))EndDrag(lastPointer,()=>{});
         };
     }
 

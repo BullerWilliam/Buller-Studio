@@ -2152,6 +2152,45 @@
           "Persistent local mapped font/FontFace, typed copied values and equality, WPF typography compile only, no remote font or exact glyph parity"
         ]
       }
+    },
+    {
+      "id": "tween-pending-property-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TweenPendingPropertySmoke/TweenPendingPropertySmoke.csproj",
+      "source": "SmokeTests/TweenPendingPropertySmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Actual raw pending SliceCenter before Create and Play"
+        ],
+        "UIPadding": [
+          "Actual pending UDim before tween"
+        ],
+        "Part": [
+          "Pending Position and reentrant cancellation"
+        ]
+      }
+    },
+    {
+      "id": "local-drag-detector-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalDragDetectorSmoke/LocalDragDetectorSmoke.csproj",
+      "source": "SmokeTests/LocalDragDetectorSmoke/Program.cs",
+      "coverage": {
+        "DragDetector": [
+          "Typed authoring fields, normalized orientation and local/world axes, reference frame and persistent links; no pointer dragging, native forces, drag events or callbacks"
+        ]
+      }
+    },
+    {
+      "id": "local-gui-drag-axis-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiDragAxisSmoke/LocalGuiDragAxisSmoke.csproj",
+      "source": "SmokeTests/LocalGuiDragAxisSmoke/Program.cs",
+      "coverage": {
+        "UIDragDetector": [
+          "Persistent typed plane/line translation mode and finite nonzero axis, rotated local projection; native visual fixture crosscompile only"
+        ]
+      }
     }
   ]
 }

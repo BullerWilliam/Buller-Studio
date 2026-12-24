@@ -158,6 +158,7 @@ public sealed partial class LuaXRuntime
             var key=Key(args[i]);
             return LocalStoreTuple(LocalDataAccess(state=>(LocalDataStoreFile.Latest(state,key),false)));
         }));
+        InstallLocalDataStoreVersions(store,Key);
         store.Set("GetVersionAsync",DynValue.NewCallback((_,args)=>
         {
             var i=Args(args,2,2);
