@@ -224,6 +224,7 @@ public sealed class SceneNode
     public bool ClipsDescendants { get => Type == "CanvasGroup" || clipsDescendants; set => clipsDescendants = value; }
     public string BorderColor3 { get; set; } = "#000000";
     public int BorderSizePixel { get; set; } = 1;
+    public string GuiBorderMode { get; set; } = "Outline";
     public int ZIndex { get; set; } = 1;
     public int DisplayOrder { get; set; }
     public bool ResetOnSpawn { get; set; } = true;
@@ -385,6 +386,9 @@ public sealed class SceneNode
     public float[] Part0OffsetRotation { get; set; } = [0, 0, 0];
     public float[] Part1OffsetPosition { get; set; } = [0, 0, 0];
     public float[] Part1OffsetRotation { get; set; } = [0, 0, 0];
+    public float MotorDesiredAngle { get; set; }
+    public float MotorMaxVelocity { get; set; }
+    [JsonIgnore] public float MotorCurrentAngle { get; set; }
     public float[] MotorTransformPosition { get; set; } = [0, 0, 0];
     public float[] MotorTransformRotation { get; set; } = [0, 0, 0];
     public string Attachment0 { get; set; } = string.Empty;

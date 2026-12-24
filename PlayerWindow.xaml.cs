@@ -425,7 +425,8 @@ public partial class PlayerWindow : Window
         runtime?.UpdateLocalGuiStateSamples(GuiRenderService.ReadLocalGuiInteractionStates(GameGuiCanvas));
         runtime?.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         var now = Stopwatch.GetTimestamp();
-        var elapsed = Math.Clamp((float)Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds, .001f, .25f);
+        var wallElapsed = Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds;
+        var elapsed = Math.Clamp((float)wallElapsed, .001f, .25f);
         lastUpdateTimestamp = now;
         var gamepadChanges = IsActive ? gamepadInput.Poll() : Array.Empty<(string KeyCode, bool IsDown)>();
         if (IsActive)
@@ -483,6 +484,7 @@ public partial class PlayerWindow : Window
         if (character is not null) runtime?.SynchronizeExternalProperty(character.Root, "Velocity");
         runtime?.UpdateBeforePhysics(elapsed);
         physics.Step(elapsed);
+        runtime?.ObserveLocalPhysicsFrame(physics, wallElapsed);
         UpdateSpawnTeamChange();
         if (seats is not null)
             foreach (var node in seats.AfterPhysics()) SyncSeatNode(node);

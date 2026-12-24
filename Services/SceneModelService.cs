@@ -200,7 +200,7 @@ public static class SceneModelService
             }
             else if (node.Type == "Attachment")
                 node.Position = ScaleVector(node.Position, factor);
-            else if (node.Type is "Weld" or "Motor6D")
+            else if (node.Type is "Weld" or "Motor" or "Motor6D")
             {
                 node.Part0OffsetPosition = ScaleVector(node.Part0OffsetPosition, factor);
                 node.Part1OffsetPosition = ScaleVector(node.Part1OffsetPosition, factor);

@@ -2432,6 +2432,42 @@
           "Persistent typed item alignment and cross-axis stretch with UIFlexItem override; WPF native visual fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-page-navigation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageNavigationSmoke/LocalPageNavigationSmoke.csproj",
+      "source": "SmokeTests/LocalPageNavigationSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "Actual sorted visible direct page navigation, read-only CurrentPage and change signal, modulo JumpToIndex; WPF native visual fixture compile only; no animation transitions"
+        ]
+      }
+    },
+    {
+      "id": "local-motor-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalMotorSmoke/LocalMotorSmoke.csproj",
+      "source": "SmokeTests/LocalMotorSmoke/Program.cs",
+      "coverage": {
+        "Motor": [
+          "Typed local motor angle and rate settings, actual bounded mixed-axis motion and lifecycle, persistence; no native timing parity"
+        ],
+        "Motor6D": [
+          "Inherited local Motor angle motion composed with local Transform; no animation layering parity"
+        ]
+      }
+    },
+    {
+      "id": "local-gui-border-mode-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiBorderModeSmoke/LocalGuiBorderModeSmoke.csproj",
+      "source": "SmokeTests/LocalGuiBorderModeSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Typed persistent border placement modes and actual geometry calculation without child displacement; native WPF fixture compile only"
+        ]
+      }
     }
   ]
 }

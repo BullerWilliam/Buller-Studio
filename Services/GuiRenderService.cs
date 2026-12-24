@@ -540,15 +540,12 @@ public static class GuiRenderService
             children = children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray();
         else if (listLayout is not null || gridLayout is not null || tableLayout is not null)
             children = children.OrderBy(node => node.LayoutOrder).ToArray();
-        if (pageLayout is not null && children.Length > 0)
+        if(pageLayout is not null)
         {
-            children = pageLayout.SortOrder == "Name"
-                ? children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray()
-                : children.OrderBy(node => node.LayoutOrder).ToArray();
-            pageLayout.CurrentPageIndex = pageLayout.Circular
-                ? (pageLayout.CurrentPageIndex - 1 + children.Length) % children.Length + 1
-                : Math.Clamp(pageLayout.CurrentPageIndex, 1, children.Length);
-            children = [children[pageLayout.CurrentPageIndex - 1]];
+            children=LocalPageLayout.Pages(parent,pageLayout.SortOrder);
+            var active=LocalPageLayout.NormalizeIndex(pageLayout.CurrentPageIndex,children.Length,pageLayout.Circular);
+            if(active>0)pageLayout.CurrentPageIndex=active;
+            children=active>0?[children[active-1]]:[];
         }
         var grid = gridLayout is null ? default : GetGridMetrics(gridLayout, innerWidth, innerHeight, children.Length);
         var (gridColumns,gridRows)=gridLayout is null?(0,0):LocalGridPlacement.Dimensions(children.Length,grid.Capacity,gridLayout.FillDirection);
@@ -697,9 +694,7 @@ public static class GuiRenderService
             Height = height,
             Background = Brushes.Transparent,
             BorderBrush = strokeBrush,
-            BorderThickness = outline is null
-                ? new Thickness(node.BackgroundTransparency >= 1 ? 0 : Math.Clamp(node.BorderSizePixel, 0, 64))
-                : new Thickness(Math.Max(0, outline.StrokeThickness)),
+            BorderThickness = outline is null ? new Thickness(0) : new Thickness(Math.Max(0, outline.StrokeThickness)),
             CornerRadius = rounded is null ? new CornerRadius(0) : UICornerRadiusService.Render(rounded, width, height),
             ClipToBounds = rounded is not null || node.Type == "CanvasGroup",
             RenderTransform = transform
@@ -723,6 +718,28 @@ public static class GuiRenderService
             else if (element is Grid textBoxGrid) textBoxGrid.Background = Brushes.Transparent;
         }
         if (element is not null) content.Children.Add(element);
+        if(outline is null && node.BackgroundTransparency<1 && node.BorderSizePixel>0)
+        {
+            var borderThickness=Math.Clamp(node.BorderSizePixel,0,64);
+            var borderBox=LocalGuiBorderGeometry.Resolve(width,height,borderThickness,node.GuiBorderMode);
+            var baseCorner=root.CornerRadius;
+            var outside=-borderBox.X;
+            var legacyBorder=new Border
+            {
+                Tag="LocalLegacyGuiBorder",
+                Width=borderBox.Width,
+                Height=borderBox.Height,
+                BorderThickness=new Thickness(borderThickness),
+                BorderBrush=new SolidColorBrush(WithTransparency(ColorFrom(node.BorderColor3,Colors.Black),node.BackgroundTransparency)),
+                CornerRadius=rounded is null?new CornerRadius(0):new CornerRadius(baseCorner.TopLeft+outside,baseCorner.TopRight+outside,baseCorner.BottomRight+outside,baseCorner.BottomLeft+outside),
+                IsHitTestVisible=false
+            };
+            var borderLayer=new Canvas {IsHitTestVisible=false,ClipToBounds=false};
+            Canvas.SetLeft(legacyBorder,borderBox.X);
+            Canvas.SetTop(legacyBorder,borderBox.Y);
+            borderLayer.Children.Add(legacyBorder);
+            content.Children.Add(borderLayer);
+        }
         var childCanvas = new Canvas { ClipToBounds = node.Type == "ScrollingFrame" || node.ClipsDescendants };
         var requestedCanvasWidth = node.CanvasSizeScale[0] * width + node.CanvasSize[0];
         var requestedCanvasHeight = node.CanvasSizeScale[1] * height + node.CanvasSize[1];
@@ -1829,6 +1846,12 @@ public static class GuiRenderService
         var innerWidth = Math.Max(0, availableWidth - padding.Left - padding.Right);
         var innerHeight = Math.Max(0, availableHeight - padding.Top - padding.Bottom);
         var children = GetRenderableChildren(parent).ToArray();
+        if(parent.Children.FirstOrDefault(node=>node.Type=="UIPageLayout") is { } pages)
+        {
+            children=LocalPageLayout.Pages(parent,pages.SortOrder);
+            var active=LocalPageLayout.NormalizeIndex(pages.CurrentPageIndex,children.Length,pages.Circular);
+            children=active>0?[children[active-1]]:[];
+        }
         if (children.Length == 0) return new Size(0, 0);
         var listLayout = parent.Children.FirstOrDefault(node => node.Type == "UIListLayout");
         if (listLayout is not null)

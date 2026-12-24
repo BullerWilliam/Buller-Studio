@@ -23,6 +23,9 @@ public sealed class PhysicsSimulationService
         this.destroyFallenPart = destroyFallenPart;
     }
 
+    public long CompletedFrameCount { get; private set; }
+    internal bool TracksProject(GameProject candidate) => ReferenceEquals(project,candidate);
+
     public void Step(float elapsedSeconds)
     {
         if (!float.IsFinite(elapsedSeconds) || elapsedSeconds <= 0) return;
@@ -79,7 +82,7 @@ public sealed class PhysicsSimulationService
             ApplyAngularVelocityTargets(parts, orientations, deltaTime);
             ApplyOrientationTargets(orientations, deltaTime);
             ApplyAngularMotion(parts, weldedGroups, ignoredPairs, deltaTime);
-            ApplyMotorTransforms(parts, weldedGroups);
+            ApplyMotorTransforms(parts, weldedGroups, deltaTime);
             remaining -= deltaTime;
         }
         var destroyHeight = project.Workspace.FallenPartsDestroyHeight;
@@ -95,6 +98,7 @@ public sealed class PhysicsSimulationService
                 remainingIds.ExceptWith(removedIds);
             }
         }
+        CompletedFrameCount++;
     }
 
     public static bool IsPartBelowDestroyHeight(SceneNode part, float height)
@@ -151,7 +155,7 @@ public sealed class PhysicsSimulationService
             while (parents[index] != index) index = parents[index] = parents[parents[index]];
             return index;
         }
-        foreach (var weld in GameProjectStore.Flatten(project.Workspace.Children).Where(node => node.Type is "WeldConstraint" or "Weld" or "Motor6D" && node.Enabled))
+        foreach (var weld in GameProjectStore.Flatten(project.Workspace.Children).Where(node => node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D" && node.Enabled))
         {
             if (!indexes.TryGetValue(weld.Part0, out var first) || !indexes.TryGetValue(weld.Part1, out var second) || first == second) continue;
             var firstRoot = Find(first);
@@ -1056,7 +1060,7 @@ public sealed class PhysicsSimulationService
         if (!parts.Any(member => member.Id == part.Id)) return [];
         var connected = new HashSet<string>(StringComparer.Ordinal) { part.Id };
         var constraints = GameProjectStore.Flatten(project.Workspace.Children)
-            .Where(node => node.Enabled && node.Type is "WeldConstraint" or "Weld" or "Motor6D").ToArray();
+            .Where(node => node.Enabled && node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D").ToArray();
         bool changed;
         do
         {
@@ -2073,12 +2077,12 @@ public sealed class PhysicsSimulationService
     private static string AssemblyKey(SceneNode[] group) =>
         string.Join("|", group.Select(part => part.Id).OrderBy(id => id, StringComparer.Ordinal));
 
-    private void ApplyMotorTransforms(SceneNode[] parts, Dictionary<string, SceneNode[]> weldedGroups)
+    private void ApplyMotorTransforms(SceneNode[] parts, Dictionary<string, SceneNode[]> weldedGroups, float deltaTime)
     {
         static Vector3 Vector(float[] value) => new(value[0], value[1], value[2]);
         var partById = parts.ToDictionary(part => part.Id, StringComparer.Ordinal);
         foreach (var motor in GameProjectStore.Flatten(project.Workspace.Children)
-                     .Where(node => node.Type is "Weld" or "Motor6D"))
+                     .Where(node => node.Type is "Weld" or "Motor" or "Motor6D"))
         {
             if (!motor.Enabled) continue;
             if (!partById.TryGetValue(motor.Part0, out var part0) || !partById.TryGetValue(motor.Part1, out var part1) || ReferenceEquals(part0, part1))
@@ -2087,6 +2091,14 @@ public sealed class PhysicsSimulationService
             var part1OffsetRotation = RotationMath.FromDegrees(motor.Part1OffsetRotation);
             var transformRotation = RotationMath.FromDegrees(motor.MotorTransformRotation);
             var transformOffset = new Vector3(motor.MotorTransformPosition[0], motor.MotorTransformPosition[1], motor.MotorTransformPosition[2]);
+            if(LocalMotorData.IsMotor(motor))
+            {
+                if(part0.Anchored&&part1.Anchored)continue;
+                LocalMotorData.Advance(motor,deltaTime);
+                var angle=Matrix4x4.CreateRotationZ(motor.MotorCurrentAngle);
+                transformRotation*=angle;
+                transformOffset=Vector3.TransformNormal(transformOffset,angle);
+            }
             SceneNode drivenPart;
             Vector3 targetPosition;
             Matrix4x4 targetRotation;

@@ -438,6 +438,7 @@ public static class GameProjectStore
             node.Part0OffsetRotation = EnsureVector(node.Part0OffsetRotation, [0, 0, 0]);
             node.Part1OffsetPosition = EnsureVector(node.Part1OffsetPosition, [0, 0, 0]);
             node.Part1OffsetRotation = EnsureVector(node.Part1OffsetRotation, [0, 0, 0]);
+            if(LocalMotorData.IsMotor(node))LocalMotorData.Normalize(node);
             node.MotorTransformPosition = EnsureVector(node.MotorTransformPosition, [0, 0, 0]);
             node.MotorTransformRotation = EnsureVector(node.MotorTransformRotation, [0, 0, 0]);
             for (var axis = 0; axis < 3; axis++)
@@ -1726,7 +1727,7 @@ public static class GameProjectStore
             return (SceneNodeTypes.IsBasePartType(parentType) || parentType == "Model") && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Explosion")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
-        if (node.Type is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint")
+        if (node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D" or "NoCollisionConstraint")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType)) && node.Children.Count == 0;
         if (SceneNodeTypes.IsLight(node))
             return SceneNodeTypes.IsBasePartType(parentType)

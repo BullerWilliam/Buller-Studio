@@ -47,7 +47,8 @@ public sealed partial class LuaXRuntime
     private void InstallLuauDebug()
     {
         var library = new Table(script);
-        library.Set("info", DynValue.NewCallback((context, args) =>
+        DynValue infoCallback = DynValue.Nil;
+        infoCallback = DynValue.NewCallback((context, args) =>
         {
             if (args.Count < 2) throw LocalDebugError("expected a function or level, and options.");
             var current = context.GetCallingCoroutine();
@@ -56,15 +57,15 @@ public sealed partial class LuaXRuntime
             if (args.Count <= index + 1) throw LocalDebugError("expected a level and options.");
             var value = args[index];
             string options = LocalDebugString(args[index + 1]);
-            if (options.Distinct().Count() != options.Length || options.Any(c => c is not ('s' or 'l' or 'n' or 'f' or 'a')))
-                throw LocalDebugError("invalid or duplicate info option.");
-            if (options.Contains('a')) throw LocalDebugError("argument arity is unavailable in the local runtime.");
-
+            bool native = false;
+            DynValue functionIdentity = DynValue.Nil;
             string name;
             (string source, int line)? location;
             bool explicitFunction = index == 0 && value.Type is (DataType.Function or DataType.ClrFunction);
             if (explicitFunction)
             {
+                functionIdentity = value;
+                native = value.Type == DataType.ClrFunction;
                 if (value.Type == DataType.Function)
                 {
                     if (options.Contains('l')) throw LocalDebugError("function declaration lines are unavailable in the local runtime.");
@@ -81,7 +82,6 @@ public sealed partial class LuaXRuntime
             else
             {
                 int level = LocalDebugLevel(value);
-                if (options.Contains('f')) throw LocalDebugError("stack-frame function identity is unavailable in the local runtime.");
                 var frames = LocalDebugStack(target, current, context.CallingLocation, level);
                 if (frames.Length == 0) return DynValue.Void;
                 var frame = frames[0];
@@ -89,6 +89,8 @@ public sealed partial class LuaXRuntime
                 {
                     name = "info";
                     location = ("[C]", -1);
+                    functionIdentity = infoCallback;
+                    native = true;
                 }
                 else
                 {
@@ -96,6 +98,10 @@ public sealed partial class LuaXRuntime
                     location = LocalDebugLocation(target.OwnerScript, frame.Location);
                 }
             }
+            if (options.Distinct().Count() != options.Length || options.Any(c => c is not ('s' or 'l' or 'n' or 'f' or 'a')))
+                throw LocalDebugError("invalid or duplicate info option.");
+            if (options.Contains('a') && !native) throw LocalDebugError("argument arity is unavailable in the local runtime.");
+            if (options.Contains('f') && functionIdentity.IsNil()) throw LocalDebugError("stack-frame function identity is unavailable in the local runtime.");
 
             var results = new List<DynValue>();
             foreach (var option in options)
@@ -108,11 +114,13 @@ public sealed partial class LuaXRuntime
                         if (location is not { } found) throw LocalDebugError("source location is unavailable for this frame.");
                         results.Add(option == 's' ? DynValue.NewString(found.source) : DynValue.NewNumber(found.line));
                         break;
-                    case 'f': results.Add(value); break;
+                    case 'f': results.Add(functionIdentity); break;
+                    case 'a': results.Add(DynValue.NewNumber(0)); results.Add(DynValue.NewBoolean(true)); break;
                 }
             }
             return results.Count == 0 ? DynValue.Void : results.Count == 1 ? results[0] : DynValue.NewTuple(results.ToArray());
-        }, "info"));
+        }, "info");
+        library.Set("info", infoCallback);
         library.Set("traceback", DynValue.NewCallback((context, args) =>
         {
             var current = context.GetCallingCoroutine();
