@@ -10,11 +10,14 @@ public sealed partial class LuaXRuntime
     private PhysicsSimulationService? localPhysicsFrameSource;
     private long localObservedPhysicsFrame;
     private int localPhysicsActivePartCount;
+    private int localPhysicsTimePercent;
 
     private void ClearLocalPhysicsFrameSamples()
     {
+        localObservedPhysicsStepCost=0;
         localPhysicsFrameIntervals.Clear();
         localPhysicsActivePartCount=0;
+        localPhysicsTimePercent=0;
     }
 
     public void ObserveLocalPhysicsFrame(PhysicsSimulationService source, double wallElapsedSeconds)
@@ -35,12 +38,15 @@ public sealed partial class LuaXRuntime
             ClearLocalPhysicsFrameSamples();
             return;
         }
+        localObservedPhysicsStepCost=source.LastCompletedStepCostSeconds;
         localPhysicsActivePartCount=source.LastCompletedActivePartCount;
         if (wallElapsedSeconds<=0 || !double.IsFinite(wallElapsedSeconds) || !double.IsFinite(1/wallElapsedSeconds))
         {
             localPhysicsFrameIntervals.Clear();
+            localPhysicsTimePercent=0;
             return;
         }
+        localPhysicsTimePercent = (int)Math.Round(Math.Clamp(source.LastCompletedSimulatedSeconds / wallElapsedSeconds,0,1)*100,MidpointRounding.AwayFromZero);
         localPhysicsFrameIntervals.Enqueue(wallElapsedSeconds);
         while(localPhysicsFrameIntervals.Count>LocalPhysicsSamples) localPhysicsFrameIntervals.Dequeue();
     }
@@ -52,6 +58,12 @@ public sealed partial class LuaXRuntime
             if(!IsLiveInstance(node,instance) || args.Count!=SearchArgumentIndex(instance,args))
                 throw new ScriptRuntimeException("GetNumAwakeParts expects no arguments on a live Workspace.");
             return DynValue.NewNumber(simulationPaused?0:localPhysicsActivePartCount);
+        }));
+        instance.Set("GetPhysicsThrottling",DynValue.NewCallback((_,args)=>
+        {
+            if(!IsLiveInstance(node,instance)||args.Count!=SearchArgumentIndex(instance,args))
+                throw new ScriptRuntimeException("GetPhysicsThrottling expects no arguments on a live Workspace.");
+            return DynValue.NewNumber(simulationPaused?0:localPhysicsTimePercent);
         }));
         instance.Set("GetRealPhysicsFPS",DynValue.NewCallback((_,args)=>
         {

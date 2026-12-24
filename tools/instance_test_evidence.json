@@ -2682,6 +2682,28 @@
           "Valid local CurrentCamera references, clear/destroy and retained persisted identity."
         ]
       }
+    },
+    {
+      "id": "local-canvas-group-tint-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalCanvasGroupTintSmoke/LocalCanvasGroupTintSmoke.csproj",
+      "source": "SmokeTests/LocalCanvasGroupTintSmoke/Program.cs",
+      "coverage": {
+        "CanvasGroup": [
+          "Typed local group tint and transparency, actual portable deterministic shader semantics preserving alpha; WPF pixel fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-path2d-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPath2DGeometrySmoke/LocalPath2DGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalPath2DGeometrySmoke/Program.cs",
+      "coverage": {
+        "Path2D": [
+          "Actual bounded pixel-space length, analytical bounds, arc-length inversion and normalized tangents; numerical oracle and local measured geometry, no native parity."
+        ]
+      }
     }
   ]
 }

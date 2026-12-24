@@ -5,6 +5,8 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
+    private double localObservedPhysicsStepCost;
+
     private Table CreateLocalStatsService(Func<int> virtualRootCount)
     {
         var service = new Table(script);
@@ -34,6 +36,8 @@ public sealed partial class LuaXRuntime
                 "MovingPrimitivesCount" => DynValue.NewNumber(Parts.Count(part => !part.Anchored &&
                     (HasMotion(part.Velocity) || HasMotion(part.AssemblyAngularVelocity)))),
                 "MemoryTrackingEnabled" => DynValue.False,
+                "PhysicsStepTime" => DynValue.NewNumber(simulationPaused?0:localObservedPhysicsStepCost),
+                "PhysicsStepTimeMs" => DynValue.NewNumber(simulationPaused?0:localObservedPhysicsStepCost*1000),
                 _ => DynValue.Nil
             };
         }));

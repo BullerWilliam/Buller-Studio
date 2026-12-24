@@ -26,6 +26,34 @@ public static class GuiRenderService
         var resources=(ResourceDictionary)Application.LoadComponent(new Uri("/BullerStudio;component/Controls/LocalLeftScrollViewerResources.xaml",UriKind.Relative));
         return (ControlTemplate)resources["LocalLeftScrollViewer"];
     });
+    private sealed class LocalCanvasGroupTintEffect : ShaderEffect
+    {
+        private static readonly Lazy<PixelShader> shader=new(()=>
+        {
+            var value=new PixelShader();
+            using var stream=new MemoryStream(LocalCanvasGroupTintShader.Bytecode(),false);
+            value.SetStreamSource(stream);
+            value.Freeze();
+            return value;
+        });
+
+        public static readonly DependencyProperty InputProperty=RegisterPixelShaderSamplerProperty(nameof(Input),typeof(LocalCanvasGroupTintEffect),0);
+        public static readonly DependencyProperty TintProperty=DependencyProperty.Register(nameof(Tint),typeof(Color),typeof(LocalCanvasGroupTintEffect),
+            new PropertyMetadata(Colors.White,PixelShaderConstantCallback(0)));
+
+        public Brush Input {get=>(Brush)GetValue(InputProperty);set=>SetValue(InputProperty,value);}
+        public Color Tint {get=>(Color)GetValue(TintProperty);set=>SetValue(TintProperty,value);}
+
+        public LocalCanvasGroupTintEffect()
+        {
+            PixelShader=shader.Value;
+            UpdateShaderValue(InputProperty);
+            UpdateShaderValue(TintProperty);
+        }
+
+        protected override Freezable CreateInstanceCore()=>new LocalCanvasGroupTintEffect();
+    }
+
     private static readonly ConditionalWeakTable<System.Windows.Threading.Dispatcher,ControlTemplate> localTintedScrollBarTemplates=new();
     private static ControlTemplate LocalTintedScrollBarTemplate()=>localTintedScrollBarTemplates.GetValue(System.Windows.Threading.Dispatcher.CurrentDispatcher,_=>
     {
@@ -794,7 +822,13 @@ public static class GuiRenderService
             ClipToBounds = rounded is not null || node.Type == "CanvasGroup",
             RenderTransform = transform
         };
-        if ((node.Type is "CanvasGroup" or "UICanvasGroup")) root.Opacity = 1 - Math.Clamp(node.GroupTransparency, 0, 1);
+        if(node.Type is "CanvasGroup" or "UICanvasGroup")
+        {
+            root.Opacity=1-Math.Clamp(node.GroupTransparency,0,1);
+            var tint=ColorFrom(node.GroupColor3,Colors.White);
+            if(tint.R!=255||tint.G!=255||tint.B!=255)
+                root.Effect=new LocalCanvasGroupTintEffect { Tint=Color.FromRgb(tint.R,tint.G,tint.B) };
+        }
         var content = new Grid();
         root.Child = content;
         var element = CreateVisual(node, project, width, height, activated, textChanged, propertyChanged, mouseButtonSignal, textFocusSignal, textStrokes);

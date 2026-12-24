@@ -13,7 +13,7 @@ public sealed class Path2DData
 {
     public const int MaxPoints = 100;
     public static readonly string[] Properties = ["Closed", "Color3", "Thickness", "Visible", "ZIndex"];
-    public static readonly string[] Methods = ["GetControlPoint", "GetControlPoints", "GetMaxControlPoints", "GetPositionOnCurve", "InsertControlPoint", "RemoveControlPoint", "SetControlPoints", "UpdateControlPoint", "ControlPointChanged"];
+    public static readonly string[] Methods = ["GetControlPoint", "GetControlPoints", "GetMaxControlPoints", "GetPositionOnCurve", "GetLength", "GetBoundingRect", "GetPositionOnCurveArcLength", "GetTangentOnCurve", "GetTangentOnCurveArcLength", "InsertControlPoint", "RemoveControlPoint", "SetControlPoints", "UpdateControlPoint", "ControlPointChanged"];
     public bool Closed { get; set; }
     public float[] Color { get; set; } = [0, 0, 0];
     public float Thickness { get; set; } = 1;

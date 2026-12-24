@@ -833,6 +833,7 @@ public sealed partial class LuaXRuntime
         InstallRobloxGlobalClocks();
         InstallLuauRandom();
         InstallLuauSelect();
+        InstallLuauRawArguments();
         InstallLuauRawIteration();
         InstallLuauTable();
         InstallLuauBit32();
@@ -2196,14 +2197,16 @@ public sealed partial class LuaXRuntime
         }));
 
         var findFactory = script.DoString("""
-            local rawget = rawget
-            return function(validate)
-                return function(t, value, init)
-                    local i = validate(t, init)
+            local rawget, rawequal = rawget, rawequal
+            return function(validate, vectorEquals)
+                return function(...)
+                    local t, value = ...
+                    local i = validate(...)
                     while i <= 2147483647 do
                         local current = rawget(t, i)
                         if current == nil then return nil end
-                        if current == value then return i end
+                        local comparison = vectorEquals(value, current)
+                        if comparison == true or (comparison == nil and (rawequal(value,current) or value == current)) then return i end
                         i = i + 1
                     end
                     return nil
@@ -2212,14 +2215,21 @@ public sealed partial class LuaXRuntime
             """);
         var validateFind = DynValue.NewCallback((_, args) =>
         {
-            if (args.Count == 0) throw new ScriptRuntimeException("table.find expects a table.");
+            if (args.Count < 2) throw new ScriptRuntimeException("table.find expects a table and a value.");
             RequireLuauTable(args[0], "find");
-            var index = args.Count < 2 || args[1].IsNil() ? 1 : args[1].CastToNumber() ?? double.NaN;
+            var index = args.Count < 3 || args[2].IsNil() ? 1 : Math.Truncate(args[2].CastToNumber() ?? double.NaN);
             if (!double.IsFinite(index) || index < 1 || index > int.MaxValue)
                 throw new ScriptRuntimeException("table.find expects a positive starting index.");
-            return DynValue.NewNumber(Math.Truncate(index));
+            return DynValue.NewNumber(index);
         });
-        library.Set("find", script.Call(findFactory, validateFind));
+        var vectorEquals = DynValue.NewCallback((_, args) =>
+        {
+            bool first = TryGetLocalVector(args[0], out var a);
+            bool second = TryGetLocalVector(args[1], out var b);
+            if (!first && !second) return DynValue.Nil;
+            return DynValue.NewBoolean(first && second && a.X == b.X && a.Y == b.Y && a.Z == b.Z);
+        });
+        library.Set("find", script.Call(findFactory, validateFind, vectorEquals));
 
         library.Set("clone", DynValue.NewCallback((_, args) =>
         {
@@ -2775,11 +2785,6 @@ public sealed partial class LuaXRuntime
         if (IsBasePart(node) || node.Type is "Decal" or "Texture" or "Beam" or "SelectionBox" or "SelectionSphere" or "UIShadow")
             instance.Set("Transparency", DynValue.NewNumber(node.Transparency));
         if (IsGuiObject(node)) instance.Set("BackgroundTransparency", DynValue.NewNumber(node.BackgroundTransparency));
-        if (node.Type is "CanvasGroup" or "UICanvasGroup")
-        {
-            instance.Set("GroupTransparency", DynValue.NewNumber(node.GroupTransparency));
-            instance.Set("GroupColor3", ColorValue(node.GroupColor3));
-        }
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") instance.Set("TextTransparency", DynValue.NewNumber(node.TextTransparency));
         if (node.Type is "ImageLabel" or "ImageButton")
         {
@@ -4390,6 +4395,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalPageWheelMember(node,name)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
             if (IsLocalPageCurrentMember(node,name)) return GetLocalCurrentPage(node);
             if (IsLocalGuiBorderModeMember(node,name)) return DynValue.NewString(node.GuiBorderMode);
+            if (IsLocalCanvasGroupTintMember(node,name)) return GetLocalCanvasGroupTint(node,name);
             if (IsLocalRichTextMember(node,name)) return GetLocalRichText(node,name);
             if (IsLocalTextDirectionMember(node,name)) return DynValue.NewString(node.GuiTextDirection);
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
@@ -4459,6 +4465,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalPageWheelMember(node,args[1].String)) return SetLocalPageWheel(node,args[2]);
                 if (IsLocalPageCurrentMember(node,args[1].String)) throw new ScriptRuntimeException("CurrentPage is read-only.");
                 if (IsLocalGuiBorderModeMember(node,args[1].String)) return SetLocalGuiBorderMode(node,args[2]);
+                if (IsLocalCanvasGroupTintMember(node,args[1].String)) return SetLocalCanvasGroupTint(node,args[1].String,args[2]);
                 if (IsLocalRichTextMember(node,args[1].String)) return SetLocalRichText(node,args[1].String,args[2]);
                 if (IsLocalTextDirectionMember(node,args[1].String)) return SetLocalTextDirection(node,args[2]);
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
@@ -4884,7 +4891,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4906,7 +4913,7 @@ public sealed partial class LuaXRuntime
         || IsLocalPlayerIdentityProperty(node, name)
         || node.Type == "Players" && name is ("PlayerAdded" or "PlayerRemoving" or "GetPlayerByUserId" or "GetNameFromUserIdAsync" or "GetUserIdFromNameAsync" or "CreateHumanoidModelFromDescriptionAsync")
         || node.Type == "Team" && name is ("PlayerAdded" or "PlayerRemoved")
-        || node.Type == "Workspace" && name is ("GetServerTimeNow" or "GetRealPhysicsFPS" or "GetNumAwakeParts")
+        || node.Type == "Workspace" && name is ("GetServerTimeNow" or "GetRealPhysicsFPS" or "GetNumAwakeParts" or "GetPhysicsThrottling")
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "LightingChanged")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId" or "AnimationPlayed")
@@ -9236,7 +9243,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainRegionProperty(node,normalizedProperty))return;
         if(LocalChatWindowData.Property(node,normalizedProperty) is not null)return;
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9657,6 +9664,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPageWheelMember(node,property)) return SetLocalPageWheel(node,value);
         if (IsLocalPageCurrentMember(node,property)) throw new ScriptRuntimeException("CurrentPage is read-only.");
         if (IsLocalGuiBorderModeMember(node,property)) return SetLocalGuiBorderMode(node,value);
+        if (IsLocalCanvasGroupTintMember(node,property)) return SetLocalCanvasGroupTint(node,property,value);
         if (IsLocalRichTextMember(node,property)) return SetLocalRichText(node,property,value);
         if (IsLocalTextDirectionMember(node,property)) return SetLocalTextDirection(node,value);
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
@@ -12244,6 +12252,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPageWheelMember(node,property)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
         if (IsLocalPageCurrentMember(node,property)) return GetLocalCurrentPage(node);
         if (IsLocalGuiBorderModeMember(node,property)) return DynValue.NewString(node.GuiBorderMode);
+        if (IsLocalCanvasGroupTintMember(node,property)) return GetLocalCanvasGroupTint(node,property);
         if (IsLocalRichTextMember(node,property)) return GetLocalRichText(node,property);
         if (IsLocalTextDirectionMember(node,property)) return DynValue.NewString(node.GuiTextDirection);
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
@@ -14336,10 +14345,6 @@ public sealed partial class LuaXRuntime
                 Assign(node, "Transparency", node.Transparency, (float)Math.Clamp(instance.Get("Transparency").Number, 0, 1), value => node.Transparency = value);
             if (IsGuiObject(node) && instance.Get("BackgroundTransparency") is { Type: DataType.Number } backgroundTransparency && double.IsFinite(backgroundTransparency.Number))
                 Assign(node, "BackgroundTransparency", node.BackgroundTransparency, (float)Math.Clamp(backgroundTransparency.Number, 0, 1), value => node.BackgroundTransparency = value);
-            if (node.Type is "CanvasGroup" or "UICanvasGroup")
-                Assign(node, "GroupColor3", node.GroupColor3, ReadColor(instance.Get("GroupColor3"), node.GroupColor3), value => node.GroupColor3 = value);
-            if ((node.Type is "CanvasGroup" or "UICanvasGroup") && instance.Get("GroupTransparency") is { Type: DataType.Number } groupTransparency && double.IsFinite(groupTransparency.Number))
-                Assign(node, "GroupTransparency", node.GroupTransparency, (float)Math.Clamp(groupTransparency.Number, 0, 1), value => node.GroupTransparency = value);
             if (node.Type is "TextLabel" or "TextButton" or "TextBox" && instance.Get("TextTransparency") is { Type: DataType.Number } textTransparency && double.IsFinite(textTransparency.Number))
                 Assign(node, "TextTransparency", node.TextTransparency, (float)Math.Clamp(textTransparency.Number, 0, 1), value => node.TextTransparency = value);
             if (IsGuiObject(node) && node.Type is "ImageLabel" or "ImageButton" && instance.Get("ImageTransparency") is { Type: DataType.Number } imageTransparency && double.IsFinite(imageTransparency.Number))

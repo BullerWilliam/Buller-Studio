@@ -57,3 +57,15 @@ continues using the underlying local interpreter, not a port of the Luau
 pattern engine.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX table.find argument handling, raw array traversal and needle-first
+comparison order were checked against Luau's table library, with explicit
+componentwise equality for the local three-component vector representation.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/ltablib.cpp
+Consulted 2026-12-24; the same MIT license applies.
+
+LuaX raw access and metatable function argument requirements and rawlen input
+types were checked against Luau's base library, while preserving the local
+interpreter's raw access and protected metatable implementation.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lbaselib.cpp
+Consulted 2026-12-24; the same MIT license applies.

@@ -143,6 +143,12 @@ public sealed partial class LuaXRuntime
                         if (args[offset].Type != DataType.Number || !double.IsFinite(args[offset].Number) || args[offset].Number < 0 || args[offset].Number > 1 || data.Points.Count < 2)
                             throw new ScriptRuntimeException("Path2D requires two points and a finite parameter from 0 to 1.");
                         return Path2DUdim(data.Sample(args[offset].Number));
+                    case "GetLength" when count==0:
+                    case "GetBoundingRect" when count==0:
+                    case "GetPositionOnCurveArcLength" when count==1:
+                    case "GetTangentOnCurve" when count==1:
+                    case "GetTangentOnCurveArcLength" when count==1:
+                        return QueryLocalPath2DGeometry(node,method,count==1?args[offset]:DynValue.Nil);
                     case "InsertControlPoint" when count == 2:
                         if (data.Points.Count >= Path2DData.MaxPoints) throw new ScriptRuntimeException("Path2D control point limit.");
                         data.Points.Insert(PointIndex(data.Points.Count + 1), ReadPath2DPoint(args[offset + 1])); break;

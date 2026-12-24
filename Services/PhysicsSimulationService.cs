@@ -1,5 +1,6 @@
 using BullerStudio.Models;
 using System.Numerics;
+using System.Diagnostics;
 
 namespace BullerStudio.Services;
 
@@ -25,11 +26,14 @@ public sealed class PhysicsSimulationService
 
     public long CompletedFrameCount { get; private set; }
     public int LastCompletedActivePartCount { get; private set; }
+    public double LastCompletedSimulatedSeconds { get; private set; }
     internal bool TracksProject(GameProject candidate) => ReferenceEquals(project,candidate);
+    public double LastCompletedStepCostSeconds { get; private set; }
 
     public void Step(float elapsedSeconds)
     {
         if (!float.IsFinite(elapsedSeconds) || elapsedSeconds <= 0) return;
+        var stepStarted=Stopwatch.GetTimestamp();
         var parts = GameProjectStore.Flatten(project.Workspace.Children).Where(SceneNodeTypes.IsBasePart).ToArray();
         var appliedForces = BuildForceMap(parts);
         var velocityTargets = BuildVelocityMap(parts);
@@ -41,6 +45,7 @@ public sealed class PhysicsSimulationService
         foreach (var key in weldedTransforms.Keys.Where(key => !activeAssemblies.Contains(key)).ToArray()) weldedTransforms.Remove(key);
         var integratedParts = new HashSet<string>(StringComparer.Ordinal);
         var remaining = Math.Min(elapsedSeconds, .25f);
+        double simulatedSeconds = 0;
         while (remaining > 0)
         {
             var deltaTime = Math.Min(remaining, .02f);
@@ -86,6 +91,7 @@ public sealed class PhysicsSimulationService
             ApplyAngularMotion(parts, weldedGroups, ignoredPairs, deltaTime);
             ApplyMotorTransforms(parts, weldedGroups, deltaTime);
             remaining -= deltaTime;
+            simulatedSeconds += deltaTime;
         }
         var destroyHeight = project.Workspace.FallenPartsDestroyHeight;
         if (float.IsFinite(destroyHeight))
@@ -102,6 +108,8 @@ public sealed class PhysicsSimulationService
         }
         LastCompletedActivePartCount = integratedParts.Count == 0 ? 0
             : GameProjectStore.Flatten(project.Workspace.Children).Count(part => integratedParts.Contains(part.Id));
+        LastCompletedSimulatedSeconds = simulatedSeconds;
+        LastCompletedStepCostSeconds=Stopwatch.GetElapsedTime(stepStarted).TotalSeconds;
         CompletedFrameCount++;
     }
 

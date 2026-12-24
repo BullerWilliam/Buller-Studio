@@ -105,6 +105,7 @@ public sealed partial class LuaXRuntime
         var original = script.Globals.Get("getmetatable");
         script.Globals.Set("getmetatable", DynValue.NewCallback((context, args) =>
         {
+            if (args.Count == 0) throw new ScriptRuntimeException("getmetatable expects an argument.");
             if (args.Count > 0 && args[0].Type == DataType.UserData &&
                 args[0].UserData.Object is LocalLuaProxy proxy)
             {
