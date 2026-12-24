@@ -32,6 +32,10 @@ public sealed partial class LuaXRuntime
             "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
             "Size" => VectorValue([.. data.Size]),
             "Radius" => DynValue.NewNumber(data.Radius),
+            "Height" => DynValue.NewNumber(data.Height),
+            "InnerRadius" => DynValue.NewNumber(data.InnerRadius),
+            "Angle" => DynValue.NewNumber(data.Angle),
+            "Hollow" => DynValue.NewBoolean(data.Hollow),
             "AlwaysOnTop" => DynValue.NewBoolean(data.AlwaysOnTop),
             "DoubleSided" => DynValue.NewBoolean(data.DoubleSided),
             "ZIndex" => DynValue.NewNumber(data.ZIndex),
@@ -84,6 +88,16 @@ public sealed partial class LuaXRuntime
                 float[] values = [vector.X, vector.Y, vector.Z];
                 if ((name == "Size" ? data.Size : data.SizeRelativeOffset).SequenceEqual(values)) return DynValue.Nil;
                 if (name == "Size") data.Size = values; else data.SizeRelativeOffset = values; break;
+            case "Height" or "InnerRadius" or "Angle":
+                if (value.Type != DataType.Number || !double.IsFinite(value.Number) || value.Number < 0 || value.Number > float.MaxValue)
+                    throw new ScriptRuntimeException("Invalid handle geometry number.");
+                var dimension = (float)(name == "Angle" ? Math.Min(value.Number, 360) : value.Number);
+                if ((name == "Height" ? data.Height : name == "InnerRadius" ? data.InnerRadius : data.Angle) == dimension) return DynValue.Nil;
+                if (name == "Height") data.Height = dimension; else if (name == "InnerRadius") data.InnerRadius = dimension; else data.Angle = dimension; break;
+            case "Hollow":
+                if (value.Type != DataType.Boolean) throw new ScriptRuntimeException("Expected boolean.");
+                if (data.Hollow == value.Boolean) return DynValue.Nil;
+                data.Hollow = value.Boolean; break;
             case "Radius" or "Transparency":
                 if (value.Type != DataType.Number || !double.IsFinite(value.Number) || name == "Radius" && (value.Number < 0 || value.Number > float.MaxValue))
                     throw new ScriptRuntimeException("Invalid handle geometry number.");

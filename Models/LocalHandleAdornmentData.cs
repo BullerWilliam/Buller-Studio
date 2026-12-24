@@ -9,6 +9,10 @@ public sealed class LocalHandleAdornmentData
     public float[] SizeRelativeOffset { get; set; } = [0, 0, 0];
     public float[] Size { get; set; } = [1, 1, 1];
     public float Radius { get; set; } = 1;
+    public float Height { get; set; } = 1;
+    public float InnerRadius { get; set; }
+    public float Angle { get; set; } = 360;
+    public bool Hollow { get; set; }
     public float[] Color { get; set; } = [1, 1, 1];
     public float Transparency { get; set; }
     public bool Visible { get; set; } = true;
@@ -18,8 +22,14 @@ public sealed class LocalHandleAdornmentData
     public string AdornCullingMode { get; set; } = "Automatic";
     public string Shading { get; set; } = "Default";
 
-    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment";
-    public static string[] Properties(SceneNode node) => node.Type == "BoxHandleAdornment" ? [.. CommonProperties, "Size"] : [.. CommonProperties, "Radius"];
+    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment";
+    public static string[] Properties(SceneNode node) => node.Type switch
+    {
+        "BoxHandleAdornment" => [.. CommonProperties, "Size"],
+        "CylinderHandleAdornment" => [.. CommonProperties, "Radius", "Height", "InnerRadius", "Angle"],
+        "ConeHandleAdornment" => [.. CommonProperties, "Radius", "Height", "Hollow"],
+        _ => [.. CommonProperties, "Radius"]
+    };
     public static bool CanParent(SceneNode source, string? parentType) => IsHandle(source)
         && (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "Actor" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" || SceneNodeTypes.IsBasePartType(parentType))
         && source.Children.All(child => child.Type == "Folder" && IsFolderTree(child));

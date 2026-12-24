@@ -44,7 +44,7 @@ var lua=new GameScript {Source="""
     assert(not pcall(workspace.QueryDescendants,workspace,""))
     assert(not pcall(workspace.QueryDescendants,workspace,"Part >"))
     assert(not pcall(workspace.QueryDescendants,workspace,"Part,"))
-    assert(not pcall(workspace.QueryDescendants,workspace,"Part:has(.Red)"))
+    assert(not pcall(workspace.QueryDescendants,workspace,"Part:unsupported(.Red)"))
     assert(not pcall(workspace.QueryDescendants,workspace,"[$Score = nil]"))
     print("QUERY_DESCENDANTS_OK")
     """};

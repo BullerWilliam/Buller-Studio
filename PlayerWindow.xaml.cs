@@ -217,6 +217,7 @@ public partial class PlayerWindow : Window
         gameRuntime.SetLocalRenderedCameraPose(node => Dispatcher.Invoke(() => renderer.GetRenderedCameraPose(node)));
         gameRuntime.SetLocalViewportProjection((node, point) => Dispatcher.Invoke(() => renderer.ProjectWorldToViewport(node, point)));
         gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
+        gameRuntime.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         gameRuntime.SetLocalGuiHitTest((x, y) => Dispatcher.Invoke(() =>
         {
             GameGuiCanvas.UpdateLayout();
@@ -392,6 +393,7 @@ public partial class PlayerWindow : Window
 
     private void UpdateTimer_Tick(object? sender, EventArgs e)
     {
+        runtime?.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         var now = Stopwatch.GetTimestamp();
         var elapsed = Math.Clamp((float)Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds, .001f, .25f);
         lastUpdateTimestamp = now;

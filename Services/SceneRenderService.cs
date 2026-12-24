@@ -1625,7 +1625,14 @@ public sealed class SceneRenderService
         {
             if (!targets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
             var builder = new MeshBuilder();
-            if (preview.Sphere) builder.AddSphere(Vector3.Zero, preview.Radius, 32, 24);
+            if (preview.RadialTriangles is { } triangles)
+            {
+                for (int i = 0; i < triangles.Length; i += 3)
+                    builder.AddTriangle(new Vector3(triangles[i].X, triangles[i].Y, triangles[i].Z),
+                        new Vector3(triangles[i + 1].X, triangles[i + 1].Y, triangles[i + 1].Z),
+                        new Vector3(triangles[i + 2].X, triangles[i + 2].Y, triangles[i + 2].Z));
+            }
+            else if (preview.Sphere) builder.AddSphere(Vector3.Zero, preview.Radius, 32, 24);
             else builder.AddBox(Vector3.Zero, preview.Size[0], preview.Size[1], preview.Size[2]);
             var frame = preview.WorldFrame;
             var transform = new MatrixTransform3D(new Matrix3D(

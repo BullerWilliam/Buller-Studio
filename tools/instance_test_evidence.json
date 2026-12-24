@@ -1765,6 +1765,20 @@
           "Typed shared and shape fields, BasePart adornee reference lifecycle, composed rotated world geometry, clone and persisted reload; no native visual or advanced shading/interaction claims"
         ]
       }
+    },
+    {
+      "id": "local-radial-adornment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRadialAdornmentSmoke/LocalRadialAdornmentSmoke.csproj",
+      "source": "SmokeTests/LocalRadialAdornmentSmoke/Program.cs",
+      "coverage": {
+        "CylinderHandleAdornment": [
+          "Typed common and shape fields, clone/reference cleanup, persisted reload, approximate local sector/annulus/cone geometry; no native renderer or interaction claims"
+        ],
+        "ConeHandleAdornment": [
+          "Typed common and shape fields, clone/reference cleanup, persisted reload, approximate local sector/annulus/cone geometry; no native renderer or interaction claims"
+        ]
+      }
     }
   ]
 }

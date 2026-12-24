@@ -6,6 +6,7 @@ public sealed partial class LuaXRuntime
 {
     private float localGuiWidth=1280;
     private float localGuiHeight=800;
+    private bool localReducedMotion;
     private readonly Dictionary<string,List<BindableConnection>> localGuiSignals=new(StringComparer.Ordinal);
 
     private string LocalViewportDisplaySize()
@@ -27,6 +28,13 @@ public sealed partial class LuaXRuntime
         localGuiHeight=nextHeight;
         if(topbarChanged) QueueLocalGuiProperty("TopbarInset");
         if(LocalViewportDisplaySize()!=previousCategory) QueueLocalGuiProperty("ViewportDisplaySize");
+    }
+
+    public void SetLocalReducedMotion(bool enabled)
+    {
+        if(localReducedMotion==enabled) return;
+        localReducedMotion=enabled;
+        QueueLocalGuiProperty("ReducedMotionEnabled");
     }
 
     private void InstallLocalGuiEnums(Table enums)
@@ -79,7 +87,8 @@ public sealed partial class LuaXRuntime
         var signals=new Dictionary<string,Table>(StringComparer.Ordinal)
         {
             ["TopbarInset"]=CreateLocalGuiSignal("TopbarInset"),
-            ["ViewportDisplaySize"]=CreateLocalGuiSignal("ViewportDisplaySize")
+            ["ViewportDisplaySize"]=CreateLocalGuiSignal("ViewportDisplaySize"),
+            ["ReducedMotionEnabled"]=CreateLocalGuiSignal("ReducedMotionEnabled")
         };
         service.Set("GetPropertyChangedSignal",DynValue.NewCallback((_,args)=>
         {
@@ -93,9 +102,10 @@ public sealed partial class LuaXRuntime
         {
             "TopbarInset"=>LocalTopbarInset(),
             "ViewportDisplaySize"=>DynValue.NewString(LocalViewportDisplaySize()),
+            "ReducedMotionEnabled"=>DynValue.NewBoolean(localReducedMotion),
             _=>DynValue.Nil
         }:DynValue.Nil));
-        meta.Set("__newindex",DynValue.NewCallback((_,_)=>throw new ScriptRuntimeException("Local GuiService geometry properties are read-only.")));
+        meta.Set("__newindex",DynValue.NewCallback((_,_)=>throw new ScriptRuntimeException("Local GuiService host-derived properties are read-only.")));
         meta.ReadOnly=true;
         service.MetaTable=meta;
         service.ReadOnly=true;

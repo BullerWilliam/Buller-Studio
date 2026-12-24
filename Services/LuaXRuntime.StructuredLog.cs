@@ -7,7 +7,7 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private sealed record LocalLogEntry(string Message, string MessageType, double Timestamp,
-        Dictionary<string, object>? Context);
+        Dictionary<string, object>? Context, string? LoggerPath);
     private sealed class LogSnapshotBudget
     {
         public int Entries = 256;
@@ -19,9 +19,18 @@ public sealed partial class LuaXRuntime
     private const int LogMaxKeyLength = 1024;
     private const int LogMaxDepth = 8;
 
-    private DynValue StructuredLog(Table service, CallbackArguments args, string severity)
+    private DynValue StructuredLog(Table service, CallbackArguments args, string severity, LocalNamedLogger? logger = null, bool explicitSeverity = false)
     {
         var index = GetServiceMethodArgumentIndex(service, args);
+        if (logger is not null && !IsLiveNamedLogger(logger))
+            throw new ScriptRuntimeException("The logger is no longer live.");
+        if (explicitSeverity)
+        {
+            if (args.Count <= index || args[index].Type != DataType.String
+                || args[index].String is not ("MessageOutput" or "MessageInfo" or "MessageWarning" or "MessageError"))
+                throw new ScriptRuntimeException("Logger:Log expects a MessageType.");
+            severity = args[index++].String;
+        }
         if (args.Count < index + 1 || args.Count > index + 2 || args[index].Type != DataType.String)
             throw new ScriptRuntimeException("Structured logging expects a message string and optional context dictionary.");
         Dictionary<string, object>? context = null;
@@ -33,7 +42,7 @@ public sealed partial class LuaXRuntime
             context = SnapshotLogTable(value.Table, new HashSet<Table>(ReferenceEqualityComparer.Instance), 0, new LogSnapshotBudget());
         }
         var message = LimitLogText(args[index].String, LogMaxMessageLength);
-        RecordScriptLog(context is null ? message : RenderLogTemplate(message, context), severity, context);
+        RecordScriptLog(context is null ? message : RenderLogTemplate(message, context), severity, context, logger);
         return DynValue.Nil;
     }
 

@@ -1,8 +1,9 @@
+using System.Numerics;
 using BullerStudio.Models;
 
 namespace BullerStudio.Services;
 
-public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity);
+public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity, Vector3[]? RadialTriangles = null);
 
 public static class LocalHandleAdornmentGeometry
 {
@@ -22,8 +23,67 @@ public static class LocalHandleAdornmentGeometry
             local[i] = (float)((double)local[i] + (double)data.SizeRelativeOffset[i] * target.Size[i] / 2);
         if (!CFrameDirection.TryCompose(targetFrame, local, false, out var world)) return false;
         bool sphere = adornment.Type == "SphereHandleAdornment";
-        if (sphere ? !float.IsFinite(data.Radius) || data.Radius <= 0 : data.Size is not { Length: 3 } || !data.Size.All(value => float.IsFinite(value) && value > 0)) return false;
-        preview = new(world, sphere, [.. data.Size], data.Radius, [.. data.Color], 1 - data.Transparency);
+        Vector3[]? radial = null;
+        if (adornment.Type is "CylinderHandleAdornment" or "ConeHandleAdornment")
+        {
+            if (!TryRadialTriangles(adornment.Type, data, out radial)) return false;
+        }
+        else if (sphere ? !float.IsFinite(data.Radius) || data.Radius <= 0 : data.Size is not { Length: 3 } || !data.Size.All(value => float.IsFinite(value) && value > 0)) return false;
+        preview = new(world, sphere, [.. data.Size], data.Radius, [.. data.Color], 1 - data.Transparency, radial);
+        return true;
+    }
+
+    private static bool TryRadialTriangles(string type, LocalHandleAdornmentData data, out Vector3[] triangles)
+    {
+        triangles = [];
+        if (!float.IsFinite(data.Radius) || data.Radius <= 0 || !float.IsFinite(data.Height) || data.Height <= 0) return false;
+        bool cone = type == "ConeHandleAdornment";
+        float angle = cone ? 360 : data.Angle;
+        float inner = cone ? 0 : data.InnerRadius;
+        if (!float.IsFinite(angle) || angle <= 0 || angle > 360 || !float.IsFinite(inner) || inner < 0 || inner >= data.Radius) return false;
+        int segments = Math.Max(1, (int)Math.Ceiling(32 * (double)angle / 360));
+        float half = data.Height / 2;
+        var points = new List<Vector3>();
+        Vector3 Ring(float radius, int step, float z)
+        {
+            double radians = Math.PI * 2 * angle / 360 * step / segments;
+            return new((float)(radius * Math.Cos(radians)), (float)(radius * Math.Sin(radians)), z);
+        }
+        void Triangle(Vector3 a, Vector3 b, Vector3 c) { points.Add(a); points.Add(b); points.Add(c); }
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { Triangle(a,b,c); Triangle(a,c,d); }
+        var frontCenter = new Vector3(0,0,-half);
+        var backCenter = new Vector3(0,0,half);
+        for (int i = 0; i < segments; i++)
+        {
+            var a = Ring(data.Radius,i,-half); var b = Ring(data.Radius,i+1,-half);
+            var c = Ring(data.Radius,i+1,half); var d = Ring(data.Radius,i,half);
+            if (cone)
+            {
+                Triangle(frontCenter,c,d);
+                if (!data.Hollow) Triangle(backCenter,d,c);
+                continue;
+            }
+            Quad(a,b,c,d);
+            if (inner > 0)
+            {
+                var ia = Ring(inner,i,-half); var ib = Ring(inner,i+1,-half);
+                var ic = Ring(inner,i+1,half); var id = Ring(inner,i,half);
+                Quad(ia,id,ic,ib);
+                Quad(ia,ib,b,a);
+                Quad(id,d,c,ic);
+            }
+            else
+            {
+                Triangle(frontCenter,b,a);
+                Triangle(backCenter,d,c);
+            }
+        }
+        if (!cone && angle < 360)
+        {
+            Quad(Ring(inner,0,-half),Ring(data.Radius,0,-half),Ring(data.Radius,0,half),Ring(inner,0,half));
+            Quad(Ring(inner,segments,-half),Ring(inner,segments,half),Ring(data.Radius,segments,half),Ring(data.Radius,segments,-half));
+        }
+        triangles = points.ToArray();
         return true;
     }
 }

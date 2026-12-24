@@ -237,7 +237,7 @@ public sealed partial class LuaXRuntime
     {
         "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
-        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
+        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
@@ -330,6 +330,7 @@ public sealed partial class LuaXRuntime
         ResetContentProviderListeners();
         DisconnectCallbacksInRegistry(logServiceCallbacks);
         logServiceCallbacks.Clear();
+        ResetNamedLoggers();
         logHistory.Clear();
         dispatchingLogMessage = false;
         promptHoldStates.Clear();
@@ -4991,13 +4992,14 @@ public sealed partial class LuaXRuntime
             if (args.Count != GetServiceMethodArgumentIndex(service, args)) return DynValue.Nil;
             var result = new Table(script);
             var position = 1;
-            foreach (var (message, messageType, timestamp, context) in logHistory)
+            foreach (var (message, messageType, timestamp, context, loggerPath) in logHistory)
             {
                 var entry = new Table(script);
                 entry.Set("message", DynValue.NewString(message));
                 entry.Set("messageType", DynValue.NewString(messageType));
                 entry.Set("timestamp", DynValue.NewNumber(timestamp));
                 if (context is not null) entry.Set("context", MakeLogContext(context));
+                if (loggerPath is not null) entry.Set("loggerPath", DynValue.NewString(loggerPath));
                 result.Set(position++, DynValue.NewTable(entry));
             }
             return DynValue.NewTable(result);
@@ -5005,6 +5007,7 @@ public sealed partial class LuaXRuntime
         service.Set("Output", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageOutput")));
         service.Set("Info", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageInfo")));
         service.Set("Warn", DynValue.NewCallback((_, args) => StructuredLog(service, args, "MessageWarning")));
+        service.Set("GetLogger", DynValue.NewCallback((_, args) => GetNamedLogger(service, args, null)));
         service.Set("ClearOutput", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != GetServiceMethodArgumentIndex(service, args))
@@ -5026,16 +5029,24 @@ public sealed partial class LuaXRuntime
         return service;
     }
 
-    private void RecordScriptLog(string message, string messageType, Dictionary<string, object>? context = null)
+    private void RecordScriptLog(string message, string messageType, Dictionary<string, object>? context = null, LocalNamedLogger? logger = null)
     {
-        logHistory.Enqueue(new LocalLogEntry(message, messageType, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d, context));
+        logHistory.Enqueue(new LocalLogEntry(message, messageType, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d, context, logger?.FullPath));
         if (logHistory.Count > 512) logHistory.Dequeue();
-        output?.Invoke(messageType == "MessageWarning" ? $"Warning: {message}" : message);
-        if (dispatchingLogMessage || !logServiceCallbacks.TryGetValue("MessageOut", out var callbacks)) return;
+        var outputMessage = logger is null ? message : $"[{logger.FullPath}] {message}";
+        output?.Invoke(messageType == "MessageWarning" ? $"Warning: {outputMessage}"
+            : messageType == "MessageError" ? $"Error: {outputMessage}" : outputMessage);
+        if (dispatchingLogMessage) return;
+        var recipients = new List<ScriptCallback>();
+        for (var current = logger; current is not null; current = current.Parent)
+            if (IsLiveNamedLogger(current) && current.Callbacks.TryGetValue("MessageOut", out var namedCallbacks))
+                recipients.AddRange(namedCallbacks);
+        if (logServiceCallbacks.TryGetValue("MessageOut", out var callbacks)) recipients.AddRange(callbacks);
+        if (recipients.Count == 0) return;
         dispatchingLogMessage = true;
         try
         {
-            foreach (var callback in callbacks.ToArray())
+            foreach (var callback in recipients)
                 StartConnectedInteractionCallback(callback, DynValue.NewString(message), DynValue.NewString(messageType), MakeLogContext(context));
         }
         finally { dispatchingLogMessage = false; }
@@ -7675,6 +7686,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, proximityPromptServiceCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, contentProviderCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, logServiceCallbacks);
+        RemoveNamedLoggerCallbacksOwnedBy(scriptIds);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorRightCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, clickDetectorHoverEnterCallbacks);

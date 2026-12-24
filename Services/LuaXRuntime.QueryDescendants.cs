@@ -7,8 +7,8 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private enum QueryFilterKind { Class, Name, Tag, Property, Attribute }
-    private sealed record QueryFilter(QueryFilterKind Kind, string Name, DynValue? Expected = null);
+    private enum QueryFilterKind { Class, Name, Tag, Property, Attribute, Not, Has }
+    private sealed record QueryFilter(QueryFilterKind Kind, string Name, DynValue? Expected = null, List<List<QueryStep>>? Nested = null);
     private sealed record QueryStep(bool Direct, List<QueryFilter> Filters);
 
     private sealed class LocalDescendantQueryParser(string text)
@@ -84,7 +84,7 @@ public sealed partial class LuaXRuntime
             return new QueryFilter(attribute ? QueryFilterKind.Attribute : QueryFilterKind.Property, name, value);
         }
 
-        private List<QueryFilter> Compound()
+        private List<QueryFilter> Compound(int depth)
         {
             var filters = new List<QueryFilter>();
             if (char.IsLetterOrDigit(Current) || Current == '_')
@@ -94,6 +94,13 @@ public sealed partial class LuaXRuntime
                 if (Take('.')) filters.Add(new QueryFilter(QueryFilterKind.Tag, Identifier()));
                 else if (Take('#')) filters.Add(new QueryFilter(QueryFilterKind.Name, Identifier()));
                 else if (Take('[')) filters.Add(Bracket());
+                else if (Take(':'))
+                {
+                    string name = Identifier();
+                    if (depth >= 8 || name is not ("has" or "not") || !Take('(')) throw Error();
+                    var nested = ParseList(depth + 1, name == "has", true);
+                    filters.Add(new QueryFilter(name == "has" ? QueryFilterKind.Has : QueryFilterKind.Not, name, Nested: nested));
+                }
                 else break;
                 if (filters.Count > 32) throw Error();
             }
@@ -105,26 +112,38 @@ public sealed partial class LuaXRuntime
         internal List<List<QueryStep>> Parse()
         {
             if (text.Length == 0 || text.Length > 4096) throw Error();
+            return ParseList(0, true, false);
+        }
+
+        private List<List<QueryStep>> ParseList(int depth, bool allowRelative, bool nested)
+        {
             var lists = new List<List<QueryStep>>();
             while (true)
             {
                 Spaces();
-                bool direct = Take('>') && !Take('>');
+                bool leading = Take('>');
+                if (leading && !allowRelative) throw Error();
+                bool direct = leading && !Take('>');
                 Spaces();
                 var chain = new List<QueryStep>();
                 while (true)
                 {
-                    chain.Add(new QueryStep(direct, Compound()));
+                    chain.Add(new QueryStep(direct, Compound(depth)));
                     if (chain.Count > 16) throw Error();
                     Spaces();
-                    if (End || Current == ',') break;
+                    if (End || Current == ',' || (nested && Current == ')')) break;
                     if (!Take('>')) throw Error();
                     direct = !Take('>');
                     Spaces();
                 }
                 lists.Add(chain);
                 if (lists.Count > 32) throw Error();
-                if (End) return lists;
+                if (nested && Take(')')) return lists;
+                if (End)
+                {
+                    if (nested) throw Error();
+                    return lists;
+                }
                 if (!Take(',')) throw Error();
             }
         }
@@ -168,32 +187,66 @@ public sealed partial class LuaXRuntime
         var queries = new LocalDescendantQueryParser(args[index].String).Parse();
         SynchronizeInstances();
         var result = new Table(script);
-        var returned = new HashSet<string>(StringComparer.Ordinal);
         int work = 0;
-        foreach (var chain in queries)
+        var negations = new Dictionary<(string Scope, QueryFilter Filter), HashSet<string>>();
+        var contains = new Dictionary<(string Node, QueryFilter Filter), bool>();
+
+        bool Matches(SceneNode scope, SceneNode node, Table instance, QueryFilter filter)
         {
-            var parents = new List<SceneNode> { root };
-            foreach (var step in chain)
+            if (filter.Kind == QueryFilterKind.Not)
             {
-                var matches = new List<SceneNode>();
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var parent in parents)
+                var key = (scope.Id, filter);
+                if (!negations.TryGetValue(key, out var matching))
                 {
-                    IEnumerable<SceneNode> candidates = step.Direct ? parent.Children : GameProjectStore.Flatten(parent.Children);
-                    foreach (var candidate in candidates)
-                    {
-                        if (++work > 100000) throw new ScriptRuntimeException("QueryDescendants exceeded the local traversal limit.");
-                        if (seen.Add(candidate.Id) && instances.TryGetValue(candidate.Id, out var instance) &&
-                            step.Filters.All(filter => MatchesLocalQuery(candidate, instance, filter))) matches.Add(candidate);
-                    }
+                    matching = Evaluate(scope, filter.Nested!).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+                    negations.Add(key, matching);
                 }
-                parents = matches;
-                if (parents.Count == 0) break;
+                return !matching.Contains(node.Id);
             }
-            foreach (var node in parents)
-                if (instances.TryGetValue(node.Id, out var instance) && returned.Add(node.Id))
-                    result.Set(returned.Count, DynValue.NewTable(instance));
+            if (filter.Kind == QueryFilterKind.Has)
+            {
+                var key = (node.Id, filter);
+                if (!contains.TryGetValue(key, out bool matching))
+                {
+                    matching = Evaluate(node, filter.Nested!).Any();
+                    contains.Add(key, matching);
+                }
+                return matching;
+            }
+            return MatchesLocalQuery(node, instance, filter);
         }
+
+        IEnumerable<SceneNode> Evaluate(SceneNode scope, List<List<QueryStep>> lists)
+        {
+            var returned = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var chain in lists)
+            {
+                var parents = new List<SceneNode> { scope };
+                foreach (var step in chain)
+                {
+                    var matches = new List<SceneNode>();
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var parent in parents)
+                    {
+                        IEnumerable<SceneNode> candidates = step.Direct ? parent.Children : GameProjectStore.Flatten(parent.Children);
+                        foreach (var candidate in candidates)
+                        {
+                            if (++work > 100000) throw new ScriptRuntimeException("QueryDescendants exceeded the local traversal limit.");
+                            if (seen.Add(candidate.Id) && instances.TryGetValue(candidate.Id, out var instance) &&
+                                step.Filters.All(filter => Matches(scope, candidate, instance, filter))) matches.Add(candidate);
+                        }
+                    }
+                    parents = matches;
+                    if (parents.Count == 0) break;
+                }
+                foreach (var node in parents)
+                    if (returned.Add(node.Id)) yield return node;
+            }
+        }
+
+        int indexResult = 1;
+        foreach (var node in Evaluate(root, queries))
+            if (instances.TryGetValue(node.Id, out var instance)) result.Set(indexResult++, DynValue.NewTable(instance));
         return DynValue.NewTable(result);
     }
 }
