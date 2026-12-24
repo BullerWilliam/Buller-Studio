@@ -11,6 +11,7 @@ public sealed partial class LuaXRuntime
     {
         var font = new Table(script);
         foreach (var name in LocalTextFontMap.LegacyNames) font.Set(name, DynValue.NewString(name));
+        font.Set("Unknown",DynValue.NewString("Unknown"));
         font.ReadOnly = true;
         enums.Set("Font", DynValue.NewTable(font));
     }

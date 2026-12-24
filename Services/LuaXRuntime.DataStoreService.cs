@@ -227,6 +227,7 @@ public sealed partial class LuaXRuntime
             }
             throw new ScriptRuntimeException("Local data store update retry limit reached.");
         }));
+        InstallLocalDataStoreKeys(store,name,scope,allScopes);
         store.ReadOnly=true;
         return store;
     }

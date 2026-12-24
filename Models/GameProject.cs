@@ -179,6 +179,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ControllerPartSensorData? ControllerPartSensor { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalControllerData? LocalController { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AnimationConstraintData? AnimationConstraint { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalRigDescriptionData? LocalRigDescription { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
@@ -528,6 +529,8 @@ public sealed class SceneNode
     public string TextColor { get; set; } = "#FFFFFF";
     public string TextXAlignment { get; set; } = "Center";
     public string TextYAlignment { get; set; } = "Center";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalFontFaceData? GuiFontFace { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? GuiFontLegacyName { get; set; }
     public bool MultiLine { get; set; }
     public bool TextWrapped { get; set; }
     public bool TextEditable { get; set; } = true;

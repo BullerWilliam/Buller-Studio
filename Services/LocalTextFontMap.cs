@@ -18,7 +18,8 @@ internal static class LocalTextFontMap
         ["GothamBlack"]=("Montserrat","Heavy","Normal"), ["Roboto"]=("Roboto","Regular","Normal"),
         ["RobotoMono"]=("RobotoMono","Regular","Normal"), ["BuilderSans"]=("BuilderSans","Regular","Normal"),
         ["BuilderSansMedium"]=("BuilderSans","Medium","Normal"), ["BuilderSansBold"]=("BuilderSans","Bold","Normal"),
-        ["BuilderSansExtraBold"]=("BuilderSans","ExtraBold","Normal"), ["Garamond"]=("Garamond","Regular","Normal")
+        ["BuilderSansExtraBold"]=("BuilderSans","ExtraBold","Normal"), ["Garamond"]=("Garamond","Regular","Normal"),
+        ["FredokaOne"]=("FredokaOne","Regular","Normal")
     };
 
     internal static IEnumerable<string> LegacyNames => Legacy.Keys;
@@ -31,6 +32,14 @@ internal static class LocalTextFontMap
         return true;
     }
 
+    internal static string LegacyNameFor(LocalFontFaceData face,string? preferred=null)
+    {
+        if(preferred is not null && TryLegacyFont(preferred,out var preferredFace) && preferredFace==face)return preferred;
+        foreach(var name in LegacyNames)
+            if(TryLegacyFont(name,out var candidate)&&candidate==face)return name;
+        return "Unknown";
+    }
+
     internal static bool TryNativeFont(LocalFontFaceData face, out string family, out int weight, out bool italic)
     {
         family = face.Family switch
@@ -40,6 +49,7 @@ internal static class LocalTextFontMap
             "rbxasset://fonts/families/Inconsolata.json" or "rbxasset://fonts/families/RobotoMono.json" => "Consolas",
             "rbxasset://fonts/families/Montserrat.json" or "rbxasset://fonts/families/Roboto.json" => "Arial",
             "rbxasset://fonts/families/Garamond.json" => "Times New Roman",
+            "rbxasset://fonts/families/FredokaOne.json" => "Comic Sans MS",
             _ => ""
         };
         var weightIndex = Array.IndexOf(LocalFontFaceData.Weights, face.Weight);

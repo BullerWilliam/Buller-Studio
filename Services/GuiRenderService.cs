@@ -699,6 +699,7 @@ public static class GuiRenderService
         var content = new Grid();
         root.Child = content;
         var element = CreateVisual(node, project, width, height, activated, textChanged, propertyChanged, mouseButtonSignal, textFocusSignal, textStrokes);
+        if(element is not null && parentSupportsTextShadow(node))ApplyGuiTypeface(element,node);
         var textShadows = node.Children.Where(child => child.Type == "UIShadow" && child.Enabled && child.ShadowMode == "Text")
             .OrderBy(child => child.ZIndex).ToArray();
         if (textShadows.Length > 0 && parentSupportsTextShadow(node))
@@ -923,6 +924,40 @@ public static class GuiRenderService
         "Bottom"=>VerticalAlignment.Bottom,
         _=>VerticalAlignment.Center
     };
+    private static void ApplyGuiTypeface(FrameworkElement element,SceneNode node)
+    {
+        var face=node.GuiFontFace??new();
+        if(!LocalTextFontMap.TryNativeFont(face,out var family,out var weight,out var italic))
+            LocalTextFontMap.TryNativeFont(new(),out family,out weight,out italic);
+        var typeface=new Typeface(new FontFamily(family),italic?FontStyles.Italic:FontStyles.Normal,FontWeight.FromOpenTypeWeight(weight),FontStretches.Normal);
+        void Apply(FrameworkElement visual)
+        {
+            switch(visual)
+            {
+                case TextBlock text:
+                    text.FontFamily=typeface.FontFamily;
+                    text.FontWeight=typeface.Weight;
+                    text.FontStyle=typeface.Style;
+                    break;
+                case Control control:
+                    control.FontFamily=typeface.FontFamily;
+                    control.FontWeight=typeface.Weight;
+                    control.FontStyle=typeface.Style;
+                    if(control is ContentControl {Content:FrameworkElement contentChild})Apply(contentChild);
+                    break;
+                case StrokeTextVisual stroke:
+                    stroke.SetTypeface(typeface);
+                    break;
+                case Panel panel:
+                    foreach(var panelChild in panel.Children.OfType<FrameworkElement>())Apply(panelChild);
+                    break;
+                case Decorator {Child:FrameworkElement decoratedChild}:
+                    Apply(decoratedChild);
+                    break;
+            }
+        }
+        Apply(element);
+    }
 
     private static bool parentSupportsTextShadow(SceneNode node) => node.Type is "TextLabel" or "TextButton" or "TextBox";
 
@@ -969,6 +1004,7 @@ public static class GuiRenderService
                 IsHitTestVisible = false
             };
         }
+        if(shadow.ShadowMode=="Text")ApplyGuiTypeface(visual,parent);
         if (blur > 0) visual.Effect = new BlurEffect { Radius = blur };
         Canvas.SetLeft(visual, offsetX - (shadow.ShadowInset ? 0 : spreadX));
         Canvas.SetTop(visual, offsetY - (shadow.ShadowInset ? 0 : spreadY));
@@ -1136,6 +1172,7 @@ public static class GuiRenderService
         private readonly Brush foreground;
         private readonly IReadOnlyList<SceneNode> strokes;
         private string text;
+        private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
         public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical)
         {
@@ -1153,9 +1190,15 @@ public static class GuiRenderService
 
         public TextBlock CreateMeasurementProbe() => new()
         {
-            Text = text, FontFamily = SystemFonts.MessageFontFamily, FontSize = fontSize,
+            Text = text, FontFamily = typeface.FontFamily, FontWeight=typeface.Weight, FontStyle=typeface.Style, FontSize = fontSize,
             TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None
         };
+
+        public void SetTypeface(Typeface value)
+        {
+            typeface=value;
+            InvalidateVisual();
+        }
 
         public void SetText(string value)
         {
@@ -1167,7 +1210,6 @@ public static class GuiRenderService
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            var typeface = new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
             var formatted = new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 typeface, fontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
             {
@@ -1229,6 +1271,7 @@ public static class GuiRenderService
         {
             var candidate = (lower + upper) / 2;
             var probe = new TextBlock { Text = node.Text, FontSize = candidate, TextWrapping = TextWrapping.Wrap };
+            ApplyGuiTypeface(probe,node);
             probe.Measure(new Size(availableWidth, double.PositiveInfinity));
             if (probe.DesiredSize.Width <= availableWidth + .5 && probe.DesiredSize.Height <= availableHeight + .5) lower = candidate;
             else upper = candidate;
@@ -1813,6 +1856,7 @@ public static class GuiRenderService
             FontSize = FontSizeFor(node, width, height),
             TextWrapping = wrapsText ? TextWrapping.Wrap : TextWrapping.NoWrap
         };
+        ApplyGuiTypeface(text,node);
         var measureWidth = wrapsText && !automaticWidth ? Math.Max(1, width - padding.Left - padding.Right) : double.PositiveInfinity;
         text.Measure(new Size(measureWidth, double.PositiveInfinity));
         return new Size(text.DesiredSize.Width + padding.Left + padding.Right, text.DesiredSize.Height + padding.Top + padding.Bottom);

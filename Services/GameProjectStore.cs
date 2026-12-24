@@ -527,6 +527,15 @@ public static class GameProjectStore
             node.ImageRectSize = NormalizeImageRectPair(node.ImageRectSize);
             if(node.TextXAlignment is not ("Left" or "Center" or "Right"))node.TextXAlignment="Center";
             if(node.TextYAlignment is not ("Top" or "Center" or "Bottom"))node.TextYAlignment="Center";
+            if(node.GuiFontFace is { } guiFont)
+            {
+                if(!LocalTextFontMap.TryNativeFont(guiFont,out _,out _,out _))
+                {
+                    node.GuiFontFace=null;
+                    node.GuiFontLegacyName=null;
+                }
+                else node.GuiFontLegacyName=LocalTextFontMap.LegacyNameFor(guiFont,node.GuiFontLegacyName);
+            }
             node.TextSize = float.IsFinite(node.TextSize) ? Math.Clamp(node.TextSize, 1, 200) : 18;
             node.StrokeThickness = float.IsFinite(node.StrokeThickness) ? Math.Clamp(node.StrokeThickness, 0, 100) : 1;
             if (node.StrokeApplyMode is not ("Contextual" or "Border")) node.StrokeApplyMode = "Contextual";
@@ -908,6 +917,11 @@ public static class GameProjectStore
         foreach (var control in Flatten(project).Where(node => node.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => !validObjectIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 control.IKControl.ReferenceIds[key] = string.Empty;
+        var validRigJoints=Flatten(project).Where(LocalRigDescriptionData.ValidJoint).Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var rig in Flatten(project).Where(node=>LocalRigDescriptionData.IsRig(node)&&node.LocalRigDescription is not null))
+            foreach(var key in rig.LocalRigDescription!.ReferenceIds.Keys.ToArray())
+                if(!LocalRigDescriptionData.Joints.Contains(key)||!validRigJoints.Contains(rig.LocalRigDescription.ReferenceIds[key]))
+                    rig.LocalRigDescription.ReferenceIds[key]=string.Empty;
         var controllerReferenceNodes = Flatten(project).GroupBy(node => node.Id).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         foreach (var manager in Flatten(project).Where(node => node.Type == "ControllerManager" && node.LocalController is not null))
             foreach (var key in manager.LocalController!.ReferenceIds.Keys.ToArray())
@@ -1062,6 +1076,9 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
             if (idMap.TryGetValue(node.Occupant, out var occupant)) node.Occupant = occupant;
+            if(node.LocalRigDescription is {} rig)
+                foreach(var key in rig.ReferenceIds.Keys.ToArray())
+                    if(idMap.TryGetValue(rig.ReferenceIds[key],out var mappedRigJoint))rig.ReferenceIds[key]=mappedRigJoint;
             if (node.LocalController is { } controller)
                 foreach (var key in controller.ReferenceIds.Keys.ToArray())
                     if (idMap.TryGetValue(controller.ReferenceIds[key], out var mappedControllerRef)) controller.ReferenceIds[key] = mappedControllerRef;
@@ -1099,6 +1116,8 @@ public static class GameProjectStore
         if (LocalHandleAdornmentData.IsLocalAdornment(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
+        if(LocalRigDescriptionData.IsRig(source))return LocalRigDescriptionData.CanParent(source,destinationParent.Type);
+        if(LocalRigDescriptionData.IsRig(destinationParent))return false;
         if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
         if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1273,6 +1292,8 @@ public static class GameProjectStore
         if (LocalHandleAdornmentData.IsLocalAdornment(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
+        if(LocalRigDescriptionData.IsRig(source))return LocalRigDescriptionData.CanParent(source,destinationParent.Type);
+        if(LocalRigDescriptionData.IsRig(destinationParent))return false;
         if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
         if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1529,6 +1550,8 @@ public static class GameProjectStore
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
         if (node.Type == "HapticEffect") return CanParentHapticEffect(node, parentType);
         if (parentType == "HapticEffect") return false;
+        if(LocalRigDescriptionData.IsRig(node))return LocalRigDescriptionData.CanParent(node,parentType);
+        if(parentType=="HumanoidRigDescription")return false;
         if (LocalWrapData.IsWrap(node)) return LocalWrapData.CanParent(node,parentType);
         if (parentType is "WrapLayer" or "WrapTarget") return false;
         if (FaceControlsData.IsFaceControls(node)) return parentType == "MeshPart" && node.Children.Count == 0;

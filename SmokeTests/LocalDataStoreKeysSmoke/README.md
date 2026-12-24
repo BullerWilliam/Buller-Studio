@@ -1,0 +1,9 @@
+# Local DataStore key listing
+
+`DataStore:ListKeysAsync(prefix, pageSize, cursor, excludeDeleted)` enumerates actual persisted standard-store key records for the exact store name and scope. The default 50, bounded 100 maximum, prefix filtering, deterministic ordinal order, read-only DataStoreKey.KeyName, typed DataStoreKeyPages, exclusive continuation and empty final cursor are implemented. The local store's existing 512-key limit means filtering deleted keys never needs to scan beyond that bound; retained tombstones are listed by default and excluded only when requested. An overwritten tombstone becomes live again.
+
+AllScopes reports the actual stored scope/key display strings with separate underlying persisted identity retained in the cursor (including existing slash-delimiter ambiguities). Existing local GetAsync addressing rules are unchanged, so unusual persisted scope names containing slash or combined names over the existing input length limit may not be round-trippable through the existing AllScopes GetAsync. No fabricated key is returned, and equal display strings are not collapsed. Cursor tokens are local to the same store/scope/filter and not Roblox cloud cursors. Each next page rereads current local records after the last returned key. No stored values are read into results or modified; no cloud calls.
+
+Tests use an isolated temporary sidecar with persistence across runtime replacement, scoped/AllScopes and ordered-store isolation, latest tombstones and revival, page ordering/continuation, UTF-8 cursor, default paging, live mutation between page reads, client rejection including borrowed handles and pages, immutable fields, and byte-identical persisted data after read-only listing.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/DataStore#ListKeysAsync

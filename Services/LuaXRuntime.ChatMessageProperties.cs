@@ -8,6 +8,7 @@ public sealed partial class LuaXRuntime
 {
     private sealed class LocalFontState(LocalFontFaceData value) { public LocalFontFaceData Data = value; }
     private readonly ConditionalWeakTable<Table, LocalFontState> chatFonts = new();
+    private Table? chatFontMetatable;
     private static readonly string[] TextChatMembers = ["Text", "PrefixText", "Translation"];
     private static readonly string[] BubbleChatMembers = ["Text", "PrefixText", "Translation", "BackgroundColor3", "BackgroundTransparency", "FontFace", "TailVisible", "TextColor3", "TextSize"];
 
@@ -23,6 +24,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallChatFont()
     {
+        chatFontMetatable=null;
         var font = new Table(script);
         foreach (var method in new[] { "new", "fromName", "fromId" })
             font.Set(method, DynValue.NewCallback((_, args) =>
@@ -68,34 +70,45 @@ public sealed partial class LuaXRuntime
         var state = new LocalFontState(data);
         runtimeTypeTags.Add(table, new LuaXTypeTag("Font"));
         chatFonts.Add(table, state);
-        var meta = new Table(script);
-        meta.Set("__index", DynValue.NewCallback((_, args) => args.Count > 1 && args[1].Type == DataType.String ? args[1].String switch
+        table.MetaTable=chatFontMetatable??=CreateChatFontMetatable();
+        return DynValue.NewTable(table);
+    }
+
+    private Table CreateChatFontMetatable()
+    {
+        var meta=new Table(script);
+        meta.Set("__index",DynValue.NewCallback((_,args)=>
         {
-            "Family" => DynValue.NewString(state.Data.Family),
-            "Weight" => DynValue.NewString(state.Data.Weight),
-            "Style" => DynValue.NewString(state.Data.Style),
-            "Bold" => DynValue.NewBoolean(state.Data.Weight is "Bold" or "ExtraBold" or "Heavy"),
-            _ => DynValue.Nil
-        } : DynValue.Nil));
-        meta.Set("__newindex", DynValue.NewCallback((_, args) =>
-        {
-            if (args.Count < 3 || args[1].Type != DataType.String) throw new ScriptRuntimeException("Invalid Font property.");
-            var value = args[2];
-            state.Data = args[1].String switch
+            if(args.Count<2||args[0].Type!=DataType.Table||args[1].Type!=DataType.String||!chatFonts.TryGetValue(args[0].Table,out var state))
+                return DynValue.Nil;
+            return args[1].String switch
             {
-                "Bold" when value.Type == DataType.Boolean => state.Data with { Weight = value.Boolean ? "Bold" : "Regular" },
-                "Family" when value.Type == DataType.String && LocalFontFaceData.IsFamilyValid(value.String) => state.Data with { Family = value.String },
-                "Weight" when value.Type == DataType.String && LocalFontFaceData.Weights.Contains(value.String) => state.Data with { Weight = value.String },
-                "Style" when value.Type == DataType.String && LocalFontFaceData.Styles.Contains(value.String) => state.Data with { Style = value.String },
-                _ => throw new ScriptRuntimeException("Invalid Font property.")
+                "Family"=>DynValue.NewString(state.Data.Family),
+                "Weight"=>DynValue.NewString(state.Data.Weight),
+                "Style"=>DynValue.NewString(state.Data.Style),
+                "Bold"=>DynValue.NewBoolean(state.Data.Weight is "Bold" or "ExtraBold" or "Heavy"),
+                _=>DynValue.Nil
+            };
+        }));
+        meta.Set("__newindex",DynValue.NewCallback((_,args)=>
+        {
+            if(args.Count<3||args[0].Type!=DataType.Table||args[1].Type!=DataType.String||!chatFonts.TryGetValue(args[0].Table,out var state))
+                throw new ScriptRuntimeException("Invalid Font property.");
+            var value=args[2];
+            state.Data=args[1].String switch
+            {
+                "Bold" when value.Type==DataType.Boolean=>state.Data with {Weight=value.Boolean?"Bold":"Regular"},
+                "Family" when value.Type==DataType.String&&LocalFontFaceData.IsFamilyValid(value.String)=>state.Data with {Family=value.String},
+                "Weight" when value.Type==DataType.String&&LocalFontFaceData.Weights.Contains(value.String)=>state.Data with {Weight=value.String},
+                "Style" when value.Type==DataType.String&&LocalFontFaceData.Styles.Contains(value.String)=>state.Data with {Style=value.String},
+                _=>throw new ScriptRuntimeException("Invalid Font property.")
             };
             return DynValue.Nil;
         }));
-        meta.Set("__eq", DynValue.NewCallback((_, args) => DynValue.NewBoolean(args.Count == 2 &&
-            args[0].Type == DataType.Table && args[1].Type == DataType.Table &&
-            chatFonts.TryGetValue(args[0].Table, out var left) && chatFonts.TryGetValue(args[1].Table, out var right) && left.Data == right.Data)));
-        table.MetaTable = meta;
-        return DynValue.NewTable(table);
+        meta.Set("__eq",DynValue.NewCallback((_,args)=>DynValue.NewBoolean(args.Count==2
+            && args[0].Type==DataType.Table&&args[1].Type==DataType.Table
+            && chatFonts.TryGetValue(args[0].Table,out var left)&&chatFonts.TryGetValue(args[1].Table,out var right)&&left.Data==right.Data)));
+        return meta;
     }
 
     private static string? ChatMessageProperty(SceneNode node, string name) =>

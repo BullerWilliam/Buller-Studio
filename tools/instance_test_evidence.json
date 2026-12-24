@@ -2110,6 +2110,48 @@
           "Persistent typed horizontal/vertical text alignment with signal validation, clone and editor fields; WPF rendered fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-humanoid-rig-description-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidRigDescriptionSmoke/LocalHumanoidRigDescriptionSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidRigDescriptionSmoke/Program.cs",
+      "coverage": {
+        "HumanoidRigDescription": [
+          "111 typed joint authoring fields, 4 documented lookup methods, joint reference validation and cloning/persistence; no rig solving or retargeting"
+        ]
+      }
+    },
+    {
+      "id": "tween-rect-udim-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TweenRectUDimSmoke/TweenRectUDimSmoke.csproj",
+      "source": "SmokeTests/TweenRectUDimSmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Actual SliceCenter Rect tween interpolation and cancellation"
+        ],
+        "UIPadding": [
+          "Actual PaddingTop UDim tween interpolation and replacement"
+        ]
+      }
+    },
+    {
+      "id": "local-gui-font-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiFontSmoke/LocalGuiFontSmoke.csproj",
+      "source": "SmokeTests/LocalGuiFontSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent local mapped font/FontFace, typed copied values and equality, WPF typography compile only, no remote font or exact glyph parity"
+        ],
+        "TextButton": [
+          "Persistent local mapped font/FontFace, typed copied values and equality, WPF typography compile only, no remote font or exact glyph parity"
+        ],
+        "TextBox": [
+          "Persistent local mapped font/FontFace, typed copied values and equality, WPF typography compile only, no remote font or exact glyph parity"
+        ]
+      }
     }
   ]
 }
