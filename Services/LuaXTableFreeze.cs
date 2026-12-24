@@ -32,7 +32,7 @@ public sealed partial class LuaXRuntime
         var guard = DynValue.NewCallback((_, args) =>
         {
             if (args.Count > 0 && args[0].Type == DataType.Table && args[0].Table.ReadOnly
-                && !runtimeTypeTags.TryGetValue(args[0].Table, out var ignored))
+                && (!runtimeTypeTags.TryGetValue(args[0].Table, out var tag) || tag.Name == "Content"))
                 throw new ScriptRuntimeException("cannot modify a frozen table.");
             return DynValue.Void;
         });

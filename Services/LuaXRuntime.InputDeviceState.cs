@@ -36,6 +36,7 @@ public sealed partial class LuaXRuntime
                 result.Set(n++, DynValue.NewTable(CreateInputObject("Unknown", "Begin", type)));
             return DynValue.NewTable(result);
         }));
+        service.Set("GetGamepadState", DynValue.NewCallback((_, args) => GetLocalGamepadState(service, args)));
         service.Set("GetConnectedGamepads", DynValue.NewCallback((_, args) =>
         {
             RequireNoInputArguments(service, args);
@@ -83,6 +84,7 @@ public sealed partial class LuaXRuntime
         if (gamepadAvailable == available) return;
         gamepadAvailable = available;
         userInputService?.Set("GamepadEnabled", DynValue.NewBoolean(available));
+        if (!available) ClearLocalGamepadSample();
         if (!available)
             foreach (var key in pressedInputTypes.Where(pair => pair.Value == "Gamepad1").Select(pair => pair.Key).ToArray())
                 FireUserInput(key, false, false, inputType: "Gamepad1");
@@ -91,6 +93,7 @@ public sealed partial class LuaXRuntime
 
     private void ClearLocalInputDeviceState()
     {
+        ClearLocalGamepadSample();
         pressedInputTypes.Clear();
         pressedMouseButtons.Clear();
         lastInputType = "None";

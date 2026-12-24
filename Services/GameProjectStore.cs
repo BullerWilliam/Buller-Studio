@@ -922,6 +922,9 @@ public static class GameProjectStore
         var validInputActions = Flatten(project).Where(node => node.Type == "InputAction").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var label in Flatten(project).Where(node => node.Type == "InputActionLabel" && node.ObjectValueId.Length > 0))
             if (!validInputActions.Contains(label.ObjectValueId)) label.ObjectValueId = string.Empty;
+        var validSensorParts = Flatten(project).Where(SceneNodeTypes.IsBasePart).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var sensor in Flatten(project).Where(node => node.Type == "ControllerPartSensor" && node.ObjectValueId.Length > 0))
+            if (!validSensorParts.Contains(sensor.ObjectValueId)) sensor.ObjectValueId = string.Empty;
         var validSoundGroupIds = Flatten(project).Where(node => node.Type == "SoundGroup").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var sound in Flatten(project).Where(node => node.Type == "Sound" && node.SoundGroupId.Length > 0))
             if (!validSoundGroupIds.Contains(sound.SoundGroupId)) sound.SoundGroupId = string.Empty;
@@ -1085,6 +1088,7 @@ public static class GameProjectStore
             && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
@@ -1247,6 +1251,7 @@ public static class GameProjectStore
             && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
@@ -1575,6 +1580,8 @@ public static class GameProjectStore
             && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "Humanoid"));
         if (node.Type == "AnimationController") return parentType == "Model" && node.Children.Count(child => child.Type == "Animator") <= 1
             && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
+        if (node.Type == "ControllerPartSensor") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
+        if (parentType == "ControllerPartSensor") return false;
         if (node.Type == "IKControl") return parentType is ("Humanoid" or "AnimationController") && node.Children.Count == 0;
         if (node.Type == "Animator") return parentType is "Humanoid" or "AnimationController" && node.Children.Count == 0;
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;

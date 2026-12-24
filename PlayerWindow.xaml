@@ -9,7 +9,7 @@
                     MouseDown3D="Viewport_MouseDown3D"
                     PreviewMouseRightButtonDown="Viewport_RightButtonDown"
                     PreviewMouseRightButtonUp="Viewport_RightButtonUp"
-                    PreviewMouseMove="Viewport_MouseMove" MouseLeave="Viewport_MouseLeave" PreviewMouseWheel="Viewport_MouseWheel"
+                    PreviewMouseMove="Viewport_MouseMove" LostMouseCapture="Viewport_LostMouseCapture" MouseLeave="Viewport_MouseLeave" PreviewMouseWheel="Viewport_MouseWheel"
                     Focusable="True" />
     <Canvas x:Name="GameGuiCanvas"/>
     <Border x:Name="LegacyMessageOverlay" Background="#99555555" IsHitTestVisible="False" Visibility="Collapsed">

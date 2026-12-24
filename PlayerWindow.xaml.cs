@@ -379,7 +379,13 @@ public partial class PlayerWindow : Window
         var elapsed = Math.Clamp((float)Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds, .001f, .25f);
         lastUpdateTimestamp = now;
         var gamepadChanges = IsActive ? gamepadInput.Poll() : Array.Empty<(string KeyCode, bool IsDown)>();
-        if (IsActive) runtime?.SetGamepadAvailable(gamepadInput.IsConnected);
+        if (IsActive)
+        {
+            runtime?.SetGamepadAvailable(gamepadInput.IsConnected);
+            runtime?.SetLocalGamepadSample(gamepadInput.PressedKeys,
+                gamepadInput.LeftStick.X, gamepadInput.LeftStick.Y, gamepadInput.RightStick.X, gamepadInput.RightStick.Y,
+                gamepadInput.LeftTrigger, gamepadInput.RightTrigger);
+        }
         foreach (var change in gamepadChanges)
         {
             var consumed = runtime?.FireUserInput(change.KeyCode, change.IsDown, false, inputType: "Gamepad1") == true;
@@ -1017,6 +1023,8 @@ public partial class PlayerWindow : Window
         var point = e.GetPosition(GameViewport);
         var contextSunk = runtime?.FireUserInput("Unknown", true, activeTool is { Enabled: true }, inputType: "MouseButton2", mouseX: (float)point.X, mouseY: (float)point.Y) == true;
         if (contextSunk) contextSunkMouseButtons.Add(MouseButton.Right);
+        var detectorBlocked = isPaused || contextSunkMouseButtons.Contains(MouseButton.Right) || activeTool is { Enabled: true };
+        runtime?.BeginRightClickDetectorPress(detectorBlocked ? null : FindPointedClickDetector(), localPlayer, point.X, point.Y, detectorBlocked);
         if (contextSunk || contextSunkMouseButtons.Contains(MouseButton.Right))
         {
             e.Handled = true;
@@ -1024,7 +1032,7 @@ public partial class PlayerWindow : Window
         }
         isDragging = true;
         lastPointer = point;
-        Mouse.Capture(GameViewport);
+        if (!Mouse.Capture(GameViewport)) runtime?.CancelRightClickDetectorPress();
         GameViewport.Focus();
         e.Handled = true;
     }
@@ -1035,6 +1043,8 @@ public partial class PlayerWindow : Window
         var wasContextSunk = contextSunkMouseButtons.Remove(MouseButton.Right);
         var contextSunk = runtime?.FireUserInput("Unknown", false, false, inputType: "MouseButton2", mouseX: (float)point.X, mouseY: (float)point.Y) == true;
         isDragging = false;
+        var detectorBlocked = isPaused || wasContextSunk || contextSunk || activeTool is { Enabled: true };
+        runtime?.CompleteRightClickDetectorPress(detectorBlocked ? null : FindPointedClickDetector(), localPlayer, point.X, point.Y, detectorBlocked);
         Mouse.Capture(null);
         if (wasContextSunk || contextSunk)
         {
@@ -1047,8 +1057,10 @@ public partial class PlayerWindow : Window
     private void Viewport_MouseMove(object sender, MouseEventArgs e)
     {
         var point = e.GetPosition(GameViewport);
+        runtime?.UpdateRightClickDetectorPointer(point.X, point.Y);
         if (runtime?.FireMouseMovement((float)point.X, (float)point.Y) == true)
         {
+            runtime.CancelRightClickDetectorPress();
             if (!isDragging) SetHoveredClickDetector(null);
             if (isDragging) lastPointer = point;
             e.Handled = true;
@@ -1066,8 +1078,11 @@ public partial class PlayerWindow : Window
         e.Handled = true;
     }
 
+    private void Viewport_LostMouseCapture(object sender, MouseEventArgs e) => runtime?.CancelRightClickDetectorPress();
+
     private void Viewport_MouseLeave(object sender, MouseEventArgs e)
     {
+        runtime?.CancelRightClickDetectorPress();
         SetHoveredClickDetector(null);
         GameViewport.Cursor = Cursors.Arrow;
     }

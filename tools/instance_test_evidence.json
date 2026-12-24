@@ -1634,6 +1634,28 @@
           "Typed DisplayImage and local preferred-binding resolution"
         ]
       }
+    },
+    {
+      "id": "click-detector-right-click-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ClickDetectorRightMouseClickSmoke/ClickDetectorRightMouseClickSmoke.csproj",
+      "source": "SmokeTests/ClickDetectorRightMouseClickSmoke/Program.cs",
+      "coverage": {
+        "ClickDetector": [
+          "Actual local right-button gesture, range and target checks, input consumption/cancel and lifecycle; native gesture unverified"
+        ]
+      }
+    },
+    {
+      "id": "controller-part-sensor-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ControllerPartSensorSmoke/ControllerPartSensorSmoke.csproj",
+      "source": "SmokeTests/ControllerPartSensorSmoke/Program.cs",
+      "coverage": {
+        "ControllerPartSensor": [
+          "Typed sensor config and manual values, local on-read floor rays, reference and output lifecycle, clone and persisted reload; no native humanoid/ladder solver"
+        ]
+      }
     }
   ]
 }

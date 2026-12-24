@@ -8,6 +8,7 @@ public sealed partial class LuaXRuntime
 {
     private sealed record UriContent(string Uri);
     private readonly ConditionalWeakTable<Table, UriContent> uriContents = new();
+    private readonly ConditionalWeakTable<Table, Table> objectContents = new();
     private Table? uriContentMetatable;
 
     private void InstallContentSourceType(Table enums)
@@ -33,17 +34,42 @@ public sealed partial class LuaXRuntime
                 throw new ScriptRuntimeException("Expected a valid asset URI.");
             return MakeUriContent(args[0].String);
         }));
+        constructors.Set("fromObject", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count != 1 || args[0].Type != DataType.Table ||
+                !editableImages.TryGetValue(args[0].Table, out var image) || image.Pixels is null)
+                throw new ScriptRuntimeException("Content.fromObject expects a live local EditableImage.");
+            var content = NewContentHandle();
+            objectContents.Add(content, args[0].Table);
+            return DynValue.NewTable(content);
+        }));
         script.Globals.Set("Content", DynValue.NewTable(constructors));
+
     }
 
     private DynValue MakeUriContent(string uri)
+    {
+        var table = NewContentHandle();
+        uriContents.Add(table, new UriContent(uri));
+        return DynValue.NewTable(table);
+    }
+
+    private Table NewContentHandle()
     {
         if (uriContentMetatable is null)
         {
             uriContentMetatable = new Table(script);
             uriContentMetatable.Set("__index", DynValue.NewCallback((_, args) =>
             {
-                if (args.Count != 2 || args[0].Type != DataType.Table || args[1].Type != DataType.String || !uriContents.TryGetValue(args[0].Table, out var value)) return DynValue.Nil;
+                if (args.Count != 2 || args[0].Type != DataType.Table || args[1].Type != DataType.String) return DynValue.Nil;
+                if (objectContents.TryGetValue(args[0].Table, out var obj))
+                    return args[1].String switch
+                    {
+                        "SourceType" => DynValue.NewString("Object"),
+                        "Object" => DynValue.NewTable(obj),
+                        _ => DynValue.Nil
+                    };
+                if (!uriContents.TryGetValue(args[0].Table, out var value)) return DynValue.Nil;
                 return args[1].String switch
                 {
                     "SourceType" => DynValue.NewString(value.Uri.Length == 0 ? "None" : "Uri"),
@@ -52,12 +78,20 @@ public sealed partial class LuaXRuntime
                 };
             }));
             uriContentMetatable.Set("__newindex", DynValue.NewCallback((_, _) => throw new ScriptRuntimeException("Content values are immutable.")));
-            uriContentMetatable.Set("__eq", DynValue.NewCallback((_, args) => DynValue.NewBoolean(args.Count == 2 && args[0].Type == DataType.Table && args[1].Type == DataType.Table && uriContents.TryGetValue(args[0].Table, out var left) && uriContents.TryGetValue(args[1].Table, out var right) && left == right)));
+            uriContentMetatable.Set("__eq", DynValue.NewCallback((_, args) =>
+            {
+                if (args.Count != 2 || args[0].Type != DataType.Table || args[1].Type != DataType.Table) return DynValue.False;
+                if (uriContents.TryGetValue(args[0].Table, out var left) && uriContents.TryGetValue(args[1].Table, out var right))
+                    return DynValue.NewBoolean(left == right);
+                return DynValue.NewBoolean(objectContents.TryGetValue(args[0].Table, out var first) &&
+                    objectContents.TryGetValue(args[1].Table, out var second) && ReferenceEquals(first, second));
+            }));
+            uriContentMetatable.Set("__metatable", DynValue.False);
+            uriContentMetatable.ReadOnly = true;
         }
-        var table = new Table(script) { MetaTable = uriContentMetatable };
-        uriContents.Add(table, new UriContent(uri));
+        var table = new Table(script) { MetaTable = uriContentMetatable, ReadOnly = true };
         runtimeTypeTags.Add(table, new LuaXTypeTag("Content"));
-        return DynValue.NewTable(table);
+        return table;
     }
 
     private static string? CharacterMeshProperty(SceneNode node, string name) =>

@@ -109,16 +109,22 @@ public sealed class GamepadInputService
     private bool isConnected;
     private Vector2 leftStick;
     private Vector2 rightStick;
+    private float leftTrigger;
+    private float rightTrigger;
 
     public bool IsConnected => isConnected;
     public Vector2 LeftStick => leftStick;
     public Vector2 RightStick => rightStick;
+    public float LeftTrigger => leftTrigger;
+    public float RightTrigger => rightTrigger;
+    public IReadOnlyCollection<string> PressedKeys => pressed;
 
     public void Reset()
     {
         Haptics.SelectDevice(null, false, false);
         pressed.Clear();
         leftStick = rightStick = Vector2.Zero;
+        leftTrigger = rightTrigger = 0;
     }
 
     public IReadOnlyList<(string KeyCode, bool IsDown)> Poll()
@@ -147,12 +153,18 @@ public sealed class GamepadInputService
         {
             foreach (var (mask, name) in ButtonMap)
                 if ((state.Gamepad.Buttons & mask) != 0) current.Add(name);
+            leftTrigger = state.Gamepad.LeftTrigger / 255f;
+            rightTrigger = state.Gamepad.RightTrigger / 255f;
             if (state.Gamepad.LeftTrigger >= 30) current.Add("ButtonL2");
             if (state.Gamepad.RightTrigger >= 30) current.Add("ButtonR2");
             leftStick = NormalizeStick(state.Gamepad.ThumbLX, state.Gamepad.ThumbLY, 7849);
             rightStick = NormalizeStick(state.Gamepad.ThumbRX, state.Gamepad.ThumbRY, 8689);
         }
-        else leftStick = rightStick = Vector2.Zero;
+        else
+        {
+            leftStick = rightStick = Vector2.Zero;
+            leftTrigger = rightTrigger = 0;
+        }
 
         if (leftStick.LengthSquared() > .01f) current.Add("Thumbstick1");
         if (rightStick.LengthSquared() > .01f) current.Add("Thumbstick2");
