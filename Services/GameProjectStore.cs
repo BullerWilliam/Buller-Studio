@@ -437,6 +437,7 @@ public static class GameProjectStore
             if (string.IsNullOrWhiteSpace(node.ClothingColor3) || !System.Text.RegularExpressions.Regex.IsMatch(node.ClothingColor3, "^#[0-9A-Fa-f]{6}$")) node.ClothingColor3 = "#FFFFFF";
             node.ClothingColor3 = node.ClothingColor3.ToUpperInvariant();
             node.Rotation = EnsureVector(node.Rotation, [0, 0, 0]);
+            if(node.BasePartPivotOffset is {} offset&&(!SceneNodeTypes.IsBasePart(node)||!CFrameDirection.IsRigid(offset)||offset.Take(3).Any(v=>Math.Abs(v)>1000000)))node.BasePartPivotOffset=null;
             node.GradientRotation = float.IsFinite(node.GradientRotation) ? Math.Clamp(node.GradientRotation, -360000, 360000) : 0;
             node.GradientOffset = EnsureVector(node.GradientOffset, [0, 0]);
             for (var axis = 0; axis < 2; axis++) node.GradientOffset[axis] = Math.Clamp(node.GradientOffset[axis], -1, 1);

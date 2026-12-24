@@ -511,8 +511,16 @@ public partial class PlayerWindow : Window
         }
         foreach (var change in gamepadChanges)
         {
-            var navigation=Keyboard.FocusedElement is not TextBox&&runtime?.CanHandleLocalGuiNavigation(change.KeyCode)==true;
-            var consumed = runtime?.FireUserInput(change.KeyCode, change.IsDown, navigation, inputType: "Gamepad1") == true;
+            var editing=Keyboard.FocusedElement is TextBox;
+            var navigation=!editing&&runtime?.CanHandleLocalGuiNavigation(change.KeyCode)==true;
+            var activation=(!editing||!change.IsDown)&&runtime?.CanHandleLocalSelectedActivation(change.KeyCode,"Gamepad1")==true;
+            var consumed = runtime?.FireUserInput(change.KeyCode, change.IsDown, navigation||activation, inputType: "Gamepad1") == true;
+            if(activation)
+            {
+                var handled=runtime?.HandleLocalSelectedActivation(change.KeyCode,"Gamepad1",change.IsDown,false,false,consumed||editing||!gamepadInput.IsConnected,now/(double)Stopwatch.Frequency)==true;
+                if(!change.IsDown)promptGamepadKeysDown.Remove(change.KeyCode);
+                if(handled||consumed)continue;
+            }
             if(change.IsDown&&!consumed&&navigation&&runtime?.HandleLocalGuiNavigation(change.KeyCode)==true)continue;
             if (!change.IsDown)
             {
@@ -784,17 +792,23 @@ public partial class PlayerWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var navigation=Keyboard.FocusedElement is not TextBox&&runtime?.CanHandleLocalGuiNavigation(GetKeyCodeName(e.Key))==true;
-        var gameProcessed = Keyboard.FocusedElement is TextBox or Button||navigation;
-        var contextSunk = runtime?.FireUserInput(GetKeyCodeName(e.Key), true, gameProcessed, e.IsRepeat) == true;
-        if (contextSunk || contextSunkKeys.Contains(e.Key))
+        var key=e.Key==Key.System?e.SystemKey:e.Key;
+        var code=GetKeyCodeName(key);
+        var editing=Keyboard.FocusedElement is TextBox;
+        var navigation=!editing&&runtime?.CanHandleLocalGuiNavigation(code)==true;
+        var activation=!editing&&runtime?.CanHandleLocalSelectedActivation(code,"Keyboard")==true;
+        var gameProcessed = Keyboard.FocusedElement is TextBox or Button||navigation||activation;
+        var contextSunk = runtime?.FireUserInput(code, true, gameProcessed, e.IsRepeat) == true;
+        if (contextSunk || contextSunkKeys.Contains(key))
         {
-            contextSunkKeys.Add(e.Key);
+            contextSunkKeys.Add(key);
+            if(activation)runtime?.HandleLocalSelectedActivation(code,"Keyboard",true,e.IsRepeat,false,true,Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency);
             e.Handled = true;
             return;
         }
-        if(navigation&&e.Key==Key.OemBackslash&&e.IsRepeat){e.Handled=true;return;}
-        if(navigation&&runtime?.HandleLocalGuiNavigation(GetKeyCodeName(e.Key))==true){e.Handled=true;return;}
+        if(activation&&runtime?.HandleLocalSelectedActivation(code,"Keyboard",true,e.IsRepeat,Keyboard.Modifiers.HasFlag(ModifierKeys.Alt),false,Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency)==true){e.Handled=true;return;}
+        if(navigation&&key==Key.OemBackslash&&e.IsRepeat){e.Handled=true;return;}
+        if(navigation&&runtime?.HandleLocalGuiNavigation(code)==true){e.Handled=true;return;}
         if (gameProcessed) return;
         if (FindLocalPlayerInteractionRoot() is { } interactionRoot
             && ProximityPromptService.FindNearest(project, interactionRoot, runtime?.ProximityPromptsEnabled ?? true) is { IsIndicatorOnly: false } nearbyPrompt
@@ -848,9 +862,13 @@ public partial class PlayerWindow : Window
 
     private void Window_PreviewKeyUp(object sender, KeyEventArgs e)
     {
-        var wasContextSunk = contextSunkKeys.Remove(e.Key);
-        var contextSunk = runtime?.FireUserInput(GetKeyCodeName(e.Key), false, Keyboard.FocusedElement is TextBox or Button) == true;
-        if (wasContextSunk || contextSunk) e.Handled = true;
+        var key=e.Key==Key.System?e.SystemKey:e.Key;
+        var code=GetKeyCodeName(key);
+        var wasContextSunk = contextSunkKeys.Remove(key);
+        var activation=runtime?.CanHandleLocalSelectedActivation(code,"Keyboard")==true;
+        var contextSunk = runtime?.FireUserInput(code, false, Keyboard.FocusedElement is TextBox or Button||activation) == true;
+        var handled=activation&&runtime?.HandleLocalSelectedActivation(code,"Keyboard",false,false,false,wasContextSunk||contextSunk||Keyboard.FocusedElement is TextBox,Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency)==true;
+        if (wasContextSunk || contextSunk || handled) e.Handled = true;
         if (promptKeysDown.Remove(e.Key))
         {
             e.Handled = true;

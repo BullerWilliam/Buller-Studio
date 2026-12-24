@@ -17,6 +17,11 @@ internal static class PivotToMath
                 || !CFrameDirection.TryCompose(target,relative,false,out var next)
                 || next.Take(3).Any(value => Math.Abs(value)>1000000)) return false;
             if (ReferenceEquals(node,root)) next=target;
+            if(SceneNodeTypes.IsBasePart(node)&&node.BasePartPivotOffset is {} offset)
+            {
+                if(!CFrameDirection.TryInverse(offset,out var inverse)||!CFrameDirection.TryCompose(next,inverse,false,out var body)||body.Take(3).Any(value=>Math.Abs(value)>1000000))return false;
+                next=body;
+            }
             var rotation=Degrees(next);
             if (!rotation.All(float.IsFinite))return false;
             updates.Add((node,next[..3],rotation));

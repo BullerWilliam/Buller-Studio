@@ -866,6 +866,7 @@ public partial class MainWindow : Window
             propertyTarget = AddPropertySection("Transform");
             AddTextField("Position", VectorText(selected.Position));
             AddTextField("Rotation", VectorText(selected.Rotation));
+            if(SceneNodeTypes.IsBasePart(selected))AddTextField("PivotOffset",VectorText(SceneModelService.PartPivotOffset(selected)));
             if (selected.Type != "Camera")
             {
                 AddTextField("Size", VectorText(selected.Size));
@@ -3349,6 +3350,15 @@ public partial class MainWindow : Window
                 animation.Speed=speed;
             }
             RecordEdit();RefreshGuiPreview();return;
+        }
+        if(SceneNodeTypes.IsBasePart(target)&&property=="PivotOffset")
+        {
+            var fields=box.Text.Split(',');var values=new float[12];
+            if(fields.Length!=12||!fields.Select((part,index)=>float.TryParse(part,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out values[index])).All(valid=>valid)||!CFrameDirection.IsRigid(values)||values.Take(3).Any(v=>Math.Abs(v)>1000000))
+            {box.Text=VectorText(SceneModelService.PartPivotOffset(target));return;}
+            target.BasePartPivotOffset=values.SequenceEqual(SceneNode.IdentityCFrame())?null:values;
+            foreach(var model in GameProjectStore.Flatten(project).Where(m=>SceneNodeTypes.IsModel(m)&&m.PrimaryPart==target.Id))SceneModelService.SetPrimaryPart(model,target);
+            RecordEdit();RenderProperties();return;
         }
         if(LocalJointFrameMath.IsCanonical(target,property))
         {
@@ -7448,7 +7458,7 @@ public partial class MainWindow : Window
         if (node.Type == "Actor") members.AddRange(["BindToMessage", "SendMessage"]);
         if (SceneNodeTypes.IsModel(node)) members.AddRange(["Position", "Rotation", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "WorldPivot", "GetPivot", "PivotTo", "GetScale", "ScaleTo"]);
         if (SceneNodeTypes.IsModel(node)) members.Add("PrimaryPart");
-        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "GetPivot", "PivotTo", "Size", "ResizeIncrement", "ResizeableFaces", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyMass", "AssemblyCenterOfMass", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetClosestPointOnSurface", "CanCollideWith", "GetNoCollisionConstraints", "GetConnectedParts", "GetJoints", "IsGrounded", "Resize", "GetRootPart", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
+        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "GetPivot", "PivotTo", "PivotOffset", "Size", "ResizeIncrement", "ResizeableFaces", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyMass", "AssemblyCenterOfMass", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetClosestPointOnSurface", "CanCollideWith", "GetNoCollisionConstraints", "GetConnectedParts", "GetJoints", "IsGrounded", "Resize", "GetRootPart", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
         if (node.Type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "CanvasGroup" or "UICanvasGroup") members.AddRange(["MouseEnter", "MouseLeave", "InputBegan", "InputChanged", "InputEnded"]);
         if (node.Type == "Part") members.AddRange(["Shape", "Texture"]);
         if (node.Type == "MeshPart") members.AddRange(["MeshId", "TextureId"]);

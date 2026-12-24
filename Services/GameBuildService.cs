@@ -142,14 +142,19 @@ public sealed class GameBuildService
                 pe.SectionAlignment < pe.FileAlignment ||
                 (pe.SectionAlignment < 4096 && pe.SectionAlignment != pe.FileAlignment) ||
                 pe.SizeOfHeaders < (long)headers.PEHeaderStartOffset + headers.CoffHeader.SizeOfOptionalHeader + 40L * headers.SectionHeaders.Length ||
+                pe.SizeOfHeaders % pe.FileAlignment != 0 ||
                 pe.SizeOfHeaders > source.Length ||
                 pe.SizeOfImage < pe.SizeOfHeaders ||
                 pe.SizeOfImage % pe.SectionAlignment != 0 ||
                 headers.SectionHeaders.Any(section =>
                     section.VirtualAddress < 0 || section.VirtualSize < 0 || section.SizeOfRawData < 0 ||
+                    (Math.Max(section.VirtualSize, section.SizeOfRawData) != 0 &&
+                        section.VirtualAddress % pe.SectionAlignment != 0) ||
                     (long)section.VirtualAddress + Math.Max(section.VirtualSize, section.SizeOfRawData) > pe.SizeOfImage ||
                     (section.SizeOfRawData != 0 &&
-                        (section.PointerToRawData < pe.SizeOfHeaders ||
+                        (section.SizeOfRawData % pe.FileAlignment != 0 ||
+                            section.PointerToRawData % pe.FileAlignment != 0 ||
+                            section.PointerToRawData < pe.SizeOfHeaders ||
                             (long)section.PointerToRawData + section.SizeOfRawData > source.Length))) ||
                 HasOverlappingSections(headers.SectionHeaders.Select(section =>
                     (Start: (long)section.VirtualAddress, End: (long)section.VirtualAddress + Math.Max(section.VirtualSize, section.SizeOfRawData)))) ||

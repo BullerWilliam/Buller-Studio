@@ -57,6 +57,7 @@ def verify_pe_stream(stream, name):
     table = stream.read(sections * 40)
     require(len(table) == sections * 40, f"Truncated section table: {name}")
     require(header_size >= stream.tell(), f"Invalid PE header size: {name}")
+    require(header_size % file_alignment == 0, f"Invalid PE header alignment: {name}")
     stream.seek(0, os.SEEK_END)
     length = stream.tell()
     require(header_size <= length, f"Truncated PE headers: {name}")
@@ -69,8 +70,11 @@ def verify_pe_stream(stream, name):
         require(virtual_address + max(virtual_size, raw_size) <= image_size,
                 f"Section extends outside PE image: {name}")
         if max(virtual_size, raw_size):
+            require(virtual_address % section_alignment == 0, f"Invalid section virtual alignment: {name}")
             virtual_ranges.append((virtual_address, virtual_address + max(virtual_size, raw_size)))
         if raw_size:
+            require(raw_size % file_alignment == 0 and raw_offset % file_alignment == 0,
+                    f"Invalid section raw alignment: {name}")
             raw_ranges.append((raw_offset, raw_offset + raw_size))
             require(raw_offset >= header_size, f"Invalid section payload offset: {name}")
             require(raw_offset + raw_size <= length, f"Truncated section payload: {name}")

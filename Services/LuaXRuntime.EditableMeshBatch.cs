@@ -66,6 +66,15 @@ public sealed partial class LuaXRuntime
             for(int j=0;j<ids.Length;j++)SetLocalEditableMeshVertexPosition(state,ReadLocalEditableMeshId(ids[j]),points[j]);
             return DynValue.Nil;
         }));
+        mesh.Set("BatchSetFaceAttributes",DynValue.NewCallback((_,args)=>
+        {
+            var i=Arguments(args,2);RequireMutableMeshTopology(state);
+            var ids=ReadLocalMeshBatchArray(args[i]);var rows=ReadLocalMeshBatchArray(args[i+1]);
+            if(ids.Length!=rows.Length)throw new ScriptRuntimeException("EditableMesh face and attribute arrays must have matching lengths.");
+            var vertices=rows.Select(row=>ReadLocalMeshIdArray(row,3,3)).ToArray();
+            for(int j=0;j<ids.Length;j++)SetLocalEditableMeshFaceVertices(state,ReadLocalEditableMeshId(ids[j]),vertices[j]);
+            return DynValue.Nil;
+        }));
         mesh.Set("BatchGetFaceAttributes",DynValue.NewCallback((_,args)=>
         {
             var i=Arguments(args,2);

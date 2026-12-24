@@ -17,6 +17,13 @@ public sealed partial class LuaXRuntime
         return result;
     }
 
+    private static void SetLocalEditableMeshFaceVertices(LocalEditableMesh state,long id,long[] vertices)
+    {
+        LocalMeshTriangle(state,id);
+        ValidateLocalMeshTriangle(LocalMeshVertex(state,vertices[0]),LocalMeshVertex(state,vertices[1]),LocalMeshVertex(state,vertices[2]));
+        state.Faces[id]=new(vertices[0],vertices[1],vertices[2]);
+    }
+
     private void InstallLocalEditableMeshTopologyEdits(Table mesh,LocalEditableMesh state)
     {
         int Arguments(CallbackArguments args,int count)
@@ -29,10 +36,9 @@ public sealed partial class LuaXRuntime
         mesh.Set("SetFaceVertices",DynValue.NewCallback((_,args)=>
         {
             var i=Arguments(args,2);RequireMutableMeshTopology(state);
-            var id=ReadLocalEditableMeshId(args[i]);LocalMeshTriangle(state,id);
+            var id=ReadLocalEditableMeshId(args[i]);
             var vertices=ReadLocalMeshIdArray(args[i+1],3,3);
-            ValidateLocalMeshTriangle(LocalMeshVertex(state,vertices[0]),LocalMeshVertex(state,vertices[1]),LocalMeshVertex(state,vertices[2]));
-            state.Faces[id]=new(vertices[0],vertices[1],vertices[2]);
+            SetLocalEditableMeshFaceVertices(state,id,vertices);
             return DynValue.Nil;
         }));
         mesh.Set("BatchRemove",DynValue.NewCallback((_,args)=>

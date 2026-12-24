@@ -44,9 +44,9 @@ public sealed partial class LuaXRuntime
     private static int Utf8Integer(CallbackArguments args, int index, string method, int? fallback = null)
     {
         if ((args.Count <= index || args[index].IsNil()) && fallback.HasValue) return fallback.Value;
-        if (args.Count > index && args[index].CastToNumber() is { } number && double.IsFinite(number)
-            && number >= int.MinValue && number <= int.MaxValue)
-            return (int)Math.Truncate(number);
+        double number = Math.Truncate(args.Count > index ? args[index].CastToNumber() ?? double.NaN : double.NaN);
+        if (double.IsFinite(number) && number >= int.MinValue && number <= int.MaxValue)
+            return (int)number;
         throw new ScriptRuntimeException($"utf8.{method} expects an integer at argument {index + 1}.");
     }
 
@@ -130,11 +130,17 @@ public sealed partial class LuaXRuntime
             {
                 string state = Utf8String(iteration, 0, "codes");
                 var text = state == source ? parsed : new Utf8Text(state);
-                int control = Utf8Integer(iteration, 1, "codes", 0);
-                if (control < 0 || control > text.ByteLength)
+                double converted = Math.Truncate(iteration.Count < 2 ? 0 : iteration[1].CastToNumber() ?? 0);
+                if (!double.IsFinite(converted) || converted < int.MinValue || converted > int.MaxValue)
                     throw new ScriptRuntimeException("utf8.codes iterator position out of bounds.");
-                int index = control == 0 ? 0 : text.Find(control) + 1;
-                if (control > 0 && index <= 0) throw new ScriptRuntimeException("Invalid UTF-8 iterator position.");
+                int control = (int)converted;
+                if (control >= text.ByteLength && control > 0) return DynValue.Void;
+                int index = 0;
+                if (control > 0)
+                {
+                    int current = text.Find(control);
+                    index = current >= 0 ? current + 1 : ~current;
+                }
                 if (index >= text.Scalars.Count) return DynValue.Void;
                 int scalar = text.Scalars[index];
                 if (scalar < 0) throw new ScriptRuntimeException("Invalid Unicode scalar.");

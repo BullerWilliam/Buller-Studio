@@ -86,3 +86,21 @@ class PeValidationTest(unittest.TestCase):
         image = bytearray(pe_fixture())
         struct.pack_into("<H", image, 88 + 68, 3)
         package.verify_pe_stream(BytesIO(image), "Console.exe")
+
+    def test_requires_file_and_section_address_alignment(self):
+        for offset, value, reason in (
+            (88 + 60, 400, "Invalid PE header alignment"),
+            (328 + 16, 511, "Invalid section raw alignment"),
+            (328 + 12, 0x1001, "Invalid section virtual alignment"),
+            (328 + 20, 513, "Invalid section raw alignment"),
+        ):
+            with self.subTest(offset=offset):
+                image = bytearray(pe_fixture()) + bytearray(512)
+                struct.pack_into("<I", image, offset, value)
+                if offset == 328 + 12:
+                    struct.pack_into("<I", image, 88 + 16, value)
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(image), "Player.exe")
+        image = bytearray(pe_fixture())
+        struct.pack_into("<I", image, 328 + 8, 511)
+        package.verify_pe_stream(BytesIO(image), "RawPadding.exe")

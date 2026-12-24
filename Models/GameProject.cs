@@ -210,6 +210,7 @@ public sealed class SceneNode
     public float[] PaddingBottom { get; set; } = [0, 0];
     public float Scale { get; set; } = 1;
     public float[] Rotation { get; set; } = [0, 0, 0];
+    public float[]? BasePartPivotOffset { get; set; }
     public string ToolTip { get; set; } = string.Empty;
     public bool RequiresHandle { get; set; } = true;
     public bool CanBeDropped { get; set; } = true;

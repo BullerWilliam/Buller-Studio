@@ -107,12 +107,15 @@ var invalidPEs = new Dictionary<string, byte[]>();
 foreach (var (name, offset, value) in new (string, int, int)[] {
     ("zero-entry", 104, 0), ("entry-in-headers", 104, 16), ("outside-image", 328 + 12, 0x3000),
     ("nonexec-section", 328 + 36, 0x40000040), ("invalid-alignment", 124, 513),
-    ("headers-overlap", 148, 768), ("not-desktop", 156, 1)
+    ("headers-overlap", 148, 768), ("not-desktop", 156, 1),
+    ("misaligned-headers", 148, 400), ("misaligned-raw-size", 328 + 16, 511),
+    ("misaligned-virtual-address", 328 + 12, 0x1001), ("misaligned-raw-offset", 328 + 20, 513)
 })
 {
-    var invalid = template.ToArray();
+    var invalid = name == "misaligned-raw-offset" ? template.Concat(new byte[512]).ToArray() : template.ToArray();
     if (name == "not-desktop") BinaryPrimitives.WriteUInt16LittleEndian(invalid.AsSpan(offset), (ushort)value);
     else BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
+    if (name == "misaligned-virtual-address") BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(104), value);
     invalidPEs.Add(name, invalid);
     await File.WriteAllBytesAsync(templatePath, invalid);
     var invalidReports = new List<string>();

@@ -3056,6 +3056,34 @@
           "Actual grapheme-aware unfocused plain/rich display and placeholder, raw value/selection preserved; focused editing unmasked and native fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-part-pivot-offset-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartPivotOffsetSmoke/LocalPartPivotOffsetSmoke.csproj",
+      "source": "SmokeTests/LocalPartPivotOffsetSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual persisted rigid PivotOffset, composed body pivot, model primary pivot/bounds and scaling; reload and attachment checks."
+        ],
+        "Model": [
+          "Actual persisted rigid PivotOffset, composed body pivot, model primary pivot/bounds and scaling; reload and attachment checks."
+        ]
+      }
+    },
+    {
+      "id": "local-selected-gui-activation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalSelectedGuiActivationSmoke/LocalSelectedGuiActivationSmoke.csproj",
+      "source": "SmokeTests/LocalSelectedGuiActivationSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual typed selected keyboard/gamepad activation, matching press/release, cancellation and rapid count; native compile only."
+        ],
+        "ImageButton": [
+          "Actual typed selected keyboard/gamepad activation, matching press/release, cancellation and rapid count; native compile only."
+        ]
+      }
     }
   ]
 }

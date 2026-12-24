@@ -15,8 +15,11 @@ public static class SceneModelService
         model.HasModelPivot = part is not null;
         if (part is not null)
         {
-            model.Position = (float[])part.Position.Clone();
-            model.Rotation = (float[])part.Rotation.Clone();
+            if(part.BasePartPivotOffset is not null&&TryGetPartPivotFrame(part,out var pivot))
+            {
+                model.Position=pivot[..3];model.Rotation=PivotToMath.Degrees(pivot);
+            }
+            else {model.Position=[..part.Position];model.Rotation=[..part.Rotation];}
         }
         return true;
     }
@@ -25,7 +28,7 @@ public static class SceneModelService
     {
         if (SceneNodeTypes.IsModel(model) && !string.IsNullOrEmpty(model.PrimaryPart)
             && GameProjectStore.Flatten(model.Children).FirstOrDefault(node => node.Id == model.PrimaryPart && SceneNodeTypes.IsBasePart(node)) is { } primaryPart)
-            return (float[])primaryPart.Position.Clone();
+            return primaryPart.BasePartPivotOffset is not null&&TryGetPartPivotFrame(primaryPart,out var primaryPivot)?primaryPivot[..3]:(float[])primaryPart.Position.Clone();
         if (model.HasModelPivot) return (float[])model.Position.Clone();
         var parts = GameProjectStore.Flatten(model.Children)
             .Where(node => SceneNodeTypes.IsBasePart(node) || node.Type == "ImageLabel")
@@ -76,16 +79,25 @@ public static class SceneModelService
         return true;
     }
 
+    public static float[] PartPivotOffset(SceneNode part)=>part.BasePartPivotOffset??SceneNode.IdentityCFrame();
+
+    public static bool TryGetPartPivotFrame(SceneNode part,out float[] frame)
+    {
+        if(part.BasePartPivotOffset is null)return InstancePivotMath.TryFrame(part.Position,part.Rotation,out frame);
+        frame=[];
+        return InstancePivotMath.TryFrame(part.Position,part.Rotation,out var body)&&CFrameDirection.TryCompose(body,part.BasePartPivotOffset,false,out frame);
+    }
+
     public static bool TryGetPivotFrame(SceneNode node, out float[] frame)
     {
         frame = [];
         if (SceneNodeTypes.IsBasePart(node))
-            return InstancePivotMath.TryFrame(node.Position, node.Rotation, out frame);
+            return TryGetPartPivotFrame(node,out frame);
         if (!SceneNodeTypes.IsModel(node)) return false;
         var primary = GameProjectStore.Flatten(node.Children)
             .FirstOrDefault(part => part.Id == node.PrimaryPart && SceneNodeTypes.IsBasePart(part));
         if (primary is not null)
-            return InstancePivotMath.TryFrame(primary.Position, primary.Rotation, out frame);
+            return TryGetPartPivotFrame(primary,out frame);
         if (node.HasModelPivot)
             return InstancePivotMath.TryFrame(node.Position, node.Rotation, out frame);
         return TryGetBoundingBox(node, out frame, out _);
@@ -101,6 +113,7 @@ public static class SceneModelService
             parts.Any(part => part.Position is not { Length: 3 } || part.Rotation is not { Length: 3 } || part.Size is not { Length: 3 })) return false;
         var primary = parts.FirstOrDefault(part => part.Id == model.PrimaryPart);
         var orientation = RotationMath.FromDegrees(primary?.Rotation ?? (model.HasModelPivot ? model.Rotation : [0, 0, 0]));
+        if(primary?.BasePartPivotOffset is not null&&TryGetPartPivotFrame(primary,out var primaryFrame))orientation=RotationMath.FromDegrees(PivotToMath.Degrees(primaryFrame));
         var origin = parts.Length == 0 ? model.Position : parts[0].Position;
         return ModelBoundsMath.TryGetBounds(
             parts.Select(part => (new Vector3(part.Position[0], part.Position[1], part.Position[2]),
@@ -185,6 +198,8 @@ public static class SceneModelService
         var currentScale = float.IsFinite(model.ModelScale) && model.ModelScale > 0 ? model.ModelScale : 1;
         if (Math.Abs(scale - currentScale) < .000001f) return false;
         var factor = scale / currentScale;
+        if(GameProjectStore.Flatten(model.Children).Any(node=>SceneNodeTypes.IsBasePart(node)&&node.BasePartPivotOffset is {} offset&&
+            (!CFrameDirection.IsRigid(offset)||offset.Take(3).Any(v=>Math.Abs((double)v*factor)>1000000))))return false;
         var pivot = new Vector3(GetPivot(model)[0], GetPivot(model)[1], GetPivot(model)[2]);
         foreach (var node in GameProjectStore.Flatten(model.Children))
         {
@@ -197,6 +212,8 @@ public static class SceneModelService
             {
                 node.Position = ScalePosition(node.Position, pivot, factor);
                 node.Size = node.Size.Select(value => Math.Clamp(value * factor, .05f, 100000)).ToArray();
+                if(SceneNodeTypes.IsBasePart(node)&&node.BasePartPivotOffset is {} offset)
+                {var scaled=(float[])offset.Clone();for(int axis=0;axis<3;axis++)scaled[axis]*=factor;node.BasePartPivotOffset=scaled;}
             }
             else if (node.Type == "Attachment")
                 node.Position = ScaleVector(node.Position, factor);

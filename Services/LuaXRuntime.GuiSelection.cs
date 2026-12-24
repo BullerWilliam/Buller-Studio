@@ -44,6 +44,7 @@ public sealed partial class LuaXRuntime
     private void SetLocalSelectedGui(SceneNode? node,string direction)
     {
         if(ReferenceEquals(localSelectedGui,node))return;
+        CancelLocalSelectedActivations();
         var previous=localSelectedGui;localSelectedGui=node;
         if(previous is not null)QueueLocalGuiSelectionEvent(previous,"SelectionLost",direction);
         if(node is not null)QueueLocalGuiSelectionEvent(node,"SelectionGained",direction);
@@ -82,6 +83,7 @@ public sealed partial class LuaXRuntime
         {
             if(localGuiNavigationEnabled==value.Boolean)return DynValue.Nil;
             localGuiNavigationEnabled=value.Boolean;
+            if(!localGuiNavigationEnabled)CancelLocalSelectedActivations();
         }
         else
         {
@@ -108,5 +110,5 @@ public sealed partial class LuaXRuntime
         if(LocalGuiSelectionCandidate.Directional(current,candidates,direction) is {} target)SetLocalSelectedGui(target.Node,direction);
         return true;
     }
-    private void ResetLocalGuiSelection(){localSelectedGui=null;localGuiNavigationEnabled=localAutoSelectGuiEnabled=true;}
+    private void ResetLocalGuiSelection(){CancelLocalSelectedActivations();localSelectedGui=null;localGuiNavigationEnabled=localAutoSelectGuiEnabled=true;}
 }

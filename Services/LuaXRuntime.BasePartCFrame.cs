@@ -38,8 +38,9 @@ public sealed partial class LuaXRuntime
             if (!HasPendingModelPosition(ancestor, instance)) PublishPosition(ancestor, instance, VectorValue(SceneModelService.GetPivot(ancestor)));
             if (ancestor.PrimaryPart == node.Id && ReadVector(instance.Get("Rotation"), ancestor.Rotation).SequenceEqual(ancestor.Rotation))
             {
-                ancestor.Position = [.. node.Position];
-                ancestor.Rotation = [.. node.Rotation];
+                if(node.BasePartPivotOffset is not null&&SceneModelService.TryGetPartPivotFrame(node,out var pivot))
+                {ancestor.Position=pivot[..3];ancestor.Rotation=PivotToMath.Degrees(pivot);}
+                else {ancestor.Position=[..node.Position];ancestor.Rotation=[..node.Rotation];}
                 instance.Set("Rotation", VectorValue(ancestor.Rotation));
             }
         }

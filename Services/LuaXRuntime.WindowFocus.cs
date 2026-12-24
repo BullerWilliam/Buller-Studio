@@ -42,6 +42,7 @@ public sealed partial class LuaXRuntime
             {
                 CancelLocalGuiSecondaryPress();
                 CancelLocalGuiPrimaryPress();
+                CancelLocalSelectedActivations();
                 localActiveGuiDragIds.Clear();
                 CancelLocalGuiMouseButtons();
                 ReleaseAllPressedKeys();

@@ -534,6 +534,7 @@ public sealed partial class LuaXRuntime
             ReleaseAllLocalBoundToolActivations();
             CancelRightClickDetectorPress();
             CancelLocalGuiPrimaryPress();
+            CancelLocalSelectedActivations();
             localActiveGuiDragIds.Clear();
             hapticOutput?.Stop();
         }
@@ -1610,10 +1611,14 @@ public sealed partial class LuaXRuntime
         var numberRange = new Table(script);
         numberRange.Set("new", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count == 0 || args[0].Type != DataType.Number || !double.IsFinite(args[0].Number)) return DynValue.Nil;
+            if (args.Count is < 1 or > 2 || args[0].Type != DataType.Number ||
+                args.Count == 2 && args[1].Type != DataType.Number)
+                throw new ScriptRuntimeException("NumberRange.new expects one or two numeric endpoints.");
             var minimum = (float)args[0].Number;
-            var maximum = args.Count > 1 && args[1].Type == DataType.Number && double.IsFinite(args[1].Number) ? (float)args[1].Number : minimum;
-            return NumberRangeValue([Math.Min(minimum, maximum), Math.Max(minimum, maximum)]);
+            var maximum = args.Count == 2 ? (float)args[1].Number : minimum;
+            if (!float.IsFinite(minimum) || !float.IsFinite(maximum) || minimum > maximum)
+                throw new ScriptRuntimeException("NumberRange.new expects finite endpoints with minimum less than or equal to maximum.");
+            return NumberRangeValue([minimum, maximum]);
         }));
         script.Globals.Set("NumberRange", DynValue.NewTable(numberRange));
         var numberSequenceKeypoint = new Table(script);
@@ -3839,7 +3844,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "Actor") InstallLocalActor(node, instance);
         if (SceneNodeTypes.IsModel(node) || SceneNodeTypes.IsBasePart(node))
             instance.Set("GetPivot", DynValue.NewCallback((_, _) =>
-                SceneNodeTypes.IsBasePart(node) ? GetBasePartCFrame(node) :
+                SceneNodeTypes.IsBasePart(node) ? GetLocalPartPivot(node) :
                 SceneModelService.TryGetPivotFrame(node, out var pivot) ? MakeCFrame(pivot) : DynValue.Nil));
         if (PivotToMath.IsPhysical(node))
             instance.Set("PivotTo", DynValue.NewCallback((_, args) =>
@@ -3882,13 +3887,14 @@ public sealed partial class LuaXRuntime
                     }
                     if (SceneNodeTypes.IsBasePart(child)) scriptDrivenTransformChanges.Add(child.Id);
                 }
+                foreach(var part in moved.Where(SceneNodeTypes.IsBasePart))RefreshBasePartModelAncestors(part);
                 foreach (var child in moved)
                     if (instances.ContainsKey(child.Id))
                     {
                         propertyChanged?.Invoke(child, "Position", GetPropertyValue(child, "Position"));
                         propertyChanged?.Invoke(child, "Rotation", GetPropertyValue(child, "Rotation"));
-                        if (SceneModelService.TryGetPivotFrame(child, out var frame))
-                            NotifyPropertyChanged(child, SceneNodeTypes.IsModel(child) ? "WorldPivot" : "CFrame", MakeCFrame(frame));
+                        if(SceneNodeTypes.IsBasePart(child))NotifyPropertyChanged(child,"CFrame",GetBasePartCFrame(child));
+                        else if(SceneModelService.TryGetPivotFrame(child,out var frame))NotifyPropertyChanged(child,"WorldPivot",MakeCFrame(frame));
                     }
                 return DynValue.Nil;
             }));
@@ -3906,8 +3912,11 @@ public sealed partial class LuaXRuntime
                 var index = GetInstanceMethodArgumentIndex(node, args);
                 if (index >= args.Count || args[index].Type != DataType.Number || !double.IsFinite(args[index].Number)) return DynValue.Nil;
                 var targetScale = (float)Math.Clamp(args[index].Number, .01, 1000);
+                var offsets=GameProjectStore.Flatten(node.Children).Where(p=>SceneNodeTypes.IsBasePart(p)&&p.BasePartPivotOffset is not null).ToDictionary(p=>p.Id,p=>(float[])p.BasePartPivotOffset!.Clone(),StringComparer.Ordinal);
                 if (!SceneModelService.ScaleTo(node, targetScale)) return DynValue.Nil;
                 SynchronizeScaledModel(node);
+                foreach(var part in GameProjectStore.Flatten(node.Children).Where(p=>offsets.TryGetValue(p.Id,out var prior)&&!prior.SequenceEqual(SceneModelService.PartPivotOffset(p))))
+                    if(instances.ContainsKey(part.Id))NotifyPropertyChanged(part,"PivotOffset",MakeCFrame(SceneModelService.PartPivotOffset(part)));
                 propertyChanged?.Invoke(node, "Scale", DynValue.NewNumber(node.ModelScale));
                 return DynValue.Nil;
             }));
@@ -4517,6 +4526,7 @@ public sealed partial class LuaXRuntime
             if(IsLocalTerrainAppearanceProperty(node,name))return GetLocalTerrainAppearanceProperty(node,name);
             if(IsLocalViewportCameraProperty(node,name))return GetLocalViewportCameraProperty(node,name);
             if (IsBasePartCFrameMember(node, name)) return GetBasePartCFrame(node);
+            if(IsLocalPartPivotOffset(node,name))return MakeCFrame(SceneModelService.PartPivotOffset(node));
             if(IsLocalResizeProperty(node,name))return GetLocalResizeProperty(node,name);
             if(IsLocalPartShape(node,name))return DynValue.NewString(node.Shape);
             if(IsLocalWalkGoalProperty(node,name))return GetLocalWalkGoalProperty(node,name);
@@ -4546,6 +4556,7 @@ public sealed partial class LuaXRuntime
                 if(IsLocalObjFactoryProperty(node,args[1].String))throw new ScriptRuntimeException("Factory mesh geometry and fidelity are read-only.");
                 if(IsLocalViewportCameraProperty(node,args[1].String))return SetLocalViewportCameraProperty(node,args[1].String,args[2]);
                 if (IsBasePartCFrameMember(node, args[1].String)) return SetBasePartCFrame(node, args[2]);
+                if(IsLocalPartPivotOffset(node,args[1].String))return SetLocalPartPivotOffset(node,args[2]);
                 if(IsLocalResizeProperty(node,args[1].String))throw new ScriptRuntimeException("Resize capability properties are read-only.");
                 if(IsLocalAssemblyProperty(node,args[1].String))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
                 if(IsLocalPartShape(node,args[1].String))return SetLocalPartShape(node,args[2]);
@@ -5019,7 +5030,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15" or "Move" or "MoveTo" or "WalkToPoint" or "WalkToPart" or "GetAppliedDescription" or "ApplyDescriptionAsync" or "ApplyDescriptionResetAsync" or "ApplyDescriptionFinished")
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
-        || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name)
+        || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name) || IsLocalPartPivotOffset(node,name)
         || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name)
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
@@ -8247,6 +8258,7 @@ public sealed partial class LuaXRuntime
             RemoveLocalGuiInputOwner(removed.Id);
             if(localGuiSecondaryPressedId==removed.Id)CancelLocalGuiSecondaryPress();
             if(localGuiPrimaryPressedId==removed.Id)CancelLocalGuiPrimaryPress();
+            CancelLocalSelectedActivationFor(removed.Id);
             localGuiInteractionStates.Remove(removed.Id);
             ClearLocalGuiImageBinding(removed);
             RemoveLocalGuiLayoutGeometryReads(removed.Id);
@@ -9387,6 +9399,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
+        if(IsLocalPartPivotOffset(node,normalizedProperty))return;
         if(IsLocalResizeProperty(node,normalizedProperty))return;
         if(IsLocalWalkGoalProperty(node,normalizedProperty))return;
         if(IsLocalAssemblyProperty(node,normalizedProperty))return;
@@ -9939,6 +9952,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainAppearanceProperty(node,property))return SetLocalTerrainAppearanceProperty(node,property,value);
         if(IsLocalViewportCameraProperty(node,property))return SetLocalViewportCameraProperty(node,property,value);
         if (IsBasePartCFrameMember(node, property)) return SetBasePartCFrame(node, value);
+        if(IsLocalPartPivotOffset(node,property))return SetLocalPartPivotOffset(node,value);
         if(IsLocalResizeProperty(node,property))throw new ScriptRuntimeException("Resize capability properties are read-only.");
         if(IsLocalAssemblyProperty(node,property))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
         if(IsLocalPartShape(node,property))return SetLocalPartShape(node,value);
@@ -12497,6 +12511,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainAppearanceProperty(node,property))return GetLocalTerrainAppearanceProperty(node,property);
         if(IsLocalViewportCameraProperty(node,property))return GetLocalViewportCameraProperty(node,property);
         if (IsBasePartCFrameMember(node, property)) return GetBasePartCFrame(node);
+        if(IsLocalPartPivotOffset(node,property))return MakeCFrame(SceneModelService.PartPivotOffset(node));
         if(IsLocalResizeProperty(node,property))return GetLocalResizeProperty(node,property);
         if(IsLocalWalkGoalProperty(node,property))return GetLocalWalkGoalProperty(node,property);
         if(IsLocalAssemblyProperty(node,property))return GetLocalAssemblyProperty(node,property);
@@ -13482,7 +13497,7 @@ public sealed partial class LuaXRuntime
         table.Set("Direction", VectorValue(VectorArray(geometry.Direction)));
         var metaTable = new Table(script);
         metaTable.Set("__index", DynValue.NewCallback((_, args) =>
-            args.Count == 2 && args[1].Type == DataType.String && args[1].String == "Unit"
+            args.Count == 2 && args[1].Type == DataType.String && args[1].String is "Unit" or "unit"
                 ? MakeRay(geometry.Unit) : DynValue.Nil));
         table.MetaTable = metaTable;
         table.Set("ClosestPoint", DynValue.NewCallback((_, args) =>
