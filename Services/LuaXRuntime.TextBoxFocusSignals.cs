@@ -42,16 +42,26 @@ public sealed partial class LuaXRuntime
             if (focusRevision != expectedRevision) return;
         }
         if (!IsAttached(candidate) || !IsLiveInstance(candidate, instance) || focusedTextBoxIds.Count != 0) return;
+        var previousContent=LocalContentText(candidate,candidate.Text);
         focusedTextBoxIds.Add(nodeId);
         focusRevision++;
+        var nextContent=LocalContentText(candidate,candidate.Text);
+        if(previousContent!=nextContent)NotifyPropertyChanged(candidate,"ContentText",DynValue.NewString(nextContent));
         QueueTextBoxFocusNotification(nodeId, instance, true, false, true);
         DrainTextBoxFocusNotifications();
     }
 
     private void ReleaseTrackedTextBoxFocus(string nodeId, bool enterPressed, bool drain = true)
     {
+        var node=FindScriptNode(nodeId);
+        var previousContent=node is {Type:"TextBox"}?LocalContentText(node,node.Text):null;
         if (!focusedTextBoxIds.Remove(nodeId)) return;
         focusRevision++;
+        if(previousContent is not null&&node is not null&&instances.ContainsKey(nodeId))
+        {
+            var nextContent=LocalContentText(node,node.Text);
+            if(previousContent!=nextContent)NotifyPropertyChanged(node,"ContentText",DynValue.NewString(nextContent));
+        }
         if (instances.TryGetValue(nodeId, out var instance))
             QueueTextBoxFocusNotification(nodeId, instance, false, enterPressed, true);
         if (drain) DrainTextBoxFocusNotifications();

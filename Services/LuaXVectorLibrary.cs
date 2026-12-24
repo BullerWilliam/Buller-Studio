@@ -97,12 +97,18 @@ public sealed partial class LuaXRuntime
         library.Set("one", LocalVectorValue(Vector3.One));
         library.Set("create", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count is < 2 or > 3) throw new ScriptRuntimeException("vector.create expects two or three components.");
+            if (args.Count < 2) throw new ScriptRuntimeException("vector.create expects at least two components.");
             return LocalVectorValue(new Vector3(LocalVectorNumber(args, 0, "create"), LocalVectorNumber(args, 1, "create"),
                 args.Count > 2 ? LocalVectorNumber(args, 2, "create") : 0));
         }));
         library.Set("magnitude", DynValue.NewCallback((_, args) => DynValue.NewNumber(LocalVectorArgument(args, 0, "magnitude").Length())));
-        library.Set("normalize", DynValue.NewCallback((_, args) => LocalVectorValue(Vector3.Normalize(LocalVectorArgument(args, 0, "normalize")))));
+        library.Set("normalize", DynValue.NewCallback((_, args) =>
+        {
+            var value = LocalVectorArgument(args, 0, "normalize");
+            float squareLength = value.X * value.X + value.Y * value.Y + value.Z * value.Z;
+            float reciprocal = 1f / MathF.Sqrt(squareLength);
+            return LocalVectorValue(value * reciprocal);
+        }));
         library.Set("dot", DynValue.NewCallback((_, args) => DynValue.NewNumber(Vector3.Dot(LocalVectorArgument(args, 0, "dot"), LocalVectorArgument(args, 1, "dot")))));
         library.Set("cross", DynValue.NewCallback((_, args) => LocalVectorValue(Vector3.Cross(LocalVectorArgument(args, 0, "cross"), LocalVectorArgument(args, 1, "cross")))));
         library.Set("angle", DynValue.NewCallback((_, args) =>

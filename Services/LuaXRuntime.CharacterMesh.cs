@@ -37,8 +37,9 @@ public sealed partial class LuaXRuntime
         constructors.Set("fromObject", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 1 || args[0].Type != DataType.Table ||
-                !editableImages.TryGetValue(args[0].Table, out var image) || image.Pixels is null)
-                throw new ScriptRuntimeException("Content.fromObject expects a live local EditableImage.");
+                !(editableImages.TryGetValue(args[0].Table, out var image) && image.Pixels is not null ||
+                  localEditableMeshes.TryGetValue(args[0].Table, out var mesh) && !mesh.Destroyed))
+                throw new ScriptRuntimeException("Content.fromObject expects a live local EditableImage or EditableMesh.");
             var content = NewContentHandle();
             objectContents.Add(content, args[0].Table);
             return DynValue.NewTable(content);

@@ -106,3 +106,10 @@ snapshot, destination clearing, and integer-key transfer strategy, with
 managed signed index validation and a local bound on scanned entries.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/ltablib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX three-component vector.create ignores arguments after the third, and
+vector.normalize uses a single-precision reciprocal length followed by
+component multiplication, matching the corresponding default float-vector
+operations in Luau. Local vector representation and width are unchanged.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lveclib.cpp
+Consulted 2026-12-24; the same MIT license applies.

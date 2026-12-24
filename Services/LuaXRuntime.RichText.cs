@@ -5,10 +5,10 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private static bool IsLocalRichTextMember(SceneNode node,string name)=>node.Type is ("TextLabel" or "TextButton") &&
+    private static bool IsLocalRichTextMember(SceneNode node,string name)=>node.Type is ("TextLabel" or "TextButton" or "TextBox") &&
         (name.Equals("RichText",StringComparison.OrdinalIgnoreCase)||name.Equals("ContentText",StringComparison.OrdinalIgnoreCase));
 
-    private static string LocalContentText(SceneNode node,string text)=>node.GuiRichText?LocalRichText.Parse(text).Text:text;
+    private string LocalContentText(SceneNode node,string text)=>node.GuiRichText && (node.Type!="TextBox"||!focusedTextBoxIds.Contains(node.Id))?LocalRichText.Parse(text).Text:text;
 
     private DynValue GetLocalRichText(SceneNode node,string name)
     {

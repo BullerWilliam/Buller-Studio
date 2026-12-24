@@ -11,7 +11,8 @@ public static class LocalObjMeshFactory
     private const int MaxFileBytes=2*1024*1024,MaxVertices=65536,MaxTriangles=65536;
     private const string Prefix="rbxasset://assets/";
     public sealed record Triangle(Vector3 A,Vector3 B,Vector3 C);
-    public sealed record Mesh(string Path,Vector3 Size,Triangle[] Triangles);
+    public sealed record IndexedTriangle(int A,int B,int C);
+    public sealed record Mesh(string Path,Vector3 Size,Triangle[] Triangles,Vector3[] SourceVertices,IndexedTriangle[] SourceTriangles);
 
     public static string AssetUri(string path)
     {
@@ -41,6 +42,7 @@ public static class LocalObjMeshFactory
         }
         var vertices=new List<Vector3>();
         var triangles=new List<Triangle>();
+        var indexedTriangles=new List<IndexedTriangle>();
         using var reader=new StringReader(new UTF8Encoding(false,true).GetString(bytes));
         while(reader.ReadLine() is {} line)
         {
@@ -73,6 +75,7 @@ public static class LocalObjMeshFactory
                     var a=vertices[v[0]];var b=vertices[v[i]];var c=vertices[v[i+1]];
                     if(Vector3.Cross(b-a,c-a).LengthSquared()<=1e-16f)throw new InvalidDataException("Degenerate OBJ triangle.");
                     triangles.Add(new(a,b,c));
+                    indexedTriangles.Add(new(v[0],v[i],v[i+1]));
                 }
             }
         }
@@ -85,6 +88,6 @@ public static class LocalObjMeshFactory
         var center=min+size*.5f;
         Vector3 Normalize(Vector3 v)=>new(size.X>0?(v.X-center.X)/size.X:0,size.Y>0?(v.Y-center.Y)/size.Y:0,size.Z>0?(v.Z-center.Z)/size.Z:0);
         return new Mesh(asset.RelativePath.Replace('\\','/'),size,
-            triangles.Select(t=>new Triangle(Normalize(t.A),Normalize(t.B),Normalize(t.C))).ToArray());
+            triangles.Select(t=>new Triangle(Normalize(t.A),Normalize(t.B),Normalize(t.C))).ToArray(),vertices.ToArray(),indexedTriangles.ToArray());
     }
 }

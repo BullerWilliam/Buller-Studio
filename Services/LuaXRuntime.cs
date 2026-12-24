@@ -4222,6 +4222,7 @@ public sealed partial class LuaXRuntime
                 return VectorValue(VectorArray(closest));
             }));
             InstallLocalPartCollisionPolicy(node,instance);
+            InstallLocalPartJoints(node,instance);
             instance.Set("GetTouchingParts", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count != GetInstanceMethodArgumentIndex(node, args)) return DynValue.Nil;
@@ -4997,7 +4998,7 @@ public sealed partial class LuaXRuntime
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
         || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name)
-        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints")
+        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
@@ -7676,8 +7677,11 @@ public sealed partial class LuaXRuntime
     {
         var node = FindNode(nodeId);
         if (node is not { Type: "TextBox" }) return;
+        var previousContent=LocalContentText(node,node.Text);
         node.Text = value;
         if (instances.TryGetValue(node.Id, out var instance)) instance.Set("Text", DynValue.NewString(value));
+        var nextContent=LocalContentText(node,value);
+        if(previousContent!=nextContent)NotifyPropertyChanged(node,"ContentText",DynValue.NewString(nextContent));
         if (guiTextChangedCallbacks.TryGetValue(node.Id, out var callbacks))
         {
             foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewString(value));
@@ -8559,10 +8563,8 @@ public sealed partial class LuaXRuntime
         var partsById = Parts.ToDictionary(part => part.Id, StringComparer.Ordinal);
         if (!partsById.ContainsKey(source.Id)) return [];
         var connections = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (var joint in GameProjectStore.Flatten(project.Workspace.Children)
-                     .Where(node => node.Enabled && node.Type is ("WeldConstraint" or "Weld" or "Motor" or "Motor6D")))
+        foreach (var joint in PhysicsSimulationService.RegisteredRigidJoints(project,partsById.Keys.ToHashSet(StringComparer.Ordinal)))
         {
-            if (!partsById.ContainsKey(joint.Part0) || !partsById.ContainsKey(joint.Part1) || joint.Part0 == joint.Part1) continue;
             if (!connections.TryGetValue(joint.Part0, out var first)) connections[joint.Part0] = first = new HashSet<string>(StringComparer.Ordinal);
             if (!connections.TryGetValue(joint.Part1, out var second)) connections[joint.Part1] = second = new HashSet<string>(StringComparer.Ordinal);
             first.Add(joint.Part1);
@@ -9805,7 +9807,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPlayerIdentityProperty(node, property)) throw new ScriptRuntimeException("Local player identity is read-only.");
         if (IsLocalServiceLocaleProperty(node,property)) throw new ScriptRuntimeException("Local service locale properties are read-only.");
         var normalized = property.ToLowerInvariant();
-        var priorContent=normalized=="text" && node.Type is ("TextLabel" or "TextButton")?LocalContentText(node,node.Text):null;
+        var priorContent=normalized=="text" && node.Type is ("TextLabel" or "TextButton" or "TextBox")?LocalContentText(node,node.Text):null;
         if(LocalMotorData.Property(node,property) is {} motorProperty)return SetLocalMotorProperty(node,motorProperty,value);
         if(LocalJointFrameMath.FrameName(node,property) is not null)return SetLocalJointFrameProperty(node,property,value);
         if (IsPoseTransformMember(node, property)) return SetPoseTransformProperty(node, property, value);
@@ -15469,7 +15471,7 @@ public sealed partial class LuaXRuntime
             if (instance.Get("Texture").CastToString() is { } texture) Assign(node, "Texture", node.Texture, texture, value => node.Texture = value);
             if (instance.Get("Text").CastToString() is { } text)
             {
-                if(node.Type is ("TextLabel" or "TextButton") && node.Text!=text
+                if(node.Type is ("TextLabel" or "TextButton" or "TextBox") && node.Text!=text
                     && LocalContentText(node,node.Text)!=LocalContentText(node,text))MarkChanged(node,"ContentText");
                 Assign(node,"Text",node.Text,text,value=>node.Text=value);
             }

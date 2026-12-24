@@ -20,6 +20,8 @@ public sealed partial class LuaXRuntime
                 format = text;
             }
             if (format.Length > 16384) throw new ScriptRuntimeException("os.date format exceeds local length limit.");
+            int terminator = format.IndexOf('\0');
+            if (terminator >= 0) format = format[..terminator];
             bool universal = format.StartsWith('!');
             if (universal) format = format[1..];
             long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

@@ -13,8 +13,9 @@ public sealed partial class LuaXRuntime
         public long[] Vertices=>[A,B,C];
         public bool Contains(long vertex)=>A==vertex||B==vertex||C==vertex;
     }
-    private sealed class LocalEditableMesh
+    private sealed class LocalEditableMesh(bool fixedSize)
     {
+        public bool FixedSize {get;}=fixedSize;
         public Dictionary<long,Vector3> Vertices {get;private set;}=[];
         public Dictionary<long,LocalMeshFace> Faces {get;private set;}=[];
         public bool Destroyed {get;private set;}
@@ -34,12 +35,20 @@ public sealed partial class LuaXRuntime
     private long AllocateLocalEditableMeshElement(LocalEditableMesh state,bool face)
     {
         PruneLocalEditableMeshes();
-        int total=0;
-        foreach(var reference in localEditableMeshBudget)
-            if(reference.TryGetTarget(out var current))total+=current.Vertices.Count+current.Faces.Count;
-        if(total>=LocalEditableMeshTotalElements||(face?state.Faces.Count:state.Vertices.Count)>=LocalEditableMeshElementLimit||nextLocalEditableMeshId>=LocalEditableMeshMaxId)
+        if(LocalEditableMeshElements()>=LocalEditableMeshTotalElements||(face?state.Faces.Count:state.Vertices.Count)>=LocalEditableMeshElementLimit||nextLocalEditableMeshId>=LocalEditableMeshMaxId)
             throw new ScriptRuntimeException("Local EditableMesh geometry limit reached.");
         return ++nextLocalEditableMeshId;
+    }
+    private int LocalEditableMeshElements()
+    {
+        int total=0;
+        foreach(var reference in localEditableMeshBudget)
+            if(reference.TryGetTarget(out var current)&&!current.Destroyed)total+=current.Vertices.Count+current.Faces.Count;
+        return total;
+    }
+    private static void RequireMutableMeshTopology(LocalEditableMesh mesh)
+    {
+        if(mesh.FixedSize)throw new ScriptRuntimeException("Cannot change the topology of a fixed-size EditableMesh.");
     }
     private Vector3 ReadLocalEditableMeshPoint(DynValue value)
     {
@@ -84,14 +93,15 @@ public sealed partial class LuaXRuntime
             if(localEditableMeshBudget.Count>=LocalEditableMeshHandleLimit)return DynValue.Nil;
             return DynValue.NewTable(CreateLocalEditableMesh());
         }));
+        InstallLocalEditableMeshCopyFactory(service);
     }
-    private Table CreateLocalEditableMesh()
+    private Table CreateLocalEditableMesh(LocalEditableMesh? initial=null)
     {
-        var state=new LocalEditableMesh();var mesh=new Table(script);
+        var state=initial??new LocalEditableMesh(false);var mesh=new Table(script);
         runtimeTypeTags.Add(mesh,new LuaXTypeTag("EditableMesh"));
         localEditableMeshes.Add(mesh,state);localEditableMeshBudget.Add(new WeakReference<LocalEditableMesh>(state));
         mesh.Set("ClassName",DynValue.NewString("EditableMesh"));
-        mesh.Set("FixedSize",DynValue.False);
+        mesh.Set("FixedSize",DynValue.NewBoolean(state.FixedSize));
         mesh.Set("IsA",DynValue.NewCallback((_,args)=>
         {
             var i=GetServiceMethodArgumentIndex(mesh,args);
@@ -105,16 +115,16 @@ public sealed partial class LuaXRuntime
             return i;
         }
         mesh.Set("Destroy",DynValue.NewCallback((_,args)=>{Args(args,0,true);state.Destroy();return DynValue.Nil;}));
-        mesh.Set("Clear",DynValue.NewCallback((_,args)=>{Args(args,0);state.Clear();return DynValue.Nil;}));
+        mesh.Set("Clear",DynValue.NewCallback((_,args)=>{Args(args,0);RequireMutableMeshTopology(state);state.Clear();return DynValue.Nil;}));
         mesh.Set("AddVertex",DynValue.NewCallback((_,args)=>
         {
-            var i=Args(args,1);var point=ReadLocalEditableMeshPoint(args[i]);
+            var i=Args(args,1);RequireMutableMeshTopology(state);var point=ReadLocalEditableMeshPoint(args[i]);
             var id=AllocateLocalEditableMeshElement(state,false);state.Vertices.Add(id,point);
             return DynValue.NewNumber(id);
         }));
         mesh.Set("AddTriangle",DynValue.NewCallback((_,args)=>
         {
-            var i=Args(args,3);var a=ReadLocalEditableMeshId(args[i]);var b=ReadLocalEditableMeshId(args[i+1]);var c=ReadLocalEditableMeshId(args[i+2]);
+            var i=Args(args,3);RequireMutableMeshTopology(state);var a=ReadLocalEditableMeshId(args[i]);var b=ReadLocalEditableMeshId(args[i+1]);var c=ReadLocalEditableMeshId(args[i+2]);
             ValidateLocalMeshTriangle(LocalMeshVertex(state,a),LocalMeshVertex(state,b),LocalMeshVertex(state,c));
             var id=AllocateLocalEditableMeshElement(state,true);state.Faces.Add(id,new(a,b,c));return DynValue.NewNumber(id);
         }));
@@ -145,11 +155,11 @@ public sealed partial class LuaXRuntime
         }));
         mesh.Set("RemoveFace",DynValue.NewCallback((_,args)=>
         {
-            var i=Args(args,1);var id=ReadLocalEditableMeshId(args[i]);LocalMeshTriangle(state,id);state.Faces.Remove(id);return DynValue.Nil;
+            var i=Args(args,1);RequireMutableMeshTopology(state);var id=ReadLocalEditableMeshId(args[i]);LocalMeshTriangle(state,id);state.Faces.Remove(id);return DynValue.Nil;
         }));
         mesh.Set("RemoveUnused",DynValue.NewCallback((_,args)=>
         {
-            Args(args,0);var used=state.Faces.Values.SelectMany(face=>face.Vertices).ToHashSet();
+            Args(args,0);RequireMutableMeshTopology(state);var used=state.Faces.Values.SelectMany(face=>face.Vertices).ToHashSet();
             var unused=state.Vertices.Keys.Where(id=>!used.Contains(id)).Order().ToArray();
             foreach(var id in unused)state.Vertices.Remove(id);
             return LocalMeshIdArray(unused);

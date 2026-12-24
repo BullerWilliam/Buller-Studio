@@ -158,6 +158,10 @@ public sealed class PhysicsSimulationService
     private static (string, string) CollisionPair(string first, string second) =>
         string.CompareOrdinal(first, second) <= 0 ? (first, second) : (second, first);
 
+    internal static IEnumerable<SceneNode> RegisteredRigidJoints(GameProject project,HashSet<string> partIds) =>
+        GameProjectStore.Flatten(project.Workspace.Children).Where(node=>node.Enabled&&node.Type is ("WeldConstraint" or "Weld" or "Motor" or "Motor6D")&&
+            node.Part0!=node.Part1&&partIds.Contains(node.Part0)&&partIds.Contains(node.Part1));
+
     private Dictionary<string, SceneNode[]> BuildWeldedGroups(SceneNode[] parts)
     {
         var indexes = parts.Select((part, index) => (part.Id, index)).ToDictionary(item => item.Id, item => item.index, StringComparer.Ordinal);
@@ -167,9 +171,9 @@ public sealed class PhysicsSimulationService
             while (parents[index] != index) index = parents[index] = parents[parents[index]];
             return index;
         }
-        foreach (var weld in GameProjectStore.Flatten(project.Workspace.Children).Where(node => node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D" && node.Enabled))
+        foreach (var weld in RegisteredRigidJoints(project,indexes.Keys.ToHashSet(StringComparer.Ordinal)))
         {
-            if (!indexes.TryGetValue(weld.Part0, out var first) || !indexes.TryGetValue(weld.Part1, out var second) || first == second) continue;
+            var first=indexes[weld.Part0];var second=indexes[weld.Part1];
             var firstRoot = Find(first);
             var secondRoot = Find(second);
             if (firstRoot != secondRoot) parents[secondRoot] = firstRoot;

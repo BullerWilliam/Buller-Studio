@@ -241,7 +241,14 @@ public static class GuiRenderService
                         width = scroll.ViewportWidth;
                         height = scroll.ViewportHeight;
                     }
-                    probe = CreateControlMeasurement(input, input.Text, input.TextWrapping);
+                    if(target.GuiRichText&&!input.IsKeyboardFocusWithin&&input.Parent is Grid textBoxGrid)
+                    {
+                        if(textBoxGrid.Children.OfType<TextBlock>().FirstOrDefault(block=>Equals(block.Tag,"LocalTextBoxRich")) is {} richDisplay)
+                            probe=CopyTextMeasurement(richDisplay);
+                        else if(textBoxGrid.Children.OfType<StrokeTextVisual>().FirstOrDefault() is {} richStroke)
+                            probe=richStroke.CreateMeasurementProbe();
+                    }
+                    probe ??= CreateControlMeasurement(input, input.Text, input.TextWrapping);
                 }
                 if (probe is null) return (0, 0, false);
                 if (string.IsNullOrEmpty(probe.Text)) return (0, 0, true);
@@ -847,6 +854,22 @@ public static class GuiRenderService
             var textLayer = new Canvas { Width = width, Height = height, IsHitTestVisible = false };
             foreach (var shadow in textShadows)
                 textLayer.Children.Add(CreateShadowVisual(node, shadow, width, height, rounded));
+            if(node.Type=="TextBox"&&node.GuiRichText&&element is Grid textBoxElement&&textBoxElement.Children.OfType<TextBox>().FirstOrDefault() is {} input)
+            {
+                var shadowTexts=textLayer.Children.OfType<Grid>().SelectMany(grid=>grid.Children.OfType<TextBlock>()).ToArray();
+                void SyncShadows(bool focused)
+                {
+                    foreach(var text in shadowTexts)
+                    {
+                        text.Text=input.Text;
+                        if(!focused)ApplyRichRuns(text,LocalRichText.Parse(input.Text),false,node.TextTransparency,sizeScale:node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1);
+                        text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
+                    }
+                }
+                input.TextChanged+=(_,_)=>SyncShadows(input.IsKeyboardFocusWithin);
+                input.GotKeyboardFocus+=(_,_)=>SyncShadows(true);
+                input.LostKeyboardFocus+=(_,_)=>SyncShadows(false);
+            }
             content.Children.Add(textLayer);
             if (element is TextBlock textBlock) textBlock.Background = Brushes.Transparent;
             else if (element is Control control) control.Background = Brushes.Transparent;
@@ -1214,10 +1237,11 @@ public static class GuiRenderService
                     text.FontFamily=typeface.FontFamily;
                     text.FontWeight=typeface.Weight;
                     text.FontStyle=typeface.Style;
-                    if(node.Type is ("TextLabel" or "TextButton") && (node.GuiRichText||node.MaxVisibleGraphemes>=0))
+                    if(node.Type is ("TextLabel" or "TextButton") && (node.GuiRichText||node.MaxVisibleGraphemes>=0)
+                        ||node.Type=="TextBox"&&node.GuiRichText&&Equals(text.Tag,"LocalTextBoxRich"))
                     {
                         var document=node.GuiRichText?LocalRichText.Parse(node.Text):new LocalRichText.Document(node.Text,[new(node.Text,new())]);
-                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes,node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1);
+                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.Type=="TextBox"?-1:node.MaxVisibleGraphemes,node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1);
                     }
                     text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
                     if(LocalLineHeightMultiplier(node)>1)
@@ -1236,7 +1260,7 @@ public static class GuiRenderService
                 case StrokeTextVisual stroke:
                     stroke.SetTypeface(typeface);
                     stroke.SetTextDirection(node.GuiTextDirection);
-                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))stroke.SetRichText(node.TextTransparency,node.TextScaled?Math.Max(1,node.TextSize):0);
+                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton" or "TextBox"))stroke.SetRichText(node.TextTransparency,node.TextScaled?Math.Max(1,node.TextSize):0);
                     if(node.Type is ("TextLabel" or "TextButton"))stroke.SetVisibleGraphemes(node.MaxVisibleGraphemes);
                     break;
                 case Panel panel:
@@ -1268,6 +1292,7 @@ public static class GuiRenderService
             textLayer.Children.Add(new TextBlock
             {
                 Text=parent.Text,
+                Tag=parent.Type=="TextBox"&&parent.GuiRichText?"LocalTextBoxRich":null,
                 Foreground=brush,
                 FontSize=fontSize,
                 Margin=parent.Type=="TextBox"?new Thickness(5,4,5,4):parent.Type=="TextButton"?new Thickness(2):new Thickness(0),
@@ -1353,21 +1378,42 @@ public static class GuiRenderService
                 IsHitTestVisible = false
             };
             placeholder.Visibility = string.IsNullOrEmpty(node.Text) && !string.IsNullOrEmpty(node.PlaceholderText) ? Visibility.Visible : Visibility.Collapsed;
+            var richDisplay=node.GuiRichText&&textStroke is null?new TextBlock
+            {
+                Tag="LocalTextBoxRich",Text=node.Text,Foreground=ForegroundFor(node),FontSize=fontSize,
+                Margin=new Thickness(5,4,5,4),TextAlignment=TextHorizontal(node),VerticalAlignment=TextVertical(node),
+                TextWrapping=input.TextWrapping,IsHitTestVisible=false
+            }:null;
+            void UpdateRichDisplay(bool focused)
+            {
+                if(!node.GuiRichText)return;
+                input.Foreground=focused?ForegroundFor(node):Brushes.Transparent;
+                if(textStroke is not null)textStroke.SetRichText(node.TextTransparency,node.TextScaled?Math.Max(1,node.TextSize):0,!focused);
+                if(richDisplay is not null)
+                {
+                    richDisplay.Visibility=!focused&&input.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
+                    ApplyRichRuns(richDisplay,LocalRichText.Parse(input.Text),true,node.TextTransparency,sizeScale:node.TextScaled?richDisplay.FontSize/Math.Max(1,node.TextSize):1);
+                    richDisplay.FlowDirection=NativeTextFlow(node.GuiTextDirection,richDisplay.Text);
+                }
+            }
             input.TextChanged += (_, _) =>
             {
                 textStroke?.SetText(input.Text);
                 input.FlowDirection=NativeTextFlow(node.GuiTextDirection,string.IsNullOrEmpty(input.Text)?node.PlaceholderText:input.Text);
                 placeholder.Visibility = string.IsNullOrEmpty(input.Text) && !string.IsNullOrEmpty(node.PlaceholderText) ? Visibility.Visible : Visibility.Collapsed;
+                UpdateRichDisplay(input.IsKeyboardFocusWithin);
                 textChanged?.Invoke(node, input.Text);
             };
             var enterPressed = false;
             input.GotKeyboardFocus += (_, _) =>
             {
+                UpdateRichDisplay(true);
                 textFocusSignal?.Invoke(node, "Focused", false);
                 if (textChanged is not null && node.TextEditable && node.ClearTextOnFocus && input.Text.Length > 0) input.Clear();
             };
             input.LostKeyboardFocus += (_, _) =>
             {
+                UpdateRichDisplay(false);
                 textFocusSignal?.Invoke(node, "FocusLost", enterPressed);
                 enterPressed = false;
             };
@@ -1378,10 +1424,12 @@ public static class GuiRenderService
                 args.Handled = true;
                 Keyboard.ClearFocus();
             };
-            var textBox = new Grid { Background = background };
+            var textBox = new Grid { Background = background,ClipToBounds=node.GuiRichText };
             if (textStroke is not null) textBox.Children.Add(textStroke);
             textBox.Children.Add(input);
+            if(richDisplay is not null)textBox.Children.Add(richDisplay);
             textBox.Children.Add(placeholder);
+            UpdateRichDisplay(false);
             return textBox;
         }
         if(node.Type=="TextLabel")
@@ -1537,9 +1585,9 @@ public static class GuiRenderService
             InvalidateVisual();
         }
 
-        public void SetRichText(double transparency,double scaledBaseSize=0)
+        public void SetRichText(double transparency,double scaledBaseSize=0,bool enabled=true)
         {
-            richText=true;
+            richText=enabled;
             textTransparency=transparency;
             richSizeScale=scaledBaseSize>0?fontSize/scaledBaseSize:1;
             InvalidateVisual();
@@ -1748,7 +1796,7 @@ public static class GuiRenderService
         for (var attempt = 0; attempt < 12; attempt++)
         {
             var candidate = (lower + upper) / 2;
-            var probe = new TextBlock { Text = node.Text, FontSize = candidate, TextWrapping = TextWrapping.Wrap };
+            var probe = new TextBlock { Text = node.Text, FontSize = candidate, TextWrapping = TextWrapping.Wrap,Tag=node.Type=="TextBox"&&node.GuiRichText?"LocalTextBoxRich":null };
             ApplyGuiTypeface(probe,node);
             probe.Measure(new Size(availableWidth, double.PositiveInfinity));
             if (probe.DesiredSize.Width <= availableWidth + .5 && probe.DesiredSize.Height <= availableHeight + .5) lower = candidate;
@@ -2386,6 +2434,7 @@ public static class GuiRenderService
         var text = new TextBlock
         {
             Text = node.Text,
+            Tag=node.Type=="TextBox"&&node.GuiRichText?"LocalTextBoxRich":null,
             FontSize = FontSizeFor(node, width, height),
             TextWrapping = wrapsText ? TextWrapping.Wrap : TextWrapping.NoWrap
         };
