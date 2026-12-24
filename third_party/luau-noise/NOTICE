@@ -24,6 +24,8 @@ Consulted 2026-12-23.
 LuaX string.rep and string.sub behavior was checked against the Luau VM's
 string library, including the two-argument repetition semantics and doubling
 copy approach, independently implemented in managed C# with local bounds.
+The string.format q, c, and s directives also follow the upstream quoting,
+character, and string conversion behaviors within the local string model.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
 

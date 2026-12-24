@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using WattleScript.Interpreter;
 
 namespace BullerStudio.Services;
@@ -14,7 +15,7 @@ public sealed partial class LuaXRuntime
         var factory = script.DoString("""
             local find, sub, concat = string.find, string.sub, table.concat
             local type, tostring, select, error = type, tostring, select, error
-            return function(original, integerFormat)
+            return function(original, integerFormat, byteFormat)
                 return function(format, ...)
                     if type(format) ~= 'string' or not find(format, '%', 1, true) then
                         return original(format, ...)
@@ -55,6 +56,8 @@ public sealed partial class LuaXRuntime
                                 local item = sub(format, percent, stop)
                                 if find('diuoxX', sub(format, stop, stop), 1, true) then
                                     append(integerFormat(item, value))
+                                elseif find('qsc', sub(format, stop, stop), 1, true) then
+                                    append(byteFormat(item, value))
                                 else
                                     append(original(item, value))
                                 end
@@ -66,7 +69,8 @@ public sealed partial class LuaXRuntime
                 end
             end
             """);
-        library.Set("format", script.Call(factory, original, DynValue.NewCallback((_, args) => FormatLuauInteger(args))));
+        library.Set("format", script.Call(factory, original, DynValue.NewCallback((_, args) => FormatLuauInteger(args)),
+            DynValue.NewCallback((_, args) => FormatLuauByteString(args))));
     }
 
     private static DynValue FormatLuauInteger(CallbackArguments args)
@@ -124,6 +128,71 @@ public sealed partial class LuaXRuntime
         if (left) return DynValue.NewString(prefix + digits + new string(' ', pad));
         if (zero && precision < 0) return DynValue.NewString(prefix + new string('0', pad) + digits);
         return DynValue.NewString(new string(' ', pad) + prefix + digits);
+    }
+
+
+    private static DynValue FormatLuauByteString(CallbackArguments args)
+    {
+        if (args.Count < 2 || args[0].Type != DataType.String) throw new ScriptRuntimeException("string.format expects a value.");
+        string format = args[0].String;
+        char code = format[^1];
+        int cursor = 1, flags = 0;
+        bool left = false;
+        while (cursor < format.Length - 1 && "-+ #0".Contains(format[cursor]))
+        {
+            if (++flags > 5) throw new ScriptRuntimeException("string.format has too many flags.");
+            if (format[cursor++] == '-') left = true;
+        }
+        int ReadDigits()
+        {
+            int digits = 0, value = 0;
+            while (cursor < format.Length - 1 && format[cursor] is >= '0' and <= '9')
+            {
+                if (++digits > 2) throw new ScriptRuntimeException("string.format width or precision exceeds two digits.");
+                value = value * 10 + format[cursor++] - '0';
+            }
+            return value;
+        }
+        int width = ReadDigits(), precision = -1;
+        if (cursor < format.Length - 1 && format[cursor] == '.') { cursor++; precision = ReadDigits(); }
+        if (cursor != format.Length - 1) throw new ScriptRuntimeException("string.format invalid string format.");
+        string text;
+        if (code == 'c')
+        {
+            double value = Math.Truncate(args[1].CastToNumber() ?? double.NaN);
+            if (!double.IsFinite(value) || value < int.MinValue || value > int.MaxValue)
+                throw new ScriptRuntimeException("string.format %c expects a signed 32-bit number.");
+            text = ((char)(unchecked((byte)(int)value))).ToString();
+        }
+        else
+        {
+            if (args[1].Type is not (DataType.String or DataType.Number) || args[1].CastToString() is not { } input)
+                throw new ScriptRuntimeException("string.format expects a string.");
+            text = input;
+            if (code == 'q')
+            {
+                if (text.Length > 16777214) throw new ScriptRuntimeException("string.format exceeds local result limit.");
+                var quoted = new StringBuilder(text.Length + 2).Append('"');
+                foreach (char c in text)
+                {
+                    switch (c)
+                    {
+                        case '"': case '\\': case '\n': quoted.Append('\\').Append(c); break;
+                        case '\r': quoted.Append("\\r"); break;
+                        case '\0': quoted.Append("\\000"); break;
+                        default: quoted.Append(c); break;
+                    }
+                    if (quoted.Length >= 16777216) throw new ScriptRuntimeException("string.format exceeds local result limit.");
+                }
+                return DynValue.NewString(quoted.Append('"').ToString());
+            }
+            if (format.Length == 2 || (precision < 0 && text.Length >= 100)) return DynValue.NewString(text);
+            int end = text.IndexOf('\0');
+            if (end < 0) end = text.Length;
+            if (precision >= 0) end = Math.Min(end, precision);
+            text = text[..end];
+        }
+        return DynValue.NewString(left ? text.PadRight(width, ' ') : text.PadLeft(width, ' '));
     }
 
 }

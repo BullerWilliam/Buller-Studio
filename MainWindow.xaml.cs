@@ -1956,6 +1956,8 @@ public partial class MainWindow : Window
             AddObjectReferenceField("Part1", selected, SceneNodeTypes.IsBasePart(part1) ? part1 : null);
             if (selected.Type is "Weld" or "Motor6D")
             {
+                if(InstancePivotMath.TryFrame(selected.Part0OffsetPosition,selected.Part0OffsetRotation,out var c0))AddTextField("C0",VectorText(c0));
+                if(InstancePivotMath.TryFrame(selected.Part1OffsetPosition,selected.Part1OffsetRotation,out var c1))AddTextField("C1",VectorText(c1));
                 AddTextField("Part0OffsetPosition", VectorText(selected.Part0OffsetPosition));
                 AddTextField("Part0OffsetRotation", VectorText(selected.Part0OffsetRotation));
                 AddTextField("Part1OffsetPosition", VectorText(selected.Part1OffsetPosition));
@@ -1963,6 +1965,7 @@ public partial class MainWindow : Window
             }
             if (selected.Type == "Motor6D")
             {
+                if(InstancePivotMath.TryFrame(selected.MotorTransformPosition,selected.MotorTransformRotation,out var jointTransform))AddTextField("Transform",VectorText(jointTransform));
                 AddTextField("TransformPosition", VectorText(selected.MotorTransformPosition));
                 AddTextField("TransformRotation", VectorText(selected.MotorTransformRotation));
             }
@@ -2717,7 +2720,11 @@ public partial class MainWindow : Window
             AddTextField("TextStrokeColor3",node.GuiTextStrokeColor3);
             AddTextField("TextStrokeTransparency",node.GuiTextStrokeTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddCheckField("TextScaled", node.TextScaled);
-            if(node.Type is "TextLabel" or "TextButton")AddComboField("TextTruncate",["None","AtEnd","SplitWord"],node.TextTruncate);
+            if(node.Type is "TextLabel" or "TextButton")
+            {
+                AddComboField("TextTruncate",["None","AtEnd","SplitWord"],node.TextTruncate);
+                AddTextField("LineHeight",node.TextLineHeight.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
             AddComboField("TextXAlignment", ["Left", "Center", "Right"], node.TextXAlignment);
             AddComboField("TextYAlignment", ["Top", "Center", "Bottom"], node.TextYAlignment);
             AddCheckField("TextWrapped", node.TextWrapped);
@@ -3193,6 +3200,15 @@ public partial class MainWindow : Window
                 imageData.ImageSize=values;
             }
             target.LocalHandleAdornment=imageData;renderer?.UpdateNode(target,project);RecordEdit();RenderProperties();return;
+        }
+        if(LocalJointFrameMath.IsCanonical(target,property))
+        {
+            var name=LocalJointFrameMath.FrameName(target,property)!;
+            var (oldPosition,oldRotation)=LocalJointFrameMath.Read(target,name);
+            var fields=box.Text.Split(',');var values=new float[12];
+            if(fields.Length!=12||!fields.Select((part,index)=>float.TryParse(part,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out values[index])).All(valid=>valid)||!LocalJointFrameMath.TryDecompose(values,out var position,out var rotation))
+            {if(InstancePivotMath.TryFrame(oldPosition,oldRotation,out var current))box.Text=VectorText(current);return;}
+            LocalJointFrameMath.Store(target,name,position,rotation);RecordEdit();RenderProperties();return;
         }
         if(LocalAccoutrementData.IsAccoutrement(target)&&property=="AttachmentPoint")
         {
@@ -4340,6 +4356,16 @@ public partial class MainWindow : Window
                 target.MaxTextSize = Math.Max(target.MaxTextSize, target.MinTextSize);
             }
             else target.MaxTextSize = Math.Clamp(textLimit, target.MinTextSize, 1000);
+        }
+        else if(property=="LineHeight" && target.Type is ("TextLabel" or "TextButton"))
+        {
+            if(!float.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var multiplier)||!float.IsFinite(multiplier))
+            {
+                box.Text=target.TextLineHeight.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return;
+            }
+            target.TextLineHeight=Math.Clamp(multiplier,1,3);
+            box.Text=target.TextLineHeight.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         else if(property=="TextStrokeTransparency" && target.Type is ("TextLabel" or "TextButton" or "TextBox"))
         {
@@ -7266,8 +7292,8 @@ public partial class MainWindow : Window
         if (node.Type == "WireframeHandleAdornment") members.AddRange(LocalHandleAdornmentData.WireframeMethods);
         if (node.Type == "SelectionSphere") members.AddRange(["Adornee", "Visible", "Color3", "Transparency", "SurfaceColor3", "SurfaceTransparency"]);
         if (node.Type is "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint") members.AddRange(["Enabled", "Part0", "Part1"]);
-        if (node.Type is "Weld" or "Motor6D") members.AddRange(["Part0OffsetPosition", "Part0OffsetRotation", "Part1OffsetPosition", "Part1OffsetRotation"]);
-        if (node.Type == "Motor6D") members.AddRange(["TransformPosition", "TransformRotation"]);
+        if (node.Type is "Weld" or "Motor6D") members.AddRange(["C0", "C1", "Part0OffsetPosition", "Part0OffsetRotation", "Part1OffsetPosition", "Part1OffsetRotation"]);
+        if (node.Type == "Motor6D") members.AddRange(["Transform", "TransformPosition", "TransformRotation"]);
         if (node.Type == "Beam") members.AddRange(["Enabled", "Attachment0", "Attachment1", "Width0", "Width1", "Color", "Transparency"]);
         if (node.Type == "Trail") members.AddRange(["Enabled", "Attachment0", "Attachment1", "Lifetime", "MinLength", "MaxLength", "WidthScale", "Color", "Transparency", "Texture", "FaceCamera", "TextureMode", "TextureLength", "Clear"]);
         if (node.Type == "VectorForce") members.AddRange(["Enabled", "Attachment0", "Force", "RelativeTo", "ApplyAtCenterOfMass"]);
@@ -7337,7 +7363,7 @@ public partial class MainWindow : Window
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextStrokeColor3", "TextStrokeTransparency", "TextScaled", "Font", "FontFace", "TextXAlignment", "TextYAlignment"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.Add("TextWrapped");
-        if(node.Type is "TextLabel" or "TextButton")members.Add("TextTruncate");
+        if(node.Type is "TextLabel" or "TextButton")members.AddRange(["TextTruncate","LineHeight"]);
         if (node.Type is "TextButton" or "ImageButton") members.Add("AutoButtonColor");
         if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText", "PlaceholderColor3"]);
         if (node.Type is "TextButton" or "ImageButton" or "Tool") members.Add("Activated");

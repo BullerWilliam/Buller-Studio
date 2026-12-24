@@ -22,6 +22,37 @@ public sealed partial class LuaXRuntime
     private readonly Dictionary<string,LocalTestSuite> localTestSuites = new(StringComparer.Ordinal);
     private LocalTestExecution? localTestExecution;
     private bool localTestRunActive;
+    private bool localTestRegistryDirty;
+    private readonly Dictionary<string,List<ScriptCallback>> localTestRegistryCallbacks = new(StringComparer.Ordinal);
+
+    private Table CreateLocalTestRegistrySignal()
+    {
+        var signal = new Table(script);
+        runtimeTypeTags.Add(signal,new LuaXTypeTag("RBXScriptSignal"));
+        signal.Set("Connect",DynValue.NewCallback((_,args)=>
+        {
+            var index=GetServiceMethodArgumentIndex(signal,args);
+            if(args.Count!=index+1 || args[index].Type!=DataType.Function) return DynValue.Nil;
+            return ConnectScriptCallback(localTestRegistryCallbacks,"TestRegistryChanged",args[index],"TestService.TestRegistryChanged");
+        }));
+        signal.ReadOnly=true;
+        return signal;
+    }
+
+    private void ResetLocalTestRegistrySignal()
+    {
+        localTestRegistryDirty=false;
+        DisconnectCallbacksInRegistry(localTestRegistryCallbacks);
+        localTestRegistryCallbacks.Clear();
+    }
+
+    private void FlushLocalTestRegistryChanged()
+    {
+        if(!localTestRegistryDirty) return;
+        localTestRegistryDirty=false;
+        if(localTestRegistryCallbacks.TryGetValue("TestRegistryChanged",out var callbacks))
+            foreach(var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
+    }
     private DynValue localTestEquality = DynValue.Nil;
 
     private void ClearLocalTestRegistry()
@@ -74,6 +105,7 @@ public sealed partial class LuaXRuntime
         service.Set("Name",DynValue.NewString("TestService"));
         service.Set("ClassName",DynValue.NewString("TestService"));
         service.Set("Enabled",DynValue.NewBoolean(isStudio));
+        service.Set("TestRegistryChanged",DynValue.NewTable(CreateLocalTestRegistrySignal()));
         service.Set("IsA",DynValue.NewCallback((_,args) =>
         {
             var i=GetServiceMethodArgumentIndex(service,args);
@@ -104,6 +136,7 @@ public sealed partial class LuaXRuntime
             table.Set("RegisterTest",DynValue.NewCallback((_,registerArgs)=>RegisterLocalTest(table,registerArgs,suite)));
             table.ReadOnly=true;
             localTestSuites.Add(name,suite);
+            localTestRegistryDirty=true;
             return DynValue.NewTable(table);
         }));
         service.Set("ListTests",DynValue.NewCallback((_,args)=>
@@ -118,6 +151,7 @@ public sealed partial class LuaXRuntime
             if(args.Count!=GetServiceMethodArgumentIndex(service,args) || localTestRunActive)
                 throw new ScriptRuntimeException("Cannot reset the local test registry during a run.");
             ClearLocalTestRegistry();
+            localTestRegistryDirty=true;
             return DynValue.Nil;
         }));
         service.Set("RunTestsAsync",DynValue.NewCallback((_,args)=>
@@ -187,6 +221,7 @@ public sealed partial class LuaXRuntime
             value.Set(method,DynValue.NewCallback((context,checkArgs)=>CheckLocalTest(test,context,checkArgs,method=="Require")));
         value.ReadOnly=true;
         localTests.Add(test);
+        localTestRegistryDirty=true;
         return DynValue.NewTable(value);
     }
 

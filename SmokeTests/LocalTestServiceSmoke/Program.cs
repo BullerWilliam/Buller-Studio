@@ -83,3 +83,78 @@ new LuaXRuntime(scene,output:logs.Add,isStudio:false).Run(lua.Id);
 if(!logs.SequenceEqual(["LOCAL_TEST_SERVICE_DISABLED_OK",$"{lua.Name} finished."])) throw new Exception(string.Join(Environment.NewLine,logs));
 Console.WriteLine("LOCAL_TEST_SERVICE_OK");
 Console.WriteLine("LOCAL_TEST_SERVICE_DISABLED_OK");
+
+var eventProject = new GameProject();
+var eventScript = new GameScript { Source = """
+    local s=game:GetService("TestService")
+    assert(typeof(s.TestRegistryChanged)=="RBXScriptSignal")
+    local count=0
+    local connection=s.TestRegistryChanged:Connect(function(...)
+        assert(select("#",...)==0)
+        count=count+1
+        print("registry-change",count,#s:ListTests())
+        if count==1 then s:RegisterTest("inside event",function() end) end
+    end)
+    local suite=s:RegisterSuite("fixture")
+    suite:RegisterTest("first",function() end)
+    s:RegisterTest("second",function() end)
+    assert(not pcall(function() s:RegisterTest("second",function() end) end))
+    assert(count==0)
+    task.wait(.035)
+    assert(count==1)
+    task.wait(.01)
+    assert(count==2)
+    assert(s:RegisterSuite("fixture")==suite)
+    assert(not pcall(function() s:RegisterSuite("fixture",{TimeoutSec=1}) end))
+    task.wait(.01)
+    assert(count==2)
+    s:ResetTestRegistry()
+    s:ResetTestRegistry()
+    task.wait(.01)
+    assert(count==3 and #s:ListTests()==0)
+    connection:Disconnect()
+    s:RegisterTest("after disconnect",function() end)
+    task.wait(.01)
+    assert(count==3)
+    print("LOCAL_TEST_REGISTRY_EVENT_OK")
+    """ };
+eventProject.Scripts.Add(eventScript);
+var events=new List<string>();
+var eventRuntime=new LuaXRuntime(eventProject,output:events.Add);
+eventRuntime.Run(eventScript.Id);
+if(events.Any(x=>x.StartsWith("registry-change"))) throw new Exception("Premature dispatch.");
+eventRuntime.SetSimulationPaused(true);
+eventRuntime.Update(.02f);
+if(events.Any(x=>x.StartsWith("registry-change"))) throw new Exception("Paused dispatch.");
+eventRuntime.SetSimulationPaused(false);
+for(var frame=0;frame<9;frame++) eventRuntime.Update(.02f);
+if(!events.Contains("LOCAL_TEST_REGISTRY_EVENT_OK") ||
+   !events.Where(x=>x.StartsWith("registry-change")).SequenceEqual(["registry-change\t1\t2","registry-change\t2\t3","registry-change\t3\t0"]))
+    throw new Exception(string.Join(Environment.NewLine,events));
+Console.WriteLine("LOCAL_TEST_REGISTRY_EVENT_OK");
+
+var restartProject=new GameProject();
+restartProject.Scripts.Add(new GameScript {Source="""
+    local s=game:GetService("TestService")
+    s.TestRegistryChanged:Connect(function()
+        print("registry-suite-change",#s:ListTests())
+    end)
+    if s.Enabled then s:RegisterSuite("suite only")
+    else assert(not pcall(function() s:RegisterSuite("disabled") end)) end
+    """});
+var restartEvents=new List<string>();
+var restartRuntime=new LuaXRuntime(restartProject,output:restartEvents.Add);
+for(var run=0;run<2;run++)
+{
+    restartRuntime.RunAll();
+    restartRuntime.Update();
+    restartRuntime.Update();
+    if(restartEvents.Count(x=>x=="registry-suite-change\t0")!=run+1)
+        throw new Exception("Registry signal restart/empty-suite lifecycle failed: "+string.Join(" | ",restartEvents));
+}
+restartEvents.Clear();
+var disabledRegistryRuntime=new LuaXRuntime(restartProject,output:restartEvents.Add,isStudio:false);
+disabledRegistryRuntime.RunAll();
+disabledRegistryRuntime.Update();
+if(restartEvents.Any(x=>x.StartsWith("registry-suite-change")))
+    throw new Exception("Disabled registry dispatched.");

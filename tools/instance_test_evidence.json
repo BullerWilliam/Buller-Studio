@@ -2368,6 +2368,45 @@
           "Persistent typed Wraps and actual row/column grouping, layout extent and flex per line; WPF fixture crosscompile only"
         ]
       }
+    },
+    {
+      "id": "local-text-line-height-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextLineHeightSmoke/LocalTextLineHeightSmoke.csproj",
+      "source": "SmokeTests/LocalTextLineHeightSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent typed LineHeight, exact signals, and local font spacing multiplier; WPF native visual fixture compile only"
+        ],
+        "TextButton": [
+          "Persistent typed LineHeight, exact signals, and local font spacing multiplier; WPF native visual fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "local-joint-cframe-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalJointCFrameSmoke/LocalJointCFrameSmoke.csproj",
+      "source": "SmokeTests/LocalJointCFrameSmoke/Program.cs",
+      "coverage": {
+        "Weld": [
+          "Persistent canonical typed local joint CFrames, alias synchronization, actual mixed-angle simulation and external publication; no native timing parity"
+        ],
+        "Motor6D": [
+          "Persistent canonical typed local joint CFrames, alias synchronization, actual mixed-angle simulation and external publication; no native timing parity"
+        ]
+      }
+    },
+    {
+      "id": "local-textbox-selection-signals-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextBoxSelectionSignalsSmoke/LocalTextBoxSelectionSignalsSmoke.csproj",
+      "source": "SmokeTests/LocalTextBoxSelectionSignalsSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Actual focused host selection snapshot, UTF-8 byte mapping, per-frame Changed and property signal deduplication; native host selection compile only"
+        ]
+      }
     }
   ]
 }

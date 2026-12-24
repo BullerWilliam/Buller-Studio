@@ -968,6 +968,11 @@ public static class GuiRenderService
                     text.FontFamily=typeface.FontFamily;
                     text.FontWeight=typeface.Weight;
                     text.FontStyle=typeface.Style;
+                    if(LocalLineHeightMultiplier(node)>1)
+                    {
+                        text.LineHeight=typeface.FontFamily.LineSpacing*text.FontSize*LocalLineHeightMultiplier(node);
+                        text.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
+                    }
                     break;
                 case Control control:
                     control.FontFamily=typeface.FontFamily;
@@ -1110,7 +1115,7 @@ public static class GuiRenderService
         {
             var label=new Grid { Background=background };
             label.Children.Add(textStrokes.Count>0
-                ?new StrokeTextVisual(node.Text,fontSize,width,height,node.TextWrapped||node.TextScaled,ForegroundFor(node),textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node))
+                ?new StrokeTextVisual(node.Text,fontSize,width,height,node.TextWrapped||node.TextScaled,ForegroundFor(node),textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node),LocalLineHeightMultiplier(node))
                 :new TextBlock { Text=node.Text,Foreground=ForegroundFor(node),FontSize=fontSize,TextAlignment=TextHorizontal(node),
                     VerticalAlignment=TextVertical(node),TextWrapping=node.TextWrapped||node.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=LocalTextTrimming(node) });
             return label;
@@ -1124,7 +1129,7 @@ public static class GuiRenderService
             "ImageLabel" => CreateImageLabel(node, project, background),
             "ImageButton" => CreateImageButton(node, project, background),
             "TextButton" => new Button { Content = textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node))
+                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node),LocalLineHeightMultiplier(node))
                 : new TextBlock { Text = node.Text, FontSize = fontSize, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap, TextAlignment = TextHorizontal(node), TextTrimming=LocalTextTrimming(node) },
                 Foreground = ForegroundFor(node), Background = background, FontSize = fontSize, Padding = new Thickness(2),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=textStrokes.Count>0?VerticalAlignment.Center:TextVertical(node) },
@@ -1194,6 +1199,9 @@ public static class GuiRenderService
         public object[] ConvertBack(object value,Type[] targetTypes,object parameter,CultureInfo culture)=>throw new NotSupportedException();
     }
 
+    private static double LocalLineHeightMultiplier(SceneNode node)=>node.Type is ("TextLabel" or "TextButton") && float.IsFinite(node.TextLineHeight)
+        ?Math.Clamp(node.TextLineHeight,1,3):1;
+
     private static TextTrimming LocalTextTrimming(SceneNode node)=>node.Type is ("TextLabel" or "TextButton")
         ? node.TextTruncate switch {"AtEnd"=>TextTrimming.WordEllipsis,"SplitWord"=>TextTrimming.CharacterEllipsis,_=>TextTrimming.None}
         : TextTrimming.None;
@@ -1203,6 +1211,7 @@ public static class GuiRenderService
         private readonly double fontSize;
         private readonly bool wraps;
         private readonly TextTrimming trimming;
+        private readonly double lineHeightMultiplier;
         private readonly TextAlignment horizontal;
         private readonly VerticalAlignment vertical;
         private readonly Brush foreground;
@@ -1210,12 +1219,13 @@ public static class GuiRenderService
         private string text;
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
-        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None)
+        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None,double lineHeightMultiplier=1)
         {
             this.text = text;
             this.fontSize = fontSize;
             this.wraps = wraps;
             this.trimming=trimming;
+            this.lineHeightMultiplier=lineHeightMultiplier;
             this.horizontal = horizontal;
             this.vertical = vertical;
             this.foreground = foreground;
@@ -1228,7 +1238,9 @@ public static class GuiRenderService
         public TextBlock CreateMeasurementProbe() => new()
         {
             Text = text, FontFamily = typeface.FontFamily, FontWeight=typeface.Weight, FontStyle=typeface.Style, FontSize = fontSize,
-            TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None
+            TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None,
+            LineHeight=lineHeightMultiplier>1?typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier:double.NaN,
+            LineStackingStrategy=lineHeightMultiplier>1?LineStackingStrategy.BlockLineHeight:LineStackingStrategy.MaxHeight
         };
 
         public void SetTypeface(Typeface value)
@@ -1247,9 +1259,14 @@ public static class GuiRenderService
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            FormattedText Format(string value,double height)=>new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
-                typeface,fontSize,foreground,VisualTreeHelper.GetDpi(this).PixelsPerDip)
-                {MaxTextHeight=Math.Max(1,height)};
+            FormattedText Format(string value,double height)
+            {
+                var formatted=new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+                    typeface,fontSize,foreground,VisualTreeHelper.GetDpi(this).PixelsPerDip)
+                    {MaxTextHeight=Math.Max(1,height)};
+                if(lineHeightMultiplier>1)formatted.LineHeight=typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier;
+                return formatted;
+            }
             Geometry geometry;
             if(!wraps && trimming!=TextTrimming.None)
             {
