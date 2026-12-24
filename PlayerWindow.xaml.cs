@@ -234,6 +234,11 @@ public partial class PlayerWindow : Window
             GameGuiCanvas.UpdateLayout();
             return GuiRenderService.GetGuiScrollGeometry(GameGuiCanvas, node);
         }));
+        gameRuntime.SetLocalGuiLayoutGeometryProvider(node=>Dispatcher.Invoke(()=>
+        {
+            GameGuiCanvas.UpdateLayout();
+            return GuiRenderService.GetGuiLayoutGeometry(GameGuiCanvas,node);
+        }));
         gameRuntime.SetLocalGuiTextMetricsProvider(node => Dispatcher.Invoke(() =>
         {
             GameGuiCanvas.UpdateLayout();

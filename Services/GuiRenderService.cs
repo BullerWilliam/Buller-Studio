@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -164,6 +165,30 @@ public static class GuiRenderService
         FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
         TextWrapping = wrapping, TextTrimming = TextTrimming.None
     };
+
+    private sealed record LocalLayoutGeometry(SceneNode Layout,double Width,double Height,double CellWidth,double CellHeight,int Columns,int Rows);
+    private static readonly ConditionalWeakTable<Canvas,LocalLayoutGeometry> localLayoutGeometry=new();
+
+    public static double[] GetGuiLayoutGeometry(Canvas viewport,SceneNode target)
+    {
+        if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return [0,0,0,0,0,0];
+        var pending=new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while(pending.TryPop(out var item))
+        {
+            if(item is UIElement {Visibility:not Visibility.Visible})continue;
+            if(item is Canvas canvas && localLayoutGeometry.TryGetValue(canvas,out var geometry) && ReferenceEquals(geometry.Layout,target))
+            {
+                var transform=canvas.TransformToAncestor(viewport);
+                var origin=transform.Transform(new Point(0,0));
+                var scaleX=(transform.Transform(new Point(1,0))-origin).Length;
+                var scaleY=(transform.Transform(new Point(0,1))-origin).Length;
+                return [geometry.Width*scaleX,geometry.Height*scaleY,geometry.CellWidth*scaleX,geometry.CellHeight*scaleY,geometry.Columns,geometry.Rows];
+            }
+            for(int i=VisualTreeHelper.GetChildrenCount(item)-1;i>=0;i--)pending.Push(VisualTreeHelper.GetChild(item,i));
+        }
+        return [0,0,0,0,0,0];
+    }
 
     public static double[] GetGuiScrollGeometry(Canvas viewport, SceneNode target)
     {
@@ -521,6 +546,8 @@ public static class GuiRenderService
         var tableColumns = tableLayout is null ? 1 : Math.Clamp(tableLayout.TableColumns, 1, 24);
         var cellWidth = children.Length == 0 ? 0 : Math.Max(1, innerWidth / tableColumns);
         var rowHeight = children.Length == 0 ? 0 : children.Max(node => GetElementSize(node, innerWidth, innerHeight, tableLayout is null ? null : cellWidth).Height * GetScale(node));
+        var occupiedGridWidth=0d;
+        var occupiedGridHeight=0d;
         for (var index = 0; index < children.Length; index++)
         {
             var node = children[index];
@@ -580,6 +607,11 @@ public static class GuiRenderService
                     cursorY += height * visualScale + listSpacing;
                 }
             }
+            if(gridLayout is not null)
+            {
+                occupiedGridWidth=Math.Max(occupiedGridWidth,left-padding.Left+width*visualScale);
+                occupiedGridHeight=Math.Max(occupiedGridHeight,top-padding.Top+height*visualScale);
+            }
             left -= Math.Clamp(node.AnchorPoint[0], 0, 1) * width * visualScale;
             top -= Math.Clamp(node.AnchorPoint[1], 0, 1) * height * visualScale;
             var visual = CreateNode(node, project, width, height, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
@@ -588,6 +620,21 @@ public static class GuiRenderService
             Canvas.SetTop(visual, top);
             Panel.SetZIndex(visual, node.ZIndex);
             canvas.Children.Add(visual);
+        }
+        if(gridLayout is not null)
+        {
+            var columns=gridLayout.FillDirection=="Vertical"?(int)Math.Ceiling(children.Length/(double)grid.Capacity):Math.Min(children.Length,grid.Capacity);
+            var rows=gridLayout.FillDirection=="Vertical"?Math.Min(children.Length,grid.Capacity):(int)Math.Ceiling(children.Length/(double)grid.Capacity);
+            var width=Math.Max(occupiedGridWidth,columns*grid.CellWidth+Math.Max(0,columns-1)*grid.GapX);
+            var height=Math.Max(occupiedGridHeight,rows*grid.CellHeight+Math.Max(0,rows-1)*grid.GapY);
+            localLayoutGeometry.Add(canvas,new(gridLayout,width,height,grid.CellWidth,grid.CellHeight,columns,rows));
+        }
+        else if(listLayout is not null)
+        {
+            var horizontal=listLayout.LayoutDirection=="Horizontal";
+            var main=children.Select((node,index)=>(horizontal?listSizes[index].Width:listSizes[index].Height)*GetScale(node)).Sum()
+                +listSpacing*Math.Max(0,children.Length-1);
+            localLayoutGeometry.Add(canvas,new(listLayout,horizontal?main:listCrossSize,horizontal?listCrossSize:main,0,0,0,0));
         }
     }
 

@@ -11,6 +11,7 @@ public sealed partial class LuaXRuntime
         internal DynValue[] Legacy = [];
         internal DynValue[]? Include;
         internal DynValue[]? Exclude;
+        internal double Tolerance;
     }
 
     private sealed record SpatialQueryFilter(HashSet<string>? Included, HashSet<string> Excluded)
@@ -51,6 +52,7 @@ public sealed partial class LuaXRuntime
     private void InstallSpatialFilterMembers(Table parameters)
     {
         var lists = new LocalSpatialFilterLists();
+        bool overlap = IsTypedValue(DynValue.NewTable(parameters), "OverlapParams");
         spatialFilterLists.Add(parameters, lists);
         var meta = new Table(script);
         meta.Set("__index", DynValue.NewCallback((_, args) =>
@@ -62,6 +64,7 @@ public sealed partial class LuaXRuntime
                 "FilterDescendantsInstances" => SpatialFilterSnapshot(lists.Legacy),
                 "IncludeInstances" => SpatialFilterSnapshot(lists.Include),
                 "ExcludeInstances" => SpatialFilterSnapshot(lists.Exclude),
+                "Tolerance" when overlap => DynValue.NewNumber(lists.Tolerance),
                 _ => DynValue.Nil
             };
         }));
@@ -74,6 +77,11 @@ public sealed partial class LuaXRuntime
                 case "FilterDescendantsInstances": lists.Legacy = ReadSpatialFilterArray(args[2]); break;
                 case "IncludeInstances": lists.Include = args[2].IsNil() ? null : ReadSpatialFilterArray(args[2]); break;
                 case "ExcludeInstances": lists.Exclude = args[2].IsNil() ? null : ReadSpatialFilterArray(args[2]); break;
+                case "Tolerance" when overlap:
+                    if (args[2].Type != DataType.Number || !double.IsFinite(args[2].Number))
+                        throw new ScriptRuntimeException("OverlapParams.Tolerance expects a finite number.");
+                    lists.Tolerance = Math.Clamp(args[2].Number, 0, .05);
+                    break;
                 default: parameters.Set(args[1].String, args[2]); break;
             }
             return DynValue.Void;
@@ -81,6 +89,7 @@ public sealed partial class LuaXRuntime
         meta.Set("__metatable", DynValue.False);
         meta.ReadOnly = true;
         parameters.MetaTable = meta;
+        parameters.Set("BruteForceAllSlow", DynValue.False);
         parameters.Set("AddToFilter", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 2 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, parameters))
@@ -92,6 +101,8 @@ public sealed partial class LuaXRuntime
             return DynValue.Void;
         }));
     }
+
+    private float ReadSpatialTolerance(Table parameters) => spatialFilterLists.TryGetValue(parameters, out var lists) ? (float)lists.Tolerance : 0;
 
     private bool TryGetSpatialQueryFilter(Table parameters, out SpatialQueryFilter filter)
     {

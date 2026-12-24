@@ -1984,6 +1984,34 @@
           "Actual local input intent and current MoveTo target intent, analog/yaw/diagonal/WalkSpeed and seat/timeout/death/detach lifecycle, distinct from physical velocity; no locomotion rewrite"
         ]
       }
+    },
+    {
+      "id": "local-gui-layout-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiLayoutGeometrySmoke/LocalGuiLayoutGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalGuiLayoutGeometrySmoke/Program.cs",
+      "coverage": {
+        "UIListLayout": [
+          "Rendered local AbsoluteContentSize bridge, scoped read-only and coalesced queried change observations; native fixture compile only"
+        ],
+        "UIGridLayout": [
+          "Rendered local AbsoluteContentSize, AbsoluteCellSize and AbsoluteCellCount bridge; native fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "local-wrap-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalWrapAuthoringSmoke/LocalWrapAuthoringSmoke.csproj",
+      "source": "SmokeTests/LocalWrapAuthoringSmoke/Program.cs",
+      "coverage": {
+        "WrapLayer": [
+          "Typed BaseWrap and own authoring metadata, URI aliases, parent-world transforms from actual Position/Rotation, placement validation, clone and persisted reload; no native deformation or avatar application"
+        ],
+        "WrapTarget": [
+          "Typed BaseWrap and own authoring metadata, URI aliases, parent-world transforms from actual Position/Rotation, placement validation, clone and persisted reload; no native deformation or avatar application"
+        ]
+      }
     }
   ]
 }

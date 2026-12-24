@@ -1093,6 +1093,8 @@ public static class GameProjectStore
         if (LocalHandleAdornmentData.IsLocalAdornment(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
+        if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
+        if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1265,6 +1267,8 @@ public static class GameProjectStore
         if (LocalHandleAdornmentData.IsLocalAdornment(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
+        if (LocalWrapData.IsWrap(source)) return LocalWrapData.CanParent(source,destinationParent.Type);
+        if (LocalWrapData.IsWrap(destinationParent)) return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1519,6 +1523,8 @@ public static class GameProjectStore
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
         if (node.Type == "HapticEffect") return CanParentHapticEffect(node, parentType);
         if (parentType == "HapticEffect") return false;
+        if (LocalWrapData.IsWrap(node)) return LocalWrapData.CanParent(node,parentType);
+        if (parentType is "WrapLayer" or "WrapTarget") return false;
         if (FaceControlsData.IsFaceControls(node)) return parentType == "MeshPart" && node.Children.Count == 0;
         if (parentType is "FaceControls" or "CustomFaceControls") return false;
         if (node.Type == "MeshPart" && node.Children.Count(FaceControlsData.IsFaceControls) > 1) return false;
