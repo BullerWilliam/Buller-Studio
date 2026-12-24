@@ -219,6 +219,7 @@ public partial class PlayerWindow : Window
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();
         else gameRuntime.Run(startupScriptId);
+        gameRuntime.NotifyInitialLocalPlayers();
         physics = new PhysicsSimulationService(project, node =>
         {
             runtime?.SynchronizeExternalProperty(node, "Position");
@@ -242,7 +243,7 @@ public partial class PlayerWindow : Window
         lastUpdateTimestamp = Stopwatch.GetTimestamp();
         updateTimer.Tick += UpdateTimer_Tick;
         updateTimer.Start();
-        Closed += (_, _) => { updateTimer.Stop(); gamepadInput.Reset(); soundPlayback.Dispose(); };
+        Closed += (_, _) => { updateTimer.Stop(); runtime?.NotifyLocalPlayersLeaving(); gamepadInput.Reset(); soundPlayback.Dispose(); };
         Loaded += (_, _) => GameViewport.Focus();
         Activated += (_, _) => runtime?.SetWindowFocused(true);
         Deactivated += (_, _) =>
@@ -675,7 +676,11 @@ public partial class PlayerWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.Key == Key.Space && !e.IsRepeat) jumpRequested = true;
+        if (e.Key == Key.Space && !e.IsRepeat)
+        {
+            jumpRequested = true;
+            runtime?.NotifyAcceptedKeyboardJump();
+        }
         if (e.Key is Key.W or Key.A or Key.S or Key.D or Key.Space or Key.E) e.Handled = true;
     }
 

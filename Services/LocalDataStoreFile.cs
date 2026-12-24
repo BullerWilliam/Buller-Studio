@@ -88,7 +88,7 @@ internal sealed class LocalDataStoreFile
             foreach(var version in versions)
             {
                 if(version.Created<0 || version.Updated<version.Created || version.UserIds.Length>64
-                    || version.UserIds.Any(id=>id<=0 || id>9007199254740991L))
+                    || version.UserIds.Any(id=>id==0 || id < -9007199254740991L || id>9007199254740991L))
                     throw new IOException("Local data store version is invalid.");
                 using var metadata=JsonDocument.Parse(version.Metadata);
                 if(metadata.RootElement.ValueKind!=JsonValueKind.Object)

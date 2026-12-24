@@ -103,9 +103,9 @@ public sealed partial class LuaXRuntime
         var pairs=value.Table.Pairs.Take(65).ToArray();
         if(pairs.Length>64 || pairs.Any(pair=>pair.Key.Type!=DataType.Number || pair.Key.Number<1 || pair.Key.Number>pairs.Length
             || Math.Truncate(pair.Key.Number)!=pair.Key.Number || pair.Value.Type!=DataType.Number
-            || !double.IsFinite(pair.Value.Number) || pair.Value.Number<=0 || pair.Value.Number>9007199254740991d
+            || !double.IsFinite(pair.Value.Number) || pair.Value.Number==0 || Math.Abs(pair.Value.Number)>9007199254740991d
             || Math.Truncate(pair.Value.Number)!=pair.Value.Number))
-            throw new ScriptRuntimeException("Data store user IDs must be a bounded dense array of positive exact integers.");
+            throw new ScriptRuntimeException("Data store user IDs must be a bounded dense array of nonzero exact integers (negative IDs are local offline identities).");
         return pairs.OrderBy(pair=>pair.Key.Number).Select(pair=>(long)pair.Value.Number).Distinct().ToArray();
     }
 

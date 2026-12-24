@@ -22,6 +22,7 @@ public sealed class GameProject
     public SceneNode StarterPack { get; set; } = new() { Id = "starter-pack", Type = "StarterPack", Name = "StarterPack" };
     public SceneNode StarterPlayer { get; set; } = new() { Id = "starter-player", Type = "StarterPlayer", Name = "StarterPlayer", Children = [new SceneNode { Type = "Folder", Name = "StarterPlayerScripts" }, new SceneNode { Type = "Folder", Name = "StarterCharacterScripts" }] };
     public SceneNode LocalizationService { get; set; } = new() { Id = "localization-service", Type = "LocalizationService", Name = "LocalizationService" };
+    public SceneNode MaterialService { get; set; } = new() { Id = "material-service", Type = "MaterialService", Name = "MaterialService" };
     public SceneNode Gui { get; set; } = new() { Id = "gui", Type = "StarterGui", Name = "StarterGui", Children = [new SceneNode { Id = "screen-gui-main", Type = "ScreenGui", Name = "ScreenGui" }] };
     public List<ProjectAsset> Assets { get; set; } = [];
     public List<GameScript> Scripts { get; set; } = [];
@@ -168,6 +169,8 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HapticEffectData? HapticEffect { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HumanoidDescriptionData? HumanoidDescription { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CharacterMeshData? CharacterMesh { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MaterialAuthoringData? MaterialAuthoring { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? MaterialOverrides { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Path2DData? Path2D { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public InputActionData? InputAction { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public StyleRuleData? StyleRule { get; set; }

@@ -183,9 +183,10 @@ public partial class MainWindow : Window
         UpdateExplorerFilter(project.StarterPack, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.StarterPlayer, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.LocalizationService, ExplorerSearch.Text.Trim());
+        UpdateExplorerFilter(project.MaterialService, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.Gui, ExplorerSearch.Text.Trim());
         isSuppressingExplorerSelection = true;
-        try { ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.Gui }; }
+        try { ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.Gui }; }
         finally { isSuppressingExplorerSelection = false; }
         ObjectCount.Text = GameProjectStore.Flatten(project).Count.ToString();
         renderer?.Refresh(project);
@@ -210,12 +211,13 @@ public partial class MainWindow : Window
         UpdateExplorerFilter(project.StarterPack, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.StarterPlayer, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.LocalizationService, ExplorerSearch.Text.Trim());
+        UpdateExplorerFilter(project.MaterialService, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.Gui, ExplorerSearch.Text.Trim());
         isSuppressingExplorerSelection = true;
         try
         {
             ExplorerTree.ItemsSource = null;
-            ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.Gui };
+            ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.Gui };
         }
         finally { isSuppressingExplorerSelection = false; }
         if (selected is not null) SelectTreeNode(selected.Id);
@@ -307,7 +309,7 @@ public partial class MainWindow : Window
         var insert = new MenuItem { Header = "Insert Object", IsEnabled = node.Type != "Players" };
         insert.Click += (_, _) => ShowInsertMenu(node, item);
         menu.Items.Add(insert);
-        var canEdit = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "Camera");
+        var canEdit = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Camera");
         var duplicate = new MenuItem { Header = "Duplicate    Ctrl+D", IsEnabled = canEdit && GetSelectedRoots(IsDuplicableSceneObject).Count > 0 };
         duplicate.Click += (_, _) => DuplicateSelected();
         menu.Items.Add(duplicate);
@@ -332,7 +334,7 @@ public partial class MainWindow : Window
                 menu.Items.Add(ungroup);
             }
         }
-        var rename = new MenuItem { Header = "Rename    F2", IsEnabled = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") };
+        var rename = new MenuItem { Header = "Rename    F2", IsEnabled = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") };
         rename.Click += (_, _) => RenameSelected();
         menu.Items.Add(rename);
         menu.Items.Add(new Separator());
@@ -399,7 +401,7 @@ public partial class MainWindow : Window
             && Math.Abs(pointer.Y - explorerDragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         var source = explorerDragSource;
         explorerDragSource = null;
-        if (source.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") return;
+        if (source.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return;
         if (source.Type == "Camera" && project?.Workspace.Children.Any(camera => camera.Id == source.Id) == true) return;
         DragDrop.DoDragDrop(ExplorerTree, new DataObject(typeof(SceneNode), source), DragDropEffects.Move);
     }
@@ -577,6 +579,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(target, project.StarterPack) || target.Id == project.StarterPack.Id) return CanMoveNode(source, project.StarterPack);
         if (ReferenceEquals(target, project.StarterPlayer) || target.Id == project.StarterPlayer.Id) return CanMoveNode(source, project.StarterPlayer);
         if (ReferenceEquals(target, project.LocalizationService) || target.Id == project.LocalizationService.Id) return CanMoveNode(source, project.LocalizationService);
+        if (ReferenceEquals(target, project.MaterialService) || target.Id == project.MaterialService.Id) return CanMoveNode(source, project.MaterialService);
         if (ReferenceEquals(target, project.Gui) || target.Id == project.Gui.Id) return CanMoveNode(source, project.Gui);
         var container = FindTreeItem(ExplorerTree, target.Id);
         var header = container?.Template.FindName("PART_Header", container) as FrameworkElement;
@@ -606,7 +609,7 @@ public partial class MainWindow : Window
         if (!LiteralInstanceNameEditor.IsEditable(selected)) AddLabel($"Name: {selected.Name}");
         else AddTextField("Name", selected.Name);
         if (selected.Type is not ("Players" or "Teams" or "SoundService" or "StarterGui" or "Terrain")) AddObjectReferenceField("Parent", selected, FindParentNode(selected));
-        if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService")) AddCheckField("Archivable", selected.Archivable);
+        if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService")) AddCheckField("Archivable", selected.Archivable);
         if (selected.Type == "Team")
         {
             propertyTarget = AddPropertySection("Team");
@@ -1382,6 +1385,32 @@ public partial class MainWindow : Window
             AddComboField("EasingStyle", ["Linear", "Sine", "Back", "Bounce", "Quad", "Quart", "Quint", "Elastic", "Exponential", "Circular", "Cubic"], selected.PoseEasingStyle);
             AddComboField("EasingDirection", ["In", "Out", "InOut"], selected.PoseEasingDirection);
             AddLabel("Position and rotation are local to the parent pose.", "Position");
+        }
+        if (MaterialAuthoringData.IsMaterialNode(selected))
+        {
+            propertyTarget = AddPropertySection(selected.Type);
+            var material = selected.MaterialAuthoring ?? new MaterialAuthoringData();
+            if (selected.Type == "MaterialVariant")
+            {
+                AddComboField("BaseMaterial", SceneNodeTypes.Materials, material.BaseMaterial);
+                AddComboField("AlphaMode", MaterialAuthoringData.AlphaModes, material.AlphaMode);
+                AddTextField("CustomPhysicalProperties", MaterialPhysicalText(material.CustomPhysicalProperties));
+                AddLabel("Physical properties: density, friction, elasticity, friction weight, elasticity weight, acoustic absorption. Leave blank for default.");
+            }
+            else AddComboField("Face", MaterialAuthoringData.Faces, material.Face);
+            AddComboField("MaterialPattern", MaterialAuthoringData.Patterns, material.MaterialPattern);
+            AddTextField("StudsPerTile", material.StudsPerTile.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("EmissiveStrength", material.EmissiveStrength.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddTextField("EmissiveTint", VectorText(material.EmissiveTint));
+            foreach (var mapName in MaterialAuthoringData.Maps.Append("EmissiveMaskContent")) AddTextField(mapName, material.GetUri(mapName));
+            AddLabel("Local material metadata; texture loading and material rendering are not supported.");
+        }
+        if (selected.Type == "MaterialService")
+        {
+            propertyTarget = AddPropertySection("Material overrides");
+            foreach (var materialName in SceneNodeTypes.Materials)
+                AddTextField("Override:" + materialName, selected.MaterialOverrides?.GetValueOrDefault(materialName, string.Empty) ?? string.Empty);
+            AddLabel("Stored variant names only; overrides do not change rendering.");
         }
         if (selected.Type == "CharacterMesh")
         {
@@ -2632,6 +2661,48 @@ public partial class MainWindow : Window
             target.HumanoidDescription = description;
             RecordEdit();
             return;
+        }
+        if (target.Type == "MaterialService" && property.StartsWith("Override:", StringComparison.Ordinal) && SceneNodeTypes.IsMaterial(property[9..]))
+        {
+            var overrides = target.MaterialOverrides ??= new(StringComparer.Ordinal);
+            if (box.Text.Length == 0) overrides.Remove(property[9..]); else overrides[property[9..]] = box.Text;
+            RecordEdit(); return;
+        }
+        if (MaterialAuthoringData.IsMaterialNode(target) && MaterialAuthoringData.Properties(target).Contains(property))
+        {
+            var data = target.MaterialAuthoring ?? new MaterialAuthoringData();
+            if (MaterialAuthoringData.IsMap(property))
+            {
+                if (!CharacterMeshData.IsUri(box.Text)) { box.Text = data.GetUri(property); return; }
+                data.SetUri(property, box.Text);
+            }
+            else if (property == "EmissiveTint")
+            {
+                if (ParseVector(box.Text) is not { } channels || channels.Any(value => !float.IsFinite(value) || value < 0 || value > 1)) { box.Text = VectorText(data.EmissiveTint); return; }
+                data.EmissiveTint = channels;
+            }
+            else if (property == "CustomPhysicalProperties")
+            {
+                if (string.IsNullOrWhiteSpace(box.Text)) data.CustomPhysicalProperties = null;
+                else
+                {
+                    var fields = box.Text.Split(',', StringSplitOptions.TrimEntries);
+                    var numbers = new double[fields.Length];
+                    for (int i = 0; i < fields.Length; i++)
+                        if (!double.TryParse(fields[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out numbers[i])) { box.Text = MaterialPhysicalText(data.CustomPhysicalProperties); return; }
+                    if (!PhysicalPropertiesMath.TryNormalize(numbers, out var values)) { box.Text = MaterialPhysicalText(data.CustomPhysicalProperties); return; }
+                    data.CustomPhysicalProperties = new PhysicalPropertiesData { Density = values[0], Friction = values[1], Elasticity = values[2], FrictionWeight = values[3], ElasticityWeight = values[4], AcousticAbsorption = values[5] };
+                }
+            }
+            else if (property is "StudsPerTile" or "EmissiveStrength")
+            {
+                var old = property == "StudsPerTile" ? data.StudsPerTile : data.EmissiveStrength;
+                if (!float.TryParse(box.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) || !float.IsFinite(number) || number < 0 || property == "StudsPerTile" && number <= 0) { box.Text = old.ToString(System.Globalization.CultureInfo.InvariantCulture); return; }
+                if (property == "StudsPerTile") data.StudsPerTile = number; else data.EmissiveStrength = number;
+            }
+            else return;
+            target.MaterialAuthoring = data;
+            RecordEdit(); RenderProperties(); return;
         }
         if (target.Type == "CharacterMesh" && (CharacterMeshData.IdProperties.Contains(property) || CharacterMeshData.ContentProperties.Contains(property)))
         {
@@ -4383,6 +4454,8 @@ public partial class MainWindow : Window
         if (property is "ForceLimitsEnabled" or "LimitsEnabled" or "WinchEnabled") RenderProperties();
     }
 
+    private static string MaterialPhysicalText(PhysicalPropertiesData? value) => value is null ? string.Empty : string.Join(", ", new[] { value.Density, value.Friction, value.Elasticity, value.FrictionWeight, value.ElasticityWeight, value.AcousticAbsorption }.Select(number => number.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
     private void PropertyCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (project is null || sender is not ComboBox combo || combo.Tag is not string property || combo.DataContext is not string targetId || FindSceneNode(targetId) is not { } target || combo.SelectedItem is not string value) return;
@@ -4432,6 +4505,15 @@ public partial class MainWindow : Window
         if (target.Type == "HapticEffect" && property == "Type" && HapticEffectData.Types.Contains(value)) (target.HapticEffect ??= new HapticEffectData()).Type = value;
         if (target.Type == "AccessoryDescription" && property == "AccessoryType" && AvatarDescriptionPartData.AccessoryTypes.Contains(value))
             (target.AvatarDescriptionPart ??= new AvatarDescriptionPartData()).AccessoryType = value;
+        if (MaterialAuthoringData.IsMaterialNode(target))
+        {
+            var material = target.MaterialAuthoring ?? new MaterialAuthoringData();
+            if (property == "BaseMaterial" && target.Type == "MaterialVariant" && SceneNodeTypes.IsMaterial(value)) material.BaseMaterial = value;
+            if (property == "AlphaMode" && target.Type == "MaterialVariant" && MaterialAuthoringData.AlphaModes.Contains(value)) material.AlphaMode = value;
+            if (property == "Face" && target.Type == "TerrainDetail" && MaterialAuthoringData.Faces.Contains(value)) material.Face = value;
+            if (property == "MaterialPattern" && MaterialAuthoringData.Patterns.Contains(value)) material.MaterialPattern = value;
+            target.MaterialAuthoring = material;
+        }
         if (target.Type == "CharacterMesh" && property == "BodyPart" && AvatarDescriptionPartData.BodyParts.Contains(value))
             (target.CharacterMesh ??= new CharacterMeshData()).BodyPart = value;
         if (target.Type == "BodyPartDescription" && property == "BodyPart" && AvatarDescriptionPartData.BodyParts.Contains(value))
@@ -4715,14 +4797,15 @@ public partial class MainWindow : Window
         if (project.StarterPack.Id == id) return project.StarterPack;
         if (project.StarterPlayer.Id == id) return project.StarterPlayer;
         if (project.LocalizationService.Id == id) return project.LocalizationService;
+        if (project.MaterialService.Id == id) return project.MaterialService;
         if (project.Gui.Id == id) return project.Gui;
         return GameProjectStore.Flatten(project).FirstOrDefault(node => node.Id == id);
     }
 
     private SceneNode? FindParentNode(SceneNode target)
     {
-        if (project is null || ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.LocalizationService) || ReferenceEquals(target, project.Gui)) return null;
-        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.Gui, target);
+        if (project is null || ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.LocalizationService) || ReferenceEquals(target, project.MaterialService) || ReferenceEquals(target, project.Gui)) return null;
+        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.MaterialService, target) ?? FindParentNode(project.Gui, target);
     }
 
     private static SceneNode? FindParentNode(SceneNode parent, SceneNode target)
@@ -4883,6 +4966,8 @@ public partial class MainWindow : Window
         choices = choices.Concat(new (string Type, string Name)[] { ("GetTextBoundsParams", "GetTextBoundsParams"), ("HapticEffect", "HapticEffect") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("AccessoryDescription", "AccessoryDescription"), ("BodyPartDescription", "BodyPartDescription"), ("ValueCurve", "ValueCurve"), ("HumanoidDescription", "HumanoidDescription") })
+            .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
+        choices = choices.Concat(new (string Type, string Name)[] { ("MaterialVariant", "MaterialVariant"), ("TerrainDetail", "TerrainDetail") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -5656,7 +5741,7 @@ public partial class MainWindow : Window
             var imageAssetContext = Regex.IsMatch(source, @"\b(?:Texture|Skybox(?:Front|Back|Left|Right|Top|Bottom))\s*=\s*(?:GetAssetPath\s*\(\s*)?(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase);
             return GetLuaXAssetPathCompletions(imageAssetContext);
         }
-        if (Regex.IsMatch(source, @"\bgame:(?:GetService|FindService)\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Workspace", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "Gui", "StarterGui", "LocalizationService", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
+        if (Regex.IsMatch(source, @"\bgame:(?:GetService|FindService)\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Workspace", "Players", "Teams", "Lighting", "SoundService", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "Gui", "StarterGui", "LocalizationService", "MaterialService", "Debris", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "ProximityPromptService"];
         if (Regex.IsMatch(source, @"\bInstance\.new\s*\(\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return LuaXCreatableClassNameCompletions;
         if (Regex.IsMatch(source, @"\bCameraMode\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return ["Custom", "Subject"];
         if (Regex.IsMatch(source, @"\bMaterial\s*=\s*(?:['""][^'""\r\n]*)?$", RegexOptions.IgnoreCase)) return SceneNodeTypes.Materials.ToArray();
@@ -6202,6 +6287,8 @@ public partial class MainWindow : Window
         if (node.Type == "HumanoidDescription") members.AddRange(HumanoidDescriptionData.Properties);
         if (node.Type == "AccessoryDescription") members.AddRange(["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale", "GetAppliedInstance"]);
         if (node.Type == "CharacterMesh") members.AddRange(CharacterMeshData.Properties);
+        if (MaterialAuthoringData.IsMaterialNode(node)) members.AddRange(MaterialAuthoringData.Properties(node));
+        if (node.Type == "MaterialService") members.AddRange(["GetMaterialVariant", "GetBaseMaterialOverride", "SetBaseMaterialOverride"]);
         if (node.Type == "Path2D") members.AddRange(Path2DData.Properties.Concat(Path2DData.Methods));
         if (node.Type == "InputContext") members.AddRange(InputActionData.ContextProperties);
         if (node.Type == "InputAction") members.AddRange(InputActionData.ActionProperties.Concat(["Pressed", "Released", "StateChanged", "GetState", "Fire"]));
@@ -7103,13 +7190,14 @@ public partial class MainWindow : Window
         else if (segments[0] == "StarterPack") node = project.StarterPack;
         else if (segments[0] == "StarterPlayer") node = project.StarterPlayer;
         else if (segments[0] == "LocalizationService") node = project.LocalizationService;
+        else if (segments[0] == "MaterialService") node = project.MaterialService;
         else if (segments[0] == "StarterGui") node = project.Gui;
         else if (segments[0] == "Gui") node = project.Gui;
         else if (segments[0] == "script") node = selectedScript is null ? null : FindSceneNode(selectedScript.Id);
         else if (segments[0] == "game")
         {
             if (segments.Length == 1) return null;
-            node = segments[1] switch { "Workspace" => project.Workspace, "Players" => project.Players, "Teams" => project.Teams, "Lighting" => project.Lighting, "SoundService" => project.SoundService, "ReplicatedStorage" => project.ReplicatedStorage, "ReplicatedFirst" => project.ReplicatedFirst, "ServerScriptService" => project.ServerScriptService, "ServerStorage" => project.ServerStorage, "StarterPack" => project.StarterPack, "StarterPlayer" => project.StarterPlayer, "Gui" => project.Gui, "StarterGui" => project.Gui, "LocalizationService" => project.LocalizationService, _ => null };
+            node = segments[1] switch { "Workspace" => project.Workspace, "Players" => project.Players, "Teams" => project.Teams, "Lighting" => project.Lighting, "SoundService" => project.SoundService, "ReplicatedStorage" => project.ReplicatedStorage, "ReplicatedFirst" => project.ReplicatedFirst, "ServerScriptService" => project.ServerScriptService, "ServerStorage" => project.ServerStorage, "StarterPack" => project.StarterPack, "StarterPlayer" => project.StarterPlayer, "Gui" => project.Gui, "StarterGui" => project.Gui, "LocalizationService" => project.LocalizationService, "MaterialService" => project.MaterialService, _ => null };
             index = 2;
         }
         else
@@ -8285,6 +8373,7 @@ public partial class MainWindow : Window
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.StarterPack.Children, target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.StarterPlayer.Children, target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.LocalizationService.Children, target.Id));
+            removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.MaterialService.Children, target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.Gui.Children, target.Id));
         }
         if (removedNodes.Count == 0) return;
@@ -8347,7 +8436,7 @@ public partial class MainWindow : Window
         RecordEdit(); RefreshEditor();
     }
 
-    private bool IsDeletableSceneObject(SceneNode node) => node.Type is not ("Terrain" or "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService")
+    private bool IsDeletableSceneObject(SceneNode node) => node.Type is not ("Terrain" or "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService")
         && !(node.Type == "Camera" && project?.Workspace.Children.Any(camera => camera.Id == node.Id) == true);
 
     private List<SceneNode> GetSelectedRoots(Func<SceneNode, bool>? predicate = null)
@@ -8454,7 +8543,7 @@ public partial class MainWindow : Window
         if (project is null || selected is null) return false;
         var roots = GetSelectedRoots();
         if (roots.Count == 0 || roots.Any(node => IsGuiNode(node)
-            || node.Type is "Workspace" or "Players" or "Lighting" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "Camera" or "Decal" or "Texture" or "ProximityPrompt" or "ClickDetector" or "Highlight" or "SelectionBox" or "SelectionSphere" or "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" or "Humanoid"
+            || node.Type is "Workspace" or "Players" or "Lighting" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Camera" or "Decal" or "Texture" or "ProximityPrompt" or "ClickDetector" or "Highlight" or "SelectionBox" or "SelectionSphere" or "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" or "Humanoid"
             || SceneNodeTypes.IsLight(node) || FindParentNode(node) is null)) return false;
         var parent = FindParentNode(roots[0]);
         var prospectiveModel = new SceneNode { Type = "Model", Name = "Model" };
@@ -8508,7 +8597,7 @@ public partial class MainWindow : Window
 
     private void RenameSelected()
     {
-        if (selected is null || selected.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService") return;
+        if (selected is null || selected.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return;
         var name = StudioDialog.Prompt(this, "Rename object", "Name", selected.Name, "Rename");
         if (string.IsNullOrWhiteSpace(name)) return;
         var id = selected.Id;
@@ -8605,7 +8694,7 @@ public partial class MainWindow : Window
 
     private bool IsDuplicableSceneObject(SceneNode node)
     {
-        if (project is null || node.Type is "Terrain" or "Camera" or "Workspace" or "Players" or "Teams" or "Lighting" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService") return false;
+        if (project is null || node.Type is "Terrain" or "Camera" or "Workspace" or "Players" or "Teams" or "Lighting" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return false;
         var parent = FindParentNode(node);
         var clone = GameProjectStore.CloneSubtree(node, out _, respectArchivable: false);
         return parent is not null && clone is not null && GameProjectStore.CanParentNode(project, clone, parent);

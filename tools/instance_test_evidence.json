@@ -1567,6 +1567,20 @@
           "Typed local style sheet reference, parenting, clone and persisted reload; no cascade"
         ]
       }
+    },
+    {
+      "id": "material-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/MaterialAuthoringSmoke/MaterialAuthoringSmoke.csproj",
+      "source": "SmokeTests/MaterialAuthoringSmoke/Program.cs",
+      "coverage": {
+        "MaterialVariant": [
+          "Typed local material metadata, texture content aliases and validated hierarchy; clone and reload, no material texture rendering"
+        ],
+        "TerrainDetail": [
+          "Typed terrain material detail metadata and clone/reload, no terrain rendering"
+        ]
+      }
     }
   ]
 }
