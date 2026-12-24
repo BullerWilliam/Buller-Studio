@@ -1,6 +1,3 @@
-using System.Numerics;
-using BullerStudio.Services;
-
 namespace BullerStudio.Models;
 
 public sealed class LocalAccoutrementData
@@ -18,22 +15,4 @@ public sealed class LocalAccoutrementData
         "AttachmentForward"=>[-frame[5],-frame[8],-frame[11]],
         _=>[0,0,0]
     };
-    public bool TrySetVector(string name,float[] vector)
-    {
-        if(vector.Length!=3||!vector.All(float.IsFinite)||!CFrameDirection.IsRigid(Frame))return false;
-        if(name=="AttachmentPos"){Frame=[..vector,..Frame[3..]];return true;}
-        var v=new Vector3(vector[0],vector[1],vector[2]);
-        float[] frame;
-        if(name=="AttachmentForward")
-        {
-            var up=new Vector3(Frame[4],Frame[7],Frame[10]);
-            if(!CFrameDirection.TryLook(new Vector3(Frame[0],Frame[1],Frame[2]),v,up,false,out frame))return false;
-        }
-        else if(name is "AttachmentRight" or "AttachmentUp")
-        {
-            if(!AttachmentFrameMath.TryWithAxis(Frame,v,name=="AttachmentUp",out frame))return false;
-        }
-        else return false;
-        Frame=frame;return true;
-    }
 }

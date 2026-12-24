@@ -15,14 +15,13 @@ internal static class RotationMath
 
     public static float[] ToDegrees(Matrix4x4 matrix)
     {
-        var pitch = MathF.Asin(Math.Clamp(-matrix.M32, -1, 1));
-        var yaw = MathF.Abs(MathF.Cos(pitch)) > .00001f
-            ? MathF.Atan2(matrix.M31, matrix.M33)
-            : MathF.Atan2(-matrix.M13, matrix.M11);
-        var cosinePitch = MathF.Cos(pitch);
-        var roll = MathF.Abs(cosinePitch) > .00001f
-            ? MathF.Atan2(matrix.M12, matrix.M22 / cosinePitch) : 0;
-        var factor = 180 / MathF.PI;
-        return [pitch * factor, yaw * factor, roll * factor];
+        var cosinePitch = Math.Sqrt((double)matrix.M12 * matrix.M12 + (double)matrix.M22 * matrix.M22);
+        var pitch = Math.Atan2(-matrix.M32, cosinePitch);
+        var yaw = cosinePitch > .000001
+            ? Math.Atan2(matrix.M31, matrix.M33)
+            : Math.Atan2(-matrix.M13, matrix.M11);
+        var roll = cosinePitch > .000001 ? Math.Atan2(matrix.M12, matrix.M22) : 0;
+        var factor = 180 / Math.PI;
+        return [(float)(pitch * factor), (float)(yaw * factor), (float)(roll * factor)];
     }
 }

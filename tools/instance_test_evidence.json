@@ -2300,7 +2300,8 @@
           "Persistent typed attachment point and actual matching handle static placement and generated local weld; no ongoing mixed-angle simulation or assets"
         ],
         "Accessory": [
-          "Persistent typed attachment point and actual matching handle static placement and generated local weld; no ongoing mixed-angle simulation or assets"
+          "Persistent typed attachment point and actual matching handle static placement and generated local weld; no ongoing mixed-angle simulation or assets",
+          "Actual local simulation follows subsequent mixed-angle head movement and preserves matching attachment axes; native not tested"
         ]
       }
     },
@@ -2312,6 +2313,37 @@
       "coverage": {
         "ScrollingFrame": [
           "Persistent typed scroll bar transparency, corrected per-orientation bar thickness; native WPF visual fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "mixed-angle-weld-physics-headless",
+      "platform": "headless",
+      "project": "SmokeTests/MixedAngleWeldPhysicsSmoke/MixedAngleWeldPhysicsSmoke.csproj",
+      "source": "SmokeTests/MixedAngleWeldPhysicsSmoke/Program.cs",
+      "coverage": {
+        "Weld": [
+          "Actual local mixed-angle assembly simulation, persisted offset transforms and matrix roundtrip regression; no native physics witness"
+        ],
+        "Motor6D": [
+          "Actual local mixed-angle assembly simulation, persisted offset transforms and matrix roundtrip regression; no native physics witness"
+        ],
+        "WeldConstraint": [
+          "Actual local mixed-angle assembly simulation, persisted offset transforms and matrix roundtrip regression; no native physics witness"
+        ]
+      }
+    },
+    {
+      "id": "local-text-truncate-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextTruncateSmoke/LocalTextTruncateSmoke.csproj",
+      "source": "SmokeTests/LocalTextTruncateSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent typed TextTruncate modes, exact signals, source preservation; native WPF visual fixture compile only"
+        ],
+        "TextButton": [
+          "Persistent typed TextTruncate modes, exact signals, source preservation; native WPF visual fixture compile only"
         ]
       }
     }

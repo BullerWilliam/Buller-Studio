@@ -2713,6 +2713,7 @@ public partial class MainWindow : Window
             AddTextField("TextStrokeColor3",node.GuiTextStrokeColor3);
             AddTextField("TextStrokeTransparency",node.GuiTextStrokeTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddCheckField("TextScaled", node.TextScaled);
+            if(node.Type is "TextLabel" or "TextButton")AddComboField("TextTruncate",["None","AtEnd","SplitWord"],node.TextTruncate);
             AddComboField("TextXAlignment", ["Left", "Center", "Right"], node.TextXAlignment);
             AddComboField("TextYAlignment", ["Top", "Center", "Bottom"], node.TextYAlignment);
             AddCheckField("TextWrapped", node.TextWrapped);
@@ -5345,6 +5346,7 @@ public partial class MainWindow : Window
         if (property == "RelativeTo" && target.Type == "Torque" && value is ("World" or "Attachment0" or "Attachment1")) target.RelativeTo = value;
         if (property == "VelocityConstraintMode" && target.Type == "LinearVelocity" && value is ("Vector" or "Line" or "Plane")) target.VelocityConstraintMode = value;
         if (property == "ForceLimitMode" && target.Type == "LinearVelocity" && value is ("Magnitude" or "PerAxis")) target.ForceLimitMode = value;
+        if(property=="TextTruncate" && target.Type is ("TextLabel" or "TextButton") && value is ("None" or "AtEnd" or "SplitWord"))target.TextTruncate=value;
         if (property == "TextXAlignment" && target.Type is ("TextLabel" or "TextButton" or "TextBox") && value is ("Left" or "Center" or "Right")) target.TextXAlignment=value;
         if (property == "TextYAlignment" && target.Type is ("TextLabel" or "TextButton" or "TextBox") && value is ("Top" or "Center" or "Bottom")) target.TextYAlignment=value;
         if(target.Type is ("TextLabel" or "TextButton" or "TextBox") && property is ("Font" or "FontWeight" or "FontStyle"))
@@ -7030,7 +7032,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "AutomaticSize", "SizeConstraint", "ResamplerMode", "UIDragDetectorDragStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "AutomaticSize", "SizeConstraint", "ResamplerMode", "UIDragDetectorDragStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "TextTruncate", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
@@ -7058,6 +7060,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.SortOrder") return ["Name", "LayoutOrder"];
         if(receiver=="Enum.ResamplerMode")return ["Default","Pixelated"];
         if(receiver=="Enum.UIDragDetectorDragStyle")return ["TranslatePlane", "TranslateLine"];
+        if(receiver=="Enum.TextTruncate")return ["None","AtEnd","SplitWord"];
         if (receiver == "Enum.TextXAlignment") return ["Left", "Center", "Right"];
         if (receiver == "Enum.TextYAlignment") return ["Top", "Center", "Bottom"];
         if (receiver == "Enum.SizeConstraint") return ["RelativeXY", "RelativeXX", "RelativeYY"];
@@ -7317,6 +7320,7 @@ public partial class MainWindow : Window
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextStrokeColor3", "TextStrokeTransparency", "TextScaled", "Font", "FontFace", "TextXAlignment", "TextYAlignment"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.Add("TextWrapped");
+        if(node.Type is "TextLabel" or "TextButton")members.Add("TextTruncate");
         if (node.Type is "TextButton" or "ImageButton") members.Add("AutoButtonColor");
         if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText"]);
         if (node.Type is "TextButton" or "ImageButton" or "Tool") members.Add("Activated");

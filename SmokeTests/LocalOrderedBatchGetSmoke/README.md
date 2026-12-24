@@ -1,0 +1,7 @@
+# Local ordered datastore batch read
+
+`GlobalDataStore:BatchGetAsync()` is currently documented as supported only on OrderedDataStore; a standard DataStore exposes the inherited method but rejects calls. The local ordered-store implementation validates a dense array of 1–100 key strings (including duplicate requests in the limit), validates all key names with the existing ordered scope resolver, and reads all present values in one `LocalDataAccess` snapshot. It returns a dictionary mapping each present requested key to a fresh `{value = integer}` table; missing/removed keys are absent, zero/negative values remain valid, and no version metadata is supplied. Optional nil/plain dictionary options are ignored as documented and as typed in the pinned API dump. The local request limit is fixed 100, not a cloud rate-limit budget.
+
+The fixture verifies actual persisted values across runtime reopen, scoped, standard and other ordered-store isolation, missing/removed/duplicate/zero/negative/UTF-8 keys, exact tuple arity, mutable independent result snapshots, 100-key boundary and malformed requests, byte-identical persisted files after reads, real file-lock refusal, direct client use of a borrowed server handle rejected, and an isolated memory-only project. No cloud requests or user project access are made.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/GlobalDataStore#BatchGetAsync

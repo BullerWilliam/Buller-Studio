@@ -799,6 +799,7 @@ public sealed partial class LuaXRuntime
         InstallLuauTable();
         InstallLuauBit32();
         InstallLuauString();
+        InstallLuauPatternClasses();
         InstallLuauStringByte();
         InstallLuauStringFormatAny();
         InstallLuauStringPack();
@@ -1213,6 +1214,7 @@ public sealed partial class LuaXRuntime
         InstallLocalGuiDragStyleEnum(enumTable);
         InstallGridPlacementEnums(enumTable);
         InstallLocalTextAlignmentEnums(enumTable);
+        InstallLocalTextTruncateEnum(enumTable);
         enumTable.Set("ScrollingDirection", DynValue.NewTable(scrollingDirectionEnum));
         enumTable.Set("AutomaticSize", DynValue.NewTable(automaticSizeEnum));
         var sizeConstraintEnum = new Table(script);
@@ -4160,6 +4162,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
             if (IsLocalTextStrokeMember(node,name)) return GetLocalTextStroke(node,name);
             if (IsTextBoxWrapMember(node,name)) return DynValue.NewBoolean(node.TextWrapped);
+            if (IsLocalTextTruncateMember(node,name)) return DynValue.NewString(node.TextTruncate);
             if (IsLocalGuiScrollMember(node, name)) return GetLocalGuiScrollGeometry(node, name);
             if (IsLocalGuiLayoutGeometryMember(node,name)) return GetLocalGuiLayoutGeometry(node,name);
             if (GridPlacementMember(node,name) is { } gridProperty) return GetGridPlacement(node,gridProperty);
@@ -4210,6 +4213,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
                 if (IsLocalTextStrokeMember(node,args[1].String)) return SetLocalTextStroke(node,args[1].String,args[2]);
                 if (IsTextBoxWrapMember(node,args[1].String)) return SetTextBoxWrap(node,args[2]);
+                if (IsLocalTextTruncateMember(node,args[1].String)) return SetLocalTextTruncate(node,args[2]);
                 if (IsLocalGuiScrollMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
                 if (IsLocalGuiLayoutGeometryMember(node,args[1].String)) throw new ScriptRuntimeException("Absolute layout geometry is read-only.");
                 if (GridPlacementMember(node,args[1].String) is { } gridProperty) return SetGridPlacement(node,gridProperty,args[2]);
@@ -4614,7 +4618,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalTextTruncateMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -8963,7 +8967,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9376,6 +9380,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
         if (IsLocalTextStrokeMember(node,property)) return SetLocalTextStroke(node,property,value);
         if (IsTextBoxWrapMember(node,property)) return SetTextBoxWrap(node,value);
+        if (IsLocalTextTruncateMember(node,property)) return SetLocalTextTruncate(node,value);
         if (IsLocalGuiScrollMember(node, property)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
         if (IsLocalGuiLayoutGeometryMember(node,property)) throw new ScriptRuntimeException("Absolute layout geometry is read-only.");
         if (GridPlacementMember(node,property) is { } gridProperty) return SetGridPlacement(node,gridProperty,value);
@@ -11940,6 +11945,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
         if (IsLocalTextStrokeMember(node,property)) return GetLocalTextStroke(node,property);
         if (IsTextBoxWrapMember(node,property)) return DynValue.NewBoolean(node.TextWrapped);
+        if (IsLocalTextTruncateMember(node,property)) return DynValue.NewString(node.TextTruncate);
         if (IsLocalGuiScrollMember(node, property)) return GetLocalGuiScrollGeometry(node, property);
         if (IsLocalGuiLayoutGeometryMember(node,property)) return GetLocalGuiLayoutGeometry(node,property);
         if (GridPlacementMember(node,property) is { } gridProperty) return GetGridPlacement(node,gridProperty);

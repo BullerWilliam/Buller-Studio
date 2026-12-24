@@ -57,6 +57,11 @@ public sealed partial class LuaXRuntime
             return i;
         }
         string Key(DynValue arg)=>JsonSerializer.Serialize(new[]{"ordered",name,scope,LocalDataStoreName(arg)});
+        table.Set("BatchGetAsync",DynValue.NewCallback((_,args)=>
+        {
+            var i=Args(args,1,2);
+            return ReadLocalOrderedBatch(args[i],args.Count>i+1?args[i+1]:DynValue.Nil,Key);
+        }));
         table.Set("GetAsync",DynValue.NewCallback((_,args)=>
         {
             var i=Args(args,1,2);

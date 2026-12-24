@@ -1,0 +1,7 @@
+# Local default datastore
+
+`DataStoreService:GetGlobalDataStore()` returns the stable default standard DataStore handle in the fixed documented scope `u`. A reserved empty-name local key namespace (`["","u",key]`) cannot collide with any named GetDataStore, because the existing named API requires nonempty names. The local handle display name is GlobalDataStore; this is not a Roblox cloud store or a claim about its underlying platform name. All existing local standard value/version/key operations are reused, with server-only authorization and shared handle/record limits unchanged. The unnamed default store is deliberately excluded from `ListDataStoresAsync()`'s named standard-store entries, while `ListKeysAsync()` on the default handle enumerates its own actual keys; named listings ignore the reserved default namespace without changing the existing format of named data.
+
+The fixture checks the actual persisted key namespace and named collision isolation across reopen, stable handle identity, metadata/value/version/time queries, tombstone-aware key listing and continuation, ordinary increment/update, default/named and ordered isolation, borrowed server handle client rejection, and no mutations from read-only calls. Separate memory-only runtime is isolated. No cloud requests or user project access. General inherited Instance member parity is not claimed.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/DataStoreService#GetGlobalDataStore

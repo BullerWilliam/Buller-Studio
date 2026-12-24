@@ -44,9 +44,9 @@ public sealed partial class LuaXRuntime
     {
         var components=JsonSerializer.Deserialize<string[]>(path);
         if(components is {Length:4} && components[0]=="ordered") return null;
-        if(components is not {Length:3} || components.Any(string.IsNullOrEmpty))
+        if(!IsLocalGlobalStorePath(components) && (components is not {Length:3} || components.Any(string.IsNullOrEmpty)))
             throw new ScriptRuntimeException("Invalid local data store key structure.");
-        if(components[0]!=filter.Store || (!filter.AllScopes && components[1]!=filter.Scope)) return null;
+        if(components![0]!=filter.Store || (!filter.AllScopes && components[1]!=filter.Scope)) return null;
         var name=filter.AllScopes?components[1]+"/"+components[2]:components[2];
         return name.StartsWith(filter.Prefix,StringComparison.Ordinal)?new LocalKeyEntry(name,path):null;
     }

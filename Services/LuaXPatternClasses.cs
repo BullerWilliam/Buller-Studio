@@ -1,0 +1,187 @@
+using System.Text;
+using WattleScript.Interpreter;
+
+namespace BullerStudio.Services;
+
+public sealed partial class LuaXRuntime
+{
+    private void InstallLuauPatternClasses()
+    {
+        if (script.Globals.Get("string").Type != DataType.Table) return;
+        var library = script.Globals.Get("string").Table;
+        var transform = DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0 || args[0].Type is not (DataType.String or DataType.Number) || args[0].CastToString() is not { } pattern)
+                throw new ScriptRuntimeException("string pattern must be a string.");
+            return DynValue.NewString(ExpandAsciiPatternClasses(pattern));
+        });
+        var factory = script.DoString("""
+            local type, tonumber, tostring, error = type, tonumber, tostring, error
+            return function(native, transform, find, plainFind, substitute)
+                if find then
+                    return function(s, p, init, plain)
+                        if plain then return plainFind(s, p, init) end
+                        return native(s, transform(p), init, plain)
+                    end
+                end
+                if substitute then
+                    return function(s, p, replacement, limit)
+                        if limit ~= nil and tonumber(limit) and tonumber(limit) <= 0 then
+                            local st, rt = type(s), type(replacement)
+                            if st ~= 'string' and st ~= 'number' then error('string.gsub expects a string') end
+                            if rt ~= 'string' and rt ~= 'number' and rt ~= 'function' and rt ~= 'table' then error('string.gsub invalid replacement') end
+                            transform(p)
+                            return tostring(s), 0
+                        end
+                        return native(s, transform(p), replacement, limit)
+                    end
+                end
+                return function(s, p, ...)
+                    return native(s, transform(p), ...)
+                end
+            end
+            """);
+        foreach (var member in new[] { "find", "match", "gmatch", "gsub" })
+        {
+            var native = library.Get(member);
+            if (native.Type is DataType.Function or DataType.ClrFunction)
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub")));
+        }
+    }
+
+    private static DynValue FindPlainLuauString(CallbackArguments args)
+    {
+        static string Read(CallbackArguments args, int index) => args.Count > index && args[index].Type is DataType.String or DataType.Number
+            && args[index].CastToString() is { } text ? text : throw new ScriptRuntimeException("string.find expects strings.");
+        var source = Read(args, 0);
+        var pattern = Read(args, 1);
+        double start = args.Count < 3 || args[2].IsNil() ? 1 : Math.Truncate(args[2].CastToNumber() ?? double.NaN);
+        if (!double.IsFinite(start) || start < int.MinValue || start > int.MaxValue)
+            throw new ScriptRuntimeException("string.find expects a signed 32-bit starting index.");
+        if (start < 0) start += (long)source.Length + 1;
+        start = Math.Max(1, start);
+        if (start > (long)source.Length + 1) return DynValue.Nil;
+        int found = source.IndexOf(pattern, (int)start - 1, StringComparison.Ordinal);
+        return found < 0 ? DynValue.Nil : DynValue.NewTuple(DynValue.NewNumber(found + 1), DynValue.NewNumber(found + pattern.Length));
+    }
+
+    private static bool IsAsciiPatternClass(char code) => "acdglpsuwxz".Contains(char.ToLowerInvariant(code)) && code <= 127;
+
+    private static bool InAsciiPatternClass(char code, char value) => char.ToLowerInvariant(code) switch
+    {
+        'a' => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z',
+        'c' => value < 32 || value == 127,
+        'd' => value is >= '0' and <= '9',
+        'g' => value is >= '!' and <= '~',
+        'l' => value is >= 'a' and <= 'z',
+        'p' => value is >= '!' and <= '/' or >= ':' and <= '@' or >= '[' and <= '`' or >= '{' and <= '~',
+        's' => value == ' ' || value is >= '\t' and <= '\r',
+        'u' => value is >= 'A' and <= 'Z',
+        'w' => value is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9',
+        'x' => value is >= 'A' and <= 'F' or >= 'a' and <= 'f' or >= '0' and <= '9',
+        'z' => value == 0,
+        _ => false
+    };
+
+    private static void AppendPatternClassLiteral(StringBuilder result, char c)
+    {
+        if (c == 0) { result.Append("%z"); return; }
+        if (c is '%' or ']' or '-' or '^' or '[') result.Append('%');
+        result.Append(c);
+    }
+
+    private static bool TryExpandComplementBracket(string pattern, int start, out string expanded, out int end)
+    {
+        expanded = "";
+        end = start;
+        int index = start + 1;
+        bool negated = index < pattern.Length && pattern[index] == '^';
+        if (negated) index++;
+        var accepted = new bool[128];
+        bool complement = false, first = true;
+        while (index < pattern.Length)
+        {
+            if (pattern[index] == ']' && !first)
+            {
+                if (!complement || accepted.All(value => value)) return false;
+                var result = new StringBuilder(130);
+                result.Append(negated ? "[" : "[^");
+                for (int i = 0; i < accepted.Length; i++) if (!accepted[i]) AppendPatternClassLiteral(result, (char)i);
+                result.Append(']');
+                expanded = result.ToString(); end = index; return true;
+            }
+            first = false;
+            char token = pattern[index++];
+            if (token == '%')
+            {
+                if (index >= pattern.Length) return false;
+                token = pattern[index++];
+                if (IsAsciiPatternClass(token))
+                {
+                    bool invert = token is >= 'A' and <= 'Z';
+                    complement |= invert;
+                    for (int i = 0; i < accepted.Length; i++) accepted[i] |= InAsciiPatternClass(token, (char)i) != invert;
+                    continue;
+                }
+            }
+            if (index + 1 < pattern.Length && pattern[index] == '-' && pattern[index + 1] != ']')
+            {
+                char last = pattern[index + 1];
+                if (last == '%') return false;
+                for (int i = token; i <= last && i < accepted.Length; i++) accepted[i] = true;
+                index += 2;
+            }
+            else if (token < accepted.Length) accepted[token] = true;
+        }
+        return false;
+    }
+
+    private static string ExpandAsciiPatternClasses(string pattern)
+    {
+        if (!pattern.Contains('%')) return pattern;
+        if (pattern.Length > 1048576) throw new ScriptRuntimeException("string pattern exceeds local limit.");
+        var result = new StringBuilder(pattern.Length);
+        bool bracket = false, firstBracket = false;
+        void AppendClass(char code)
+        {
+            bool complement = code is >= 'A' and <= 'Z';
+            if (!bracket) result.Append(complement ? "[^" : "[");
+            var contents = char.ToLowerInvariant(code) switch
+            {
+                'a' => "A-Za-z", 'c' => "%z\u0001-\u001f\u007f", 'd' => "0-9", 'g' => "!-~", 'l' => "a-z",
+                'p' => "!-/:-@[-`{-~", 's' => "\t-\r ", 'u' => "A-Z", 'w' => "A-Za-z0-9", 'x' => "A-Fa-f0-9", 'z' => "%z", _ => ""
+            };
+            result.Append(contents);
+            if (!bracket) result.Append(']');
+        }
+        for (int index = 0; index < pattern.Length; index++)
+        {
+            char c = pattern[index];
+            if (!bracket && c == '[' && TryExpandComplementBracket(pattern, index, out var expanded, out var end))
+            {
+                result.Append(expanded); index = end;
+            }
+            else if (c == '%' && index + 1 < pattern.Length)
+            {
+                char code = pattern[++index];
+                if (!bracket && code == 'b')
+                {
+                    result.Append('%').Append(code);
+                    for (int n = 0; n < 2 && index + 1 < pattern.Length; n++) result.Append(pattern[++index]);
+                }
+                else if (IsAsciiPatternClass(code) && (!bracket || code is >= 'a' and <= 'z')) AppendClass(code);
+                else result.Append('%').Append(code);
+                if (bracket) firstBracket = false;
+            }
+            else
+            {
+                result.Append(c);
+                if (!bracket && c == '[') { bracket = true; firstBracket = true; }
+                else if (bracket && c == ']' && !firstBracket) bracket = false;
+                else if (bracket && !(firstBracket && c == '^')) firstBracket = false;
+            }
+            if (result.Length > 4 * 1024 * 1024) throw new ScriptRuntimeException("expanded string pattern exceeds local limit.");
+        }
+        return result.ToString();
+    }
+}

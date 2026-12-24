@@ -537,6 +537,7 @@ public sealed class SceneNode
     public string Text { get; set; } = "Text";
     public string PlaceholderText { get; set; } = string.Empty;
     public string TextColor { get; set; } = "#FFFFFF";
+    public string TextTruncate { get; set; } = "None";
     public string TextXAlignment { get; set; } = "Center";
     public string TextYAlignment { get; set; } = "Center";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalFontFaceData? GuiFontFace { get; set; }

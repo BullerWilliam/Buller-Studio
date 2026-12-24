@@ -1005,6 +1005,7 @@ public static class GuiRenderService
                 TextAlignment=TextHorizontal(parent),
                 VerticalAlignment=TextVertical(parent),
                 TextWrapping=parent.TextWrapped||parent.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap,
+                TextTrimming=LocalTextTrimming(parent),
                 IsHitTestVisible=false
             });
             visual=textLayer;
@@ -1101,9 +1102,9 @@ public static class GuiRenderService
         {
             var label=new Grid { Background=background };
             label.Children.Add(textStrokes.Count>0
-                ?new StrokeTextVisual(node.Text,fontSize,width,height,node.TextWrapped||node.TextScaled,ForegroundFor(node),textStrokes,TextHorizontal(node),TextVertical(node))
+                ?new StrokeTextVisual(node.Text,fontSize,width,height,node.TextWrapped||node.TextScaled,ForegroundFor(node),textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node))
                 :new TextBlock { Text=node.Text,Foreground=ForegroundFor(node),FontSize=fontSize,TextAlignment=TextHorizontal(node),
-                    VerticalAlignment=TextVertical(node),TextWrapping=node.TextWrapped||node.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap });
+                    VerticalAlignment=TextVertical(node),TextWrapping=node.TextWrapped||node.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=LocalTextTrimming(node) });
             return label;
         }
         FrameworkElement? visual = node.Type switch
@@ -1115,8 +1116,8 @@ public static class GuiRenderService
             "ImageLabel" => CreateImageLabel(node, project, background),
             "ImageButton" => CreateImageButton(node, project, background),
             "TextButton" => new Button { Content = textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes,TextHorizontal(node),TextVertical(node))
-                : new TextBlock { Text = node.Text, FontSize = fontSize, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap, TextAlignment = TextHorizontal(node) },
+                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes,TextHorizontal(node),TextVertical(node),LocalTextTrimming(node))
+                : new TextBlock { Text = node.Text, FontSize = fontSize, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap, TextAlignment = TextHorizontal(node), TextTrimming=LocalTextTrimming(node) },
                 Foreground = ForegroundFor(node), Background = background, FontSize = fontSize, Padding = new Thickness(2),
                 HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=textStrokes.Count>0?VerticalAlignment.Center:TextVertical(node) },
             _ => null
@@ -1185,10 +1186,15 @@ public static class GuiRenderService
         public object[] ConvertBack(object value,Type[] targetTypes,object parameter,CultureInfo culture)=>throw new NotSupportedException();
     }
 
+    private static TextTrimming LocalTextTrimming(SceneNode node)=>node.Type is ("TextLabel" or "TextButton")
+        ? node.TextTruncate switch {"AtEnd"=>TextTrimming.WordEllipsis,"SplitWord"=>TextTrimming.CharacterEllipsis,_=>TextTrimming.None}
+        : TextTrimming.None;
+
     private sealed class StrokeTextVisual : FrameworkElement
     {
         private readonly double fontSize;
         private readonly bool wraps;
+        private readonly TextTrimming trimming;
         private readonly TextAlignment horizontal;
         private readonly VerticalAlignment vertical;
         private readonly Brush foreground;
@@ -1196,11 +1202,12 @@ public static class GuiRenderService
         private string text;
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
-        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical)
+        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None)
         {
             this.text = text;
             this.fontSize = fontSize;
             this.wraps = wraps;
+            this.trimming=trimming;
             this.horizontal = horizontal;
             this.vertical = vertical;
             this.foreground = foreground;
@@ -1232,18 +1239,48 @@ public static class GuiRenderService
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            var formatted = new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                typeface, fontSize, foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            FormattedText Format(string value,double height)=>new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+                typeface,fontSize,foreground,VisualTreeHelper.GetDpi(this).PixelsPerDip)
+                {MaxTextHeight=Math.Max(1,height)};
+            Geometry geometry;
+            if(!wraps && trimming!=TextTrimming.None)
             {
-                MaxTextHeight = Math.Max(1, ActualHeight)
-            };
-            formatted.MaxTextWidth = wraps ? Math.Max(1, ActualWidth) : Math.Max(1, formatted.WidthIncludingTrailingWhitespace);
-            formatted.TextAlignment = wraps ? horizontal : TextAlignment.Left;
-            var spareWidth=Math.Max(0,ActualWidth-formatted.WidthIncludingTrailingWhitespace);
-            var left=wraps?0:horizontal==TextAlignment.Right?spareWidth:horizontal==TextAlignment.Center?spareWidth*.5:0;
-            var spareHeight=Math.Max(0,ActualHeight-formatted.Height);
-            var top=vertical==VerticalAlignment.Bottom?spareHeight:vertical==VerticalAlignment.Center?spareHeight*.5:0;
-            var geometry = formatted.BuildGeometry(new Point(left, top));
+                var lines=new List<FormattedText>();
+                var usedHeight=0d;
+                foreach(var line in text.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))
+                {
+                    if(usedHeight>=ActualHeight)break;
+                    var formatted=Format(line.Length==0?" ":line,ActualHeight-usedHeight);
+                    formatted.MaxTextWidth=Math.Max(1,ActualWidth);
+                    formatted.MaxLineCount=1;
+                    formatted.Trimming=trimming;
+                    formatted.TextAlignment=horizontal;
+                    if(formatted.Height>ActualHeight-usedHeight && lines.Count>0)break;
+                    lines.Add(formatted);
+                    usedHeight+=formatted.Height;
+                }
+                var group=new GeometryGroup();
+                var spare=Math.Max(0,ActualHeight-usedHeight);
+                var y=vertical==VerticalAlignment.Bottom?spare:vertical==VerticalAlignment.Center?spare*.5:0;
+                foreach(var line in lines)
+                {
+                    group.Children.Add(line.BuildGeometry(new Point(0,y)));
+                    y+=line.Height;
+                }
+                geometry=group;
+            }
+            else
+            {
+                var formatted=Format(text,ActualHeight);
+                if(trimming!=TextTrimming.None)formatted.Trimming=trimming;
+                formatted.MaxTextWidth=wraps?Math.Max(1,ActualWidth):Math.Max(1,formatted.WidthIncludingTrailingWhitespace);
+                formatted.TextAlignment=wraps?horizontal:TextAlignment.Left;
+                var spareWidth=Math.Max(0,ActualWidth-formatted.WidthIncludingTrailingWhitespace);
+                var left=wraps?0:horizontal==TextAlignment.Right?spareWidth:horizontal==TextAlignment.Center?spareWidth*.5:0;
+                var spareHeight=Math.Max(0,ActualHeight-formatted.Height);
+                var top=vertical==VerticalAlignment.Bottom?spareHeight:vertical==VerticalAlignment.Center?spareHeight*.5:0;
+                geometry=formatted.BuildGeometry(new Point(left,top));
+            }
             foreach (var stroke in strokes.OrderBy(child => child.ZIndex))
             {
                 var color = WithTransparency(ColorFrom(stroke.StrokeColor, Colors.White), stroke.Transparency);

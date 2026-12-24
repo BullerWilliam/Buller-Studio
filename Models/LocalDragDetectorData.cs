@@ -1,6 +1,3 @@
-using System.Numerics;
-using BullerStudio.Services;
-
 namespace BullerStudio.Models;
 
 public sealed class LocalDragDetectorData
@@ -36,45 +33,5 @@ public sealed class LocalDragDetectorData
         if(name.StartsWith("Trackball",StringComparison.Ordinal))value=Math.Clamp(value,0,1);
         else if(name is "MaxActivationDistance" or "MaxForce" or "MaxTorque" or "Responsiveness")value=Math.Max(0,value);
         Numbers[name]=value;return true;
-    }
-    public float[] GetVector(string name)
-    {
-        if(name=="Orientation")return PivotToMath.Degrees(MotionFrame);
-        if(name is "Axis" or "SecondaryAxis")
-        {
-            AttachmentFrameMath.TryAxis(MotionFrame,name=="Axis",out var v);return [v.X,v.Y,v.Z];
-        }
-        return Vectors.TryGetValue(name,out var vector)?[..vector]:[0,0,0];
-    }
-    public bool TrySetVector(string name,float[] vector)
-    {
-        if(vector.Length!=3||!vector.All(float.IsFinite)||name.StartsWith("World",StringComparison.Ordinal))return false;
-        if(name=="Orientation")
-        {
-            if(!InstancePivotMath.TryFrame([0,0,0],vector.Select(v=>(float)Math.IEEERemainder(v,360)).ToArray(),out var frame)||!CFrameDirection.IsRigid(frame))return false;
-            MotionFrame=frame;return true;
-        }
-        if(name is "Axis" or "SecondaryAxis")
-        {
-            var requested=new Vector3(vector[0],vector[1],vector[2]);
-            var length=requested.Length();
-            if(!float.IsFinite(length)||length<.00001f)return false;
-            requested/=length;
-            if(!AttachmentFrameMath.TryAxis(MotionFrame,false,out var x)||!AttachmentFrameMath.TryAxis(MotionFrame,true,out var y))return false;
-            if(name=="Axis")
-            {
-                y=requested;x-=Vector3.Dot(x,y)*y;
-                if(x.LengthSquared()<.000001f){var fallback=Math.Abs(y.X)<.9f?Vector3.UnitX:Vector3.UnitZ;x=fallback-Vector3.Dot(fallback,y)*y;}
-            }
-            else
-            {
-                x=requested-Vector3.Dot(requested,y)*y;
-                if(x.LengthSquared()<.000001f)return false;
-            }
-            x=Vector3.Normalize(x);var z=Vector3.Normalize(Vector3.Cross(x,y));x=Vector3.Normalize(Vector3.Cross(y,z));
-            if(!CFrameDirection.TryFromMatrix(Vector3.Zero,x,y,z,out var next))return false;
-            MotionFrame=next;return true;
-        }
-        Vectors[name]=[..vector];return true;
     }
 }

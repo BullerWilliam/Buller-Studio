@@ -47,6 +47,16 @@ Run(restored,"""
     assert(a.Handle.AccessoryWeld.Part0==m.Head and (source.WorldPosition-target.WorldPosition).Magnitude<.001 and (source.WorldAxis-target.WorldAxis).Magnitude<.001,"reload weld alignment")
     print("LOCAL_ACCESSORY_ATTACH_RELOAD_OK")
     ""","LOCAL_ACCESSORY_ATTACH_RELOAD_OK");
+var wearer=GameProjectStore.Flatten(restored).Single(n=>n.Name=="Wearer");
+var movedHead=wearer.Children.Single(n=>n.Name=="Head");
+movedHead.Position=[16,12,4];movedHead.Rotation=[12,23,-31];
+new PhysicsSimulationService(restored,_=>{}).Step(.02f);
+Run(restored,"""
+    local m=workspace.Wearer; local source=m.Glasses.Handle.FaceFrontAttachment; local target=m.Head.FaceFrontAttachment
+    assert((source.WorldPosition-target.WorldPosition).Magnitude<.001 and (source.WorldAxis-target.WorldAxis).Magnitude<.001 and (source.WorldSecondaryAxis-target.WorldSecondaryAxis).Magnitude<.001,"mixed angle continued local weld alignment")
+    print("LOCAL_ACCESSORY_ATTACH_PHYSICS_OK")
+    ""","LOCAL_ACCESSORY_ATTACH_PHYSICS_OK");
+
 static void Run(GameProject scene,string source,string sentinel)
 {
     scene.Scripts.Clear();

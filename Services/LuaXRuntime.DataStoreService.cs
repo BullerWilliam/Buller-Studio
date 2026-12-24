@@ -9,11 +9,31 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private readonly LocalDataStoreFile localDataFile=new();
+    private const string LocalGlobalStoreScope="u";
+
+    private static bool IsLocalGlobalStorePath(string[]? path)=>path is {Length:3}
+        && path[0]==string.Empty && path[1]==LocalGlobalStoreScope && !string.IsNullOrEmpty(path[2]);
 
     private Table CreateLocalDataStoreService()
     {
         var service=LocalMemoryQueueObject("DataStoreService","DataStoreService");
         var handles=new Dictionary<(string,string,bool),Table>();
+        Table GetHandle(string name,string scope,bool allScopes)
+        {
+            if(!handles.TryGetValue((name,scope,allScopes),out var store))
+            {
+                if(handles.Count>=256) throw new ScriptRuntimeException("Local data store handle limit reached.");
+                handles[(name,scope,allScopes)]=store=CreateLocalDataStore(name,scope,allScopes);
+            }
+            return store;
+        }
+        service.Set("GetGlobalDataStore",DynValue.NewCallback((_,args)=>
+        {
+            RequireLocalDataStoreServer();
+            if(args.Count!=GetServiceMethodArgumentIndex(service,args))
+                throw new ScriptRuntimeException("GetGlobalDataStore expects no arguments.");
+            return DynValue.NewTable(GetHandle(string.Empty,LocalGlobalStoreScope,false));
+        }));
         service.Set("GetDataStore",DynValue.NewCallback((_,args)=>
         {
             RequireLocalDataStoreServer();
@@ -28,12 +48,7 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("Expected live DataStoreOptions.");
                 allScopes=options.DataStoreAllScopes;
             }
-            if(!handles.TryGetValue((name,scope,allScopes),out var store))
-            {
-                if(handles.Count>=256) throw new ScriptRuntimeException("Local data store handle limit reached.");
-                handles[(name,scope,allScopes)]=store=CreateLocalDataStore(name,scope,allScopes);
-            }
-            return DynValue.NewTable(store);
+            return DynValue.NewTable(GetHandle(name,scope,allScopes));
         }));
         InstallLocalOrderedDataStores(service);
         InstallLocalDataStoreListing(service);
@@ -129,7 +144,7 @@ public sealed partial class LuaXRuntime
 
     private Table CreateLocalDataStore(string name,string scope,bool allScopes)
     {
-        var store=LocalMemoryQueueObject("DataStore",name);
+        var store=LocalMemoryQueueObject("DataStore",name.Length==0?"GlobalDataStore":name);
         store.Set("IsA",DynValue.NewCallback((_,args)=>
         {
             var i=GetServiceMethodArgumentIndex(store,args);
@@ -150,6 +165,11 @@ public sealed partial class LuaXRuntime
             if(args.Count<i+min || args.Count>i+max) throw new ScriptRuntimeException("Invalid local data store arguments.");
             return i;
         }
+        store.Set("BatchGetAsync",DynValue.NewCallback((_,_)=>
+        {
+            RequireLocalDataStoreServer();
+            throw new ScriptRuntimeException("BatchGetAsync is currently supported only on OrderedDataStore.");
+        }));
         store.Set("GetAsync",DynValue.NewCallback((_,args)=>
         {
             var i=Args(args,1,2);

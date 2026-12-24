@@ -60,7 +60,7 @@ public sealed partial class LuaXRuntime
             foreach (var (key, versions) in state)
             {
                 var path = JsonSerializer.Deserialize<string[]>(key);
-                if (path is { Length:4 } && path[0] == "ordered") continue;
+                if (path is { Length:4 } && path[0] == "ordered" || IsLocalGlobalStorePath(path)) continue;
                 if (path is not { Length:3 } || path.Any(string.IsNullOrEmpty))
                     throw new ScriptRuntimeException("Invalid local data store key structure.");
                 var name = path[0];
