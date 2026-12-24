@@ -905,6 +905,9 @@ public static class GameProjectStore
             if (!validAudioIds.Contains(wire.LocalAudioGraph!.SourceId)) wire.LocalAudioGraph.SourceId = string.Empty;
             if (!validAudioIds.Contains(wire.LocalAudioGraph.TargetId)) wire.LocalAudioGraph.TargetId = string.Empty;
         }
+        var validStyleSheetIds = Flatten(project).Where(node => node.Type == "StyleSheet").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var reference in Flatten(project).Where(node => StyleReferenceData.IsReference(node) && node.StyleReference is not null))
+            if (!validStyleSheetIds.Contains(reference.StyleReference!.SheetId)) reference.StyleReference.SheetId = string.Empty;
         var validTeamIds = project.Teams.Children.Where(node => node.Type == "Team").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
@@ -1035,6 +1038,7 @@ public static class GameProjectStore
                 if (idMap.TryGetValue(graph.SourceId, out var graphSource)) graph.SourceId = graphSource;
                 if (idMap.TryGetValue(graph.TargetId, out var graphTarget)) graph.TargetId = graphTarget;
             }
+            if (StyleReferenceData.IsReference(node) && node.StyleReference is { } reference && idMap.TryGetValue(reference.SheetId,out var mappedSheet)) reference.SheetId = mappedSheet;
             if (idMap.TryGetValue(node.ObjectValueId, out var referencedObject)) node.ObjectValueId = referencedObject;
             if (idMap.TryGetValue(node.SoundGroupId, out var soundGroup)) node.SoundGroupId = soundGroup;
             if (idMap.TryGetValue(node.Adornee, out var adornee)) node.Adornee = adornee;
@@ -1058,6 +1062,17 @@ public static class GameProjectStore
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "StyleDerive")
+        {
+            if (destinationParent.Type != "StyleSheet" || source.Children.Count != 0) return false;
+            if (source.StyleReference is not { SheetId.Length: > 0 } reference) return true;
+            var sheets = Flatten(project).Where(node => node.Type == "StyleSheet").ToDictionary(node => node.Id);
+            return sheets.TryGetValue(reference.SheetId, out var target) && !StyleReferenceData.WouldCycle(destinationParent,target,id => sheets.GetValueOrDefault(id),source.Id)
+                && !StyleReferenceData.DuplicateTarget(destinationParent,source,target.Id);
+        }
+        if (source.Type == "StyleLink") return StyleReferenceData.IsLinkParentType(destinationParent.Type) && source.Children.Count == 0
+            && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
+        if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1213,6 +1228,11 @@ public static class GameProjectStore
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
         if (FaceControlsData.IsFaceControls(destinationParent)) return false;
         if (InputActionData.IsInputNode(source) || InputActionData.IsInputNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type == "StyleDerive") return destinationParent.Type == "StyleSheet" && source.Children.Count == 0
+            && !StyleReferenceData.DuplicateTarget(destinationParent,source,source.StyleReference?.SheetId ?? string.Empty);
+        if (source.Type == "StyleLink") return StyleReferenceData.IsLinkParentType(destinationParent.Type) && source.Children.Count == 0
+            && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
+        if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1416,6 +1436,7 @@ public static class GameProjectStore
             return IsViewportFrameChildCompatible(node);
         if (node.Type == "ScreenGui") return isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "ScreenGui"));
         if (node.Type == "Path2D") return destinationType is not null && (IsGuiObject(destinationType) || destinationType is "ScreenGui" or "BillboardGui" or "SurfaceGui") && node.Children.Count == 0;
+        if (node.Type == "StyleLink") return StyleReferenceData.IsLinkParentType(destinationType) && node.Children.Count == 0;
         if (node.Type == "UIDragDetector") return destinationType is not null && IsGuiObject(destinationType) && node.Children.Count == 0;
         if (node.Type is "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript") return node.Children.All(child => IsGuiSubtreeCompatible(child, false, node.Type));
         if (node.Type is "Script" or "LocalScript") return node.Children.Count == 0;
@@ -1468,8 +1489,9 @@ public static class GameProjectStore
         if (node.Type == "InputBinding") return parentType == "InputAction" && node.Children.Count == 0;
         if (parentType is "InputContext" or "InputAction" or "InputBinding") return false;
         if (node.Type == "StyleSheet") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
-            && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
+            && node.Children.All(child => child.Type is ("StyleRule" or "StyleDerive") && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "StyleRule") return (parentType is "StyleSheet" or "StyleRule") && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (node.Type == "StyleDerive") return parentType == "StyleSheet" && node.Children.Count == 0;
         if (parentType is "StyleSheet" or "StyleRule") return false;
         if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
             && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));

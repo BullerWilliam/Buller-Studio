@@ -36,6 +36,7 @@ public sealed partial class LuaXRuntime
             return DynValue.NewTable(CreateLocalMemoryQueue(name, duration));
         }));
         InstallLocalMemoryHashMaps(service);
+        InstallLocalMemorySortedMaps(service);
         service.ReadOnly = true;
         return service;
     }

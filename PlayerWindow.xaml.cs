@@ -244,12 +244,13 @@ public partial class PlayerWindow : Window
         updateTimer.Start();
         Closed += (_, _) => { updateTimer.Stop(); gamepadInput.Reset(); soundPlayback.Dispose(); };
         Loaded += (_, _) => GameViewport.Focus();
+        Activated += (_, _) => runtime?.SetWindowFocused(true);
         Deactivated += (_, _) =>
         {
             isDragging = false;
             clickablePromptDownId = null;
             gamepadInput.Reset();
-            runtime?.ReleaseAllPressedKeys();
+            runtime?.SetWindowFocused(false);
             previousLeftStick = previousRightStick = Vector2.Zero;
             contextSunkKeys.Clear();
             contextSunkMouseButtons.Clear();

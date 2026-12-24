@@ -1553,6 +1553,20 @@
           "Local serial descendant script messaging, copied payloads, asynchronous callbacks, identity/connection cleanup, Model/PVInstance hierarchy and geometry, clone and persisted reload; no parallel VM"
         ]
       }
+    },
+    {
+      "id": "style-derive-headless",
+      "platform": "headless",
+      "project": "SmokeTests/StyleDeriveSmoke/StyleDeriveSmoke.csproj",
+      "source": "SmokeTests/StyleDeriveSmoke/Program.cs",
+      "coverage": {
+        "StyleDerive": [
+          "Typed local stylesheet references, priority, ordered derive graph, cycle/duplicate checks, clone/reload; no style rendering"
+        ],
+        "StyleLink": [
+          "Typed local style sheet reference, parenting, clone and persisted reload; no cascade"
+        ]
+      }
     }
   ]
 }
