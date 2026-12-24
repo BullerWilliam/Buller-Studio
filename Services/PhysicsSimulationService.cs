@@ -146,14 +146,14 @@ public sealed class PhysicsSimulationService
     {
         var partIds = parts.Select(part => part.Id).ToHashSet(StringComparer.Ordinal);
         var result = new HashSet<(string, string)>();
-        foreach (var constraint in GameProjectStore.Flatten(project.Workspace.Children)
-                     .Where(node => node.Type == "NoCollisionConstraint" && node.Enabled))
-        {
-            if (constraint.Part0 == constraint.Part1 || !partIds.Contains(constraint.Part0) || !partIds.Contains(constraint.Part1)) continue;
+        foreach (var constraint in RegisteredNoCollisionConstraints(project,partIds))
             result.Add(CollisionPair(constraint.Part0, constraint.Part1));
-        }
         return result;
     }
+
+    internal static IEnumerable<SceneNode> RegisteredNoCollisionConstraints(GameProject project,HashSet<string> partIds) =>
+        GameProjectStore.Flatten(project.Workspace.Children).Where(node=>node.Type=="NoCollisionConstraint"&&node.Enabled&&
+            node.Part0!=node.Part1&&partIds.Contains(node.Part0)&&partIds.Contains(node.Part1));
 
     private static (string, string) CollisionPair(string first, string second) =>
         string.CompareOrdinal(first, second) <= 0 ? (first, second) : (second, first);

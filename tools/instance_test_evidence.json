@@ -2850,6 +2850,65 @@
           "Actual local R6 appearance application, cached independent description, reset repair and committed completion event; no remote assets/R15/native parity."
         ]
       }
+    },
+    {
+      "id": "local-closest-point-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalClosestPointSmoke/LocalClosestPointSmoke.csproj",
+      "source": "SmokeTests/LocalClosestPointSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual local collision-geometry closest point with mixed transforms, interior and boundary behavior, reload; MeshPart uses current collision box fallback."
+        ],
+        "WedgePart": [
+          "Actual local collision-geometry closest point with mixed transforms, interior and boundary behavior, reload; MeshPart uses current collision box fallback."
+        ],
+        "CornerWedgePart": [
+          "Actual local collision-geometry closest point with mixed transforms, interior and boundary behavior, reload; MeshPart uses current collision box fallback."
+        ],
+        "MeshPart": [
+          "Actual local collision-geometry closest point with mixed transforms, interior and boundary behavior, reload; MeshPart uses current collision box fallback."
+        ]
+      }
+    },
+    {
+      "id": "local-part-collision-policy-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartCollisionPolicySmoke/LocalPartCollisionPolicySmoke.csproj",
+      "source": "SmokeTests/LocalPartCollisionPolicySmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Real local CanCollideWith and GetNoCollisionConstraints matching actual solver policies and drop-through regression."
+        ],
+        "NoCollisionConstraint": [
+          "Actual enabled registered constraint referencing live parts, endpoint/parent/destroy and persistence."
+        ]
+      }
+    },
+    {
+      "id": "local-page-touch-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageTouchSmoke/LocalPageTouchSmoke.csproj",
+      "source": "SmokeTests/LocalPageTouchSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "Actual local swipe selection and horizontal/vertical direction, cancellation and source identity; native touchscreen untested."
+        ]
+      }
+    },
+    {
+      "id": "local-rich-text-font-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRichTextFontSmoke/LocalRichTextFontSmoke.csproj",
+      "source": "SmokeTests/LocalRichTextFontSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Bounded local font size/weight markup with nested styles and literal fallback; native rendering/measurement fixture compile only."
+        ],
+        "TextButton": [
+          "Bounded local font size/weight markup with nested styles and literal fallback; native rendering/measurement fixture compile only."
+        ]
+      }
     }
   ]
 }

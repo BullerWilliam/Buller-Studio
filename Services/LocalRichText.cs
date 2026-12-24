@@ -6,7 +6,7 @@ namespace BullerStudio.Services;
 
 internal static class LocalRichText
 {
-    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null);
+    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null);
     internal sealed record Segment(string Text,Style Style);
     internal sealed record Document(string Text,IReadOnlyList<Segment> Segments);
 
@@ -38,15 +38,32 @@ internal static class LocalRichText
                         }
                         if(reader.Name=="font")
                         {
-                            if(reader.AttributeCount!=1||!TryColor(reader.GetAttribute("color"),out var color))return Literal();
-                            style=style with {Color=color};
+                            if(reader.AttributeCount==0)return Literal();
+                            while(reader.MoveToNextAttribute())
+                            {
+                                if(reader.NamespaceURI.Length!=0)return Literal();
+                                switch(reader.Name)
+                                {
+                                    case "color":
+                                        if(!TryColor(reader.Value,out var color))return Literal();
+                                        style=style with {Color=color};break;
+                                    case "size":
+                                        if(!double.TryParse(reader.Value,NumberStyles.Float,CultureInfo.InvariantCulture,out var size)||!double.IsFinite(size)||size<1||size>1000)return Literal();
+                                        style=style with {Size=size};break;
+                                    case "weight":
+                                        if(!TryWeight(reader.Value,out var weight))return Literal();
+                                        style=style with {Weight=weight,Bold=false};break;
+                                    default:return Literal();
+                                }
+                            }
+                            reader.MoveToElement();
                         }
                         else
                         {
                             if(reader.AttributeCount!=0)return Literal();
                             style=reader.Name switch
                             {
-                                "b"=>style with {Bold=true}, "i"=>style with {Italic=true},
+                                "b"=>style with {Bold=true,Weight=null}, "i"=>style with {Italic=true},
                                 "u"=>style with {Underline=true}, "s"=>style with {Strike=true}, _=>null
                             };
                             if(style is null)return Literal();
@@ -68,6 +85,19 @@ internal static class LocalRichText
         }
         catch(XmlException){return Literal();}
     }
+
+    private static bool TryWeight(string value,out int weight)
+    {
+        weight=value.ToLowerInvariant() switch
+        {
+            "thin"=>100,"extralight"=>200,"light"=>300,"regular"=>400,"medium"=>500,"semibold"=>600,
+            "bold"=>700,"extrabold"=>800,"heavy"=>900,_=>0
+        };
+        if(weight!=0)return true;
+        return int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out weight)&&weight is >=100 and <=900&&weight%100==0;
+    }
+
+    internal static double RenderSize(double size,double scale=1)=>Math.Clamp(size*(double.IsFinite(scale)&&scale>0?scale:1),1,1000);
 
     private static bool TryColor(string? value,out string color)
     {

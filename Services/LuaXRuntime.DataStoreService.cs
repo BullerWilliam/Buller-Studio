@@ -52,6 +52,7 @@ public sealed partial class LuaXRuntime
         }));
         InstallLocalOrderedDataStores(service);
         InstallLocalDataStoreListing(service);
+        InstallLocalStoreBudgetMethods(service);
         service.ReadOnly=true;
         return service;
     }
@@ -176,6 +177,7 @@ public sealed partial class LuaXRuntime
             if(args.Count>i+1&&!args[i+1].IsNil() && ReadLiveInstance(args[i+1]) is not {Type:"DataStoreGetOptions"})
                 throw new ScriptRuntimeException("Expected live DataStoreGetOptions.");
             var key=Key(args[i]);
+            ConsumeLocalStoreBudget("StandardRead");
             return LocalStoreTuple(LocalDataAccess(state=>(LocalDataStoreFile.Latest(state,key),false)));
         }));
         InstallLocalDataStoreVersions(store,Key);
@@ -184,6 +186,7 @@ public sealed partial class LuaXRuntime
             var i=Args(args,2,2);
             var key=Key(args[i]);
             var id=LocalDataStoreName(args[i+1]);
+            ConsumeLocalStoreBudget("StandardRead");
             return LocalStoreTuple(LocalDataAccess(state=>(state.TryGetValue(key,out var versions)?versions.FirstOrDefault(version=>version.Id==id):null,false)));
         }));
         store.Set("GetVersionAtTimeAsync",DynValue.NewCallback((_,args)=>
@@ -195,6 +198,7 @@ public sealed partial class LuaXRuntime
             if(timestamp.Type!=DataType.Number || !double.IsFinite(timestamp.Number) || timestamp.Number<=0
                 || timestamp.Number!=Math.Truncate(timestamp.Number) || timestamp.Number>now+600000L)
                 throw new ScriptRuntimeException("GetVersionAtTimeAsync requires positive integer Unix milliseconds, at most ten minutes in the future.");
+            ConsumeLocalStoreBudget("StandardRead");
             return LocalStoreTuple(LocalDataAccess(state=>
             {
                 LocalDataStoreVersion? selected=null;
@@ -212,6 +216,7 @@ public sealed partial class LuaXRuntime
             var json=EncodeLocalMemoryValue(args[i+1]);
             var ids=ReadLocalStoreUserIds(args.Count>i+2?args[i+2]:DynValue.Nil);
             var metadata=ReadLocalStoreWriteOptions(args.Count>i+3?args[i+3]:DynValue.Nil,"DataStoreSetOptions");
+            ConsumeLocalStoreBudget("StandardWrite");
             var version=LocalDataAccess(state=>(LocalDataStoreFile.AddVersion(state,key,json,metadata,ids),true));
             return DynValue.NewString(version.Id);
         }));
@@ -219,6 +224,7 @@ public sealed partial class LuaXRuntime
         {
             var i=Args(args,1,1);
             var key=Key(args[i]);
+            ConsumeLocalStoreBudget("StandardRemove");
             var prior=LocalDataAccess(state=>
             {
                 var old=LocalDataStoreFile.Latest(state,key);
@@ -235,6 +241,7 @@ public sealed partial class LuaXRuntime
             var delta=args.Count>i+1&&!args[i+1].IsNil()?ExactStoreInteger(args[i+1]):1;
             var ids=ReadLocalStoreUserIds(args.Count>i+2?args[i+2]:DynValue.Nil);
             var metadata=ReadLocalStoreWriteOptions(args.Count>i+3?args[i+3]:DynValue.Nil,"DataStoreIncrementOptions");
+            ConsumeLocalStoreBudget("StandardWrite");
             var version=LocalDataAccess(state=>
             {
                 var old=DecodeLocalStoreValue(LocalDataStoreFile.Latest(state,key));
@@ -251,6 +258,7 @@ public sealed partial class LuaXRuntime
             if(args[i+1].Type!=DataType.Function) throw new ScriptRuntimeException("UpdateAsync expects a transform callback.");
             for(var attempt=0;attempt<8;attempt++)
             {
+                ConsumeLocalStoreBudget("StandardRead");
                 var old=LocalDataAccess(state=>(LocalDataStoreFile.Latest(state,key),false));
                 var result=context.Call(args[i+1],DecodeLocalStoreValue(old),LocalStoreKeyInfo(old));
                 var values=result.Type==DataType.Tuple?result.Tuple:[result];
@@ -258,6 +266,7 @@ public sealed partial class LuaXRuntime
                 var json=EncodeLocalMemoryValue(values[0]);
                 var ids=ReadLocalStoreUserIds(values.Length>1?values[1]:DynValue.Nil);
                 var metadata=ReadLocalStoreMetadata(values.Length>2?values[2]:DynValue.Nil);
+                ConsumeLocalStoreBudget("StandardWrite");
                 var inserted=LocalDataAccess(state=>
                 {
                     if(LocalDataStoreFile.Latest(state,key)?.Id!=old?.Id) return((LocalDataStoreVersion?)null,false);

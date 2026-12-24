@@ -153,6 +153,44 @@ internal static class CollisionGeometry
         return new RayHit(origin + direction * time, entry >= 0 ? entryNormal : exitNormal, direction.Length() * time);
     }
 
+    public static Vector3 ClosestPointOnSurface(SceneNode part,Vector3 point)
+    {
+        if(TryGetSphere(part,out var sphereCenter,out float radius))
+        {
+            var offset=point-sphereCenter;float length=offset.Length();
+            return length<=radius?point:sphereCenter+offset*(radius/length);
+        }
+        if(TryGetEllipsoid(part,out var center,out var radii,out var rotation))
+        {
+            var local=Vector3.TransformNormal(point-center,Matrix4x4.Transpose(rotation));
+            var closest=ClosestPointOnEllipsoid(local,radii);
+            return closest==local?point:center+Vector3.TransformNormal(closest,rotation);
+        }
+        if(TryGetCylinderRadii(part,out center,out var radiusX,out var radiusZ,out var halfHeight,out rotation))
+        {
+            var local=Vector3.TransformNormal(point-center,Matrix4x4.Transpose(rotation));
+            var closest=ClosestPointOnCylinder(local,radiusX,radiusZ,halfHeight);
+            return closest==local?point:center+Vector3.TransformNormal(closest,rotation);
+        }
+        if(IsWedge(part))
+        {
+            center=new(part.Position[0],part.Position[1],part.Position[2]);rotation=RotationFor(part);
+            var local=Vector3.TransformNormal(point-center,Matrix4x4.Transpose(rotation));
+            var triangles=WedgeTriangles(part).ToArray();
+            if(PointInsideWedge(local,triangles))return point;
+            var closest=triangles.Select(t=>ClosestPointOnTriangle(local,t.A,t.B,t.C)).MinBy(vertex=>Vector3.DistanceSquared(local,vertex));
+            return center+Vector3.TransformNormal(closest,rotation);
+        }
+        var box=new Box(part);var offsetFromBox=point-box.Center;var result=box.Center;bool inside=true;
+        for(int axis=0;axis<3;axis++)
+        {
+            var coordinate=Vector3.Dot(offsetFromBox,box.Axes[axis]);
+            float clamped=Math.Clamp(coordinate,-box.HalfSize[axis],box.HalfSize[axis]);
+            inside&=clamped==coordinate;result+=box.Axes[axis]*clamped;
+        }
+        return inside?point:result;
+    }
+
     public static bool Intersects(SceneNode first, SceneNode second)
     {
         var firstIsSphere = TryGetSphere(first, out var firstCenter, out var firstRadius);

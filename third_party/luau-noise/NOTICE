@@ -100,3 +100,9 @@ also follow str_unpack/posrelat: bounded signed integer conversion, relative
 negative indexing, and clamping before the first byte.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX table.move large sparse-range copying follows the Luau VM's sparse
+snapshot, destination clearing, and integer-key transfer strategy, with
+managed signed index validation and a local bound on scanned entries.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/ltablib.cpp
+Consulted 2026-12-24; the same MIT license applies.

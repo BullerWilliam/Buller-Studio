@@ -94,6 +94,36 @@ public partial class PlayerWindow : Window
                 args.Handled=runtime.TryNavigateLocalPageWheel(target.Layout.Id,target.Parent.Id,args.Delta);
             runtime?.NotifyLocalPointerWheel(args.Delta,args.Handled);
         }), true);
+        var pageTouches=new HashSet<TouchDevice>();
+        (TouchDevice Device,SceneNode Layout,SceneNode Parent,SceneNode Page,Border Visual,Point Start)? pageTouch=null;
+        GameGuiCanvas.AddHandler(UIElement.TouchDownEvent,new EventHandler<TouchEventArgs>((_,args)=>
+        {
+            pageTouches.RemoveWhere(device=>!device.IsActive);
+            pageTouches.Add(args.TouchDevice);
+            pageTouch=null;
+            if(pageTouches.Count==1&&!args.Handled&&args.TouchDevice.Captured is null&&runtime is not null
+                &&GuiRenderService.FindLocalPageTouchTarget(GameGuiCanvas,args.OriginalSource as DependencyObject,args.GetTouchPoint(GameGuiCanvas).Position) is {} target)
+                pageTouch=(args.TouchDevice,target.Layout,target.Parent,target.Page,target.Visual,args.GetTouchPoint(target.Visual).Position);
+        }),true);
+        GameGuiCanvas.AddHandler(UIElement.TouchMoveEvent,new EventHandler<TouchEventArgs>((_,args)=>
+        {
+            if(pageTouch is {} start&&ReferenceEquals(start.Device,args.TouchDevice)&&(args.Handled||args.TouchDevice.Captured is not null))pageTouch=null;
+        }),true);
+        GameGuiCanvas.AddHandler(UIElement.TouchUpEvent,new EventHandler<TouchEventArgs>((_,args)=>
+        {
+            var start=pageTouch;pageTouch=null;pageTouches.Remove(args.TouchDevice);
+            if(start is {} pending&&ReferenceEquals(pending.Device,args.TouchDevice)&&!args.Handled&&args.TouchDevice.Captured is null&&runtime is not null
+                &&GuiRenderService.FindLocalPageTouchTarget(GameGuiCanvas,args.OriginalSource as DependencyObject,args.GetTouchPoint(GameGuiCanvas).Position) is {} target
+                &&ReferenceEquals(pending.Visual,target.Visual)&&ReferenceEquals(pending.Page,target.Page))
+            {
+                var delta=args.GetTouchPoint(target.Visual).Position-pending.Start;
+                args.Handled=runtime.TryNavigateLocalPageTouch(target.Layout.Id,target.Parent.Id,target.Page.Id,delta.X,delta.Y);
+            }
+        }),true);
+        GameGuiCanvas.AddHandler(UIElement.LostTouchCaptureEvent,new EventHandler<TouchEventArgs>((_,args)=>
+        {
+            if(pageTouch is {} start&&ReferenceEquals(start.Device,args.TouchDevice))pageTouch=null;
+        }),true);
         this.project = project;
         GameProjectStore.EnsureProject(project);
         project.Players.Children.RemoveAll(node => node.Type == "Player" && node.Name == "LocalPlayer");
@@ -326,6 +356,7 @@ public partial class PlayerWindow : Window
         Activated += (_, _) => runtime?.SetWindowFocused(true);
         Deactivated += (_, _) =>
         {
+            pageTouch=null;pageTouches.Clear();
             isDragging = false;
             clickablePromptDownId = null;
             gamepadInput.Reset();

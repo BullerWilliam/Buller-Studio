@@ -80,6 +80,7 @@ public sealed partial class LuaXRuntime
 
     private LocalKeyEntry[] ReadLocalKeys(LocalKeyFilter filter,LocalKeyEntry? after,int size)
     {
+        ConsumeLocalStoreBudget("StandardList");
         return LocalDataAccess(state =>
         {
             var entries=new List<LocalKeyEntry>();

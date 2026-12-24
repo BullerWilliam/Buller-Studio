@@ -30,6 +30,10 @@ internal static class Program
         if(!Same(bold,styled)||!Same(italic,styledItalic)||!Same(color,plain)||!Same(malformed,malformedLiteral)
             ||literal.Width<=styled.Width||multi.Height<=plain.Height||empty!=(0d,0d))
             throw new Exception("RichText actual formatted measurement mismatch.");
+        var sized=GuiRenderService.MeasureLocalText(request with {Text="<font size='40' weight='900' color='#FF0000'>WWWW</font>",RichText=true},1);
+        var expectedSizeWeight=GuiRenderService.MeasureLocalText(request with {Text="WWWW",Size=40,Weight=900},1);
+        var nested=GuiRenderService.MeasureLocalText(request with {Text="<b><font weight='Regular'>Hello</font></b>",RichText=true},1);
+        if(!Same(sized,expectedSizeWeight)||!Same(nested,plain)||sized.Height<=plain.Height)throw new Exception("RichText size/weight native measurement mismatch.");
         Console.WriteLine("WINDOWS_LOCAL_RICH_TEXT_MEASUREMENT_OK");
         Console.WriteLine("WINDOWS_LOCAL_TEXT_MEASUREMENT_OK");
     }

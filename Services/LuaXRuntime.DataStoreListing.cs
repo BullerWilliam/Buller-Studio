@@ -54,6 +54,7 @@ public sealed partial class LuaXRuntime
 
     private LocalStoreListingEntry[] ReadLocalStoreListing(string prefix,string after,int size)
     {
+        ConsumeLocalStoreBudget("StandardList");
         return LocalDataAccess(state =>
         {
             var entries = new Dictionary<string,LocalStoreListingEntry>(StringComparer.Ordinal);

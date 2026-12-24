@@ -68,6 +68,7 @@ public sealed partial class LuaXRuntime
             if(args.Count>i+1&&!args[i+1].IsNil() && ReadLiveInstance(args[i+1]) is not {Type:"DataStoreGetOptions"})
                 throw new ScriptRuntimeException("Expected live DataStoreGetOptions.");
             var key=Key(args[i]);
+            ConsumeLocalStoreBudget("OrderedRead");
             return OrderedStoreTuple(LocalDataAccess(state=>(LocalDataStoreFile.Latest(state,key),false)));
         }));
         table.Set("SetAsync",DynValue.NewCallback((_,args)=>
@@ -75,6 +76,7 @@ public sealed partial class LuaXRuntime
             var i=Args(args,2,2);
             var key=Key(args[i]);
             var number=ExactStoreInteger(args[i+1]);
+            ConsumeLocalStoreBudget("OrderedWrite");
             LocalDataAccess(state=>(SaveLocalOrderedValue(state,key,number),true));
             return DynValue.Nil;
         }));
@@ -83,6 +85,7 @@ public sealed partial class LuaXRuntime
             var i=Args(args,1,2);
             var key=Key(args[i]);
             var delta=args.Count>i+1&&!args[i+1].IsNil()?ExactStoreInteger(args[i+1]):1;
+            ConsumeLocalStoreBudget("OrderedWrite");
             var version=LocalDataAccess(state=>
             {
                 var old=OrderedStoreValue(LocalDataStoreFile.Latest(state,key));
@@ -96,6 +99,7 @@ public sealed partial class LuaXRuntime
         {
             var i=Args(args,1,1);
             var key=Key(args[i]);
+            ConsumeLocalStoreBudget("OrderedRemove");
             var old=LocalDataAccess(state=>
             {
                 var prior=LocalDataStoreFile.Latest(state,key);
@@ -111,12 +115,14 @@ public sealed partial class LuaXRuntime
             if(args[i+1].Type!=DataType.Function) throw new ScriptRuntimeException("UpdateAsync expects a transform callback.");
             for(var attempt=0;attempt<8;attempt++)
             {
+                ConsumeLocalStoreBudget("OrderedRead");
                 var old=LocalDataAccess(state=>(LocalDataStoreFile.Latest(state,key),false));
                 var result=context.Call(args[i+1],OrderedStoreValue(old),DynValue.Nil);
                 var values=result.Type==DataType.Tuple?result.Tuple:[result];
                 if(values.Length==0 || values[0].IsNil()) return OrderedStoreTuple(null);
                 if(values.Skip(1).Any(value=>!value.IsNil())) throw new ScriptRuntimeException("Ordered stores do not support metadata or user IDs.");
                 var number=ExactStoreInteger(values[0]);
+                ConsumeLocalStoreBudget("OrderedWrite");
                 var inserted=LocalDataAccess(state=>
                 {
                     if(LocalDataStoreFile.Latest(state,key)?.Id!=old?.Id) return((LocalDataStoreVersion?)null,false);
@@ -136,6 +142,7 @@ public sealed partial class LuaXRuntime
             if(pageSize<1 || pageSize>100 || min>max)
                 throw new ScriptRuntimeException("Invalid ordered store page size or numeric range.");
             var prefix=JsonSerializer.Serialize(new[]{"ordered",name,scope})[..^1]+",";
+            ConsumeLocalStoreBudget("OrderedList");
             var entries=LocalDataAccess(state=>
             {
                 var selected=new List<(string Key,double Value)>();
@@ -188,6 +195,7 @@ public sealed partial class LuaXRuntime
             RequireLocalDataStoreServer();
             if(args.Count!=GetServiceMethodArgumentIndex(table,args) || Finished())
                 throw new ScriptRuntimeException("No next ordered store page.");
+            ConsumeLocalStoreBudget("OrderedList");
             offset+=count;
             table.ReadOnly=false;
             table.Set("IsFinished",DynValue.NewBoolean(Finished()));

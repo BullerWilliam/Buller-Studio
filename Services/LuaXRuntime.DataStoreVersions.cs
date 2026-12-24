@@ -28,6 +28,7 @@ public sealed partial class LuaXRuntime
             if(min<0 || max<0 || (max!=0 && min>max) || size<0 || size>1024)
                 throw new ScriptRuntimeException("Invalid local version listing date range or page size (0 to 1024).");
             if(size==0) size=1024;
+            ConsumeLocalStoreBudget("StandardList");
             var entries=LocalDataAccess(state =>
             {
                 if(!state.TryGetValue(key,out var versions)) return(Array.Empty<LocalVersionListingEntry>(),false);
@@ -80,6 +81,7 @@ public sealed partial class LuaXRuntime
         {
             RequireLocalDataStoreServer();
             if(args.Count!=GetServiceMethodArgumentIndex(table,args) || Finished()) throw new ScriptRuntimeException("No next local version listing page.");
+            ConsumeLocalStoreBudget("StandardList");
             offset+=size;
             table.ReadOnly=false;
             table.Set("IsFinished",DynValue.NewBoolean(Finished()));

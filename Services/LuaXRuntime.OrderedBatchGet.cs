@@ -17,6 +17,7 @@ public sealed partial class LuaXRuntime
             throw new ScriptRuntimeException("BatchGetAsync expects a dense array of 1 to 100 key strings.");
         var requested=pairs.OrderBy(pair=>pair.Key.Number).Select(pair=>(Name:pair.Value.String,Path:keyFor(pair.Value)))
             .DistinctBy(item=>item.Name,StringComparer.Ordinal).ToArray();
+        ConsumeLocalStoreBudget("OrderedRead");
         var values=LocalDataAccess(state=>
         {
             var present=new List<(string Name,double Value)>();

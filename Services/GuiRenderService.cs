@@ -105,16 +105,24 @@ public static class GuiRenderService
     }
 
     public static (SceneNode Layout,SceneNode Parent)? FindLocalPageWheelTarget(Canvas viewport,DependencyObject? source,Point point)
+        =>FindLocalPageInputTarget(viewport,source,point,false) is {} target?(target.Layout,target.Parent):null;
+
+    public static (SceneNode Layout,SceneNode Parent,SceneNode Page,Border Visual)? FindLocalPageTouchTarget(Canvas viewport,DependencyObject? source,Point point)
+        =>FindLocalPageInputTarget(viewport,source,point,true);
+
+    private static (SceneNode Layout,SceneNode Parent,SceneNode Page,Border Visual)? FindLocalPageInputTarget(Canvas viewport,DependencyObject? source,Point point,bool touch)
     {
-        (SceneNode Layout,SceneNode Parent)? Find(DependencyObject? start)
+        (SceneNode Layout,SceneNode Parent,SceneNode Page,Border Visual)? Find(DependencyObject? start)
         {
-            (SceneNode Layout,SceneNode Parent)? target=null;
+            (SceneNode Layout,SceneNode Parent,SceneNode Page,Border Visual)? target=null;
             for(var current=start;current is not null;)
             {
                 if(ReferenceEquals(current,viewport))return target;
-                if(target is null && current is Border {Tag:SceneNode parent,Visibility:Visibility.Visible}
-                    && parent.Children.FirstOrDefault(node=>node.Type=="UIPageLayout") is {ScrollWheelInputEnabled:true} layout
-                    && GetVisibleLocalPage(viewport,layout,parent) is not null)target=(layout,parent);
+                if(touch&&target is null&&current is (ButtonBase or TextBoxBase or ScrollViewer))return null;
+                if(target is null && current is Border {Tag:SceneNode parent,Visibility:Visibility.Visible} border
+                    && parent.Children.FirstOrDefault(node=>node.Type=="UIPageLayout") is {} layout
+                    && (touch?layout.TouchInputEnabled:layout.ScrollWheelInputEnabled)
+                    && GetVisibleLocalPage(viewport,layout,parent) is {} page)target=(layout,parent,page,border);
                 current=current switch
                 {
                     Visual or Visual3D=>VisualTreeHelper.GetParent(current),
@@ -130,7 +138,7 @@ public static class GuiRenderService
         var sourceTarget=Find(source);
         var hitTarget=Find(viewport.InputHitTest(point) as DependencyObject);
         return sourceTarget is {} target && hitTarget is {} hit && ReferenceEquals(target.Layout,hit.Layout)
-            && ReferenceEquals(target.Parent,hit.Parent)?target:null;
+            && ReferenceEquals(target.Parent,hit.Parent)&&ReferenceEquals(target.Page,hit.Page)&&ReferenceEquals(target.Visual,hit.Visual)?target:null;
     }
 
     public static SceneNode? ResolveLocalGuiMouseButton(Canvas viewport,DependencyObject? source,Point point)
@@ -1165,7 +1173,7 @@ public static class GuiRenderService
     private static Brush RichForeground(string color,double transparency)
         =>new SolidColorBrush(WithTransparency(ColorFrom(color,Colors.White),(float)transparency));
 
-    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency,int limit=-1)
+    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency,int limit=-1,double sizeScale=1)
     {
         var visible=LocalVisibleGraphemes.VisibleLength(document.Text,limit);
         var position=0;
@@ -1176,7 +1184,9 @@ public static class GuiRenderService
             {
                 if(value.Length==0)return;
                 var run=new Run(value);
-                if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
+                if(segment.Style.Weight is {} weight)run.FontWeight=FontWeight.FromOpenTypeWeight(weight);
+                else if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
+                if(segment.Style.Size is {} size)run.FontSize=LocalRichText.RenderSize(size,sizeScale);
                 if(segment.Style.Italic)run.FontStyle=FontStyles.Italic;
                 if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
                 if(hidden)run.Foreground=Brushes.Transparent;
@@ -1207,7 +1217,7 @@ public static class GuiRenderService
                     if(node.Type is ("TextLabel" or "TextButton") && (node.GuiRichText||node.MaxVisibleGraphemes>=0))
                     {
                         var document=node.GuiRichText?LocalRichText.Parse(node.Text):new LocalRichText.Document(node.Text,[new(node.Text,new())]);
-                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes);
+                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes,node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1);
                     }
                     text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
                     if(LocalLineHeightMultiplier(node)>1)
@@ -1226,7 +1236,7 @@ public static class GuiRenderService
                 case StrokeTextVisual stroke:
                     stroke.SetTypeface(typeface);
                     stroke.SetTextDirection(node.GuiTextDirection);
-                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))stroke.SetRichText(node.TextTransparency);
+                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))stroke.SetRichText(node.TextTransparency,node.TextScaled?Math.Max(1,node.TextSize):0);
                     if(node.Type is ("TextLabel" or "TextButton"))stroke.SetVisibleGraphemes(node.MaxVisibleGraphemes);
                     break;
                 case Panel panel:
@@ -1483,6 +1493,7 @@ public static class GuiRenderService
         private string textDirection="Auto";
         private bool richText;
         private double textTransparency;
+        private double richSizeScale=1;
         private int maxVisibleGraphemes=-1;
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
@@ -1514,7 +1525,7 @@ public static class GuiRenderService
             };
             if(richText)
             {
-                ApplyRichRuns(probe,LocalRichText.Parse(text),false,textTransparency);
+                ApplyRichRuns(probe,LocalRichText.Parse(text),false,textTransparency,sizeScale:richSizeScale);
                 probe.FlowDirection=NativeTextFlow(textDirection,probe.Text);
             }
             return probe;
@@ -1526,10 +1537,11 @@ public static class GuiRenderService
             InvalidateVisual();
         }
 
-        public void SetRichText(double transparency)
+        public void SetRichText(double transparency,double scaledBaseSize=0)
         {
             richText=true;
             textTransparency=transparency;
+            richSizeScale=scaledBaseSize>0?fontSize/scaledBaseSize:1;
             InvalidateVisual();
         }
 
@@ -1576,7 +1588,9 @@ public static class GuiRenderService
                         if(end>start)
                         {
                             var index=start-offset;var count=end-start;
-                            if(segment.Style.Bold)formatted.SetFontWeight(FontWeights.Bold,index,count);
+                            if(segment.Style.Weight is {} weight)formatted.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),index,count);
+                            else if(segment.Style.Bold)formatted.SetFontWeight(FontWeights.Bold,index,count);
+                            if(segment.Style.Size is {} size)formatted.SetFontSize(LocalRichText.RenderSize(size,richSizeScale),index,count);
                             if(segment.Style.Italic)formatted.SetFontStyle(FontStyles.Italic,index,count);
                             if(segment.Style.Underline||segment.Style.Strike)formatted.SetTextDecorations(RichDecorations(segment.Style),index,count);
                             if(segment.Style.Color is { } color)formatted.SetForegroundBrush(RichForeground(color,textTransparency),index,count);
@@ -1705,7 +1719,9 @@ public static class GuiRenderService
                 var count=segment.Text.Length;
                 if(count>0)
                 {
-                    if(segment.Style.Bold)text.SetFontWeight(FontWeights.Bold,offset,count);
+                    if(segment.Style.Weight is {} weight)text.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),offset,count);
+                    else if(segment.Style.Bold)text.SetFontWeight(FontWeights.Bold,offset,count);
+                    if(segment.Style.Size is {} size)text.SetFontSize(LocalRichText.RenderSize(size),offset,count);
                     if(segment.Style.Italic)text.SetFontStyle(FontStyles.Italic,offset,count);
                     if(segment.Style.Underline||segment.Style.Strike)text.SetTextDecorations(RichDecorations(segment.Style),offset,count);
                 }
