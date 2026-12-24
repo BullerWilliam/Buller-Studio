@@ -312,6 +312,32 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(notices=True)
         self.assertTrue(self.write().is_file())
 
+    def test_rejects_local_header_disagreeing_with_central_directory(self):
+        def modify(raw, flags):
+            data = bytearray(raw)
+            self.assertEqual(data[:4], b"PK\x03\x04")
+            offset = 6 if flags else 8
+            old = struct.unpack_from("<H", data, offset)[0]
+            struct.pack_into("<H", data, offset, old | 1 if flags else 99)
+            return bytes(data)
+
+        for layer in ("outer", "source", "notices"):
+            for flags in (False, True):
+                with self.subTest(layer=layer, flags=flags):
+                    if layer == "outer":
+                        self.make_package()
+                        self.archive.write_bytes(modify(self.archive.read_bytes(), flags))
+                        self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                    elif layer == "source":
+                        self.make_package(source=modify(self.source, flags))
+                    else:
+                        self.make_package(notices=modify(self.notice_zip(), flags))
+                    with self.assertRaisesRegex(ValueError, "ZIP local header disagrees"):
+                        receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                    self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
+
     def test_cli_rejects_encrypted_or_unsupported_compression_in_all_layers(self):
         def modify(raw, encrypted):
             data = bytearray(raw)

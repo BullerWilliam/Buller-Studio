@@ -104,3 +104,25 @@ class PeValidationTest(unittest.TestCase):
         image = bytearray(pe_fixture())
         struct.pack_into("<I", image, 328 + 8, 511)
         package.verify_pe_stream(BytesIO(image), "RawPadding.exe")
+
+    def test_requires_data_directories_to_fit_in_optional_header(self):
+        image = bytearray(pe_fixture())
+        struct.pack_into("<I", image, 88 + 108, 16)
+        package.verify_pe_stream(BytesIO(image), "Player.exe")
+        for count in (17, 0xffffffff):
+            with self.subTest(count=count):
+                struct.pack_into("<I", image, 88 + 108, count)
+                with self.assertRaisesRegex(ValueError, "PE data directory count"):
+                    package.verify_pe_stream(BytesIO(image), "Player.exe")
+
+    def test_requires_mapped_sections_not_to_overlap_image_headers(self):
+        image = bytearray(pe_fixture())
+        struct.pack_into("<I", image, 328 + 12, 0)
+        struct.pack_into("<I", image, 88 + 16, 16)
+        with self.assertRaisesRegex(ValueError, "PE section overlaps image headers"):
+            package.verify_pe_stream(BytesIO(image), "Player.exe")
+        struct.pack_into("<I", image, 88 + 32, 512)
+        struct.pack_into("<I", image, 88 + 56, 1024)
+        struct.pack_into("<I", image, 328 + 12, 512)
+        struct.pack_into("<I", image, 88 + 16, 512)
+        package.verify_pe_stream(BytesIO(image), "AdjacentToHeaders.exe")

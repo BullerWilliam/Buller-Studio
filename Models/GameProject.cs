@@ -631,6 +631,7 @@ public sealed class SceneNode
     public bool Circular { get; set; }
     public bool ScrollWheelInputEnabled { get; set; } = true;
     public bool TouchInputEnabled { get; set; } = true;
+    public bool GamepadInputEnabled { get; set; } = true;
     public string FlexMode { get; set; } = "None";
     public float GrowRatio { get; set; }
     public float ShrinkRatio { get; set; }

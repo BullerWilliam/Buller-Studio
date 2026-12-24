@@ -3228,6 +3228,50 @@
           "Actual parsed rich transparency tags and original text metrics; local renderer visual fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-live-part-mass-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalLivePartMassSmoke/LocalLivePartMassSmoke.csproj",
+      "source": "SmokeTests/LocalLivePartMassSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual live derived mass and physical properties, deduped signals, same-script changes, impulse consistency and reload."
+        ]
+      }
+    },
+    {
+      "id": "local-page-gamepad-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageGamepadSmoke/LocalPageGamepadSmoke.csproj",
+      "source": "SmokeTests/LocalPageGamepadSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "Actual gamepad page changes and rendered candidate selection following page, edge/circular and disabled handling; visual compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-camera-near-plane-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalCameraNearPlaneSmoke/LocalCameraNearPlaneSmoke.csproj",
+      "source": "SmokeTests/LocalCameraNearPlaneSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual matching projection core clipping distance and deduped sampled property signals; local desktop only."
+        ]
+      }
+    },
+    {
+      "id": "local-rich-text-uppercase-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRichTextUppercaseSmoke/LocalRichTextUppercaseSmoke.csproj",
+      "source": "SmokeTests/LocalRichTextUppercaseSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Actual parsed nested uppercase/uc displayed content and unchanged raw text; renderer fixture compile only."
+        ]
+      }
     }
   ]
 }

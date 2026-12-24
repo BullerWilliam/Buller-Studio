@@ -43,6 +43,8 @@ def verify_pe_stream(stream, name):
     optional = stream.read(optional_size)
     require(len(optional) == optional_size, f"Truncated optional header: {name}")
     require(optional[:2] == b"\x0b\x02", f"Not PE32+: {name}")
+    directories = struct.unpack_from("<I", optional, 108)[0]
+    require(directories <= (optional_size - 112) // 8, f"PE data directory count exceeds optional header: {name}")
     entry = struct.unpack_from("<I", optional, 16)[0]
     section_alignment, file_alignment = struct.unpack_from("<II", optional, 32)
     image_size, header_size = struct.unpack_from("<II", optional, 56)
@@ -71,6 +73,7 @@ def verify_pe_stream(stream, name):
                 f"Section extends outside PE image: {name}")
         if max(virtual_size, raw_size):
             require(virtual_address % section_alignment == 0, f"Invalid section virtual alignment: {name}")
+            require(virtual_address >= header_size, f"PE section overlaps image headers: {name}")
             virtual_ranges.append((virtual_address, virtual_address + max(virtual_size, raw_size)))
         if raw_size:
             require(raw_size % file_alignment == 0 and raw_offset % file_alignment == 0,
@@ -108,6 +111,17 @@ def verify_zip_member_headers(archive):
         require(not member.flag_bits & 1, f"Encrypted ZIP member: {member.filename}")
         require(member.compress_type in (ZIP_STORED, ZIP_DEFLATED),
                 f"Unsupported ZIP compression method {member.compress_type}: {member.filename}")
+        position = archive.fp.tell()
+        try:
+            archive.fp.seek(member.header_offset)
+            local = archive.fp.read(30)
+        finally:
+            archive.fp.seek(position)
+        require(len(local) == 30 and local[:4] == b"PK\x03\x04",
+                f"Invalid ZIP local header: {member.filename}")
+        flags, method = struct.unpack_from("<HH", local, 6)
+        require(flags == member.flag_bits and method == member.compress_type,
+                f"ZIP local header disagrees with central directory: {member.filename}")
 
 
 def verify_regular_zip_members(archive):
@@ -214,7 +228,12 @@ def verify_luau_noise_notices(source, notice_path):
 def main(root, output):
     executables = {"BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe"}
     required = executables | {"Source.zip", "LICENSE.txt", "Start here.txt", "Third-Party-Notices.zip"}
-    actual = {file.relative_to(root).as_posix() for file in root.rglob("*") if file.is_file()}
+    require(not root.is_symlink(), f"Symbolic link in bundle staging: {root}")
+    actual = set()
+    for file in root.rglob("*"):
+        require(not file.is_symlink(), f"Symbolic link in bundle staging: {file}")
+        if file.is_file():
+            actual.add(file.relative_to(root).as_posix())
     require(actual == required, f"Unexpected package contents: {actual ^ required}")
     for name in executables:
         verify_pe(root / name)

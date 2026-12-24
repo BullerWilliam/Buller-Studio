@@ -6,7 +6,7 @@ namespace BullerStudio.Services;
 
 internal static class LocalRichText
 {
-    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null,string? NativeFamily=null,int? FaceWeight=null,bool FaceItalic=false,double? Transparency=null)
+    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null,string? NativeFamily=null,int? FaceWeight=null,bool FaceItalic=false,double? Transparency=null,bool Uppercase=false)
     {
         internal int? EffectiveWeight=>Weight??(Bold?700:FaceWeight);
         internal bool EffectiveItalic=>Italic||FaceItalic;
@@ -77,7 +77,8 @@ internal static class LocalRichText
                             style=reader.Name switch
                             {
                                 "b"=>style with {Bold=true,Weight=null}, "i"=>style with {Italic=true},
-                                "u"=>style with {Underline=true}, "s"=>style with {Strike=true}, _=>null
+                                "u"=>style with {Underline=true}, "s"=>style with {Strike=true},
+                                "uppercase" or "uc"=>style with {Uppercase=true}, _=>null
                             };
                             if(style is null)return Literal();
                         }
@@ -89,7 +90,8 @@ internal static class LocalRichText
                     case XmlNodeType.Text:
                     case XmlNodeType.Whitespace:
                     case XmlNodeType.SignificantWhitespace:
-                        segments.Add(new(reader.Value,styles.Peek()));
+                        var activeStyle=styles.Peek();
+                        segments.Add(new(activeStyle.Uppercase?reader.Value.ToUpperInvariant():reader.Value,activeStyle));
                         break;
                     default:return Literal();
                 }

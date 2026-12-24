@@ -735,6 +735,14 @@ public sealed class SceneRenderService
             new System.Numerics.Vector3((float)camera.UpDirection.X, (float)camera.UpDirection.Y, (float)camera.UpDirection.Z));
     }
 
+    public double? CaptureCameraNearPlane(SceneNode node)
+    {
+        if(!ReferenceEquals(node,cameraNode)||viewport.Camera is not HelixToolkit.Wpf.SharpDX.PerspectiveCamera camera||
+            viewport.RenderContext is not { Camera: HelixToolkit.SharpDX.Core.Cameras.ProjectionCameraCore core }||
+            !ReferenceEquals(core,camera.CameraInternal))return null;
+        return core.NearPlaneDistance;
+    }
+
     public (double Width,double Height,double Dpi)? CaptureCameraViewportSize(SceneNode node)
     {
         if (!ReferenceEquals(node, cameraNode)

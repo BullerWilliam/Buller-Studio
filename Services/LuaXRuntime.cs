@@ -446,6 +446,8 @@ public sealed partial class LuaXRuntime
         simulationTime = 0;
         localMainCameraViewportSizes.Clear();
         PollLocalCameraViewportSize(emit:false);
+        localMainCameraNearPlanes.Clear();
+        PollLocalCameraNearPlane(emit:false);
         ResetLocalSharedGlobal();
         localSmoothDampDelta = 1.0 / 60;
         localMemoryQueues.Clear();
@@ -3159,8 +3161,7 @@ public sealed partial class LuaXRuntime
             instance.Set("Massless", DynValue.NewBoolean(node.Massless));
             if (node.CustomPhysicalProperties is { } customPhysicalProperties)
                 instance.Set("CustomPhysicalProperties", PhysicalPropertiesValue(customPhysicalProperties));
-            instance.Set("CurrentPhysicalProperties", PhysicalPropertiesValue(PhysicalPropertiesService.Get(node)));
-            instance.Set("Mass", DynValue.NewNumber(PhysicsSimulationService.PartMass(node)));
+            InitializeLocalDerivedPartProperties(node,instance);
             instance.Set("CanCollide", DynValue.NewBoolean(node.CanCollide));
             instance.Set("CollisionGroup", DynValue.NewString(node.CollisionGroup));
             instance.Set("CanTouch", DynValue.NewBoolean(node.CanTouch));
@@ -3763,7 +3764,7 @@ public sealed partial class LuaXRuntime
         instance.Set("GetProperty", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(node, args);
-            return args.Count > index ? GetPropertyValue(node, args[index].CastToString() ?? string.Empty) : DynValue.Nil;
+            return args.Count > index ? GetLiveScriptProperty(node, args[index].CastToString() ?? string.Empty) : DynValue.Nil;
         }));
         instance.Set("GetPropertyChangedSignal", DynValue.NewCallback((_, args) => GetPropertyChangedSignal(node, args)));
         if (node.Type == "UIPageLayout")
@@ -4189,9 +4190,7 @@ public sealed partial class LuaXRuntime
                 if (!IsFinite(velocity)) throw new ScriptRuntimeException("The local velocity exceeds finite Vector3 range.");
                 return VectorValue(VectorArray(velocity));
             }));
-            instance.Set("GetMass", DynValue.NewCallback((_, args) =>
-                args.Count == GetInstanceMethodArgumentIndex(node, args)
-                    ? DynValue.NewNumber(PhysicsSimulationService.PartMass(node)) : DynValue.Nil));
+            InstallLocalPartMassMethods(node,instance);
             instance.Set("GetClosestPointOnSurface",DynValue.NewCallback((_,args)=>
             {
                 int index=GetInstanceMethodArgumentIndex(node,args);
@@ -4490,6 +4489,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out fallbackAnimator)) return DynValue.NewTable(fallbackAnimator);
             if(IsLocalAssemblyProperty(node,name))return GetLocalAssemblyProperty(node,name);
             if(IsLocalPartExtentsProperty(node,name))return GetLocalPartExtentsProperty(node,name);
+            if(IsLocalDerivedPartProperty(node,name))return GetLiveDerivedPartProperty(node,name);
             if (node.Type == "RemoteFunction" && name is "OnServerInvoke" or "OnClientInvoke")
                 return remoteFunctionCallbacks.TryGetValue((node.Id, name), out var invokeCallback) ? invokeCallback.Function : DynValue.Nil;
             if(IsLocalTerrainAppearanceProperty(node,name))return GetLocalTerrainAppearanceProperty(node,name);
@@ -4529,6 +4529,7 @@ public sealed partial class LuaXRuntime
                 if(IsLocalResizeProperty(node,args[1].String))throw new ScriptRuntimeException("Resize capability properties are read-only.");
                 if(IsLocalAssemblyProperty(node,args[1].String))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
                 if(IsLocalPartExtentsProperty(node,args[1].String))throw new ScriptRuntimeException("Physical extents are read-only.");
+                if(IsLocalDerivedPartProperty(node,args[1].String))throw new ScriptRuntimeException("Derived physical properties are read-only.");
                 if(IsLocalPartShape(node,args[1].String))return SetLocalPartShape(node,args[2]);
                 if(IsLocalWalkGoalProperty(node,args[1].String))return SetLocalWalkGoalProperty(node,args[1].String,args[2]);
                 if(IsLocalStarterGearProperty(node,args[1].String))throw new ScriptRuntimeException("StarterGear.Loaded is read-only.");
@@ -5002,7 +5003,7 @@ public sealed partial class LuaXRuntime
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
         || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name) || IsLocalPartPivotOffset(node,name)
-        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name) || IsLocalPartExtentsProperty(node,name)
+        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name) || IsLocalPartExtentsProperty(node,name) || IsLocalDerivedPartProperty(node,name) || SceneNodeTypes.IsBasePart(node)&&name is ("GetMass" or "getMass")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
@@ -7079,6 +7080,7 @@ public sealed partial class LuaXRuntime
         FlushLocalTestRegistryChanged();
         RunDeferredTasks();
         PollLocalCameraViewportSize();
+        PollLocalCameraNearPlane();
         FireFrameSignal("PreRender", delta);
         FireBoundToRenderStep(elapsed);
         FireFrameSignal("RenderStepped", delta);
@@ -8233,6 +8235,7 @@ public sealed partial class LuaXRuntime
             removed.LocalTerrainRegion=null;
             localAudioAnalyzers.Remove(removed.Id);
             localMainCameraViewportSizes.Remove(removed.Id);
+            localMainCameraNearPlanes.Remove(removed.Id);
             instances.Remove(removed.Id);
             fallbackAnimatorTables.Remove(removed.Id);
             createdNodes.Remove(removed.Id);
@@ -9401,6 +9404,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalWalkGoalProperty(node,normalizedProperty))return;
         if(IsLocalAssemblyProperty(node,normalizedProperty))return;
         if(IsLocalPartExtentsProperty(node,normalizedProperty))return;
+        if(IsLocalDerivedPartProperty(node,normalizedProperty))return;
         if(IsLocalPartShape(node,normalizedProperty))return;
         if(IsLockedSurfaceFactoryMap(node,normalizedProperty)||IsLocalObjFactoryProperty(node,normalizedProperty))return;
         if(IsLocalTerrainAppearanceProperty(node,normalizedProperty))return;
@@ -9750,6 +9754,7 @@ public sealed partial class LuaXRuntime
             "width1" => "Width1",
             "fieldofview" => "FieldOfView",
             "viewportsize" => "ViewportSize",
+            "nearplanez" => "NearPlaneZ",
             "cornerradius" => "CornerRadius",
             "topleftradius" => "TopLeftRadius",
             "toprightradius" => "TopRightRadius",
@@ -9806,7 +9811,7 @@ public sealed partial class LuaXRuntime
     {
         if (args.Count < 2) return DynValue.Nil;
         var node = ReadNodeArgument(args[0]);
-        return node is null ? DynValue.Nil : GetPropertyValue(node, args[1].CastToString() ?? string.Empty);
+        return node is null ? DynValue.Nil : GetLiveScriptProperty(node, args[1].CastToString() ?? string.Empty);
     }
 
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
@@ -9955,6 +9960,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalResizeProperty(node,property))throw new ScriptRuntimeException("Resize capability properties are read-only.");
         if(IsLocalAssemblyProperty(node,property))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
         if(IsLocalPartExtentsProperty(node,property))throw new ScriptRuntimeException("Physical extents are read-only.");
+        if(IsLocalDerivedPartProperty(node,property))throw new ScriptRuntimeException("Derived physical properties are read-only.");
         if(IsLocalPartShape(node,property))return SetLocalPartShape(node,value);
         if(IsLocalWalkGoalProperty(node,property))return SetLocalWalkGoalProperty(node,property,value);
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
@@ -15773,19 +15779,7 @@ public sealed partial class LuaXRuntime
                     MarkChanged(node, "CustomPhysicalProperties");
                 }
             }
-            var currentPhysicalProperties = PhysicalPropertiesService.Get(node);
-            if (!TryReadPhysicalProperties(instance.Get("CurrentPhysicalProperties"), out var exposedPhysicalProperties)
-                || !PhysicalPropertiesEqual(exposedPhysicalProperties, currentPhysicalProperties))
-            {
-                MarkChanged(node, "CurrentPhysicalProperties");
-                instance.Set("CurrentPhysicalProperties", PhysicalPropertiesValue(currentPhysicalProperties));
-            }
-            var partMass = PhysicsSimulationService.PartMass(node);
-            if (instance.Get("Mass").Type != DataType.Number || instance.Get("Mass").Number != partMass)
-            {
-                MarkChanged(node, "Mass");
-                instance.Set("Mass", DynValue.NewNumber(partMass));
-            }
+            if(IsBasePart(node))UpdateLocalDerivedPartProperties(node,instance,MarkChanged);
             if (instance.Get("CanCollide").Type == DataType.Boolean) Assign(node, "CanCollide", node.CanCollide, instance.Get("CanCollide").Boolean, value => node.CanCollide = value);
             if (instance.Get("CollisionGroup").Type == DataType.String && GameProjectStore.IsCollisionGroupRegistered(project, instance.Get("CollisionGroup").String))
                 Assign(node, "CollisionGroup", node.CollisionGroup, instance.Get("CollisionGroup").String, value => node.CollisionGroup = value);

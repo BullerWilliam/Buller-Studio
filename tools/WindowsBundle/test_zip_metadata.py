@@ -34,7 +34,8 @@ class ZipMetadataTest(unittest.TestCase):
                     outputs.append(output.read_bytes())
                 self.assertEqual(*outputs)
 
-    def test_outer_bundle_order_is_independent_of_directory_creation_order(self):
+    @staticmethod
+    def fixture_payloads():
         image = pe_fixture()
         source = io.BytesIO()
         with ZipFile(source, "w") as archive:
@@ -58,6 +59,51 @@ class ZipMetadataTest(unittest.TestCase):
             "Start here.txt": b"fixture instructions",
             "Third-Party-Notices.zip": notices.getvalue(),
         }
+        return payloads
+
+    @unittest.skipUnless(os.name == "posix", "Symbolic-link fixture")
+    def test_outer_bundle_rejects_symlink_staging_entries(self):
+        payloads = self.fixture_payloads()
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            root = folder / "payload"
+            for name, data in payloads.items():
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            output = folder / "bundle.zip"
+            for name in ("BullerStudio.exe", "PlayerTemplate/BullerStudioPlayer.exe", "Third-Party-Notices.zip"):
+                with self.subTest(name=name):
+                    target = root / name
+                    outside = folder / "outside-fixture"
+                    target.rename(outside)
+                    target.symlink_to(outside)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "Symbolic link in bundle staging"):
+                            package.main(root, output)
+                        self.assertFalse(output.exists())
+                        self.assertEqual(outside.read_bytes(), payloads[name])
+                    finally:
+                        target.unlink()
+                        outside.rename(target)
+                        if output.exists():
+                            output.unlink()
+            parent = root / "PlayerTemplate"
+            outside = folder / "outside-template-fixture"
+            parent.rename(outside)
+            parent.symlink_to(outside, target_is_directory=True)
+            try:
+                with self.assertRaisesRegex(ValueError, "Symbolic link in bundle staging"):
+                    package.main(root, output)
+                self.assertFalse(output.exists())
+            finally:
+                parent.unlink()
+                outside.rename(parent)
+            package.main(root, output)
+            self.assertTrue(output.exists())
+
+    def test_outer_bundle_order_is_independent_of_directory_creation_order(self):
+        payloads = self.fixture_payloads()
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
             outputs = []

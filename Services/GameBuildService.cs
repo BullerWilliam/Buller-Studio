@@ -148,6 +148,8 @@ public sealed class GameBuildService
                 (headers.CoffHeader.Characteristics & Characteristics.Dll) != 0 ||
                 headers.SectionHeaders.Length is < 1 or > 96 ||
                 headers.CoffHeader.SizeOfOptionalHeader < 112 ||
+                pe.NumberOfRvaAndSizes < 0 ||
+                pe.NumberOfRvaAndSizes > (headers.CoffHeader.SizeOfOptionalHeader - 112) / 8 ||
                 pe.Subsystem is not (Subsystem.WindowsCui or Subsystem.WindowsGui) ||
                 pe.FileAlignment is < 512 or > 65536 ||
                 (pe.FileAlignment & (pe.FileAlignment - 1)) != 0 ||

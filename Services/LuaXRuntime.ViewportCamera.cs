@@ -6,6 +6,25 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
+    private const double ConfiguredLocalCameraNearPlane = .01;
+    private readonly Dictionary<string,double> localMainCameraNearPlanes = new(StringComparer.Ordinal);
+    private Func<SceneNode,double?>? localNearPlaneProvider;
+
+    public void SetLocalNearPlaneProvider(Func<SceneNode,double?>? provider)=>localNearPlaneProvider=provider;
+
+    private double GetLocalCameraNearPlaneZ(SceneNode node)=>
+        -(localMainCameraNearPlanes.TryGetValue(node.Id,out var distance)?distance:ConfiguredLocalCameraNearPlane);
+
+    private void PollLocalCameraNearPlane(bool emit=true)
+    {
+        var camera=project.Workspace.Children.FirstOrDefault(child=>child.Type=="Camera");
+        if(camera is null||!instances.TryGetValue(camera.Id,out var instance)||!IsLiveInstance(camera,instance)||
+            localNearPlaneProvider?.Invoke(camera) is not {} distance||!double.IsFinite(distance)||distance<=0||distance>float.MaxValue) return;
+        if(GetLocalCameraNearPlaneZ(camera)==-distance)return;
+        localMainCameraNearPlanes[camera.Id]=distance;
+        if(emit)NotifyPropertyChanged(camera,"NearPlaneZ",DynValue.NewNumber(-distance));
+    }
+
     private readonly Dictionary<string,Vector2> localMainCameraViewportSizes = new(StringComparer.Ordinal);
     private Func<SceneNode,(double Width,double Height,double Dpi)?>? localViewportSizeProvider;
 
@@ -31,7 +50,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsLocalViewportCameraProperty(SceneNode node,string name)=>node.Type=="ViewportCamera"
         &&name.ToLowerInvariant() is "cframe" or "fieldofview" or "viewportsize"
-        ||node.Type=="Camera"&&name.Equals("ViewportSize",StringComparison.OrdinalIgnoreCase)
+        ||node.Type=="Camera"&&(name.Equals("ViewportSize",StringComparison.OrdinalIgnoreCase)||name.Equals("NearPlaneZ",StringComparison.OrdinalIgnoreCase))
         ||node.Type=="ViewportFrame"&&name.Equals("CurrentCamera",StringComparison.OrdinalIgnoreCase);
 
     private DynValue GetLocalViewportCameraProperty(SceneNode node,string name)=>name.ToLowerInvariant() switch
@@ -39,6 +58,7 @@ public sealed partial class LuaXRuntime
         "cframe"=>TryReadLiveAttachmentFrame(node,out var frame)?MakeCFrame(frame):DynValue.Nil,
         "fieldofview"=>DynValue.NewNumber(node.FieldOfView),
         "viewportsize"=>Vector2Value([GetLocalCameraViewportSize(node).X,GetLocalCameraViewportSize(node).Y]),
+        "nearplanez"=>DynValue.NewNumber(GetLocalCameraNearPlaneZ(node)),
         "currentcamera"=>GetObjectValueReference(node.ViewportCurrentCameraId),
         _=>DynValue.Nil
     };
@@ -59,6 +79,7 @@ public sealed partial class LuaXRuntime
                 }
                 break;
             case "viewportsize":throw new ScriptRuntimeException("ViewportSize is read-only.");
+            case "nearplanez":throw new ScriptRuntimeException("NearPlaneZ is read-only.");
             case "fieldofview":
                 if(value.Type!=DataType.Number||!double.IsFinite(value.Number))throw new ScriptRuntimeException("Expected finite FieldOfView.");
                 float fov=(float)Math.Clamp(value.Number,1,120);

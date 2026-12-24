@@ -192,6 +192,30 @@ public sealed partial class LuaXRuntime
                     _ => throw DateTimeError($"unsupported format token {token}.")
                 };
             }
+            if (locale == "da-dk")
+            {
+                var danish = CultureInfo.GetCultureInfo("da-DK");
+                string month = danish.DateTimeFormat.GetMonthName(date.Month);
+                string weekday = danish.DateTimeFormat.GetDayName(date.DayOfWeek);
+                return token switch
+                {
+                    "MMM" => month[..3], "MMMM" => month,
+                    "dd" => weekday[..2], "ddd" => weekday[..3], "dddd" => weekday,
+                    "A" => date.Hour < 12 ? "AM" : "PM",
+                    "a" => date.Hour < 12 ? "am" : "pm",
+                    "LT" => FormatDateTimeTokens(date, "HH:mm", locale),
+                    "LTS" => FormatDateTimeTokens(date, "HH:mm:ss", locale),
+                    "L" => FormatDateTimeTokens(date, "DD.MM.YYYY", locale),
+                    "l" => FormatDateTimeTokens(date, "D.M.YYYY", locale),
+                    "LL" => FormatDateTimeTokens(date, "D. MMMM YYYY", locale),
+                    "ll" => FormatDateTimeTokens(date, "D. MMM YYYY", locale),
+                    "LLL" => FormatDateTimeTokens(date, "D. MMMM YYYY HH:mm", locale),
+                    "lll" => FormatDateTimeTokens(date, "D. MMM YYYY HH:mm", locale),
+                    "LLLL" => FormatDateTimeTokens(date, "dddd [d.] D. MMMM YYYY [kl.] HH:mm", locale),
+                    "llll" => FormatDateTimeTokens(date, "ddd [d.] D. MMM YYYY [kl.] HH:mm", locale),
+                    _ => throw DateTimeError($"unsupported format token {token}.")
+                };
+            }
             if (locale != "en-us") throw DateTimeError($"token {token} is not implemented for this locale.");
             return token switch
             {
@@ -252,7 +276,7 @@ public sealed partial class LuaXRuntime
             throw DateTimeError("expected format and locale strings.");
         string locale = args[2].String.ToLowerInvariant();
         if (locale is not ("en-us" or "da-dk" or "zh-cn"))
-            throw DateTimeError("unsupported locale; en-US and zh-CN supported, da-DK numeric tokens only.");
+            throw DateTimeError("unsupported locale; en-US, da-DK and zh-CN supported.");
         return DynValue.NewString(FormatDateTimeTokens(LocalDateTimeOffset(DateTimeReceiver(args), local), args[1].String, locale));
     }
 

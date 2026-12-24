@@ -143,7 +143,7 @@ public sealed partial class LuaXRuntime
         QueueLocalGuiProperty(name);return DynValue.Nil;
     }
     public bool CanHandleLocalGuiNavigation(string key)=>localGuiNavigationEnabled&&localGuiSelectionHost is not null&&
-        ((key is "BackSlash" or "ButtonSelect")&&localAutoSelectGuiEnabled||localSelectedGui is not null&&key is ("Up" or "Down" or "Left" or "Right" or "DPadUp" or "DPadDown" or "DPadLeft" or "DPadRight"));
+        ((key is "BackSlash" or "ButtonSelect")&&localAutoSelectGuiEnabled||localSelectedGui is not null&&(key is ("Up" or "Down" or "Left" or "Right" or "DPadUp" or "DPadDown" or "DPadLeft" or "DPadRight")||key is ("ButtonL1" or "ButtonR1")&&FindLocalPageGamepadTarget(localSelectedGui,key) is not null));
     public bool HandleLocalGuiNavigation(string key)
     {
         if(!CanHandleLocalGuiNavigation(key))return false;
@@ -156,6 +156,8 @@ public sealed partial class LuaXRuntime
         }
         var current=candidates.FirstOrDefault(candidate=>ReferenceEquals(candidate.Node,localSelectedGui));
         if(current is null){SetLocalSelectedGui(null,"None");return false;}
+        if(TryNavigateLocalPageGamepad(current.Node,key))return true;
+        if(key is "ButtonL1" or "ButtonR1")return false;
         var direction=key.StartsWith("DPad",StringComparison.Ordinal)?key[4..]:key;
         if(LocalGuiSelectionCandidate.DirectionalWithinGroups(current,candidates,direction,FindParentNode) is {} target)SetLocalSelectedGui(target.Node,direction);
         return true;

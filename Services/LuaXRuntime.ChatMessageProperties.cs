@@ -86,7 +86,7 @@ public sealed partial class LuaXRuntime
                 "Family"=>DynValue.NewString(state.Data.Family),
                 "Weight"=>DynValue.NewString(state.Data.Weight),
                 "Style"=>DynValue.NewString(state.Data.Style),
-                "Bold"=>DynValue.NewBoolean(state.Data.Weight is "Bold" or "ExtraBold" or "Heavy"),
+                "Bold"=>DynValue.NewBoolean(state.Data.Weight is "SemiBold" or "Bold" or "ExtraBold" or "Heavy"),
                 _=>DynValue.Nil
             };
         }));

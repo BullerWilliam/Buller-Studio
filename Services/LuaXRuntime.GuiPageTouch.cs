@@ -5,8 +5,8 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private static bool IsLocalPageTouchMember(SceneNode node,string name)=>node.Type=="UIPageLayout"&&name.ToLowerInvariant() is ("touchinputenabled" or "filldirection");
-    private DynValue GetLocalPageTouch(SceneNode node,string name)=>name.Equals("FillDirection",StringComparison.OrdinalIgnoreCase)?DynValue.NewString(node.FillDirection):DynValue.NewBoolean(node.TouchInputEnabled);
+    private static bool IsLocalPageTouchMember(SceneNode node,string name)=>node.Type=="UIPageLayout"&&name.ToLowerInvariant() is ("touchinputenabled" or "gamepadinputenabled" or "filldirection");
+    private DynValue GetLocalPageTouch(SceneNode node,string name)=>name.Equals("FillDirection",StringComparison.OrdinalIgnoreCase)?DynValue.NewString(node.FillDirection):DynValue.NewBoolean(name.Equals("GamepadInputEnabled",StringComparison.OrdinalIgnoreCase)?node.GamepadInputEnabled:node.TouchInputEnabled);
     private DynValue SetLocalPageTouch(SceneNode node,string name,DynValue value)
     {
         if(!instances.ContainsKey(node.Id))throw new ScriptRuntimeException("UIPageLayout is no longer live.");
@@ -15,6 +15,12 @@ public sealed partial class LuaXRuntime
             if(value.Type!=DataType.String||value.String is not ("Horizontal" or "Vertical"))throw new ScriptRuntimeException("Invalid UIPageLayout FillDirection.");
             if(node.FillDirection==value.String)return DynValue.Nil;
             node.FillDirection=value.String;name="FillDirection";
+        }
+        else if(name.Equals("GamepadInputEnabled",StringComparison.OrdinalIgnoreCase))
+        {
+            if(value.Type!=DataType.Boolean)throw new ScriptRuntimeException("GamepadInputEnabled requires a boolean.");
+            if(node.GamepadInputEnabled==value.Boolean)return DynValue.Nil;
+            node.GamepadInputEnabled=value.Boolean;name="GamepadInputEnabled";
         }
         else
         {

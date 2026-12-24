@@ -17,7 +17,7 @@ var lua=new GameScript {Source="""
     assert(DateTime.fromUnixTimestampMillis(-1):FormatUniversalTime("YYYY-MM-DD[T]HH:mm:ss.SSS[Z]","en-us")=="1969-12-31T23:59:59.999Z")
     local wall=DateTime.fromLocalTime(2024,7,2,12,34,56,123)
     assert(wall:FormatLocalTime("YYYY-MM-DD HH:mm:ss.SSS","en-us")=="2024-07-02 12:34:56.123")
-    assert(not pcall(date.FormatUniversalTime,date,"LL","da-dk"))
+    assert(date:FormatUniversalTime("LL","da-dk")=="4. september 1986")
     assert(not pcall(date.FormatUniversalTime,date,"YYYY","unsupported"))
     assert(not pcall(date.FormatUniversalTime,date,"[bad","en-us"))
     assert(not pcall(date.FormatUniversalTime,date,"YYYY"))
