@@ -536,6 +536,7 @@ public static class GameProjectStore
             node.AspectRatio = float.IsFinite(node.AspectRatio) ? Math.Clamp(node.AspectRatio, .001f, 1000) : 1;
             if (node.AspectType is not ("FitWithinMaxSize" or "ScaleWithParentSize")) node.AspectType = "FitWithinMaxSize";
             if (node.DominantAxis is not ("Width" or "Height")) node.DominantAxis = "Width";
+            if (node.GridStartCorner is not ("TopLeft" or "TopRight" or "BottomLeft" or "BottomRight")) node.GridStartCorner = "TopLeft";
             if (node.HorizontalAlignment is not ("Left" or "Center" or "Right")) node.HorizontalAlignment = "Left";
             if (node.VerticalAlignment is not ("Top" or "Center" or "Bottom")) node.VerticalAlignment = "Top";
             if (node.SortOrder is not ("LayoutOrder" or "Name")) node.SortOrder = "LayoutOrder";
@@ -923,9 +924,12 @@ public static class GameProjectStore
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
         NormalizeModelPrimaryParts(project);
-        foreach (var objectValue in Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node) || LocalSpatialAudioData.IsSpatial(node)) && node.ObjectValueId.Length > 0))
+        foreach (var objectValue in Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node) || LocalSpatialAudioData.IsSpatial(node) || node.Type == "AudioDeviceOutput") && node.ObjectValueId.Length > 0))
             if (!validObjectIds.Contains(objectValue.ObjectValueId)) objectValue.ObjectValueId = string.Empty;
         var validInputActions = Flatten(project).Where(node => node.Type == "InputAction").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var validOutputPlayers=Flatten(project).Where(node=>node.Type=="Player").Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var outputNode in Flatten(project).Where(node=>node.Type=="AudioDeviceOutput"&&node.ObjectValueId.Length>0))
+            if(!validOutputPlayers.Contains(outputNode.ObjectValueId))outputNode.ObjectValueId=string.Empty;
         foreach (var label in Flatten(project).Where(node => node.Type == "InputActionLabel" && node.ObjectValueId.Length > 0))
             if (!validInputActions.Contains(label.ObjectValueId)) label.ObjectValueId = string.Empty;
         var validSensorParts = Flatten(project).Where(SceneNodeTypes.IsBasePart).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);

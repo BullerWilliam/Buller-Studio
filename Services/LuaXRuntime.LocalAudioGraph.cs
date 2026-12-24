@@ -80,6 +80,8 @@ public sealed partial class LuaXRuntime
             "SourceName" => DynValue.NewString(data.SourceName),
             "TargetName" => DynValue.NewString(data.TargetName),
             "Bypass" => DynValue.NewBoolean(data.Bypass),
+            "FilterType" => DynValue.NewString(data.FilterType),
+            "Player" when node.Type == "AudioDeviceOutput" => GetObjectValueReference(node.ObjectValueId),
             "Layout" => DynValue.NewString(data.Layout),
             "Volume" => DynValue.NewNumber(data.Volume),
             "Level" => DynValue.NewNumber(data.Level),
@@ -118,6 +120,17 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("Expected AudioChannelLayout.");
                 if (data.Layout == value.String) return DynValue.Nil;
                 data.Layout = value.String; break;
+            case "FilterType" when node.Type == "AudioFilter":
+                if(value.Type!=DataType.String||!LocalAudioGraphData.FilterTypes.Contains(value.String))
+                    throw new ScriptRuntimeException("Expected AudioFilterType.");
+                if(data.FilterType==value.String)return DynValue.Nil;
+                data.FilterType=value.String;break;
+            case "Player" when node.Type == "AudioDeviceOutput":
+                var player=value.IsNil()?null:ReadLiveInstance(value);
+                if(!value.IsNil()&&player?.Type!="Player")throw new ScriptRuntimeException("Expected live Player or nil.");
+                var playerId=player?.Id??string.Empty;
+                if(node.ObjectValueId==playerId)return DynValue.Nil;
+                node.ObjectValueId=playerId;break;
             case "Bypass" when value.Type == DataType.Boolean:
                 if (data.Bypass == value.Boolean) return DynValue.Nil;
                 data.Bypass = value.Boolean; break;
@@ -163,6 +176,9 @@ public sealed partial class LuaXRuntime
         var items = new Table(script);
         foreach (var layout in LocalAudioGraphData.Layouts) items.Set(layout, DynValue.NewString(layout));
         enums.Set("AudioChannelLayout", DynValue.NewTable(items));
+        var filters = new Table(script);
+        foreach(var filter in LocalAudioGraphData.FilterTypes)filters.Set(filter,DynValue.NewString(filter));
+        enums.Set("AudioFilterType",DynValue.NewTable(filters));
     }
 
     private void InstallLocalAudioGraph(SceneNode node, Table instance)
@@ -201,5 +217,14 @@ public sealed partial class LuaXRuntime
         }));
         instance.Set("WiringChanged", DynValue.NewTable(signal));
         if (LocalSpatialAudioData.IsSpatial(node)) InstallLocalSpatialAudioMethods(node,instance);
+        if(node.Type=="AudioFilter")
+            instance.Set("GetGainAt",DynValue.NewCallback((_,args)=>
+            {
+                if(!IsLiveInstance(node,instance))return DynValue.Nil;
+                int index=GetInstanceMethodArgumentIndex(node,args);
+                if(args.Count!=index+1||args[index].Type!=DataType.Number||!double.IsFinite(args[index].Number)||args[index].Number<0)
+                    throw new ScriptRuntimeException("Expected finite nonnegative frequency.");
+                return DynValue.NewNumber(LocalAudioFilterMath.GainAt(node.LocalAudioGraph??new LocalAudioGraphData(),args[index].Number));
+            }));
     }
 }

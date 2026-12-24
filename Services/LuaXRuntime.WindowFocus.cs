@@ -40,6 +40,7 @@ public sealed partial class LuaXRuntime
             }
             if (!focused)
             {
+                CancelLocalGuiSecondaryPress();
                 CancelLocalGuiMouseButtons();
                 ReleaseAllPressedKeys();
             }

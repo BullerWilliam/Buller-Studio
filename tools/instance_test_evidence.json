@@ -2012,6 +2012,56 @@
           "Typed BaseWrap and own authoring metadata, URI aliases, parent-world transforms from actual Position/Rotation, placement validation, clone and persisted reload; no native deformation or avatar application"
         ]
       }
+    },
+    {
+      "id": "local-gui-secondary-activation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiSecondaryActivationSmoke/LocalGuiSecondaryActivationSmoke.csproj",
+      "source": "SmokeTests/LocalGuiSecondaryActivationSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual local right-button input signal and secondary activation identity, focus/disable/destroy lifecycle and no primary activation; native fixture compile only"
+        ],
+        "ImageButton": [
+          "Actual local right-button input signal and secondary activation identity, focus/disable/destroy lifecycle and no primary activation; native fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "local-audio-filter-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioFilterSmoke/LocalAudioFilterSmoke.csproj",
+      "source": "SmokeTests/LocalAudioFilterSmoke/Program.cs",
+      "coverage": {
+        "AudioFilter": [
+          "Typed filter settings, twelve local analog prototype gain responses, Bypass, pin connectivity and clone/reload; no exact digital response or DSP/playback"
+        ],
+        "AudioDeviceOutput": [
+          "Typed local Player reference and directed sink pin topology, clone/reload; no device playback"
+        ]
+      }
+    },
+    {
+      "id": "basepart-cframe-transform-headless",
+      "platform": "headless",
+      "project": "SmokeTests/BasePartCFrameTransformSmoke/BasePartCFrameTransformSmoke.csproj",
+      "source": "SmokeTests/BasePartCFrameTransformSmoke/Program.cs",
+      "coverage": {
+        "MeshPart": [
+          "Physical CFrame setter/getter, world frame and raycast, persistence and external position sync; not welded assembly native parity"
+        ]
+      }
+    },
+    {
+      "id": "local-grid-placement-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGridPlacementSmoke/LocalGridPlacementSmoke.csproj",
+      "source": "SmokeTests/LocalGridPlacementSmoke/Program.cs",
+      "coverage": {
+        "UIGridLayout": [
+          "Typed grid start corner/alignment/sort with persisted local placement geometry, native fixture compile only"
+        ]
+      }
     }
   ]
 }

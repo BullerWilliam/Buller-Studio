@@ -62,6 +62,26 @@ public static class GuiRenderService
         return samples;
     }
 
+    public static SceneNode? FindLocalGuiButton(Canvas viewport,DependencyObject? source)
+    {
+        Button? button=null;
+        SceneNode? owner=null;
+        for(var current=source;current is not null;)
+        {
+            if(ReferenceEquals(current,viewport))return button is {IsEnabled:true} && owner is {GuiInteractable:true}?owner:null;
+            if(button is null && current is Button control)button=control;
+            if(button is not null && owner is null && current is FrameworkElement {Tag:SceneNode node} && node.Type is ("TextButton" or "ImageButton"))owner=node;
+            current=current switch
+            {
+                Visual or Visual3D=>VisualTreeHelper.GetParent(current),
+                FrameworkContentElement content=>content.Parent,
+                ContentElement content=>ContentOperations.GetParent(content),
+                _=>null
+            };
+        }
+        return null;
+    }
+
     public static Canvas Render(GameProject project, bool isInteractive, double viewportWidth, double viewportHeight, string? selectedId = null, Action<SceneNode>? activated = null, Action<SceneNode, string>? textChanged = null, SceneNode? screenGuiRoot = null, Action<SceneNode, string>? propertyChanged = null, Action<SceneNode, string, double, double>? dragSignal = null, Action<SceneNode, string>? mouseButtonSignal = null, Action<SceneNode, string, bool>? textFocusSignal = null)
     {
         var canvas = new Canvas { Background = Brushes.Transparent, ClipToBounds = true, IsHitTestVisible = isInteractive };
@@ -515,7 +535,7 @@ public static class GuiRenderService
         var tableLayout = parent.Children.FirstOrDefault(node => node.Type == "UITableLayout");
         var pageLayout = parent.Children.FirstOrDefault(node => node.Type == "UIPageLayout");
         var children = GetRenderableChildren(parent).ToArray();
-        if (listLayout is not null && listLayout.SortOrder == "Name")
+        if ((gridLayout ?? listLayout)?.SortOrder == "Name")
             children = children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray();
         else if (listLayout is not null || gridLayout is not null || tableLayout is not null)
             children = children.OrderBy(node => node.LayoutOrder).ToArray();
@@ -530,6 +550,11 @@ public static class GuiRenderService
             children = [children[pageLayout.CurrentPageIndex - 1]];
         }
         var grid = gridLayout is null ? default : GetGridMetrics(gridLayout, innerWidth, innerHeight, children.Length);
+        var (gridColumns,gridRows)=gridLayout is null?(0,0):LocalGridPlacement.Dimensions(children.Length,grid.Capacity,gridLayout.FillDirection);
+        var nominalGridWidth=gridColumns*grid.CellWidth+Math.Max(0,gridColumns-1)*grid.GapX;
+        var nominalGridHeight=gridRows*grid.CellHeight+Math.Max(0,gridRows-1)*grid.GapY;
+        var gridOriginX=gridLayout is null?0:AlignmentOffset(innerWidth,nominalGridWidth,gridLayout.HorizontalAlignment);
+        var gridOriginY=gridLayout is null?0:AlignmentOffset(innerHeight,nominalGridHeight,gridLayout.VerticalAlignment);
         var listSizes = listLayout is null ? [] : GetListSizes(children, listLayout, innerWidth, innerHeight);
         var listSpacing = listLayout is null ? 0 : GetListSpacing(listLayout, innerWidth, innerHeight);
         var listCrossSize = listLayout is null || listSizes.Length == 0 ? 0 :
@@ -559,10 +584,9 @@ public static class GuiRenderService
             double top = padding.Top + node.PositionScale[1] * innerHeight + node.Position[1];
             if (gridLayout is not null)
             {
-                var column = gridLayout.FillDirection == "Vertical" ? index / grid.Capacity : index % grid.Capacity;
-                var row = gridLayout.FillDirection == "Vertical" ? index % grid.Capacity : index / grid.Capacity;
-                left = padding.Left + column * (grid.CellWidth + grid.GapX);
-                top = padding.Top + row * (grid.CellHeight + grid.GapY);
+                var (column,row)=LocalGridPlacement.Cell(index,children.Length,grid.Capacity,gridLayout.FillDirection,gridLayout.GridStartCorner);
+                left = padding.Left + gridOriginX + column * (grid.CellWidth + grid.GapX);
+                top = padding.Top + gridOriginY + row * (grid.CellHeight + grid.GapY);
                 width = grid.CellWidth;
                 height = grid.CellHeight;
             }
@@ -609,8 +633,8 @@ public static class GuiRenderService
             }
             if(gridLayout is not null)
             {
-                occupiedGridWidth=Math.Max(occupiedGridWidth,left-padding.Left+width*visualScale);
-                occupiedGridHeight=Math.Max(occupiedGridHeight,top-padding.Top+height*visualScale);
+                occupiedGridWidth=Math.Max(occupiedGridWidth,left-padding.Left-gridOriginX+width*visualScale);
+                occupiedGridHeight=Math.Max(occupiedGridHeight,top-padding.Top-gridOriginY+height*visualScale);
             }
             left -= Math.Clamp(node.AnchorPoint[0], 0, 1) * width * visualScale;
             top -= Math.Clamp(node.AnchorPoint[1], 0, 1) * height * visualScale;
@@ -623,11 +647,9 @@ public static class GuiRenderService
         }
         if(gridLayout is not null)
         {
-            var columns=gridLayout.FillDirection=="Vertical"?(int)Math.Ceiling(children.Length/(double)grid.Capacity):Math.Min(children.Length,grid.Capacity);
-            var rows=gridLayout.FillDirection=="Vertical"?Math.Min(children.Length,grid.Capacity):(int)Math.Ceiling(children.Length/(double)grid.Capacity);
-            var width=Math.Max(occupiedGridWidth,columns*grid.CellWidth+Math.Max(0,columns-1)*grid.GapX);
-            var height=Math.Max(occupiedGridHeight,rows*grid.CellHeight+Math.Max(0,rows-1)*grid.GapY);
-            localLayoutGeometry.Add(canvas,new(gridLayout,width,height,grid.CellWidth,grid.CellHeight,columns,rows));
+            var width=Math.Max(occupiedGridWidth,nominalGridWidth);
+            var height=Math.Max(occupiedGridHeight,nominalGridHeight);
+            localLayoutGeometry.Add(canvas,new(gridLayout,width,height,grid.CellWidth,grid.CellHeight,gridColumns,gridRows));
         }
         else if(listLayout is not null)
         {
@@ -1650,19 +1672,13 @@ public static class GuiRenderService
         if (gridLayout is not null)
         {
             var grid = GetGridMetrics(gridLayout, innerWidth, innerHeight, children.Length);
-            var columns = gridLayout.FillDirection == "Vertical"
-                ? (int)Math.Ceiling(children.Length / (double)grid.Capacity)
-                : Math.Min(children.Length, grid.Capacity);
-            var rows = gridLayout.FillDirection == "Vertical"
-                ? Math.Min(children.Length, grid.Capacity)
-                : (int)Math.Ceiling(children.Length / (double)grid.Capacity);
+            var (columns,rows)=LocalGridPlacement.Dimensions(children.Length,grid.Capacity,gridLayout.FillDirection);
             var contentWidth = columns * grid.CellWidth + Math.Max(0, columns - 1) * grid.GapX;
             var contentHeight = rows * grid.CellHeight + Math.Max(0, rows - 1) * grid.GapY;
-            var ordered = children.OrderBy(node => node.LayoutOrder).ToArray();
+            var ordered=gridLayout.SortOrder=="Name"?children.OrderBy(node=>node.Name,StringComparer.Ordinal).ToArray():children.OrderBy(node=>node.LayoutOrder).ToArray();
             for (var index = 0; index < ordered.Length; index++)
             {
-                var column = gridLayout.FillDirection == "Vertical" ? index / grid.Capacity : index % grid.Capacity;
-                var row = gridLayout.FillDirection == "Vertical" ? index % grid.Capacity : index / grid.Capacity;
+                var (column,row)=LocalGridPlacement.Cell(index,ordered.Length,grid.Capacity,gridLayout.FillDirection,gridLayout.GridStartCorner);
                 var constrained = ApplyLayoutConstraints(ordered[index], grid.CellWidth, grid.CellHeight, innerWidth, innerHeight);
                 contentWidth = Math.Max(contentWidth, column * (grid.CellWidth + grid.GapX) + constrained.Width);
                 contentHeight = Math.Max(contentHeight, row * (grid.CellHeight + grid.GapY) + constrained.Height);

@@ -251,12 +251,21 @@ public partial class PlayerWindow : Window
         gameRuntime.SetLocalTextBoxSelectionHost(
             id => Dispatcher.Invoke(() => GuiRenderService.ReadLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id))),
             (id, start, length) => Dispatcher.Invoke(() => GuiRenderService.ApplyLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id), start, length)));
+        AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler((_,args)=>
+        {
+            if(args.ChangedButton!=MouseButton.Right)return;
+            var point=args.GetPosition(GameGuiCanvas);
+            var owner=ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point);
+            if(owner is not null)runtime?.BeginLocalGuiSecondaryPress(owner.Id,point.X,point.Y);
+        }),true);
         AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler((_,args)=>
         {
             var type=LocalGuiMouseButtonType(args.ChangedButton);
             if(type is null)return;
             var point=args.GetPosition(GameGuiCanvas);
+            var secondary=args.ChangedButton==MouseButton.Right?ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point):null;
             runtime?.EndLocalGuiMouseButton(type,point.X,point.Y);
+            if(args.ChangedButton==MouseButton.Right)runtime?.EndLocalGuiSecondaryPress(secondary?.Id,point.X,point.Y);
         }),true);
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
@@ -1022,6 +1031,14 @@ public partial class PlayerWindow : Window
                 runtime?.WheelLocalGuiMouse(node.Id,args.Delta,point.X,point.Y);
             }), true);
         }
+    }
+
+    private SceneNode? ResolveLocalGuiSecondaryTarget(DependencyObject? source,Point point)
+    {
+        var owner=GuiRenderService.FindLocalGuiButton(GameGuiCanvas,source);
+        if(owner is null)return null;
+        var hit=GuiRenderService.FindLocalGuiButton(GameGuiCanvas,GameGuiCanvas.InputHitTest(point) as DependencyObject);
+        return ReferenceEquals(owner,hit)?owner:null;
     }
 
     private static string? LocalGuiMouseButtonType(MouseButton button)=>button switch

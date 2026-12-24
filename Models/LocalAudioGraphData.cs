@@ -9,6 +9,8 @@ public sealed class LocalAudioGraphData
     public string SourceName { get; set; } = "Output";
     public string TargetName { get; set; } = "Input";
     public bool Bypass { get; set; }
+    public string FilterType { get; set; } = "Peak";
+    public static readonly string[] FilterTypes = ["Peak","LowShelf","HighShelf","Lowpass12dB","Lowpass24dB","Lowpass48dB","Highpass12dB","Highpass24dB","Highpass48dB","Bandpass","Notch","Lowpass6dB"];
     public LocalSpatialAudioData? Spatial { get; set; }
     public string Layout { get; set; } = "Stereo";
     public static readonly string[] Layouts = ["Mono", "Stereo", "Quad", "Surround_5", "Surround_5_1", "Surround_7_1", "Surround_7_1_4"];
@@ -28,7 +30,7 @@ public sealed class LocalAudioGraphData
     public float Volume { get; set; } = 1;
     public float Level { get; set; } = .5f;
 
-    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho"];
+    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioFilter"];
     public static readonly IReadOnlyDictionary<string, string[]> DynamicProperties = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["AudioGate"] = ["Attack", "Release", "Threshold"],
@@ -36,13 +38,14 @@ public sealed class LocalAudioGraphData
         ["AudioCompressor"] = ["Attack", "Threshold", "Ratio", "Release", "MakeupGain"],
         ["AudioEqualizer"] = ["LowGain", "MidGain", "HighGain", "MidRange"],
         ["AudioChorus"] = ["Depth", "Mix", "Rate"],
-        ["AudioEcho"] = ["DelayTime", "DryLevel", "WetLevel", "Feedback", "RampTime"]
+        ["AudioEcho"] = ["DelayTime", "DryLevel", "WetLevel", "Feedback", "RampTime"],
+        ["AudioFilter"] = ["Frequency", "Gain", "Q"]
     };
     public Dictionary<string, float> DynamicsValues { get; set; } = new(StringComparer.Ordinal);
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type switch
@@ -52,12 +55,14 @@ public sealed class LocalAudioGraphData
         "AudioChannelMixer" => ["Input", .. ChannelPins],
         _ => ["Input"]
     };
-    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" => [], _ => ["Output"] };
+    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" or "AudioDeviceOutput" => [], _ => ["Output"] };
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "Wire" => WireProperties,
         "AudioChannelMixer" or "AudioChannelSplitter" => ["Layout"],
         "AudioEmitter" or "AudioListener" => LocalSpatialAudioData.Properties(node),
+        "AudioFilter" => ["Bypass", "FilterType", .. DynamicProperties["AudioFilter"]],
+        "AudioDeviceOutput" => ["Player"],
         "AudioFader" => ["Bypass", "Volume"],
         "AudioDistortion" => ["Bypass", "Level"],
         _ => DynamicProperties.TryGetValue(node.Type, out var fields) ? ["Bypass", .. fields] : []
@@ -81,6 +86,9 @@ public sealed class LocalAudioGraphData
         ("AudioEcho", "DryLevel" or "WetLevel") => (-80, 10, 0),
         ("AudioEcho", "Feedback") => (0, 1, .5f),
         ("AudioEcho", "RampTime") => (0, 60000, 0),
+        ("AudioFilter", "Frequency") => (20, 22000, 1000),
+        ("AudioFilter", "Gain") => (-30, 30, 0),
+        ("AudioFilter", "Q") => (.1f, 10, .70710678f),
         _ => null
     };
 
