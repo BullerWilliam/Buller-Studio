@@ -1,4 +1,5 @@
 using System.Text;
+using System.Globalization;
 using WattleScript.Interpreter;
 
 namespace BullerStudio.Services;
@@ -140,6 +141,49 @@ public sealed partial class LuaXRuntime
                 return DynValue.NewTuple(DynValue.NewNumber(text.Positions[index]), DynValue.NewNumber(scalar));
             });
             return DynValue.NewTuple(iterator, DynValue.NewString(source), DynValue.NewNumber(0));
+        }));
+        foreach (var (name, form) in new[] { ("nfcnormalize", NormalizationForm.FormC), ("nfdnormalize", NormalizationForm.FormD) })
+        {
+            utf8.Set(name, DynValue.NewCallback((_, args) =>
+            {
+                string source = Utf8String(args, 0, name);
+                if (source.Length > 1_000_000) throw new ScriptRuntimeException($"utf8.{name} input exceeds local text limit.");
+                if (new Utf8Text(source).Scalars.Contains(-1)) throw new ScriptRuntimeException("Invalid Unicode scalar.");
+                try { return DynValue.NewString(source.Normalize(form)); }
+                catch (ArgumentException) { throw new ScriptRuntimeException("Invalid Unicode normalization input."); }
+            }));
+        }
+        utf8.Set("graphemes", DynValue.NewCallback((_, args) =>
+        {
+            string source = Utf8String(args, 0, "graphemes");
+            if (source.Length > 1_000_000) throw new ScriptRuntimeException("utf8.graphemes input exceeds local text limit.");
+            var text = new Utf8Text(source);
+            if (text.Scalars.Contains(-1)) throw new ScriptRuntimeException("Invalid Unicode scalar.");
+            int first = Utf8Relative(Utf8Integer(args, 1, "graphemes", 1), text.ByteLength);
+            int last = Utf8Relative(Utf8Integer(args, 2, "graphemes", -1), text.ByteLength);
+            if (first < 1 || first > text.ByteLength + 1 || last > text.ByteLength)
+                throw new ScriptRuntimeException("utf8.graphemes range out of bounds.");
+            if (first > last) return DynValue.NewCallback((_, _) => DynValue.Void);
+            int firstScalar = text.Find(first), endScalar = text.Find(last + 1);
+            if (firstScalar < 0 || endScalar < 0)
+                throw new ScriptRuntimeException("utf8.graphemes range must contain complete UTF-8 codepoints.");
+            int firstChar = 0, endChar = 0;
+            for (int i = 0; i < endScalar; i++)
+            {
+                int characters = text.Scalars[i] >= 0x10000 ? 2 : 1;
+                if (i < firstScalar) firstChar += characters;
+                endChar += characters;
+            }
+            var iterator = StringInfo.GetTextElementEnumerator(source.Substring(firstChar, endChar - firstChar));
+            int nextByte = first;
+            return DynValue.NewCallback((_, _) =>
+            {
+                if (!iterator.MoveNext()) return DynValue.Void;
+                int length = Encoding.UTF8.GetByteCount(iterator.GetTextElement());
+                int start = nextByte;
+                nextByte += length;
+                return DynValue.NewTuple(DynValue.NewNumber(start), DynValue.NewNumber(nextByte - 1));
+            });
         }));
         script.Globals.Set("utf8", DynValue.NewTable(utf8));
     }

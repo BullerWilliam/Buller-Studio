@@ -1581,6 +1581,34 @@
           "Typed terrain material detail metadata and clone/reload, no terrain rendering"
         ]
       }
+    },
+    {
+      "id": "local-audio-dynamics-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioDynamicsSmoke/LocalAudioDynamicsSmoke.csproj",
+      "source": "SmokeTests/LocalAudioDynamicsSmoke/Program.cs",
+      "coverage": {
+        "AudioGate": [
+          "Typed editable settings, graph pin connections, persistence; no DSP"
+        ],
+        "AudioLimiter": [
+          "Typed editable settings and local graph pin connections; no DSP"
+        ],
+        "AudioCompressor": [
+          "Typed settings, sidechain pin and graph lifecycle; no DSP"
+        ]
+      }
+    },
+    {
+      "id": "animator-animation-played-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimatorAnimationPlayedSmoke/AnimatorAnimationPlayedSmoke.csproj",
+      "source": "SmokeTests/AnimatorAnimationPlayedSmoke/Program.cs",
+      "coverage": {
+        "Animator": [
+          "Actual owning animator playback/replay signal, track argument, lifecycle and disconnect"
+        ]
+      }
     }
   ]
 }

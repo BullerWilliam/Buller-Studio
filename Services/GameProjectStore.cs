@@ -1505,9 +1505,9 @@ public static class GameProjectStore
         if (node.Type == "StyleRule") return (parentType is "StyleSheet" or "StyleRule") && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "StyleDerive") return parentType == "StyleSheet" && node.Children.Count == 0;
         if (parentType is "StyleSheet" or "StyleRule") return false;
-        if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
+        if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
             && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));
-        if (parentType is "AudioFader" or "AudioDistortion" or "Wire") return false;
+        if (parentType is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "Wire") return false;
         if (node.Type == "AvatarRules") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "HumanoidDescription")
             && AvatarRuleData.ValidRuleChildren(node);
         if (AvatarRuleData.IsCategory(node)) return parentType == "AvatarRules" && node.Children.Count == 0;

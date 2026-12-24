@@ -5,11 +5,11 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private sealed record LocalAudioEdge(SceneNode Wire, SceneNode Source, SceneNode Target, Table WireTable, Table SourceTable, Table TargetTable);
+    private sealed record LocalAudioEdge(SceneNode Wire, SceneNode Source, SceneNode Target, string SourcePin, string TargetPin, Table WireTable, Table SourceTable, Table TargetTable);
     private Dictionary<string, LocalAudioEdge> localAudioEdges = new(StringComparer.Ordinal);
 
     private static string? LocalAudioProperty(SceneNode node, string name) =>
-        (node.Type == "Wire" ? LocalAudioGraphData.WireProperties : node.Type == "AudioFader" ? ["Bypass", "Volume"] : node.Type == "AudioDistortion" ? ["Bypass", "Level"] : [])
+        LocalAudioGraphData.Properties(node)
         .FirstOrDefault(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private void RefreshLocalAudioEdges(bool notify = false)
@@ -33,11 +33,11 @@ public sealed partial class LuaXRuntime
         foreach (var id in before.Keys.Concat(nodes.Keys).Distinct())
         {
             if (!nodes.TryGetValue(id, out var wire) || wire.Type != "Wire" || wire.LocalAudioGraph is not { } config
-                || config.SourceName != "Output" || config.TargetName != "Input"
+                || config.SourceName != "Output"
                 || !nodes.TryGetValue(config.SourceId, out var source) || !LocalAudioGraphData.IsEffect(source)
-                || !nodes.TryGetValue(config.TargetId, out var target) || !LocalAudioGraphData.IsEffect(target)
+                || !nodes.TryGetValue(config.TargetId, out var target) || !LocalAudioGraphData.IsEffect(target) || !LocalAudioGraphData.InputPins(target).Contains(config.TargetName)
                 || WouldCycle(source.Id, target.Id)) continue;
-            next[id] = new LocalAudioEdge(wire, source, target, instances[id], instances[source.Id], instances[target.Id]);
+            next[id] = new LocalAudioEdge(wire, source, target, config.SourceName, config.TargetName, instances[id], instances[source.Id], instances[target.Id]);
             if (!adjacency.TryGetValue(source.Id, out var children)) adjacency[source.Id] = children = new HashSet<string>();
             children.Add(target.Id);
         }
@@ -61,8 +61,8 @@ public sealed partial class LuaXRuntime
                 foreach (var callback in callbacks.ToArray())
                     StartConnectedInteractionCallback(callback, DynValue.NewBoolean(connected), DynValue.NewString(pin), DynValue.NewTable(edge.WireTable), DynValue.NewTable(other));
         }
-        Dispatch(edge.Source, "Output", edge.TargetTable);
-        Dispatch(edge.Target, "Input", edge.SourceTable);
+        Dispatch(edge.Source, edge.SourcePin, edge.TargetTable);
+        Dispatch(edge.Target, edge.TargetPin, edge.SourceTable);
     }
 
     private DynValue GetLocalAudioProperty(SceneNode node, string name)
@@ -82,6 +82,8 @@ public sealed partial class LuaXRuntime
             "Bypass" => DynValue.NewBoolean(data.Bypass),
             "Volume" => DynValue.NewNumber(data.Volume),
             "Level" => DynValue.NewNumber(data.Level),
+            "Threshold" when node.Type == "AudioGate" => NumberRangeValue([.. data.GateThreshold]),
+            _ when LocalAudioGraphData.IsDynamics(node) => DynValue.NewNumber(data.GetDynamicsNumber(node.Type, name)),
             _ => DynValue.Nil
         };
     }
@@ -118,7 +120,23 @@ public sealed partial class LuaXRuntime
                 else
                 { if (data.Level == number) return DynValue.Nil; data.Level = number; }
                 break;
-            default: throw new ScriptRuntimeException("Invalid or read-only graph property.");
+            case "Threshold" when node.Type == "AudioGate":
+                if (!TryReadNumberRange(value, out var range)) throw new ScriptRuntimeException("Expected a finite NumberRange.");
+                var beforeRange = data.GateThreshold;
+                if (!data.TrySetGateThreshold(range)) throw new ScriptRuntimeException("Invalid gate threshold range.");
+                if (beforeRange.SequenceEqual(data.GateThreshold)) return DynValue.Nil;
+                break;
+            default:
+                if (LocalAudioGraphData.IsDynamics(node) && value.Type == DataType.Number)
+                {
+                    var beforeNumber = data.GetDynamicsNumber(node.Type, name);
+                    if (data.TrySetDynamicsNumber(node.Type, name, value.Number))
+                    {
+                        if (beforeNumber == data.GetDynamicsNumber(node.Type, name)) return DynValue.Nil;
+                        break;
+                    }
+                }
+                throw new ScriptRuntimeException("Invalid or read-only graph property.");
         }
         node.LocalAudioGraph = data;
         if (node.Type == "Wire") RefreshLocalAudioEdges(true);
@@ -134,7 +152,8 @@ public sealed partial class LuaXRuntime
             {
                 if (!IsLiveInstance(node, instance)) return DynValue.Nil;
                 var pins = new Table(script);
-                pins.Set(1, DynValue.NewString(method == "GetInputPins" ? "Input" : "Output"));
+                var names = method == "GetInputPins" ? LocalAudioGraphData.InputPins(node) : ["Output"];
+                for (int i = 0; i < names.Length; i++) pins.Set(i + 1, DynValue.NewString(names[i]));
                 return DynValue.NewTable(pins);
             }));
         instance.Set("GetConnectedWires", DynValue.NewCallback((_, args) =>
@@ -147,7 +166,7 @@ public sealed partial class LuaXRuntime
             var result = new Table(script);
             int i = 1;
             foreach (var edge in localAudioEdges.Values)
-                if (pin == "Input" && edge.Target.Id == node.Id || pin == "Output" && edge.Source.Id == node.Id)
+                if (pin == edge.TargetPin && edge.Target.Id == node.Id || pin == edge.SourcePin && edge.Source.Id == node.Id)
                     result.Set(i++, DynValue.NewTable(edge.WireTable));
             return DynValue.NewTable(result);
         }));

@@ -143,6 +143,7 @@ public sealed partial class LuaXRuntime
         public SceneNode Controller { get; } = controller;
         public AnimationClip Clip { get; } = clip;
         public string AnimationId { get; } = animationId;
+        public AnimationPlayedOwner? AnimatorOwner { get; init; }
         public double TimePosition { get; set; }
         public float Speed { get; set; } = 1;
         public float WeightCurrent { get; set; }
@@ -232,7 +233,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -720,19 +721,23 @@ public sealed partial class LuaXRuntime
 
     public void SetExternalPlayerCharacter(SceneNode player, SceneNode? model)
     {
-        if (player.Type != "Player" || !instances.TryGetValue(player.Id, out var playerInstance)
+        if (player.Type != "Player" || !instances.ContainsKey(player.Id)
             || model is not null && (!SceneNodeTypes.IsModel(model) || !instances.ContainsKey(model.Id))) return;
+        SetLocalPlayerCharacter(player, model);
+    }
+
+    private void SetLocalPlayerCharacter(SceneNode player, SceneNode? model)
+    {
         var nextCharacter = model?.Id ?? string.Empty;
         if (player.Character == nextCharacter) return;
         FirePlayerCharacterSignal(player, "CharacterRemoving", player.Character);
         player.Character = nextCharacter;
-        playerInstance.Set("Character", GetCharacterValue(player));
         if (model is not null)
         {
             FirePlayerCharacterSignal(player, "CharacterAdded", model.Id);
             AddStarterCharacterScripts(model);
         }
-        NotifyPropertyChanged(player, "Character", playerInstance.Get("Character"));
+        NotifyPropertyChanged(player, "Character", GetCharacterValue(player));
     }
 
     public bool SetParent(SceneNode node, SceneNode parent)
@@ -2715,12 +2720,11 @@ public sealed partial class LuaXRuntime
         if (node.Type == "Player")
         {
             EnsureLocalPlayerIdentity(node);
-            instance.Set("Character", GetCharacterValue(node));
             instance.Set("DistanceFromCharacter", DynValue.NewCallback((_, args) =>
             {
                 var index = GetInstanceMethodArgumentIndex(node, args);
                 if (!IsLiveInstance(node, instance) || index + 1 != args.Count || !TryReadVector3(args[index], out var point)) return DynValue.Nil;
-                var character = ReadLiveInstance(instance.Get("Character"));
+                var character = ReadLiveInstance(GetCharacterValue(node));
                 var head = CharacterQuery.FindPart(character, "Head", LivePartName);
                 if (head is null || !instances.TryGetValue(head.Id, out var headInstance)) return DynValue.NewNumber(0);
                 var position = TryReadVector3(headInstance.Get("Position"), out var pending) ? VectorArray(pending) : head.Position;
@@ -2757,7 +2761,7 @@ public sealed partial class LuaXRuntime
             instance.Set("GetPlayerFromCharacter", DynValue.NewCallback((_, args) =>
             {
                 var index = GetInstanceMethodArgumentIndex(node, args);
-                if (index + 1 != args.Count || ReadNodeArgument(args[index]) is not { Type: "Model" } model) return DynValue.Nil;
+                if (!IsLiveInstance(node, instance) || index + 1 != args.Count || ReadLiveInstance(args[index]) is not { } model || !SceneNodeTypes.IsModel(model)) return DynValue.Nil;
                 var player = project.Players.Children.FirstOrDefault(child => child.Type == "Player" && child.Character == model.Id);
                 return player is not null && instances.TryGetValue(player.Id, out var playerInstance)
                     ? DynValue.NewTable(playerInstance) : DynValue.Nil;
@@ -3535,6 +3539,7 @@ public sealed partial class LuaXRuntime
             animator.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracksForController(node)));
             animator.Set("GetTrackByAnimationId", DynValue.NewCallback((_, args) => GetTrackByAnimationId(node, animator, args)));
             fallbackAnimatorTables[node.Id] = animator;
+            animator.Set("AnimationPlayed", DynValue.NewTable(CreateAnimationPlayedSignal(node, animator, fallback: true)));
             instance.Set("MoveTo", DynValue.NewCallback((_, args) =>
             {
                 var index = GetInstanceMethodArgumentIndex(node, args);
@@ -3898,6 +3903,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "CompositeValueCurve" && name == "CurveType") return GetCompositeCurveType(node);
             if (node.Type == "EulerRotationCurve" && name == "RotationOrder") return GetEulerCurveOrder(node);
             if (IsLocalPlayerIdentityProperty(node, name)) return GetLocalPlayerIdentityProperty(node, name);
+            if (node.Type == "Player" && name == "Character") return GetCharacterValue(node);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
                 foreach (var child in node.Children.Where(child => child.Type == "Animator"))
@@ -3966,6 +3972,7 @@ public sealed partial class LuaXRuntime
                 if (node.Type == "ColorGradingEffect" && args[1].String == "TonemapperPreset") return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
+                if (node.Type == "Player" && args[1].String == "Character") return SetPropertyValue(node, "Character", args[2]);
                 if (SceneNodeTypes.IsModel(node) && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
                 if (IsSoundPlaybackStateMember(node, args[1].String)) throw new ScriptRuntimeException("Sound playback state is read-only.");
                 instance.Set(args[1].String, args[2]);
@@ -4049,6 +4056,7 @@ public sealed partial class LuaXRuntime
             instance.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracksForController(node)));
         if (node.Type == "Animator")
         {
+            instance.Set("AnimationPlayed", DynValue.NewTable(CreateAnimationPlayedSignal(node, instance)));
             instance.Set("GetTrackByAnimationId", DynValue.NewCallback((_, args) => GetTrackByAnimationId(FindAnimationController(node), instance, args)));
             instance.Set("LoadAnimation", DynValue.NewCallback((_, args) => LoadAnimationFromAnimator(node, instance, args)));
             instance.Set("GetPlayingAnimationTracks", DynValue.NewCallback((_, _) => GetPlayingAnimationTracks(node)));
@@ -4327,13 +4335,13 @@ public sealed partial class LuaXRuntime
         || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
-        || node.Type == "Player" && name == "DistanceFromCharacter"
+        || node.Type == "Player" && name is ("Character" or "CharacterAdded" or "CharacterRemoving" or "DistanceFromCharacter")
         || IsLocalPlayerIdentityProperty(node, name)
         || node.Type == "Players" && name is ("PlayerAdded" or "PlayerRemoving" or "GetPlayerByUserId" or "GetNameFromUserIdAsync" or "GetUserIdFromNameAsync")
         || node.Type == "Workspace" && name == "GetServerTimeNow"
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "LightingChanged")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
-        || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId")
+        || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId" or "AnimationPlayed")
         || SceneNodeTypes.IsModel(node) && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
         || (SceneNodeTypes.IsModel(node) || SceneNodeTypes.IsBasePart(node)) && name is ("GetPivot" or "PivotTo")
         || node.Type == "Seat" && name == "Disabled"
@@ -4513,14 +4521,14 @@ public sealed partial class LuaXRuntime
         instance.Set("FireAllClients", DynValue.NewCallback((_, args) => FireRemoteEvent(node, "OnClientEvent", args)));
     }
 
-    private Table CreateRemoteSignal(SceneNode node, string signalName)
+    private Table CreateRemoteSignal(SceneNode node, string signalName, Func<bool>? signalOwnerLive = null)
     {
         var signal = new Table(script);
         runtimeTypeTags.Add(signal, new LuaXTypeTag("RBXScriptSignal"));
         signal.Set("Connect", DynValue.NewCallback((_, args) =>
         {
             var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, signal) ? 1 : 0;
-            if (currentGameScript is not { } owner || args.Count <= index || args[index].Type != DataType.Function) return DynValue.Nil;
+            if (signalOwnerLive is not null && !signalOwnerLive() || currentGameScript is not { } owner || args.Count <= index || args[index].Type != DataType.Function) return DynValue.Nil;
             var key = RemoteSignalKey(node.Id, signalName);
             var connectionTable = new Table(script);
             runtimeTypeTags.Add(connectionTable, new LuaXTypeTag("RBXScriptConnection"));
@@ -7338,7 +7346,6 @@ public sealed partial class LuaXRuntime
             var oldCharacter = player.Character;
             FirePlayerCharacterSignal(player, "CharacterRemoving", oldCharacter);
             player.Character = string.Empty;
-            if (instances.TryGetValue(player.Id, out var playerInstance)) playerInstance.Set("Character", DynValue.Nil);
             NotifyPropertyChanged(player, "Character", DynValue.Nil);
         }
         var removedScriptIds = removedNodes.Where(SceneNodeTypes.IsBaseScript).Select(removed => removed.Id).ToHashSet(StringComparer.Ordinal);
@@ -7346,6 +7353,7 @@ public sealed partial class LuaXRuntime
         foreach (var removed in removedNodes)
         {
             instances.Remove(removed.Id);
+            fallbackAnimatorTables.Remove(removed.Id);
             createdNodes.Remove(removed.Id);
             linkedChildKeys.Remove(removed.Id);
             meshPartAssetStates.Remove(removed.Id);
@@ -7719,7 +7727,10 @@ public sealed partial class LuaXRuntime
             || !TryLoadAnimationClip(animation, out var clip)) return DynValue.Nil;
         var track = new Table(script);
         runtimeTypeTags.Add(track, new LuaXTypeTag("AnimationTrack"));
-        var state = new AnimationTrackState(track, controller, clip, ReadPendingAnimationString(animation, "AnimationId", animation.AnimationId));
+        var state = new AnimationTrackState(track, controller, clip, ReadPendingAnimationString(animation, "AnimationId", animation.AnimationId))
+        {
+            AnimatorOwner = ResolveAnimationPlayedOwner(controller, receiver)
+        };
         var trackMetatable = new Table(script);
         trackMetatable.Set("__index", DynValue.NewCallback((_, callbackArgs) =>
         {
@@ -7774,6 +7785,7 @@ public sealed partial class LuaXRuntime
                 && double.IsFinite(callbackArgs[callbackIndex + 2].Number) ? (float)Math.Clamp(callbackArgs[callbackIndex + 2].Number, 0, 10) : 1;
             state.Playing = true;
             if (!animationTracks.Contains(state)) animationTracks.Add(state);
+            FireAnimationPlayed(state);
             return DynValue.Nil;
         }));
         track.Set("Stop", DynValue.NewCallback((_, _) => { StopAnimationTrack(state, fireEnded: false); return DynValue.Nil; }));
@@ -8407,7 +8419,6 @@ public sealed partial class LuaXRuntime
             instance.Set("Children", DynValue.NewTable(new Table(script)));
             var parent = FindParentNode(node);
             instance.Set("Parent", parent is not null && instances.TryGetValue(parent.Id, out var parentTable) ? DynValue.NewTable(parentTable) : DynValue.Nil);
-            if (node.Type == "Player") instance.Set("Character", GetCharacterValue(node));
             if (node.Type == "Player") { instance.Set("Team", GetTeamValue(node)); instance.Set("TeamColor", ColorValue(FindNode(node.Team)?.TeamColor ?? "#FFFFFF")); }
             if (node.Type is "Seat" or "VehicleSeat") instance.Set("Occupant", GetOccupantValue(node));
             if (node.Type == "VehicleSeat")
@@ -8455,7 +8466,8 @@ public sealed partial class LuaXRuntime
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
         if (IsLocalPlayerIdentityProperty(node, normalizedProperty)) return;
-        if (normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
+        if (node.Type == "Player" && normalizedProperty == "character"
+            || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
             || UsesVirtualVisible(node) && normalizedProperty == "visible"
             || node.Type == "Sound" && normalizedProperty is ("asset" or "soundid")
             || IsTextColorMember(node, "TextColor3") && normalizedProperty is ("textcolor" or "textcolor3")
@@ -10486,16 +10498,12 @@ public sealed partial class LuaXRuntime
                     break;
                 case "character":
                     if (node.Type != "Player") return DynValue.Nil;
-                    var assignedCharacter = ReadNodeArgument(value);
-                    if (value.Type != DataType.Nil && assignedCharacter?.Type != "Model") return DynValue.Nil;
-                    var previousCharacter = node.Character;
-                    node.Character = assignedCharacter?.Id ?? string.Empty;
-                    if (previousCharacter != node.Character)
-                    {
-                        FirePlayerCharacterSignal(node, "CharacterRemoving", previousCharacter);
-                        FirePlayerCharacterSignal(node, "CharacterAdded", node.Character);
-                    }
-                    break;
+                    if (!instances.ContainsKey(node.Id)) throw new ScriptRuntimeException("Player is no longer live.");
+                    var assignedCharacter = ReadLiveInstance(value);
+                    if (value.Type != DataType.Nil && !SceneNodeTypes.IsModel(assignedCharacter))
+                        throw new ScriptRuntimeException("Character must be a live Model or nil.");
+                    SetLocalPlayerCharacter(node, assignedCharacter);
+                    return DynValue.Nil;
                 case "team":
                     if (node.Type != "Player") return DynValue.Nil;
                     var assignedTeam = value.Type == DataType.Nil ? null : ReadNodeArgument(value);
@@ -10899,8 +10907,6 @@ public sealed partial class LuaXRuntime
             textConstraintInstance.Set("MaxTextSize", DynValue.NewNumber(node.MaxTextSize));
         if (normalized is "team" or "teamcolor") SyncTeamPropertyInstances(node);
         if (normalized == "name" && FindParentNode(node) is { } parent) RefreshParentChildren(parent);
-        if (node.Type == "Player" && normalized == "character" && FindNode(node.Character) is { Type: "Model" } character)
-            AddStarterCharacterScripts(character);
         if (priorPosition is not null && !priorPosition.SequenceEqual(SceneNodeTypes.IsModel(node) ? SceneModelService.GetPivot(node) : node.Position)
             || priorRotation is not null && !priorRotation.SequenceEqual(node.Rotation)) MarkScriptDrivenTransform(node);
         NotifyPropertyChanged(node, property, value);
@@ -11070,7 +11076,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetCharacterValue(SceneNode player) =>
         player.Type == "Player" && !string.IsNullOrEmpty(player.Character)
-        && FindNode(player.Character) is { Type: "Model" } model
+        && KnownNodes().FirstOrDefault(candidate => candidate.Id == player.Character && SceneNodeTypes.IsModel(candidate)) is { } model
         && instances.TryGetValue(model.Id, out var instance)
             ? DynValue.NewTable(instance) : DynValue.Nil;
 
@@ -14682,19 +14688,6 @@ public sealed partial class LuaXRuntime
             }
             if (node.Type == "Player")
             {
-                var characterValue = instance.Get("Character");
-                var characterNode = ReadNodeArgument(characterValue);
-                if (characterValue.Type == DataType.Nil || characterNode?.Type == "Model")
-                {
-                    var previousCharacter = node.Character;
-                    var nextCharacter = characterNode?.Id ?? string.Empty;
-                    if (previousCharacter != nextCharacter)
-                    {
-                        FirePlayerCharacterSignal(node, "CharacterRemoving", previousCharacter);
-                        Assign(node, "Character", previousCharacter, nextCharacter, value => node.Character = value);
-                        FirePlayerCharacterSignal(node, "CharacterAdded", nextCharacter);
-                    }
-                }
                 var teamValue = instance.Get("Team");
                 var teamNode = ReadNodeArgument(teamValue);
                 if (teamValue.Type == DataType.Nil || teamNode?.Type == "Team" && project.Teams.Children.Contains(teamNode))
