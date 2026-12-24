@@ -17,6 +17,7 @@ public sealed class LocalAudioGraphData
     public string Layout { get; set; } = "Stereo";
     public static readonly string[] Layouts = ["Mono", "Stereo", "Quad", "Surround_5", "Surround_5_1", "Surround_7_1", "Surround_7_1_4"];
     private static readonly string[] ChannelPins = ["Left", "Right", "Center", "SurroundLeft", "SurroundRight", "BackLeft", "BackRight", "Sub", "TopLeft", "TopRight", "TopBackLeft", "TopBackRight"];
+    public static bool IsStreamNode(SceneNode? node)=>node?.Type is "AudioStreamReader" or "AudioStreamWriter";
     public static bool IsChannelNode(SceneNode? node) => node?.Type is "AudioChannelMixer" or "AudioChannelSplitter";
     public static string[] LayoutChannels(string layout) => layout switch
     {
@@ -51,21 +52,22 @@ public sealed class LocalAudioGraphData
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo" or "AudioStreamReader" or "AudioStreamWriter";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type switch
     {
         "AudioCompressor" => ["Input", "Sidechain"],
-        "AudioListener" => [],
+        "AudioListener" or "AudioStreamWriter" => [],
         "AudioChannelMixer" => ["Input", .. ChannelPins],
         _ => ["Input"]
     };
-    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" or "AudioDeviceOutput" => [], _ => ["Output"] };
+    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" or "AudioDeviceOutput" or "AudioStreamReader" => [], _ => ["Output"] };
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "Wire" => WireProperties,
         "AudioChannelMixer" or "AudioChannelSplitter" => ["Layout"],
+        "AudioStreamReader" or "AudioStreamWriter"=>["Layout","WindowSize","SampleFormat","SampleRate"],
         "AudioEmitter" or "AudioListener" => LocalSpatialAudioData.Properties(node),
         "AudioFilter" => ["Bypass", "FilterType", .. DynamicProperties["AudioFilter"]],
         "AudioPitchShifter" => ["Bypass", "WindowSize", .. DynamicProperties["AudioPitchShifter"]],

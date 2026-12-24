@@ -82,6 +82,8 @@ public sealed partial class LuaXRuntime
             "Bypass" => DynValue.NewBoolean(data.Bypass),
             "FilterType" => DynValue.NewString(data.FilterType),
             "WindowSize" => DynValue.NewString(data.WindowSize),
+            "SampleFormat" when LocalAudioGraphData.IsStreamNode(node)=>DynValue.NewString("Float32"),
+            "SampleRate" when LocalAudioGraphData.IsStreamNode(node)=>DynValue.NewNumber(LocalStreamSampleRate),
             "Player" when node.Type == "AudioDeviceOutput" => GetObjectValueReference(node.ObjectValueId),
             "Layout" => DynValue.NewString(data.Layout),
             "Volume" => DynValue.NewNumber(data.Volume),
@@ -116,21 +118,21 @@ public sealed partial class LuaXRuntime
                 else
                 { if (data.TargetName == value.String) return DynValue.Nil; data.TargetName = value.String; }
                 break;
-            case "Layout" when LocalAudioGraphData.IsChannelNode(node):
+            case "Layout" when LocalAudioGraphData.IsChannelNode(node)||LocalAudioGraphData.IsStreamNode(node):
                 if (value.Type != DataType.String || !LocalAudioGraphData.Layouts.Contains(value.String))
                     throw new ScriptRuntimeException("Expected AudioChannelLayout.");
                 if (data.Layout == value.String) return DynValue.Nil;
-                data.Layout = value.String; break;
+                data.Layout = value.String; if(LocalAudioGraphData.IsStreamNode(node))localAudioStreamBuffers.Remove(node.Id);break;
             case "FilterType" when node.Type == "AudioFilter":
                 if(value.Type!=DataType.String||!LocalAudioGraphData.FilterTypes.Contains(value.String))
                     throw new ScriptRuntimeException("Expected AudioFilterType.");
                 if(data.FilterType==value.String)return DynValue.Nil;
                 data.FilterType=value.String;break;
-            case "WindowSize" when node.Type == "AudioPitchShifter":
+            case "WindowSize" when node.Type == "AudioPitchShifter"||LocalAudioGraphData.IsStreamNode(node):
                 if(value.Type!=DataType.String||!LocalAudioGraphData.WindowSizes.Contains(value.String))
                     throw new ScriptRuntimeException("Expected AudioWindowSize.");
                 if(data.WindowSize==value.String)return DynValue.Nil;
-                data.WindowSize=value.String;break;
+                data.WindowSize=value.String;if(LocalAudioGraphData.IsStreamNode(node))localAudioStreamBuffers.Remove(node.Id);break;
             case "Player" when node.Type == "AudioDeviceOutput":
                 var player=value.IsNil()?null:ReadLiveInstance(value);
                 if(!value.IsNil()&&player?.Type!="Player")throw new ScriptRuntimeException("Expected live Player or nil.");
@@ -188,6 +190,7 @@ public sealed partial class LuaXRuntime
         var windows=new Table(script);
         foreach(var window in LocalAudioGraphData.WindowSizes)windows.Set(window,DynValue.NewString(window));
         enums.Set("AudioWindowSize",DynValue.NewTable(windows));
+        var format=new Table(script);format.Set("Float32",DynValue.NewString("Float32"));enums.Set("AudioSampleFormat",DynValue.NewTable(format));
     }
 
     private void InstallLocalAudioGraph(SceneNode node, Table instance)
@@ -226,6 +229,7 @@ public sealed partial class LuaXRuntime
         }));
         instance.Set("WiringChanged", DynValue.NewTable(signal));
         if (LocalSpatialAudioData.IsSpatial(node)) InstallLocalSpatialAudioMethods(node,instance);
+        if(LocalAudioGraphData.IsStreamNode(node))InstallLocalAudioStreamMethods(node,instance);
         if(node.Type=="AudioFilter")
             instance.Set("GetGainAt",DynValue.NewCallback((_,args)=>
             {

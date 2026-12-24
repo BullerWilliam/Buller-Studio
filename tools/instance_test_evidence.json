@@ -2407,6 +2407,31 @@
           "Actual focused host selection snapshot, UTF-8 byte mapping, per-frame Changed and property signal deduplication; native host selection compile only"
         ]
       }
+    },
+    {
+      "id": "local-audio-stream-transport-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioStreamTransportSmoke/LocalAudioStreamTransportSmoke.csproj",
+      "source": "SmokeTests/LocalAudioStreamTransportSmoke/Program.cs",
+      "coverage": {
+        "AudioStreamWriter": [
+          "Bounded actual local planar numeric frame transport on matching wires, typed buffer validation and authored configuration persistence; no audio output or generated material"
+        ],
+        "AudioStreamReader": [
+          "Bounded actual local planar numeric frame transport on matching wires, typed buffer validation and authored configuration persistence; no audio output or generated material"
+        ]
+      }
+    },
+    {
+      "id": "local-list-item-alignment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalListItemAlignmentSmoke/LocalListItemAlignmentSmoke.csproj",
+      "source": "SmokeTests/LocalListItemAlignmentSmoke/Program.cs",
+      "coverage": {
+        "UIListLayout": [
+          "Persistent typed item alignment and cross-axis stretch with UIFlexItem override; WPF native visual fixture compile only"
+        ]
+      }
     }
   ]
 }

@@ -236,7 +236,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Accoutrement", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatCommand", "TextChannel", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "WrapLayer", "WrapTarget", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "HumanoidRigDescription", "DigitsRigDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioDeviceOutput", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Accoutrement", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatCommand", "TextChannel", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "WrapLayer", "WrapTarget", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "HumanoidRigDescription", "DigitsRigDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioDeviceOutput", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo", "AudioStreamReader", "AudioStreamWriter", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "SurfaceSelection", "Handles", "ArcHandles", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -267,6 +267,7 @@ public sealed partial class LuaXRuntime
     {
         DestroyLocalEditableImages();
         localAudioEdges.Clear();
+        localAudioStreamBuffers.Clear();localAudioStreamFraction=0;
         hapticOutput?.Stop();
         foreach (var callbacks in bindableEventCallbacks.Values)
             foreach (var connection in callbacks) connection.Disconnect();
@@ -468,6 +469,7 @@ public sealed partial class LuaXRuntime
         if (advanceTweensAndPaths) AdvanceTweens(elapsed);
         FireFrameSignal("PostSimulation", DynValue.NewNumber(elapsed));
         RunDeferredTasks();
+        AdvanceLocalAudioStreams(elapsed);
         ResumePendingScripts(elapsed);
         RunDelayedTasks(elapsed);
         if (updateContacts) SynchronizeInstances();
@@ -1138,6 +1140,7 @@ public sealed partial class LuaXRuntime
         InstallLocalGuiStateEnum(enumTable);
         InstallLocalSortDirectionEnum(enumTable);
         InstallLocalListenerTypeEnum(enumTable);
+        InstallLocalKeyCodeLabelEnum(enumTable);
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
         enumTable.Set("KeyCode", DynValue.NewTable(keyCodeEnum));
@@ -1220,6 +1223,7 @@ public sealed partial class LuaXRuntime
         InstallGridPlacementEnums(enumTable);
         InstallLocalTextAlignmentEnums(enumTable);
         InstallLocalTextTruncateEnum(enumTable);
+        InstallLocalListItemAlignmentEnum(enumTable);
         enumTable.Set("ScrollingDirection", DynValue.NewTable(scrollingDirectionEnum));
         enumTable.Set("AutomaticSize", DynValue.NewTable(automaticSizeEnum));
         var sizeConstraintEnum = new Table(script);
@@ -1935,6 +1939,73 @@ public sealed partial class LuaXRuntime
             table.Set(DynValue.NewNumber(length), DynValue.Nil);
             return result.IsNil() ? DynValue.Nil : result;
         }));
+        library.Set("concat", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.concat expects a table.");
+            var table = RequireLuauTable(args[0], "concat");
+            static string ReadPart(DynValue value, string error) => value.Type is DataType.String or DataType.Number && value.CastToString() is { } text
+                ? text : throw new ScriptRuntimeException(error);
+            string separator = args.Count < 2 || args[1].IsNil() ? "" : ReadPart(args[1], "table.concat expects a string separator.");
+            int first = args.Count < 3 || args[2].IsNil() ? 1 : ReadMutatorIndex(args[2], "concat");
+            int last = args.Count < 4 || args[3].IsNil() ? table.Length : ReadMutatorIndex(args[3], "concat");
+            if (last < first) return DynValue.NewString("");
+            long count = (long)last - first + 1;
+            if (count > 1000000) throw new ScriptRuntimeException("table.concat range exceeds local limit.");
+            var result = new System.Text.StringBuilder();
+            for (long index = first; index <= last; index++)
+            {
+                var part = ReadPart(table.Get(DynValue.NewNumber(index)), $"invalid value at index {index} in table.concat.");
+                long nextSize = (long)result.Length + part.Length + (index == first ? 0 : separator.Length);
+                if (nextSize > 16 * 1024 * 1024) throw new ScriptRuntimeException("table.concat result exceeds local string limit.");
+                if (index != first) result.Append(separator);
+                result.Append(part);
+            }
+            return DynValue.NewString(result.ToString());
+        }));
+        var sortLength = DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.sort expects a table.");
+            var table = RequireLuauTable(args[0], "sort");
+            if (table.ReadOnly) throw new ScriptRuntimeException("cannot modify a frozen table.");
+            if (table.Length > 1000000) throw new ScriptRuntimeException("table.sort range exceeds local limit.");
+            return DynValue.NewNumber(table.Length);
+        });
+        var sortFactory = script.DoString("""
+            local type, error, rawget, rawset, floor = type, error, rawget, rawset, math.floor
+            return function(length)
+                return function(t, comparator)
+                    local size = length(t)
+                    if comparator ~= nil and type(comparator) ~= 'function' then error('table.sort expects a comparator function') end
+                    local function less(i, j)
+                        local a, b = rawget(t, i), rawget(t, j)
+                        local result
+                        if comparator ~= nil then result = comparator(a, b) else result = a < b end
+                        if length(t) ~= size then error('table modified during sorting') end
+                        return not not result
+                    end
+                    local function swap(i, j)
+                        local a, b = rawget(t, i), rawget(t, j)
+                        rawset(t, i, b)
+                        rawset(t, j, a)
+                    end
+                    local function sift(root, stop)
+                        while root * 2 <= stop do
+                            local child = root * 2
+                            if child < stop and less(child, child + 1) then child = child + 1 end
+                            if not less(root, child) then break end
+                            swap(root, child)
+                            root = child
+                        end
+                    end
+                    for root = floor(size / 2), 1, -1 do sift(root, size) end
+                    for stop = size, 2, -1 do
+                        swap(1, stop)
+                        sift(1, stop - 1)
+                    end
+                end
+            end
+            """);
+        library.Set("sort", script.Call(sortFactory, sortLength));
         library.Set("getn", DynValue.NewCallback((_, args) =>
         {
             if (args.Count == 0) throw new ScriptRuntimeException("table.getn expects a table.");
@@ -4205,6 +4276,7 @@ public sealed partial class LuaXRuntime
             if (IsScrollBarTransparencyMember(node,name)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
             if (IsLocalPlaceholderColorMember(node,name)) return TextColorValue(node.PlaceholderColor3);
             if (IsLocalListWrapMember(node,name)) return DynValue.NewBoolean(node.ListWraps);
+            if (IsLocalListItemAlignmentMember(node,name)) return DynValue.NewString(node.ItemLineAlignment);
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
             if (IsLocalTextStrokeMember(node,name)) return GetLocalTextStroke(node,name);
             if (IsTextBoxWrapMember(node,name)) return DynValue.NewBoolean(node.TextWrapped);
@@ -4259,6 +4331,7 @@ public sealed partial class LuaXRuntime
                 if (IsScrollBarTransparencyMember(node,args[1].String)) return SetScrollBarTransparency(node,args[2]);
                 if (IsLocalPlaceholderColorMember(node,args[1].String)) return SetLocalPlaceholderColor(node,args[2]);
                 if (IsLocalListWrapMember(node,args[1].String)) return SetLocalListWrap(node,args[2]);
+                if (IsLocalListItemAlignmentMember(node,args[1].String)) return SetLocalListItemAlignment(node,args[2]);
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
                 if (IsLocalTextStrokeMember(node,args[1].String)) return SetLocalTextStroke(node,args[1].String,args[2]);
                 if (IsTextBoxWrapMember(node,args[1].String)) return SetTextBoxWrap(node,args[2]);
@@ -4669,7 +4742,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalListItemAlignmentMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4730,6 +4803,7 @@ public sealed partial class LuaXRuntime
         || LocalSpatialAudioData.IsSpatial(node) && LocalSpatialAudioData.Methods(node).Contains(name)
         || node.Type == "AudioFilter" && name == "GetGainAt"
         || LocalAudioProperty(node, name) is not null || LocalAudioGraphData.IsEffect(node) && LocalAudioGraphData.EffectMethods.Contains(name)
+        || node.Type=="AudioStreamWriter"&&name is ("Write" or "Space") || node.Type=="AudioStreamReader"&&name is ("Read" or "Peek")
         || AvatarRuleData.Field(node, name) is not null
         || StyleReferenceProperty(node, name) is not null || node.Type == "StyleSheet" && name is ("GetDerives" or "SetDerives")
         || LocalAccoutrementProperty(node,name) is not null
@@ -6137,6 +6211,7 @@ public sealed partial class LuaXRuntime
         service.Set("JumpRequest", DynValue.NewTable(CreateJumpRequestSignal()));
         InstallLocalInputCapabilityProperties(service);
         InstallInputDeviceStateMethods(service);
+        InstallLocalKeyCodeLabelMethod(service);
         service.Set("GetMouseLocation", DynValue.NewCallback((_, _) => Vector2Value(mouseLocation)));
         service.Set("GetFocusedTextBox", DynValue.NewCallback((_, _) =>
         {
@@ -9022,7 +9097,7 @@ public sealed partial class LuaXRuntime
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9434,6 +9509,7 @@ public sealed partial class LuaXRuntime
         if (IsScrollBarTransparencyMember(node,property)) return SetScrollBarTransparency(node,value);
         if (IsLocalPlaceholderColorMember(node,property)) return SetLocalPlaceholderColor(node,value);
         if (IsLocalListWrapMember(node,property)) return SetLocalListWrap(node,value);
+        if (IsLocalListItemAlignmentMember(node,property)) return SetLocalListItemAlignment(node,value);
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
         if (IsLocalTextStrokeMember(node,property)) return SetLocalTextStroke(node,property,value);
         if (IsTextBoxWrapMember(node,property)) return SetTextBoxWrap(node,value);
@@ -12003,6 +12079,7 @@ public sealed partial class LuaXRuntime
         if (IsScrollBarTransparencyMember(node,property)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
         if (IsLocalPlaceholderColorMember(node,property)) return TextColorValue(node.PlaceholderColor3);
         if (IsLocalListWrapMember(node,property)) return DynValue.NewBoolean(node.ListWraps);
+        if (IsLocalListItemAlignmentMember(node,property)) return DynValue.NewString(node.ItemLineAlignment);
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
         if (IsLocalTextStrokeMember(node,property)) return GetLocalTextStroke(node,property);
         if (IsTextBoxWrapMember(node,property)) return DynValue.NewBoolean(node.TextWrapped);

@@ -625,14 +625,14 @@ public static class GuiRenderService
             {
                 if (listLayout.LayoutDirection == "Horizontal")
                 {
-                    var itemAlignment = GetItemLineAlignment(node, listLayout.VerticalAlignment);
+                    var itemAlignment = GetItemLineAlignment(node,listLayout,listLayout.VerticalAlignment);
                     top += AlignmentOffset(innerHeight, listCrossSize, listLayout.VerticalAlignment)
                         + AlignmentOffset(listCrossSize, height * visualScale, itemAlignment);
                     cursorX += width * visualScale + listSpacing;
                 }
                 else
                 {
-                    var itemAlignment = GetItemLineAlignment(node, listLayout.HorizontalAlignment);
+                    var itemAlignment = GetItemLineAlignment(node,listLayout,listLayout.HorizontalAlignment);
                     left += AlignmentOffset(innerWidth, listCrossSize, listLayout.HorizontalAlignment)
                         + AlignmentOffset(listCrossSize, width * visualScale, itemAlignment);
                     cursorY += height * visualScale + listSpacing;
@@ -2007,10 +2007,10 @@ public static class GuiRenderService
         _ => 0
     };
 
-    private static string GetItemLineAlignment(SceneNode node, string layoutAlignment)
+    private static string GetItemLineAlignment(SceneNode node,SceneNode layout,string layoutAlignment)
     {
         var item = node.Children.FirstOrDefault(child => child.Type == "UIFlexItem");
-        return item?.ItemLineAlignment is { } alignment && alignment != "Automatic" ? alignment : layoutAlignment;
+        return LocalListItemAlignment.Resolve(layout.ItemLineAlignment,item?.ItemLineAlignment,layoutAlignment);
     }
 
     private static double GetListSpacing(SceneNode layout, double availableWidth, double availableHeight) =>
@@ -2057,7 +2057,7 @@ public static class GuiRenderService
                 var size=sizes[index];
                 var scale=GetScale(children[index]);
                 var cross=(horizontal?size.Height:size.Width)*scale;
-                var crossPosition=crossCursor+AlignmentOffset(lineCross[line],cross,GetItemLineAlignment(children[index],crossAlignment));
+                var crossPosition=crossCursor+AlignmentOffset(lineCross[line],cross,GetItemLineAlignment(children[index],layout,crossAlignment));
                 positions[index]=horizontal?new Point(mainCursor,crossPosition):new Point(crossPosition,mainCursor);
                 mainCursor+=(horizontal?size.Width:size.Height)*scale+spacing;
             }
@@ -2138,7 +2138,7 @@ public static class GuiRenderService
         var lineCross = children.Select((node, index) => (horizontal ? sizes[index].Height : sizes[index].Width) * GetScale(node)).Max();
         for (var index = 0; index < sizes.Length; index++)
         {
-            if (GetItemLineAlignment(children[index], horizontal ? layout.VerticalAlignment : layout.HorizontalAlignment) != "Stretch") continue;
+            if (GetItemLineAlignment(children[index],layout,horizontal ? layout.VerticalAlignment : layout.HorizontalAlignment) != "Stretch") continue;
             var stretched = Math.Max(1, lineCross / GetScale(children[index]));
             sizes[index] = horizontal
                 ? ApplyLayoutConstraints(children[index], sizes[index].Width, stretched, availableWidth, availableHeight)
