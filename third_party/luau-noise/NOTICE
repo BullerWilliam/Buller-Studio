@@ -20,3 +20,9 @@ Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
 Conformance: https://github.com/luau-lang/luau/blob/master/tests/conformance/math.luau
 License: https://github.com/luau-lang/luau/blob/master/LICENSE.txt
 Consulted 2026-12-23.
+
+LuaX string.rep and string.sub behavior was checked against the Luau VM's
+string library, including the two-argument repetition semantics and doubling
+copy approach, independently implemented in managed C# with local bounds.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
+Consulted 2026-12-24; the same MIT license applies.

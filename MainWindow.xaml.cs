@@ -184,9 +184,10 @@ public partial class MainWindow : Window
         UpdateExplorerFilter(project.StarterPlayer, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.LocalizationService, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.MaterialService, ExplorerSearch.Text.Trim());
+        UpdateExplorerFilter(project.TextChatService,ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.Gui, ExplorerSearch.Text.Trim());
         isSuppressingExplorerSelection = true;
-        try { ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.Gui }; }
+        try { ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.TextChatService, project.Gui }; }
         finally { isSuppressingExplorerSelection = false; }
         ObjectCount.Text = GameProjectStore.Flatten(project).Count.ToString();
         renderer?.Refresh(project);
@@ -212,12 +213,13 @@ public partial class MainWindow : Window
         UpdateExplorerFilter(project.StarterPlayer, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.LocalizationService, ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.MaterialService, ExplorerSearch.Text.Trim());
+        UpdateExplorerFilter(project.TextChatService,ExplorerSearch.Text.Trim());
         UpdateExplorerFilter(project.Gui, ExplorerSearch.Text.Trim());
         isSuppressingExplorerSelection = true;
         try
         {
             ExplorerTree.ItemsSource = null;
-            ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.Gui };
+            ExplorerTree.ItemsSource = new[] { project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.TextChatService, project.Gui };
         }
         finally { isSuppressingExplorerSelection = false; }
         if (selected is not null) SelectTreeNode(selected.Id);
@@ -309,7 +311,7 @@ public partial class MainWindow : Window
         var insert = new MenuItem { Header = "Insert Object", IsEnabled = node.Type != "Players" };
         insert.Click += (_, _) => ShowInsertMenu(node, item);
         menu.Items.Add(insert);
-        var canEdit = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Camera");
+        var canEdit = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService" or "Camera");
         var duplicate = new MenuItem { Header = "Duplicate    Ctrl+D", IsEnabled = canEdit && GetSelectedRoots(IsDuplicableSceneObject).Count > 0 };
         duplicate.Click += (_, _) => DuplicateSelected();
         menu.Items.Add(duplicate);
@@ -334,7 +336,7 @@ public partial class MainWindow : Window
                 menu.Items.Add(ungroup);
             }
         }
-        var rename = new MenuItem { Header = "Rename    F2", IsEnabled = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") };
+        var rename = new MenuItem { Header = "Rename    F2", IsEnabled = node.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService") };
         rename.Click += (_, _) => RenameSelected();
         menu.Items.Add(rename);
         menu.Items.Add(new Separator());
@@ -401,7 +403,7 @@ public partial class MainWindow : Window
             && Math.Abs(pointer.Y - explorerDragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         var source = explorerDragSource;
         explorerDragSource = null;
-        if (source.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return;
+        if (source.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService") return;
         if (source.Type == "Camera" && project?.Workspace.Children.Any(camera => camera.Id == source.Id) == true) return;
         DragDrop.DoDragDrop(ExplorerTree, new DataObject(typeof(SceneNode), source), DragDropEffects.Move);
     }
@@ -580,6 +582,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(target, project.StarterPlayer) || target.Id == project.StarterPlayer.Id) return CanMoveNode(source, project.StarterPlayer);
         if (ReferenceEquals(target, project.LocalizationService) || target.Id == project.LocalizationService.Id) return CanMoveNode(source, project.LocalizationService);
         if (ReferenceEquals(target, project.MaterialService) || target.Id == project.MaterialService.Id) return CanMoveNode(source, project.MaterialService);
+        if(ReferenceEquals(target,project.TextChatService)||target.Id==project.TextChatService.Id)return CanMoveNode(source,project.TextChatService);
         if (ReferenceEquals(target, project.Gui) || target.Id == project.Gui.Id) return CanMoveNode(source, project.Gui);
         var container = FindTreeItem(ExplorerTree, target.Id);
         var header = container?.Template.FindName("PART_Header", container) as FrameworkElement;
@@ -609,7 +612,7 @@ public partial class MainWindow : Window
         if (!LiteralInstanceNameEditor.IsEditable(selected)) AddLabel($"Name: {selected.Name}");
         else AddTextField("Name", selected.Name);
         if (selected.Type is not ("Players" or "Teams" or "SoundService" or "StarterGui" or "Terrain")) AddObjectReferenceField("Parent", selected, FindParentNode(selected));
-        if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService")) AddCheckField("Archivable", selected.Archivable);
+        if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService")) AddCheckField("Archivable", selected.Archivable);
         if (selected.Type == "Team")
         {
             propertyTarget = AddPropertySection("Team");
@@ -1618,6 +1621,24 @@ public partial class MainWindow : Window
             AddTextField("EmissiveTint", VectorText(material.EmissiveTint));
             foreach (var mapName in MaterialAuthoringData.Maps.Append("EmissiveMaskContent")) AddTextField(mapName, material.GetUri(mapName));
             AddLabel("Local material metadata; texture loading and material rendering are not supported.");
+        }
+        if(selected.Type=="TextChatService")
+        {
+            propertyTarget=AddPropertySection("Local text chat");
+            AddLabel("Custom channels and commands run only within this local simulation. There is no network chat delivery or online filtering.");
+        }
+        if(selected.Type=="TextChannel")
+        {
+            propertyTarget=AddPropertySection("Local channel");
+            AddLabel("Use AddUserAsync in a server script and SendAsync or DisplaySystemMessage in a client script. Dispatch stays local.");
+        }
+        if(selected.Type=="TextChatCommand")
+        {
+            propertyTarget=AddPropertySection("Chat command");
+            var chat=selected.LocalChat??new LocalChatData();
+            foreach(var field in new[]{"Enabled","AutocompleteVisible","DeliverMessage"})AddCheckField(field,chat.GetBoolean(field));
+            AddTextField("PrimaryAlias",chat.PrimaryAlias);AddTextField("SecondaryAlias",chat.SecondaryAlias);
+            AddComboField("MatchMode",LocalChatData.Modes,chat.MatchMode);
         }
         if (selected.Type == "MaterialService")
         {
@@ -2685,7 +2706,7 @@ public partial class MainWindow : Window
             AddCheckField("TextScaled", node.TextScaled);
             AddComboField("TextXAlignment", ["Left", "Center", "Right"], node.TextXAlignment);
             AddComboField("TextYAlignment", ["Top", "Center", "Bottom"], node.TextYAlignment);
-            if (node.Type is "TextLabel" or "TextButton") AddCheckField("TextWrapped", node.TextWrapped);
+            AddCheckField("TextWrapped", node.TextWrapped);
             if (node.Type == "TextBox")
             {
                 AddCheckField("MultiLine", node.MultiLine);
@@ -3157,6 +3178,12 @@ public partial class MainWindow : Window
                 imageData.ImageSize=values;
             }
             target.LocalHandleAdornment=imageData;renderer?.UpdateNode(target,project);RecordEdit();RenderProperties();return;
+        }
+        if(target.Type=="TextChatCommand"&&property is ("PrimaryAlias" or "SecondaryAlias"))
+        {
+            var data=target.LocalChat??=new LocalChatData();
+            if(box.Text.Length>512){box.Text=data.GetString(property);return;}
+            data.SetString(property,box.Text);RecordEdit();return;
         }
         if(LocalRigDescriptionData.IsRig(target)&&LocalRigDescriptionData.PropertiesFor(target).Contains(property)&&!LocalRigDescriptionData.JointsFor(target).Contains(property)&&property!="Side")
         {
@@ -4985,6 +5012,8 @@ public partial class MainWindow : Window
             else data.IsKinematic = box.IsChecked == true;
             RecordEdit(); return;
         }
+        if(target.Type=="TextChatCommand"&&property is ("Enabled" or "AutocompleteVisible" or "DeliverMessage"))
+        {(target.LocalChat??=new LocalChatData()).SetBoolean(property,box.IsChecked==true);RecordEdit();return;}
         if(LocalDragDetectorData.IsDrag(target)&&LocalDragDetectorData.BooleanFields.Contains(property))
         {(target.LocalDragDetector??=new LocalDragDetectorData()).Booleans[property]=box.IsChecked==true;RecordEdit();return;}
         if(LocalWrapData.IsWrap(target)&&property=="Enabled"&&target.Type=="WrapLayer")
@@ -5073,7 +5102,7 @@ public partial class MainWindow : Window
         if (property == "Visible") target.Visible = box.IsChecked == true;
         if (property == "ClipsDescendants" && IsGuiNode(target) && target.Type is not ("ScreenGui" or "CanvasGroup")) target.ClipsDescendants = box.IsChecked == true;
         if (property == "TextScaled" && target.Type is "TextLabel" or "TextButton" or "TextBox") target.TextScaled = box.IsChecked == true;
-        if (property == "TextWrapped" && target.Type is ("TextLabel" or "TextButton")) target.TextWrapped = box.IsChecked == true;
+        if (property == "TextWrapped" && target.Type is ("TextLabel" or "TextButton" or "TextBox")) target.TextWrapped = box.IsChecked == true;
         if (property == "MultiLine" && target.Type == "TextBox") target.MultiLine = box.IsChecked == true;
         if (property == "TextEditable" && target.Type == "TextBox") target.TextEditable = box.IsChecked == true;
         if (property == "AutoButtonColor" && target.Type is ("TextButton" or "ImageButton")) target.AutoButtonColor = box.IsChecked == true;
@@ -5211,6 +5240,8 @@ public partial class MainWindow : Window
         }
         if(LocalRigDescriptionData.IsDigits(target)&&property=="Side"&&LocalRigDescriptionData.Sides.Contains(value))
         {(target.LocalRigDescription??=new LocalRigDescriptionData()).Side=value;RecordEdit();return;}
+        if(target.Type=="TextChatCommand"&&property=="MatchMode"&&LocalChatData.Modes.Contains(value))
+        {(target.LocalChat??=new LocalChatData()).MatchMode=value;RecordEdit();return;}
         if(LocalDragDetectorData.IsDrag(target)&&(LocalDragDetectorData.Enums.TryGetValue(property,out var dragChoices)?dragChoices.Contains(value):LocalDragDetectorData.KeyFields.Contains(property)&&SceneNodeTypes.KeyCodes.Contains(value)))
         {(target.LocalDragDetector??=new LocalDragDetectorData()).Text[property]=value;RecordEdit();return;}
         if(target.Type=="WrapLayer"&&property=="AutoSkin"&&LocalWrapData.AutoSkins.Contains(value))
@@ -5597,14 +5628,15 @@ public partial class MainWindow : Window
         if (project.StarterPlayer.Id == id) return project.StarterPlayer;
         if (project.LocalizationService.Id == id) return project.LocalizationService;
         if (project.MaterialService.Id == id) return project.MaterialService;
+        if(project.TextChatService.Id==id)return project.TextChatService;
         if (project.Gui.Id == id) return project.Gui;
         return GameProjectStore.Flatten(project).FirstOrDefault(node => node.Id == id);
     }
 
     private SceneNode? FindParentNode(SceneNode target)
     {
-        if (project is null || ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.LocalizationService) || ReferenceEquals(target, project.MaterialService) || ReferenceEquals(target, project.Gui)) return null;
-        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.MaterialService, target) ?? FindParentNode(project.Gui, target);
+        if (project is null || ReferenceEquals(target, project.Workspace) || ReferenceEquals(target, project.Players) || ReferenceEquals(target, project.Teams) || ReferenceEquals(target, project.Lighting) || ReferenceEquals(target, project.SoundService) || ReferenceEquals(target, project.ReplicatedStorage) || ReferenceEquals(target, project.ReplicatedFirst) || ReferenceEquals(target, project.ServerScriptService) || ReferenceEquals(target, project.ServerStorage) || ReferenceEquals(target, project.StarterPack) || ReferenceEquals(target, project.StarterPlayer) || ReferenceEquals(target, project.LocalizationService) || ReferenceEquals(target, project.MaterialService) || ReferenceEquals(target,project.TextChatService) || ReferenceEquals(target, project.Gui)) return null;
+        return FindParentNode(project.Workspace, target) ?? FindParentNode(project.Players, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.MaterialService, target) ?? FindParentNode(project.TextChatService,target) ?? FindParentNode(project.Gui, target);
     }
 
     private static SceneNode? FindParentNode(SceneNode parent, SceneNode target)
@@ -5765,6 +5797,7 @@ public partial class MainWindow : Window
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("GetTextBoundsParams", "GetTextBoundsParams"), ("HapticEffect", "HapticEffect") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
+        choices=choices.Concat(new (string Type,string Name)[]{("TextChannel","TextChannel"),("TextChatCommand","TextChatCommand")}).Where(choice=>GameProjectStore.CanParentNode(project,new SceneNode{Type=choice.Type,Name=choice.Name},parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("WrapLayer", "WrapLayer"), ("WrapTarget", "WrapTarget"), ("AccessoryDescription", "AccessoryDescription"), ("BodyPartDescription", "BodyPartDescription"), ("MakeupDescription", "MakeupDescription"), ("ValueCurve", "ValueCurve"), ("HumanoidDescription", "HumanoidDescription"), ("HumanoidRigDescription", "HumanoidRigDescription"), ("DigitsRigDescription","DigitsRigDescription") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("MaterialVariant", "MaterialVariant"), ("TerrainDetail", "TerrainDetail") })
@@ -6894,7 +6927,7 @@ public partial class MainWindow : Window
     private static readonly Regex LuaXParameterNamePattern = new(@"^\s*(?<name>[A-Za-z_][A-Za-z0-9_]*)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex LuaXTypedLocalPattern = new(@"\blocal\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?<type>[^=,\r\n;]+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex LuaXConnectedFunctionPattern = new(@"\.(?<signal>Touched|TouchEnded|TextChanged|Focused|FocusLost|MouseButton1Click|MouseButton1Down|MouseButton1Up|Triggered|MouseClick|MouseHoverEnter|MouseHoverLeave|MouseEnter|MouseLeave|Changed)\s*:\s*Connect\s*\(\s*$", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-    private static readonly HashSet<string> LuaXInstanceTypes = new(["Instance", "HumanoidRigDescription", "DigitsRigDescription", "BasePart", "PVInstance", "Constraint", "BodyMover", "DataModelMesh", "BevelMesh", "PartOperation", "Part", "MeshPart", "UnionOperation", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "WedgePart", "CornerWedgePart", "SpawnLocation", "TrussPart", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "AnimationTrack", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "Animation", "SoundGroup", "SoundEffect", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "BaseWrap", "WrapLayer", "WrapTarget", "SurfaceSelection", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "AnimationConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Model", "WorldModel", "WorldRoot", "Camera", "Workspace", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "DataModel", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Tween", "TweenInfo", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LocalScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"], StringComparer.Ordinal);
+    private static readonly HashSet<string> LuaXInstanceTypes = new(["Instance", "TextChatService", "TextChannel", "TextChatCommand", "HumanoidRigDescription", "DigitsRigDescription", "BasePart", "PVInstance", "Constraint", "BodyMover", "DataModelMesh", "BevelMesh", "PartOperation", "Part", "MeshPart", "UnionOperation", "SpecialMesh", "BlockMesh", "CylinderMesh", "FileMesh", "WedgePart", "CornerWedgePart", "SpawnLocation", "TrussPart", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "AnimationTrack", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "Animation", "SoundGroup", "SoundEffect", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "BaseWrap", "WrapLayer", "WrapTarget", "SurfaceSelection", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "AnimationConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Model", "WorldModel", "WorldRoot", "Camera", "Workspace", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "DataModel", "CollectionService", "RunService", "UserInputService", "ContextActionService", "TweenService", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Tween", "TweenInfo", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LocalScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"], StringComparer.Ordinal);
     static MainWindow()
     {
         LuaXInstanceTypes.UnionWith(["Clothing", "CharacterAppearance", "Shirt", "Pants", "ShirtGraphic", "ShirtTemplate", "PantsTemplate", "Graphic", "UIDragDetector", "Bone", "KeyframeSequence", "CurveAnimation", "AnimationClip", "Keyframe", "MarkerCurve", "Pose", "NumberPose", "PoseBase"]);
@@ -7103,6 +7136,9 @@ public partial class MainWindow : Window
         if (node.Type == "AccessoryDescription") members.AddRange(["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale", "GetAppliedInstance"]);
         if (node.Type == "CharacterMesh") members.AddRange(CharacterMeshData.Properties);
         if (MaterialAuthoringData.IsMaterialNode(node)) members.AddRange(MaterialAuthoringData.Properties(node));
+        if(node.Type=="TextChatCommand")members.AddRange([..LocalChatData.CommandProperties,"Triggered"]);
+        if(node.Type=="TextChannel")members.AddRange(["AddUserAsync","SendAsync","DisplaySystemMessage","MessageReceived"]);
+        if(node.Type=="TextChatService")members.AddRange(["SendingMessage","MessageReceived"]);
         if (node.Type == "MaterialService") members.AddRange(["GetMaterialVariant", "GetBaseMaterialOverride", "SetBaseMaterialOverride"]);
         if (node.Type == "Path2D") members.AddRange(Path2DData.Properties.Concat(Path2DData.Methods));
         if (node.Type == "InputContext") members.AddRange(InputActionData.ContextProperties);
@@ -7250,7 +7286,7 @@ public partial class MainWindow : Window
         if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollingEnabled", "ScrollingDirection"]);
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextStrokeColor3", "TextStrokeTransparency", "TextScaled", "Font", "FontFace", "TextXAlignment", "TextYAlignment"]);
-        if (node.Type is "TextLabel" or "TextButton") members.Add("TextWrapped");
+        if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.Add("TextWrapped");
         if (node.Type is "TextButton" or "ImageButton") members.Add("AutoButtonColor");
         if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText"]);
         if (node.Type is "TextButton" or "ImageButton" or "Tool") members.Add("Activated");
@@ -8023,13 +8059,14 @@ public partial class MainWindow : Window
         else if (segments[0] == "StarterPlayer") node = project.StarterPlayer;
         else if (segments[0] == "LocalizationService") node = project.LocalizationService;
         else if (segments[0] == "MaterialService") node = project.MaterialService;
+        else if(segments[0]=="TextChatService")node=project.TextChatService;
         else if (segments[0] == "StarterGui") node = project.Gui;
         else if (segments[0] == "Gui") node = project.Gui;
         else if (segments[0] == "script") node = selectedScript is null ? null : FindSceneNode(selectedScript.Id);
         else if (segments[0] == "game")
         {
             if (segments.Length == 1) return null;
-            node = segments[1] switch { "Workspace" => project.Workspace, "Players" => project.Players, "Teams" => project.Teams, "Lighting" => project.Lighting, "SoundService" => project.SoundService, "ReplicatedStorage" => project.ReplicatedStorage, "ReplicatedFirst" => project.ReplicatedFirst, "ServerScriptService" => project.ServerScriptService, "ServerStorage" => project.ServerStorage, "StarterPack" => project.StarterPack, "StarterPlayer" => project.StarterPlayer, "Gui" => project.Gui, "StarterGui" => project.Gui, "LocalizationService" => project.LocalizationService, "MaterialService" => project.MaterialService, _ => null };
+            node = segments[1] switch { "Workspace" => project.Workspace, "Players" => project.Players, "Teams" => project.Teams, "Lighting" => project.Lighting, "SoundService" => project.SoundService, "ReplicatedStorage" => project.ReplicatedStorage, "ReplicatedFirst" => project.ReplicatedFirst, "ServerScriptService" => project.ServerScriptService, "ServerStorage" => project.ServerStorage, "StarterPack" => project.StarterPack, "StarterPlayer" => project.StarterPlayer, "Gui" => project.Gui, "StarterGui" => project.Gui, "LocalizationService" => project.LocalizationService, "MaterialService" => project.MaterialService, "TextChatService"=>project.TextChatService, _ => null };
             index = 2;
         }
         else
@@ -8057,7 +8094,7 @@ public partial class MainWindow : Window
 
     private static readonly string[] LuaXMethodCompletions = ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "GetChildren", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "LoadAnimation", "GetPlayingAnimationTracks", "AdjustSpeed", "AdjustWeight", "BreakJoints", "GetTouchingParts", "GetConnectedParts", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse", "GetPartBoundsInBox", "GetPartBoundsInRadius", "GetPlayers", "GetPlayerFromCharacter", "DistanceFromCharacter", "GetState", "ChangeState", "IsA", "Clone", "Destroy", "Fire", "Abort", "Invoke", "Disconnect", "TakeDamage", "Sit", "AddItem", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "AddTag", "RemoveTag", "HasTag", "GetTags", "GetTagged", "GetAllTags", "GetInstanceAddedSignal", "GetInstanceRemovedSignal"];
     private static readonly string[] LuaXCreatableClassNameCompletions = LuaXRuntime.CreatableClassNames.ToArray();
-    private static readonly string[] LuaXClassNameCompletions = ["Instance", "ControllerPartSensor", "ControllerManager", "ControllerBase", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "SensorBase", "ControllerSensor", "StyleDerive", "StyleLink", "Actor", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo", "AudioDeviceOutput", "Wire", "IKControl", "StyleSheet", "StyleRule", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "Path2D", "CharacterMesh", "HumanoidDescription", "HumanoidRigDescription", "DigitsRigDescription", "ValueCurve", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "BaseWrap", "WrapLayer", "WrapTarget", "SurfaceSelection", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
+    private static readonly string[] LuaXClassNameCompletions = ["Instance", "TextChatService", "TextChannel", "TextChatCommand", "ControllerPartSensor", "ControllerManager", "ControllerBase", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "SensorBase", "ControllerSensor", "StyleDerive", "StyleLink", "Actor", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo", "AudioDeviceOutput", "Wire", "IKControl", "StyleSheet", "StyleRule", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "Path2D", "CharacterMesh", "HumanoidDescription", "HumanoidRigDescription", "DigitsRigDescription", "ValueCurve", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HapticEffect", "GetTextBoundsParams", "FaceControls", "CustomFaceControls", "TextChatMessageProperties", "BubbleChatMessageProperties", "AudioSearchParams", "Dialog", "DialogChoice", "Message", "Hint", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "DataModel", "HttpService", "PhysicsService", "PathfindingService", "Path", "PathWaypoint", "Workspace", "WorldRoot", "WorldModel", "Players", "Player", "Teams", "Team", "Lighting", "SoundService", "Sky", "Atmosphere", "Clouds", "PostEffect", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPack", "StarterPlayer", "StarterGui", "PlayerGui", "BasePlayerGui", "Backpack", "PlayerScripts", "BasePlayerScripts", "Terrain", "Camera", "BasePart", "PVInstance", "JointInstance", "BodyMover", "Accoutrement", "Accessory", "Part", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Humanoid", "AnimationController", "Animator", "PathfindingModifier", "PathfindingLink", "ValueBase", "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue", "MeshPart", "Light", "PointLight", "SpotLight", "SurfaceLight", "FaceInstance", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "BaseWrap", "WrapLayer", "WrapTarget", "SurfaceSelection", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "Tool", "Accessory", "Model", "Folder", "Configuration", "BindableEvent", "BindableFunction", "BaseRemoteEvent", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "ModuleScript", "LuaSourceContainer", "BaseScript", "Script", "Gui", "GuiBase2d", "GuiObject", "UIComponent", "LayerCollector", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox", "CanvasGroup", "UICanvasGroup", "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIPageLayout"];
     private static readonly IReadOnlyDictionary<string, string[]> LuaXStandardLibraryMembers = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["math"] = ["abs", "acos", "asin", "atan", "atan2", "ceil", "clamp", "cos", "deg", "exp", "floor", "fmod", "huge", "log", "max", "min", "modf", "pi", "rad", "random", "round", "sign", "sin", "sqrt", "tan"],
@@ -9206,6 +9243,7 @@ public partial class MainWindow : Window
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.StarterPlayer.Children, target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.LocalizationService.Children, target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.MaterialService.Children, target.Id));
+            removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.TextChatService.Children,target.Id));
             removedNodes.AddRange(GameProjectStore.RemoveNodeAndGetSubtree(project.Gui.Children, target.Id));
         }
         if (removedNodes.Count == 0) return;
@@ -9275,7 +9313,7 @@ public partial class MainWindow : Window
         RecordEdit(); RefreshEditor();
     }
 
-    private bool IsDeletableSceneObject(SceneNode node) => node.Type is not ("Terrain" or "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService")
+    private bool IsDeletableSceneObject(SceneNode node) => node.Type is not ("Terrain" or "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService")
         && !(node.Type == "Camera" && project?.Workspace.Children.Any(camera => camera.Id == node.Id) == true);
 
     private List<SceneNode> GetSelectedRoots(Func<SceneNode, bool>? predicate = null)
@@ -9382,7 +9420,7 @@ public partial class MainWindow : Window
         if (project is null || selected is null) return false;
         var roots = GetSelectedRoots();
         if (roots.Count == 0 || roots.Any(node => IsGuiNode(node)
-            || node.Type is "Workspace" or "Players" or "Lighting" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Camera" or "Decal" or "Texture" or "ProximityPrompt" or "ClickDetector" or "Highlight" or "SelectionBox" or "SelectionSphere" or "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" or "Humanoid"
+            || node.Type is "Workspace" or "Players" or "Lighting" or "Sky" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService" or "Camera" or "Decal" or "Texture" or "ProximityPrompt" or "ClickDetector" or "Highlight" or "SelectionBox" or "SelectionSphere" or "WeldConstraint" or "Weld" or "Motor6D" or "NoCollisionConstraint" or "Humanoid"
             || SceneNodeTypes.IsLight(node) || FindParentNode(node) is null)) return false;
         var parent = FindParentNode(roots[0]);
         var prospectiveModel = new SceneNode { Type = "Model", Name = "Model" };
@@ -9436,7 +9474,7 @@ public partial class MainWindow : Window
 
     private void RenameSelected()
     {
-        if (selected is null || selected.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return;
+        if (selected is null || selected.Type is "Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService") return;
         var name = StudioDialog.Prompt(this, "Rename object", "Name", selected.Name, "Rename");
         if (string.IsNullOrWhiteSpace(name)) return;
         var id = selected.Id;
@@ -9533,7 +9571,7 @@ public partial class MainWindow : Window
 
     private bool IsDuplicableSceneObject(SceneNode node)
     {
-        if (project is null || node.Type is "Terrain" or "Camera" or "Workspace" or "Players" or "Teams" or "Lighting" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService") return false;
+        if (project is null || node.Type is "Terrain" or "Camera" or "Workspace" or "Players" or "Teams" or "Lighting" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService") return false;
         var parent = FindParentNode(node);
         var clone = GameProjectStore.CloneSubtree(node, out _, respectArchivable: false);
         return parent is not null && clone is not null && GameProjectStore.CanParentNode(project, clone, parent);

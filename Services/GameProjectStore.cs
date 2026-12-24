@@ -402,6 +402,12 @@ public static class GameProjectStore
         project.MaterialService.Type = "MaterialService";
         project.MaterialService.Name = "MaterialService";
         project.MaterialService.Children ??= [];
+        project.TextChatService ??= new SceneNode{Id="text-chat-service",Type="TextChatService",Name="TextChatService"};
+        project.TextChatService.Id="text-chat-service";project.TextChatService.Type="TextChatService";project.TextChatService.Name="TextChatService";
+        project.TextChatService.Children??=[];
+        foreach(var name in new[]{"TextChannels","TextChatCommands"})
+            if(!project.TextChatService.Children.Any(c=>c.Type=="Folder"&&c.Name==name))project.TextChatService.Children.Add(new SceneNode{Type="Folder",Name=name});
+        foreach(var node in Flatten(project.TextChatService.Children))node.Children.RemoveAll(c=>c.Type=="TextSource");
         project.Gui ??= new SceneNode { Id = "gui", Type = "StarterGui", Name = "StarterGui" };
         project.Gui.Id = "gui";
         project.Gui.Type = "StarterGui";
@@ -409,7 +415,7 @@ public static class GameProjectStore
         project.Gui.Children ??= [];
         if (!project.Gui.Children.Any(node => node.Type == "ScreenGui"))
             project.Gui.Children.Add(new SceneNode { Id = Guid.NewGuid().ToString("N"), Type = "ScreenGui", Name = "ScreenGui" });
-        foreach (var node in Flatten(project.Workspace.Children).Concat(Flatten(project.Players.Children)).Concat(Flatten(project.Teams.Children)).Concat(Flatten(project.Lighting.Children)).Concat(Flatten(project.SoundService.Children)).Concat(Flatten(project.ReplicatedStorage.Children)).Concat(Flatten(project.ReplicatedFirst.Children)).Concat(Flatten(project.ServerScriptService.Children)).Concat(Flatten(project.ServerStorage.Children)).Concat(Flatten(project.StarterPack.Children)).Concat(Flatten(project.StarterPlayer.Children)).Concat(Flatten(project.LocalizationService.Children)).Concat(Flatten(project.MaterialService.Children)).Concat(Flatten(project.Gui.Children)))
+        foreach (var node in Flatten(project.Workspace.Children).Concat(Flatten(project.Players.Children)).Concat(Flatten(project.Teams.Children)).Concat(Flatten(project.Lighting.Children)).Concat(Flatten(project.SoundService.Children)).Concat(Flatten(project.ReplicatedStorage.Children)).Concat(Flatten(project.ReplicatedFirst.Children)).Concat(Flatten(project.ServerScriptService.Children)).Concat(Flatten(project.ServerStorage.Children)).Concat(Flatten(project.StarterPack.Children)).Concat(Flatten(project.StarterPlayer.Children)).Concat(Flatten(project.LocalizationService.Children)).Concat(Flatten(project.MaterialService.Children)).Concat(Flatten(project.TextChatService.Children)).Concat(Flatten(project.Gui.Children)))
         {
             node.Children ??= [];
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
@@ -1055,7 +1061,7 @@ public static class GameProjectStore
         return result;
     }
 
-    public static IReadOnlyList<SceneNode> Flatten(GameProject project) => Flatten([project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.Gui]);
+    public static IReadOnlyList<SceneNode> Flatten(GameProject project) => Flatten([project.Workspace, project.Players, project.Teams, project.Lighting, project.SoundService, project.ReplicatedStorage, project.ReplicatedFirst, project.ServerScriptService, project.ServerStorage, project.StarterPack, project.StarterPlayer, project.LocalizationService, project.MaterialService, project.TextChatService, project.Gui]);
 
     public static void NormalizeModelPrimaryParts(GameProject project)
     {
@@ -1121,14 +1127,17 @@ public static class GameProjectStore
 
     public static bool CanParentNode(GameProject project, SceneNode source, SceneNode destinationParent)
     {
-        if (source.Id == project.Workspace.Id || source.Id == project.Players.Id || source.Id == project.Teams.Id || source.Id == project.Lighting.Id || source.Id == project.SoundService.Id || source.Id == project.ReplicatedStorage.Id || source.Id == project.ReplicatedFirst.Id || source.Id == project.ServerScriptService.Id || source.Id == project.ServerStorage.Id || source.Id == project.StarterPack.Id || source.Id == project.StarterPlayer.Id || source.Id == project.LocalizationService.Id || source.Id == project.MaterialService.Id || source.Id == project.Gui.Id || source.Type == "Terrain" || source.Id == destinationParent.Id) return false;
-        if (!IsNodeInTree(project.Workspace, destinationParent.Id) && !IsNodeInTree(project.Players, destinationParent.Id) && !IsNodeInTree(project.Teams, destinationParent.Id) && !IsNodeInTree(project.Lighting, destinationParent.Id) && !IsNodeInTree(project.SoundService, destinationParent.Id) && !IsNodeInTree(project.ReplicatedStorage, destinationParent.Id) && !IsNodeInTree(project.ReplicatedFirst, destinationParent.Id) && !IsNodeInTree(project.ServerScriptService, destinationParent.Id) && !IsNodeInTree(project.ServerStorage, destinationParent.Id) && !IsNodeInTree(project.StarterPack, destinationParent.Id) && !IsNodeInTree(project.StarterPlayer, destinationParent.Id) && !IsNodeInTree(project.LocalizationService, destinationParent.Id) && !IsNodeInTree(project.MaterialService, destinationParent.Id) && !IsNodeInTree(project.Gui, destinationParent.Id)) return false;
+        if (source.Id == project.Workspace.Id || source.Id == project.Players.Id || source.Id == project.Teams.Id || source.Id == project.Lighting.Id || source.Id == project.SoundService.Id || source.Id == project.ReplicatedStorage.Id || source.Id == project.ReplicatedFirst.Id || source.Id == project.ServerScriptService.Id || source.Id == project.ServerStorage.Id || source.Id == project.StarterPack.Id || source.Id == project.StarterPlayer.Id || source.Id == project.LocalizationService.Id || source.Id == project.MaterialService.Id || source.Id == project.TextChatService.Id || source.Id == project.Gui.Id || source.Type == "Terrain" || source.Id == destinationParent.Id) return false;
+        if (!IsNodeInTree(project.Workspace, destinationParent.Id) && !IsNodeInTree(project.Players, destinationParent.Id) && !IsNodeInTree(project.Teams, destinationParent.Id) && !IsNodeInTree(project.Lighting, destinationParent.Id) && !IsNodeInTree(project.SoundService, destinationParent.Id) && !IsNodeInTree(project.ReplicatedStorage, destinationParent.Id) && !IsNodeInTree(project.ReplicatedFirst, destinationParent.Id) && !IsNodeInTree(project.ServerScriptService, destinationParent.Id) && !IsNodeInTree(project.ServerStorage, destinationParent.Id) && !IsNodeInTree(project.StarterPack, destinationParent.Id) && !IsNodeInTree(project.StarterPlayer, destinationParent.Id) && !IsNodeInTree(project.LocalizationService, destinationParent.Id) && !IsNodeInTree(project.MaterialService, destinationParent.Id) && !IsNodeInTree(project.TextChatService,destinationParent.Id) && !IsNodeInTree(project.Gui, destinationParent.Id)) return false;
         if (Flatten(source.Children).Any(node => node.Id == destinationParent.Id)) return false;
         if (destinationParent.Id == project.LocalizationService.Id) return source.Type == "LocalizationTable" && source.Children.Count == 0;
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
+        if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
         if (IsNodeInTree(project.MaterialService, destinationParent.Id)) return MaterialAuthoringData.MaterialFolder(source);
+        if(IsNodeInTree(project.TextChatService,destinationParent.Id)||LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))
+            return LocalChatData.CanParent(source,destinationParent.Type);
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
         if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
         if (LocalHandleAdornmentData.IsLocalAdornment(source)) return LocalHandleAdornmentData.CanParent(source, destinationParent.Type);
@@ -1306,7 +1315,8 @@ public static class GameProjectStore
     public static bool CanParentDetachedNode(SceneNode source, SceneNode destinationParent)
     {
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
-        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Terrain") return false;
+        if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService" or "Terrain") return false;
+        if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
         if (LocalHandleAdornmentData.IsLocalAdornment(source)) return LocalHandleAdornmentData.CanParent(source, destinationParent.Type);
@@ -1421,6 +1431,7 @@ public static class GameProjectStore
             ?? FindParentCollection(project.Players.Children, source)
             ?? FindParentCollection(project.LocalizationService.Children, source)
             ?? FindParentCollection(project.MaterialService.Children, source)
+            ?? FindParentCollection(project.TextChatService.Children, source)
             ?? FindParentCollection(project.Gui.Children, source);
         if (sourceCollection is null || ReferenceEquals(sourceCollection, destinationParent.Children)) return false;
         sourceCollection.Remove(source);
@@ -1432,7 +1443,7 @@ public static class GameProjectStore
     public static bool MoveNodeBeside(GameProject project, SceneNode source, SceneNode target, bool after)
     {
         if (source.Type == "Camera" || target.Type == "Camera" || ReferenceEquals(source, target) || source.Id == target.Id) return false;
-        var destinationParent = FindParentNode(project.Workspace, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.MaterialService, target) ?? FindParentNode(project.Gui, target);
+        var destinationParent = FindParentNode(project.Workspace, target) ?? FindParentNode(project.Teams, target) ?? FindParentNode(project.Lighting, target) ?? FindParentNode(project.SoundService, target) ?? FindParentNode(project.ReplicatedStorage, target) ?? FindParentNode(project.ReplicatedFirst, target) ?? FindParentNode(project.ServerScriptService, target) ?? FindParentNode(project.ServerStorage, target) ?? FindParentNode(project.StarterPack, target) ?? FindParentNode(project.StarterPlayer, target) ?? FindParentNode(project.LocalizationService, target) ?? FindParentNode(project.MaterialService, target) ?? FindParentNode(project.TextChatService,target) ?? FindParentNode(project.Gui, target);
         if (destinationParent is null || !CanParentNode(project, source, destinationParent)) return false;
         var sourceCollection = FindParentCollection(project.Workspace.Children, source)
             ?? FindParentCollection(project.Lighting.Children, source)
@@ -1446,6 +1457,7 @@ public static class GameProjectStore
             ?? FindParentCollection(project.StarterPlayer.Children, source)
             ?? FindParentCollection(project.LocalizationService.Children, source)
             ?? FindParentCollection(project.MaterialService.Children, source)
+            ?? FindParentCollection(project.TextChatService.Children, source)
             ?? FindParentCollection(project.Gui.Children, source);
         if (sourceCollection is null) return false;
         var destinationCollection = destinationParent.Children;
@@ -1566,6 +1578,7 @@ public static class GameProjectStore
 
     private static bool IsWorkspaceSubtreeCompatible(SceneNode node, string? parentType)
     {
+        if(LocalChatData.IsChatNode(node)||parentType is "TextChatService" or "TextChannel" or "TextChatCommand" or "TextSource")return LocalChatData.CanParent(node,parentType);
         if (parentType == "Actor") parentType = "Model";
         if (LegacyAnnouncementService.IsAnnouncement(node)) return LegacyAnnouncementService.CanParent(node, parentType);
         if (SceneNodeTypes.IsModel(node) && (node.Children.Count(child => child.Type == "Humanoid") > 1

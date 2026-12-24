@@ -23,6 +23,7 @@ public sealed class GameProject
     public SceneNode StarterPlayer { get; set; } = new() { Id = "starter-player", Type = "StarterPlayer", Name = "StarterPlayer", Children = [new SceneNode { Type = "Folder", Name = "StarterPlayerScripts" }, new SceneNode { Type = "Folder", Name = "StarterCharacterScripts" }] };
     public SceneNode LocalizationService { get; set; } = new() { Id = "localization-service", Type = "LocalizationService", Name = "LocalizationService" };
     public SceneNode MaterialService { get; set; } = new() { Id = "material-service", Type = "MaterialService", Name = "MaterialService" };
+    public SceneNode TextChatService { get; set; } = new() { Id="text-chat-service",Type="TextChatService",Name="TextChatService",Children=[new SceneNode {Type="Folder",Name="TextChannels"},new SceneNode {Type="Folder",Name="TextChatCommands"}] };
     public SceneNode Gui { get; set; } = new() { Id = "gui", Type = "StarterGui", Name = "StarterGui", Children = [new SceneNode { Id = "screen-gui-main", Type = "ScreenGui", Name = "ScreenGui" }] };
     public List<ProjectAsset> Assets { get; set; } = [];
     public List<GameScript> Scripts { get; set; } = [];
@@ -182,6 +183,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalRigDescriptionData? LocalRigDescription { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarRuleData? AvatarRule { get; set; }

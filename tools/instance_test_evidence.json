@@ -2264,6 +2264,31 @@
           "Persistent typed sampling mode and TileSize UDim2, validated local tile geometry; WPF native visual fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-text-chat-command-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextChatCommandSmoke/LocalTextChatCommandSmoke.csproj",
+      "source": "SmokeTests/LocalTextChatCommandSmoke/Program.cs",
+      "coverage": {
+        "TextChatCommand": [
+          "Actual local bounded alias matching, command interception, local event dispatch and persistence; no network or moderation"
+        ],
+        "TextChannel": [
+          "Actual local membership and dispatch; no online delivery"
+        ]
+      }
+    },
+    {
+      "id": "local-textbox-wrap-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextBoxWrapSmoke/LocalTextBoxWrapSmoke.csproj",
+      "source": "SmokeTests/LocalTextBoxWrapSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Typed TextWrapped with runtime signal, clone and editor controls; WPF visual fixture compile only"
+        ]
+      }
     }
   ]
 }

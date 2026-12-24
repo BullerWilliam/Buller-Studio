@@ -995,7 +995,7 @@ public static class GuiRenderService
                 Margin=parent.Type=="TextBox"?new Thickness(5,4,5,4):parent.Type=="TextButton"?new Thickness(2):new Thickness(0),
                 TextAlignment=TextHorizontal(parent),
                 VerticalAlignment=TextVertical(parent),
-                TextWrapping=parent.TextWrapped||parent.TextScaled||parent.MultiLine?TextWrapping.Wrap:TextWrapping.NoWrap,
+                TextWrapping=parent.TextWrapped||parent.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap,
                 IsHitTestVisible=false
             });
             visual=textLayer;
@@ -1031,7 +1031,7 @@ public static class GuiRenderService
         if (node.Type == "TextBox")
         {
             var textStroke = textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 10), Math.Max(1, height - 8), node.MultiLine || node.TextScaled, ForegroundFor(node), textStrokes, TextHorizontal(node), TextVertical(node))
+                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 10), Math.Max(1, height - 8), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes, TextHorizontal(node), TextVertical(node))
                 : null;
             var input = new TextBox
             {
@@ -1042,7 +1042,7 @@ public static class GuiRenderService
                 FontSize = fontSize,
                 AcceptsReturn = node.MultiLine,
                 IsReadOnly = textChanged is null || !node.TextEditable,
-                TextWrapping = node.MultiLine || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 TextAlignment = TextHorizontal(node),
                 VerticalContentAlignment = TextVertical(node)
             };
@@ -1054,7 +1054,7 @@ public static class GuiRenderService
                 Margin = new Thickness(5,4,5,4),
                 TextAlignment = TextHorizontal(node),
                 VerticalAlignment = TextVertical(node),
-                TextWrapping = node.MultiLine || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 IsHitTestVisible = false
             };
             placeholder.Visibility = string.IsNullOrEmpty(node.Text) && !string.IsNullOrEmpty(node.PlaceholderText) ? Visibility.Visible : Visibility.Collapsed;
@@ -1883,7 +1883,7 @@ public static class GuiRenderService
         if (node.Type is not ("TextLabel" or "TextButton" or "TextBox") || string.IsNullOrEmpty(node.Text)) return new Size(0, 0);
         var padding = GetPadding(node, width, height);
         var automaticWidth = node.AutomaticSize is "X" or "XY";
-        var wrapsText = node.TextWrapped || node.TextScaled || node.MultiLine;
+        var wrapsText = node.TextWrapped || node.TextScaled;
         var text = new TextBlock
         {
             Text = node.Text,

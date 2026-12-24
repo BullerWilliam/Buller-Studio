@@ -5,21 +5,6 @@ namespace BullerStudio.Services;
 
 public sealed class GamepadInputService
 {
-    private const ushort DPadUp = 0x0001;
-    private const ushort DPadDown = 0x0002;
-    private const ushort DPadLeft = 0x0004;
-    private const ushort DPadRight = 0x0008;
-    private const ushort Start = 0x0010;
-    private const ushort Back = 0x0020;
-    private const ushort LeftThumb = 0x0040;
-    private const ushort RightThumb = 0x0080;
-    private const ushort LeftShoulder = 0x0100;
-    private const ushort RightShoulder = 0x0200;
-    private const ushort A = 0x1000;
-    private const ushort B = 0x2000;
-    private const ushort X = 0x4000;
-    private const ushort Y = 0x8000;
-
     [StructLayout(LayoutKind.Sequential)]
     private struct State
     {
@@ -81,12 +66,16 @@ public sealed class GamepadInputService
     private void UpdateHapticDevice(uint? index)
     {
         if (Haptics.DeviceIndex == index) return;
+        supportedKeys = [];
         if (index is { } selected)
         {
             try
             {
                 if (XInputGetCapabilities(selected, 0, out var capabilities) == 0)
                 {
+                    supportedKeys = LocalGamepadCapabilities.Decode(capabilities.Gamepad.Buttons,
+                        capabilities.Gamepad.LeftTrigger, capabilities.Gamepad.RightTrigger, capabilities.Gamepad.ThumbLX,
+                        capabilities.Gamepad.ThumbLY, capabilities.Gamepad.ThumbRX, capabilities.Gamepad.ThumbRY);
                     Haptics.SelectDevice(selected, capabilities.Vibration.Left != 0, capabilities.Vibration.Right != 0);
                     return;
                 }
@@ -97,15 +86,8 @@ public sealed class GamepadInputService
         Haptics.SelectDevice(null, false, false);
     }
 
-    private static readonly (ushort Mask, string Name)[] ButtonMap =
-    [
-        (DPadUp, "DPadUp"), (DPadDown, "DPadDown"), (DPadLeft, "DPadLeft"), (DPadRight, "DPadRight"),
-        (Start, "ButtonStart"), (Back, "ButtonSelect"), (LeftThumb, "ButtonL3"), (RightThumb, "ButtonR3"),
-        (LeftShoulder, "ButtonL1"), (RightShoulder, "ButtonR1"), (A, "ButtonA"), (B, "ButtonB"),
-        (X, "ButtonX"), (Y, "ButtonY")
-    ];
-
     private readonly HashSet<string> pressed = new(StringComparer.Ordinal);
+    private IReadOnlyCollection<string> supportedKeys = [];
     private bool isConnected;
     private Vector2 leftStick;
     private Vector2 rightStick;
@@ -118,10 +100,12 @@ public sealed class GamepadInputService
     public float LeftTrigger => leftTrigger;
     public float RightTrigger => rightTrigger;
     public IReadOnlyCollection<string> PressedKeys => pressed;
+    public IReadOnlyCollection<string> SupportedKeys => supportedKeys;
 
     public void Reset()
     {
         Haptics.SelectDevice(null, false, false);
+        supportedKeys = [];
         pressed.Clear();
         leftStick = rightStick = Vector2.Zero;
         leftTrigger = rightTrigger = 0;
@@ -151,7 +135,7 @@ public sealed class GamepadInputService
         var current = new HashSet<string>(StringComparer.Ordinal);
         if (isConnected)
         {
-            foreach (var (mask, name) in ButtonMap)
+            foreach (var (mask, name) in LocalGamepadCapabilities.ButtonMap)
                 if ((state.Gamepad.Buttons & mask) != 0) current.Add(name);
             leftTrigger = state.Gamepad.LeftTrigger / 255f;
             rightTrigger = state.Gamepad.RightTrigger / 255f;

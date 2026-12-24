@@ -430,7 +430,7 @@ public partial class PlayerWindow : Window
         var gamepadChanges = IsActive ? gamepadInput.Poll() : Array.Empty<(string KeyCode, bool IsDown)>();
         if (IsActive)
         {
-            runtime?.SetGamepadAvailable(gamepadInput.IsConnected);
+            runtime?.SetLocalGamepadCapabilities(gamepadInput.IsConnected, gamepadInput.SupportedKeys);
             runtime?.SetLocalGamepadSample(gamepadInput.PressedKeys,
                 gamepadInput.LeftStick.X, gamepadInput.LeftStick.Y, gamepadInput.RightStick.X, gamepadInput.RightStick.Y,
                 gamepadInput.LeftTrigger, gamepadInput.RightTrigger);

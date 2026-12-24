@@ -37,6 +37,7 @@ public sealed partial class LuaXRuntime
             return DynValue.NewTable(result);
         }));
         service.Set("GetGamepadState", DynValue.NewCallback((_, args) => GetLocalGamepadState(service, args)));
+        InstallLocalGamepadCapabilityMethods(service);
         service.Set("GetConnectedGamepads", DynValue.NewCallback((_, args) =>
         {
             RequireNoInputArguments(service, args);
@@ -82,6 +83,7 @@ public sealed partial class LuaXRuntime
 
     private void UpdateLocalGamepadAvailability(bool available)
     {
+        if (!available) localGamepadSupportedKeys.Clear();
         if (gamepadAvailable == available) return;
         gamepadAvailable = available;
         NotifyLocalInputCapabilityProperty("GamepadEnabled");
