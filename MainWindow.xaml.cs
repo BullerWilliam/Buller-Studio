@@ -2696,6 +2696,7 @@ public partial class MainWindow : Window
                     AddTextField("ScrollBarImageTransparency",node.ScrollBarImageTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     AddTextField("ScrollBarImageColor3",node.ScrollBarImageColor3);
                     AddCheckField("ScrollingEnabled", node.ScrollingEnabled);
+                    AddComboField("VerticalScrollBarPosition",["Right","Left"],node.VerticalScrollBarPosition);
                     AddComboField("ScrollingDirection", ["X", "Y", "XY"], node.ScrollingDirection);
                 }
                 AddTextField("Rotation", VectorText(node.Rotation));
@@ -2933,6 +2934,7 @@ public partial class MainWindow : Window
             AddTextField("CurrentPageIndex", node.CurrentPageIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("SortOrder", ["LayoutOrder", "Name"], node.SortOrder);
             AddCheckField("Circular", node.Circular);
+            AddCheckField("ScrollWheelInputEnabled",node.ScrollWheelInputEnabled);
         }
         if (node.Type is "UIAspectRatio" or "UIAspectRatioConstraint")
         {
@@ -5337,6 +5339,7 @@ public partial class MainWindow : Window
         if (property == "ResetOnSpawn" && target.Type == "ScreenGui") target.ResetOnSpawn = box.IsChecked == true;
         if(property=="Wraps" && target.Type=="UIListLayout")target.ListWraps=box.IsChecked==true;
         if (property == "ScrollingEnabled" && target.Type == "ScrollingFrame") target.ScrollingEnabled = box.IsChecked == true;
+        if(property=="ScrollWheelInputEnabled" && target.Type=="UIPageLayout")target.ScrollWheelInputEnabled=box.IsChecked==true;
         if (property == "Circular" && target.Type == "UIPageLayout") target.Circular = box.IsChecked == true;
         if (property == "RequiresHandle" && target.Type == "Tool") target.RequiresHandle = box.IsChecked == true;
         if (property == "CanBeDropped" && target.Type == "Tool") target.CanBeDropped = box.IsChecked == true;
@@ -5541,6 +5544,7 @@ public partial class MainWindow : Window
         if (property == "FillDirection" && target.Type == "UIGridLayout") target.FillDirection = value;
         if (property == "AspectType" && target.Type == "UIAspectRatioConstraint" && value is ("FitWithinMaxSize" or "ScaleWithParentSize")) target.AspectType = value;
         if (property == "DominantAxis" && target.Type == "UIAspectRatioConstraint" && value is ("Width" or "Height")) target.DominantAxis = value;
+        if(property=="VerticalScrollBarPosition" && target.Type=="ScrollingFrame" && value is ("Right" or "Left"))target.VerticalScrollBarPosition=value;
         if (property == "ScrollingDirection" && target.Type == "ScrollingFrame" && value is ("X" or "Y" or "XY")) target.ScrollingDirection = value;
         if (property == "AutomaticCanvasSize" && target.Type == "ScrollingFrame" && value is ("None" or "X" or "Y" or "XY")) target.AutomaticCanvasSize = value;
         if(property=="BorderMode" && target.Type is ("Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") && value is ("Outline" or "Middle" or "Inset"))target.GuiBorderMode=value;
@@ -7198,7 +7202,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
@@ -7216,6 +7220,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.NormalId") return ["Top", "Bottom", "Front", "Back", "Left", "Right"];
         if (receiver == "Enum.CameraMode") return ["Custom", "Subject"];
         if (receiver == "Enum.LayoutDirection") return ["Horizontal", "Vertical"];
+        if(receiver=="Enum.VerticalScrollBarPosition")return ["Right","Left"];
         if (receiver == "Enum.ScrollingDirection") return ["X", "Y", "XY"];
         if (receiver == "Enum.Font") return LocalTextFontMap.LegacyNames.Append("Unknown").ToArray();
         if (receiver == "Enum.FontWeight") return LocalFontFaceData.Weights;
@@ -7494,7 +7499,7 @@ public partial class MainWindow : Window
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["AnchorPoint", "SizeConstraint"]);
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("AutomaticSize");
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("ClipsDescendants");
-        if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageTransparency", "ScrollBarImageColor3", "ScrollingEnabled", "ScrollingDirection"]);
+        if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageTransparency", "ScrollBarImageColor3", "VerticalScrollBarPosition", "ScrollingEnabled", "ScrollingDirection"]);
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
         if (node.Type is "TextLabel" or "TextButton") members.AddRange(["RichText","ContentText"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextStrokeColor3", "TextStrokeTransparency", "TextScaled", "Font", "FontFace", "TextDirection", "TextXAlignment", "TextYAlignment"]);
@@ -7519,7 +7524,7 @@ public partial class MainWindow : Window
         if (node.Type == "UIFlexItem") members.AddRange(["FlexMode", "GrowRatio", "ShrinkRatio", "ItemLineAlignment"]);
         if (node.Type == "UIGridLayout") members.AddRange(["AbsoluteContentSize", "AbsoluteCellSize", "AbsoluteCellCount", "CellSize", "CellPadding", "FillDirection", "FillDirectionMaxCells", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder"]);
         if (node.Type == "UITableLayout") members.AddRange(["LayoutSpacing", "TableColumns"]);
-        if (node.Type == "UIPageLayout") members.AddRange(["CurrentPage", "CurrentPageIndex", "Circular", "SortOrder"]);
+        if (node.Type == "UIPageLayout") members.AddRange(["CurrentPage", "CurrentPageIndex", "Circular", "SortOrder", "ScrollWheelInputEnabled"]);
         if (node.Type == "UIPageLayout") members.AddRange(["Next", "Previous", "JumpTo", "JumpToIndex", "PageEnter", "PageLeave"]);
         if (node.Type is "UIAspectRatio" or "UIAspectRatioConstraint") members.Add("AspectRatio");
         if (node.Type == "UIAspectRatioConstraint") members.AddRange(["AspectType", "DominantAxis"]);

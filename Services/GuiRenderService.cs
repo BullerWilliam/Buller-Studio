@@ -20,6 +20,12 @@ namespace BullerStudio.Services;
 
 public static class GuiRenderService
 {
+    private static readonly ConditionalWeakTable<System.Windows.Threading.Dispatcher,ControlTemplate> localLeftScrollViewerTemplates=new();
+    private static ControlTemplate LocalLeftScrollViewerTemplate()=>localLeftScrollViewerTemplates.GetValue(System.Windows.Threading.Dispatcher.CurrentDispatcher,_=>
+    {
+        var resources=(ResourceDictionary)Application.LoadComponent(new Uri("/BullerStudio;component/Controls/LocalLeftScrollViewerResources.xaml",UriKind.Relative));
+        return (ControlTemplate)resources["LocalLeftScrollViewer"];
+    });
     private static readonly ConditionalWeakTable<System.Windows.Threading.Dispatcher,ControlTemplate> localTintedScrollBarTemplates=new();
     private static ControlTemplate LocalTintedScrollBarTemplate()=>localTintedScrollBarTemplates.GetValue(System.Windows.Threading.Dispatcher.CurrentDispatcher,_=>
     {
@@ -68,6 +74,35 @@ public static class GuiRenderService
                 pending.Push(VisualTreeHelper.GetChild(item, i));
         }
         return samples;
+    }
+
+    public static (SceneNode Layout,SceneNode Parent)? FindLocalPageWheelTarget(Canvas viewport,DependencyObject? source,Point point)
+    {
+        (SceneNode Layout,SceneNode Parent)? Find(DependencyObject? start)
+        {
+            (SceneNode Layout,SceneNode Parent)? target=null;
+            for(var current=start;current is not null;)
+            {
+                if(ReferenceEquals(current,viewport))return target;
+                if(target is null && current is Border {Tag:SceneNode parent,Visibility:Visibility.Visible}
+                    && parent.Children.FirstOrDefault(node=>node.Type=="UIPageLayout") is {ScrollWheelInputEnabled:true} layout
+                    && GetVisibleLocalPage(viewport,layout,parent) is not null)target=(layout,parent);
+                current=current switch
+                {
+                    Visual or Visual3D=>VisualTreeHelper.GetParent(current),
+                    FrameworkContentElement content=>content.Parent,
+                    ContentElement content=>ContentOperations.GetParent(content),
+                    _=>null
+                };
+            }
+            return null;
+        }
+        if(!double.IsFinite(point.X)||!double.IsFinite(point.Y)||point.X<0||point.Y<0
+            ||point.X>=viewport.ActualWidth||point.Y>=viewport.ActualHeight)return null;
+        var sourceTarget=Find(source);
+        var hitTarget=Find(viewport.InputHitTest(point) as DependencyObject);
+        return sourceTarget is {} target && hitTarget is {} hit && ReferenceEquals(target.Layout,hit.Layout)
+            && ReferenceEquals(target.Parent,hit.Parent)?target:null;
     }
 
     public static SceneNode? FindLocalGuiButton(Canvas viewport,DependencyObject? source)
@@ -809,6 +844,7 @@ public static class GuiRenderService
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0)
             };
+            if(node.VerticalScrollBarPosition=="Left")scroll.Template=LocalLeftScrollViewerTemplate();
             var scrollBarStyle = new Style(typeof(ScrollBar));
             var thickness=(double)Math.Clamp(node.ScrollBarThickness,0,100);
             var transparency=float.IsFinite(node.ScrollBarImageTransparency)?Math.Clamp(node.ScrollBarImageTransparency,0,1):0;

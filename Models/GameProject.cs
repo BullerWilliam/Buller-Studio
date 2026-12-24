@@ -597,6 +597,7 @@ public sealed class SceneNode
     public float[] CanvasSizeScale { get; set; } = [0, 0];
     public string AutomaticCanvasSize { get; set; } = "None";
     public int ScrollBarThickness { get; set; } = 12;
+    public string VerticalScrollBarPosition { get; set; } = "Right";
     public float ScrollBarImageTransparency { get; set; }
     public string ScrollBarImageColor3 { get; set; } = "#FFFFFF";
     public bool ScrollingEnabled { get; set; } = true;
@@ -615,6 +616,7 @@ public sealed class SceneNode
     public string SortOrder { get; set; } = "LayoutOrder";
     public int CurrentPageIndex { get; set; } = 1;
     public bool Circular { get; set; }
+    public bool ScrollWheelInputEnabled { get; set; } = true;
     public string FlexMode { get; set; } = "None";
     public float GrowRatio { get; set; }
     public float ShrinkRatio { get; set; }

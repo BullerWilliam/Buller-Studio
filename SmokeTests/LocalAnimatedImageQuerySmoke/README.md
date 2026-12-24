@@ -1,0 +1,5 @@
+# Registered local GIF query methods
+
+AnimationClipProvider.GetAnimatedImageClipsAsync, GetAnimatedImageClipFramesAsync and GetAnimatedImageFrameIndexAtTimeAsync use the existing bounded project GIF decoder and the exact local AnimationPlayer frame-index function. The local name "Default" is preserved; queries also accept the documented "default" alias. Local frame names are stable 1-based numeric strings, durations are decoded seconds, and query frame indices clamp to the current clip endpoints like local AnimationPlayer.TimePosition. Results are fresh metadata snapshots. The fixture uses synthetic two-frame GIF bytes and verifies the decoded timings, exact boundary agreement with playback, local URI aliases, move invalidation, immutable source bytes, unauthorized/unregistered/malformed input and nonfinite time rejection. No remote asset download, custom clip authoring, clip-change signal or native execution is implemented or claimed.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/AnimationClipProvider

@@ -69,6 +69,7 @@ public sealed partial class LuaXRuntime
             }
             return MakeDetachedLocalKeyframeCopy(source);
         }));
+        if (!legacy) InstallLocalAnimatedImageQueries(provider);
         provider.ReadOnly = true;
         return provider;
     }

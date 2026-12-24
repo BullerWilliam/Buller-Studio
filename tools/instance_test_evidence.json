@@ -2604,6 +2604,42 @@
           "Actual persistent RichText/ContentText and bounded local XML markup parsing; styled WPF rendering fixture compile only, no full tag or native parity."
         ]
       }
+    },
+    {
+      "id": "local-scrollbar-position-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScrollBarPositionSmoke/LocalScrollBarPositionSmoke.csproj",
+      "source": "SmokeTests/LocalScrollBarPositionSmoke/Program.cs",
+      "coverage": {
+        "ScrollingFrame": [
+          "Typed persistent left/right vertical scrollbar position and native WPF template fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-page-wheel-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageWheelSmoke/LocalPageWheelSmoke.csproj",
+      "source": "SmokeTests/LocalPageWheelSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "Actual enabled local wheel navigation, hidden/boundary/circular behavior; WPF route fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-equip-tool-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidEquipToolSmoke/LocalHumanoidEquipToolSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidEquipToolSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual player-specific EquipTool/UnequipTools, parent transitions, reentrant lifecycle and host active lookup."
+        ],
+        "Tool": [
+          "Actual equip/activation/deactivation/unequip signal behavior and handle validation; native grip parity pending."
+        ]
+      }
     }
   ]
 }

@@ -1,0 +1,5 @@
+# Local live query collections
+
+Exercises CollectionService.CreateCollection and GetCollections against actual local scene instances. Existing QueryDescendants selector syntax is reused, including class, tag, attribute and property filters and its selector/traversal limits. Query and Root are immutable, Enabled controls membership, ForEach is a nonyielding snapshot, and Destroy and root destruction remove reverse membership. Joined/leaving member callbacks are supported at committed local mutation/synchronization boundaries; both default Workspace and explicit roots are tested. The local runtime caps active collections at 32 and bounds callback-driven refresh cycles to 16 per synchronization boundary. This is a local subset: OnAdded and OnRemoved are synchronous and cannot yield; generic per-instance event, property, attribute and frame callbacks, :in-radius selectors and cross-network state are not implemented. Physical Windows execution is not exercised by this fixture.
+
+Reference: https://create.roblox.com/docs/reference/engine/datatypes/Collection

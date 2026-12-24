@@ -206,6 +206,11 @@ public sealed partial class LuaXRuntime
             throw new ScriptRuntimeException("QueryDescendants expects a live local Instance and a selector string.");
         var queries = new LocalDescendantQueryParser(args[index].String).Parse();
         SynchronizeInstances();
+        return DynValue.NewTable(EvaluateLocalDescendants(root, queries));
+    }
+
+    private Table EvaluateLocalDescendants(SceneNode root, List<List<QueryStep>> queries)
+    {
         var result = new Table(script);
         int work = 0;
         var negations = new Dictionary<(string Scope, QueryFilter Filter), HashSet<string>>();
@@ -267,6 +272,6 @@ public sealed partial class LuaXRuntime
         int indexResult = 1;
         foreach (var node in Evaluate(root, queries))
             if (instances.TryGetValue(node.Id, out var instance)) result.Set(indexResult++, DynValue.NewTable(instance));
-        return DynValue.NewTable(result);
+        return result;
     }
 }

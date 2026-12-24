@@ -44,3 +44,9 @@ library, including raw table iteration and endpoint result arities. Managed
 callbacks preserve the local interpreter's underlying table key traversal.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lbaselib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX math.fmod, math.rad and math.deg behavior was checked against the Luau
+VM's math library (C fmod and radians-per-degree conversion), independently
+implemented using managed double-precision remainder and arithmetic.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
+Consulted 2026-12-24; the same MIT license applies.

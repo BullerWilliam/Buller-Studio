@@ -88,7 +88,12 @@ public partial class PlayerWindow : Window
         InitializeComponent();
         GameGuiCanvas.SizeChanged += (_, _) => RefreshGameGui();
         GameGuiCanvas.AddHandler(Mouse.MouseWheelEvent, new MouseWheelEventHandler((_, args) =>
-            runtime?.NotifyLocalPointerWheel(args.Delta, args.Handled)), true);
+        {
+            if(!args.Handled && runtime is not null && GuiRenderService.FindLocalPageWheelTarget(
+                GameGuiCanvas,args.OriginalSource as DependencyObject,args.GetPosition(GameGuiCanvas)) is {} target)
+                args.Handled=runtime.TryNavigateLocalPageWheel(target.Layout.Id,target.Parent.Id,args.Delta);
+            runtime?.NotifyLocalPointerWheel(args.Delta,args.Handled);
+        }), true);
         this.project = project;
         GameProjectStore.EnsureProject(project);
         project.Players.Children.RemoveAll(node => node.Type == "Player" && node.Name == "LocalPlayer");
@@ -341,7 +346,7 @@ public partial class PlayerWindow : Window
         }
         else if (character is { } generatedCharacter)
         {
-            if (activeTool is not null) EquipTool(null);
+            if (character is not null) EquipTool(null);
             if (seats is not null)
                 foreach (var node in seats.BeforePhysics(true)) SyncSeatNode(node);
             runtime?.RemoveExternalSubtree(generatedCharacter.Model);
@@ -384,7 +389,7 @@ public partial class PlayerWindow : Window
 
     private void ResetManagedBackpack()
     {
-        if(activeTool is not null)EquipTool(null);
+        if(character is not null)EquipTool(null);
         if(runtime?.ResetLocalPlayerBackpack(localPlayer) is not {} replacement)return;
         backpack=replacement;
         toolHotbar.Clear();
@@ -499,23 +504,26 @@ public partial class PlayerWindow : Window
         jumpRequested = false;
         if (character is not null) runtime?.SynchronizeExternalProperty(character.Root, "Velocity");
         runtime?.UpdateBeforePhysics(elapsed);
+        ReconcileEquippedTool();
         physics.Step(elapsed);
         runtime?.ObserveLocalPhysicsFrame(physics, wallElapsed);
         UpdateSpawnTeamChange();
         if (seats is not null)
             foreach (var node in seats.AfterPhysics()) SyncSeatNode(node);
         runtime?.UpdateHumanoidDeaths();
-        if (character?.NeedsRespawn == true)
+        if (character is { NeedsRespawn: true } respawning)
         {
             if (seats is not null)
                 foreach (var node in seats.BeforePhysics(true)) SyncSeatNode(node);
-            if (activeTool is not null) EquipTool(null);
             ResetManagedBackpack();
-            foreach (var node in character.Respawn()) SyncCharacterNode(node);
-            runtime?.SetLocalHumanoidMoveInput(character.Humanoid, character.Root, Vector3.Zero);
-            ResetSpawnProtection();
-            runtime?.SynchronizeExternalProperty(character.Humanoid, "Health");
-            ResetPlayerGui();
+            if (ReferenceEquals(character,respawning))
+            {
+                foreach (var node in respawning.Respawn()) SyncCharacterNode(node);
+                runtime?.SetLocalHumanoidMoveInput(respawning.Humanoid, respawning.Root, Vector3.Zero);
+                ResetSpawnProtection();
+                runtime?.SynchronizeExternalProperty(respawning.Humanoid, "Health");
+                ResetPlayerGui();
+            }
         }
         else if (character is not null)
         {
@@ -525,6 +533,8 @@ public partial class PlayerWindow : Window
         }
         UpdateEquippedToolGrip();
         runtime?.UpdateAfterPhysicsWithContacts(elapsed);
+        ReconcileEquippedTool();
+        UpdateEquippedToolGrip();
         renderer.UpdateParticleEffects(elapsed);
         var interactionRoot = FindLocalPlayerInteractionRoot();
         var nearbyPrompt = interactionRoot is null ? null : ProximityPromptService.FindNearest(project, interactionRoot, runtime?.ProximityPromptsEnabled ?? true);
@@ -905,54 +915,56 @@ public partial class PlayerWindow : Window
 
     private void EquipTool(SceneNode? tool)
     {
-        if (activeTool is { } oldTool)
+        if(character is null||runtime is null)return;
+        if(tool is not null&&tool.RequiresHandle&&FindToolHandle(tool) is null)
         {
-            runtime?.DeactivateTool(oldTool.Id);
-            runtime?.InvokeToolEquipped(oldTool.Id, false);
-            if (character is not null) runtime?.SetParent(oldTool, backpack);
-            foreach (var part in new[] { oldTool }.Concat(GameProjectStore.Flatten(oldTool.Children)).Where(SceneNodeTypes.IsBasePart))
+            Title=$"{project.Name} — {tool.Name} needs a Handle";
+            return;
+        }
+        if(tool is null)runtime.UnequipHumanoidTools(character.Humanoid);
+        else runtime.EquipHumanoidTool(character.Humanoid,tool);
+        ReconcileEquippedTool();
+        UpdateEquippedToolGrip();
+    }
+
+    private void ReconcileEquippedTool()
+    {
+        var tool=character is null?null:runtime?.GetEquippedHumanoidTool(character.Model);
+        if(ReferenceEquals(activeTool,tool))return;
+        if(activeTool is {} oldTool)
+        {
+            foreach(var part in new[]{oldTool}.Concat(GameProjectStore.Flatten(oldTool.Children)).Where(SceneNodeTypes.IsBasePart))
             {
-                if (!equippedToolParts.Remove(part.Id, out var state)) continue;
-                part.Position = state.Position;
-                part.Rotation = state.Rotation;
-                part.Anchored = state.Anchored;
-                part.CanCollide = state.CanCollide;
+                if(!equippedToolParts.Remove(part.Id,out var state)||FindRuntimeNode(part.Id) is null)continue;
+                part.Position=state.Position;
+                part.Rotation=state.Rotation;
+                part.Anchored=state.Anchored;
+                part.CanCollide=state.CanCollide;
                 SyncCharacterNode(part);
             }
-            activeTool = null;
+            equippedToolParts.Clear();
+            activeTool=null;
         }
-        if (tool is null) { Title = project.Name; renderer.Refresh(project); return; }
-        var handle = FindToolHandle(tool);
-        if (tool.RequiresHandle && handle is null)
+        if(tool is null){Title=project.Name;renderer.Refresh(project);return;}
+        activeTool=tool;
+        if(!toolHotbar.Contains(tool))toolHotbar.Add(tool);
+        var handle=FindToolHandle(tool);
+        if(handle is not null)
         {
-            Title = $"{project.Name} — {tool.Name} needs a Handle";
-            renderer.Refresh(project);
-            return;
-        }
-        if (character is not null && (runtime is null || !runtime.SetParent(tool, character.Model)))
-        {
-            Title = project.Name;
-            renderer.Refresh(project);
-            return;
-        }
-        activeTool = tool;
-        runtime?.InvokeToolEquipped(tool.Id, true);
-        if (handle is not null)
-        {
-            var handleRotation = RotationMath.FromDegrees(handle.Rotation);
-            var inverseHandleRotation = Matrix4x4.Transpose(handleRotation);
-            foreach (var part in new[] { tool }.Concat(GameProjectStore.Flatten(tool.Children)).Where(SceneNodeTypes.IsBasePart))
+            var handleRotation=RotationMath.FromDegrees(handle.Rotation);
+            var inverseHandleRotation=Matrix4x4.Transpose(handleRotation);
+            foreach(var part in new[]{tool}.Concat(GameProjectStore.Flatten(tool.Children)).Where(SceneNodeTypes.IsBasePart))
             {
-                var worldOffset = new Vector3(part.Position[0] - handle.Position[0], part.Position[1] - handle.Position[1], part.Position[2] - handle.Position[2]);
-                var localOffset = Vector3.TransformNormal(worldOffset, inverseHandleRotation);
-                var rotationOffset = RotationMath.FromDegrees(part.Rotation) * inverseHandleRotation;
-                equippedToolParts[part.Id] = new EquippedPartState([localOffset.X, localOffset.Y, localOffset.Z], rotationOffset, (float[])part.Position.Clone(), (float[])part.Rotation.Clone(), part.Anchored, part.CanCollide);
-                part.Anchored = true;
-                part.CanCollide = false;
+                var worldOffset=new Vector3(part.Position[0]-handle.Position[0],part.Position[1]-handle.Position[1],part.Position[2]-handle.Position[2]);
+                var localOffset=Vector3.TransformNormal(worldOffset,inverseHandleRotation);
+                var rotationOffset=RotationMath.FromDegrees(part.Rotation)*inverseHandleRotation;
+                equippedToolParts[part.Id]=new EquippedPartState([localOffset.X,localOffset.Y,localOffset.Z],rotationOffset,(float[])part.Position.Clone(),(float[])part.Rotation.Clone(),part.Anchored,part.CanCollide);
+                part.Anchored=true;
+                part.CanCollide=false;
+                SyncCharacterNode(part);
             }
         }
-        Title = $"{project.Name} — Tool: {tool.Name}";
-        UpdateEquippedToolGrip();
+        Title=$"{project.Name} — Tool: {tool.Name}";
         renderer.Refresh(project);
     }
 
