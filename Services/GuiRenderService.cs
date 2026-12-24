@@ -556,13 +556,14 @@ public static class GuiRenderService
         var nominalGridHeight=gridRows*grid.CellHeight+Math.Max(0,gridRows-1)*grid.GapY;
         var gridOriginX=gridLayout is null?0:AlignmentOffset(innerWidth,nominalGridWidth,gridLayout.HorizontalAlignment);
         var gridOriginY=gridLayout is null?0:AlignmentOffset(innerHeight,nominalGridHeight,gridLayout.VerticalAlignment);
-        var listSizes = listLayout is null ? [] : GetListSizes(children, listLayout, innerWidth, innerHeight);
+        var wrappedList=listLayout is {ListWraps:true} && gridLayout is null?GetWrappedListLayout(children,listLayout,innerWidth,innerHeight):null;
+        var listSizes = wrappedList?.Sizes ?? (listLayout is null ? [] : GetListSizes(children, listLayout, innerWidth, innerHeight));
         var listSpacing = listLayout is null ? 0 : GetListSpacing(listLayout, innerWidth, innerHeight);
         var listCrossSize = listLayout is null || listSizes.Length == 0 ? 0 :
             children.Select((node, index) => (listLayout.LayoutDirection == "Horizontal" ? listSizes[index].Height : listSizes[index].Width) * GetScale(node)).Max();
         var cursorX = padding.Left;
         var cursorY = padding.Top;
-        if (listLayout is not null && children.Length > 0)
+        if (listLayout is not null && children.Length > 0 && wrappedList is null)
         {
             if (listLayout.LayoutDirection == "Horizontal")
                 cursorX += AlignmentOffset(innerWidth, children.Select((node, index) => listSizes[index].Width * GetScale(node)).Sum() + listSpacing * (children.Length - 1), listLayout.HorizontalAlignment);
@@ -591,6 +592,11 @@ public static class GuiRenderService
                 width = grid.CellWidth;
                 height = grid.CellHeight;
             }
+            else if(wrappedList is not null)
+            {
+                left=padding.Left+wrappedList.Positions[index].X;
+                top=padding.Top+wrappedList.Positions[index].Y;
+            }
             else if (listLayout is not null)
             {
                 if (listLayout.LayoutDirection == "Horizontal")
@@ -615,7 +621,7 @@ public static class GuiRenderService
             var constrained = listLayout is not null && gridLayout is null ? new Size(width, height) : ApplyLayoutConstraints(node, width, height, innerWidth, innerHeight);
             width = constrained.Width;
             height = constrained.Height;
-            if (listLayout is not null && gridLayout is null)
+            if (listLayout is not null && gridLayout is null && wrappedList is null)
             {
                 if (listLayout.LayoutDirection == "Horizontal")
                 {
@@ -652,6 +658,8 @@ public static class GuiRenderService
             var height=Math.Max(occupiedGridHeight,nominalGridHeight);
             localLayoutGeometry.Add(canvas,new(gridLayout,width,height,grid.CellWidth,grid.CellHeight,gridColumns,gridRows));
         }
+        else if(wrappedList is not null && listLayout is not null)
+            localLayoutGeometry.Add(canvas,new(listLayout,wrappedList.Content.Width,wrappedList.Content.Height,0,0,0,0));
         else if(listLayout is not null)
         {
             var horizontal=listLayout.LayoutDirection=="Horizontal";
@@ -1059,8 +1067,8 @@ public static class GuiRenderService
             var placeholder = new TextBlock
             {
                 Text = node.PlaceholderText,
-                Foreground = ForegroundFor(node),
-                Opacity = .55,
+                Foreground = new SolidColorBrush(WithTransparency(ColorFrom(node.PlaceholderColor3,Colors.LightGray),node.TextTransparency)),
+                FontSize=fontSize,
                 Margin = new Thickness(5,4,5,4),
                 TextAlignment = TextHorizontal(node),
                 VerticalAlignment = TextVertical(node),
@@ -1810,6 +1818,12 @@ public static class GuiRenderService
             children = listLayout.SortOrder == "Name"
                 ? children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray()
                 : children.OrderBy(node => node.LayoutOrder).ToArray();
+        if(listLayout is {ListWraps:true} && !parent.Children.Any(node=>node.Type=="UIGridLayout"))
+        {
+            var plan=GetWrappedListLayout(children,listLayout,innerWidth,innerHeight);
+            return new Size(Math.Max(availableWidth,padding.Left+plan.Content.Width+padding.Right),
+                Math.Max(availableHeight,padding.Top+plan.Content.Height+padding.Bottom));
+        }
         var logicalSizes = listLayout is null
             ? children.Select(node => GetElementSize(node, innerWidth, innerHeight)).ToArray()
             : GetListSizes(children, listLayout, innerWidth, innerHeight);
@@ -1984,6 +1998,56 @@ public static class GuiRenderService
 
     private static double GetListSpacing(SceneNode layout, double availableWidth, double availableHeight) =>
         Math.Max(0, layout.ListPaddingScale * (layout.LayoutDirection == "Horizontal" ? availableWidth : availableHeight) + layout.LayoutSpacing);
+
+    private sealed record WrappedListPlan(Size[] Sizes,Point[] Positions,Size Content);
+
+    private static WrappedListPlan GetWrappedListLayout(SceneNode[] children,SceneNode layout,double availableWidth,double availableHeight)
+    {
+        var horizontal=layout.LayoutDirection=="Horizontal";
+        var mainCapacity=horizontal?availableWidth:availableHeight;
+        var crossCapacity=horizontal?availableHeight:availableWidth;
+        var mainAlignment=horizontal?layout.HorizontalAlignment:layout.VerticalAlignment;
+        var crossAlignment=horizontal?layout.VerticalAlignment:layout.HorizontalAlignment;
+        var spacing=GetListSpacing(layout,availableWidth,availableHeight);
+        var basis=children.Select(child=>
+        {
+            var size=GetElementSize(child,availableWidth,availableHeight);
+            return (horizontal?size.Width:size.Height)*GetScale(child);
+        }).ToArray();
+        var ranges=LocalListWrapping.Split(basis,mainCapacity,spacing);
+        var sizes=new Size[children.Length];
+        var positions=new Point[children.Length];
+        var lineMain=new double[ranges.Length];
+        var lineCross=new double[ranges.Length];
+        for(var line=0;line<ranges.Length;line++)
+        {
+            var (start,count)=ranges[line];
+            var items=children[start..(start+count)];
+            var fitted=GetListSizes(items,layout,availableWidth,availableHeight);
+            fitted.CopyTo(sizes,start);
+            lineMain[line]=items.Select((child,index)=>(horizontal?fitted[index].Width:fitted[index].Height)*GetScale(child)).Sum()+spacing*Math.Max(0,count-1);
+            lineCross[line]=items.Select((child,index)=>(horizontal?fitted[index].Height:fitted[index].Width)*GetScale(child)).Max();
+        }
+        var contentMain=lineMain.Length==0?0:lineMain.Max();
+        var contentCross=lineCross.Sum()+spacing*Math.Max(0,ranges.Length-1);
+        var crossCursor=AlignmentOffset(crossCapacity,contentCross,crossAlignment);
+        for(var line=0;line<ranges.Length;line++)
+        {
+            var (start,count)=ranges[line];
+            var mainCursor=AlignmentOffset(mainCapacity,lineMain[line],mainAlignment);
+            for(var index=start;index<start+count;index++)
+            {
+                var size=sizes[index];
+                var scale=GetScale(children[index]);
+                var cross=(horizontal?size.Height:size.Width)*scale;
+                var crossPosition=crossCursor+AlignmentOffset(lineCross[line],cross,GetItemLineAlignment(children[index],crossAlignment));
+                positions[index]=horizontal?new Point(mainCursor,crossPosition):new Point(crossPosition,mainCursor);
+                mainCursor+=(horizontal?size.Width:size.Height)*scale+spacing;
+            }
+            crossCursor+=lineCross[line]+spacing;
+        }
+        return new WrappedListPlan(sizes,positions,horizontal?new Size(contentMain,contentCross):new Size(contentCross,contentMain));
+    }
 
     private static Size[] GetListSizes(SceneNode[] children, SceneNode layout, double availableWidth, double availableHeight)
     {

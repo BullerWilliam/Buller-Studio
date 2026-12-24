@@ -2346,6 +2346,28 @@
           "Persistent typed TextTruncate modes, exact signals, source preservation; native WPF visual fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-placeholder-color-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPlaceholderColorSmoke/LocalPlaceholderColorSmoke.csproj",
+      "source": "SmokeTests/LocalPlaceholderColorSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Persistent typed PlaceholderColor3, exact signals, and independent local hint text color; WPF native visual fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "local-list-wrap-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalListWrapSmoke/LocalListWrapSmoke.csproj",
+      "source": "SmokeTests/LocalListWrapSmoke/Program.cs",
+      "coverage": {
+        "UIListLayout": [
+          "Persistent typed Wraps and actual row/column grouping, layout extent and flex per line; WPF fixture crosscompile only"
+        ]
+      }
     }
   ]
 }

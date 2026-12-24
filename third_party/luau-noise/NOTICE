@@ -26,3 +26,9 @@ string library, including the two-argument repetition semantics and doubling
 copy approach, independently implemented in managed C# with local bounds.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX table.insert and table.remove behavior was checked against the Luau VM's
+raw table operations, including out-of-range insertion and empty removal
+results, independently implemented in managed C# with local bounds.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/ltablib.cpp
+Consulted 2026-12-24; the same MIT license applies.

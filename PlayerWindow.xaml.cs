@@ -289,7 +289,7 @@ public partial class PlayerWindow : Window
             runtime?.SynchronizeExternalProperty(node, "Playing");
             runtime?.SynchronizeExternalProperty(node, "TimePosition");
         }, (node, signal) => runtime?.FireSoundSignal(node, signal));
-        soundPlayback.Update(character?.Root.Position ?? camera.Position);
+        soundPlayback.Update(runtime is null ? camera.Position : runtime.GetLocalSoundListenerPosition());
         RefreshGameGui();
         updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
         lastUpdateTimestamp = Stopwatch.GetTimestamp();
@@ -568,7 +568,7 @@ public partial class PlayerWindow : Window
             VehicleHudText.Text = $"Throttle  {vehicle.VehicleSeatThrottleFloat:+0.0;-0.0;0.0}\nSteer  {vehicle.VehicleSeatSteerFloat:+0.0;-0.0;0.0}\nMotor hinges  {vehicle.VehicleSeatAreHingesDetected}";
         }
         else VehicleHud.Visibility = Visibility.Collapsed;
-        soundPlayback.Update(character?.Root.Position ?? project.Workspace.Children.First(node => node.Type == "Camera").Position);
+        soundPlayback.Update(runtime is null ? project.Workspace.Children.First(node => node.Type == "Camera").Position : runtime.GetLocalSoundListenerPosition());
         UpdateBillboardGuiPositions();
     }
 

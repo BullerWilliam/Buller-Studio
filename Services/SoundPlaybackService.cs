@@ -53,7 +53,7 @@ public sealed class SoundPlaybackService : IDisposable
             if (!playback.Node.SoundPaused) playback.Output.Play();
     }
 
-    public void Update(float[] listenerPosition)
+    public void Update(float[]? listenerPosition)
     {
         if (disposed) return;
         var allNodes = GameProjectStore.Flatten(project).ToArray();
@@ -84,7 +84,7 @@ public sealed class SoundPlaybackService : IDisposable
             var flangeParameters = GetFlangeParameters(sound, soundGroup);
             var tremoloParameters = GetTremoloParameters(sound, soundGroup);
             var reverbParameters = GetReverbParameters(sound, soundGroup);
-            var volume = CalculateVolumeAtPosition(sound, sourcePosition, listenerPosition, soundGroupVolume, project.SoundService.SoundServiceVolume);
+            var volume = LocalSoundAttenuation.CalculateVolumeAtPosition(sound, sourcePosition, listenerPosition, soundGroupVolume, project.SoundService.SoundServiceVolume);
             var compressorParameters = GetCompressorParameters(sound, nodes, nodesById);
             if (active.TryGetValue(sound.Id, out var playback) && string.Equals(playback.Path, path, StringComparison.OrdinalIgnoreCase))
             {
@@ -132,36 +132,7 @@ public sealed class SoundPlaybackService : IDisposable
         Vector3? sourcePosition = parentPart is not null && SceneNodeTypes.IsBasePart(parentPart) && parentPart.Position.Length >= 3
             ? new Vector3(parentPart.Position[0], parentPart.Position[1], parentPart.Position[2])
             : null;
-        return CalculateVolumeAtPosition(sound, sourcePosition, listenerPosition, soundGroupVolume, masterVolume);
-    }
-
-    private static double CalculateVolumeAtPosition(SceneNode sound, Vector3? sourcePosition, float[] listenerPosition, float soundGroupVolume, float masterVolume)
-    {
-        var soundVolume = float.IsFinite(sound.Volume) ? Math.Clamp(sound.Volume, 0, 1) : 0;
-        var groupVolume = float.IsFinite(soundGroupVolume) ? Math.Clamp(soundGroupVolume, 0, 1) : 1;
-        var master = float.IsFinite(masterVolume) ? Math.Clamp(masterVolume, 0, 1) : 1;
-        var volume = soundVolume * groupVolume * master;
-        if (sourcePosition is null || listenerPosition is null || listenerPosition.Length < 3) return volume;
-        var dx = sourcePosition.Value.X - listenerPosition[0];
-        var dy = sourcePosition.Value.Y - listenerPosition[1];
-        var dz = sourcePosition.Value.Z - listenerPosition[2];
-        var distance = MathF.Sqrt(dx * dx + dy * dy + dz * dz);
-        if (!float.IsFinite(distance)) return 0;
-        var minimum = float.IsFinite(sound.RollOffMinDistance) ? Math.Clamp(sound.RollOffMinDistance, 0, 1000) : 10;
-        var maximum = float.IsFinite(sound.RollOffMaxDistance) ? Math.Clamp(sound.RollOffMaxDistance, minimum + .01f, 10000) : 100;
-        if (distance <= minimum) return volume;
-        if (distance >= maximum) return 0;
-        var linear = Math.Clamp(1 - (distance - minimum) / (maximum - minimum), 0, 1);
-        var inverse = minimum <= 0 ? 0 : Math.Clamp(minimum / distance, 0, 1);
-        var attenuation = sound.RollOffMode switch
-        {
-            "Linear" => linear,
-            "LinearSquare" => linear * linear,
-            "Inverse" => inverse,
-            "InverseTapered" => Math.Min(inverse, linear * linear),
-            _ => Math.Min(inverse, linear * linear)
-        };
-        return volume * attenuation;
+        return LocalSoundAttenuation.CalculateVolumeAtPosition(sound, sourcePosition, listenerPosition, soundGroupVolume, masterVolume);
     }
 
     private static Vector3? GetSpatialSoundPosition(SceneNode sound, IReadOnlyList<SceneNode> nodes)

@@ -536,6 +536,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LegacyAnnouncementText { get; set; }
     public string Text { get; set; } = "Text";
     public string PlaceholderText { get; set; } = string.Empty;
+    public string PlaceholderColor3 { get; set; } = "#B3B3B3";
     public string TextColor { get; set; } = "#FFFFFF";
     public string TextTruncate { get; set; } = "None";
     public string TextXAlignment { get; set; } = "Center";
@@ -570,6 +571,7 @@ public sealed class SceneNode
     public string StrokeLineJoinMode { get; set; } = "Round";
     public float LayoutSpacing { get; set; }
     public float ListPaddingScale { get; set; }
+    public bool ListWraps { get; set; }
     public string GridStartCorner { get; set; } = "TopLeft";
     public float[] CellSize { get; set; } = [100, 100];
     public float[] CellSizeScale { get; set; } = [0, 0];

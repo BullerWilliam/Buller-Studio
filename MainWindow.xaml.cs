@@ -2707,7 +2707,11 @@ public partial class MainWindow : Window
             AddComboField("Font", LocalTextFontMap.LegacyNames.Append("Unknown").ToArray(), LocalTextFontMap.LegacyNameFor(guiFont,node.GuiFontLegacyName));
             AddComboField("FontWeight", LocalFontFaceData.Weights, guiFont.Weight);
             AddComboField("FontStyle", LocalFontFaceData.Styles, guiFont.Style);
-            if (node.Type == "TextBox") AddTextField("PlaceholderText", node.PlaceholderText);
+            if (node.Type == "TextBox")
+            {
+                AddTextField("PlaceholderText",node.PlaceholderText);
+                AddTextField("PlaceholderColor3",node.PlaceholderColor3);
+            }
             AddTextField("TextSize", node.TextSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("TextTransparency", node.TextTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("TextStrokeColor3",node.GuiTextStrokeColor3);
@@ -2817,6 +2821,7 @@ public partial class MainWindow : Window
             AddComboField("VerticalAlignment", ["Top", "Center", "Bottom"], node.VerticalAlignment);
             AddComboField("SortOrder", ["LayoutOrder", "Name"], node.SortOrder);
             AddTextField("Padding", GuiUDimText([node.ListPaddingScale, node.LayoutSpacing]));
+            AddCheckField("Wraps",node.ListWraps);
         }
         if (node.Type == "UIFlexItem")
         {
@@ -4750,6 +4755,17 @@ public partial class MainWindow : Window
         else if (property == "EmissiveMaskContent" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceEmissiveMask = text;
         else if (property == "Texture" && target.Type is ("Part" or "ParticleEmitter" or "Trail") || property == "TextureId" && target.Type is ("MeshPart" or "SpecialMesh" or "FileMesh")) target.Texture = text;
         else if (property == "TextColor") target.TextColor = text;
+        else if(property=="PlaceholderColor3" && target.Type=="TextBox")
+        {
+            if(!Regex.IsMatch(text,"^#[0-9A-Fa-f]{6}$"))
+            {
+                SetStatus("Enter a placeholder color as #RRGGBB.");
+                box.Text=target.PlaceholderColor3;
+                return;
+            }
+            target.PlaceholderColor3=text.ToUpperInvariant();
+            box.Text=target.PlaceholderColor3;
+        }
         else if(property=="TextStrokeColor3" && target.Type is ("TextLabel" or "TextButton" or "TextBox"))
         {
             if(!Regex.IsMatch(text,"^#[0-9A-Fa-f]{6}$"))
@@ -5179,6 +5195,7 @@ public partial class MainWindow : Window
         if (property == "PassThrough" && target.Type == "PathfindingModifier") target.PathfindingPassThrough = box.IsChecked == true;
         if (property == "IsBidirectional" && target.Type == "PathfindingLink") target.PathfindingLinkBidirectional = box.IsChecked == true;
         if (property == "ResetOnSpawn" && target.Type == "ScreenGui") target.ResetOnSpawn = box.IsChecked == true;
+        if(property=="Wraps" && target.Type=="UIListLayout")target.ListWraps=box.IsChecked==true;
         if (property == "ScrollingEnabled" && target.Type == "ScrollingFrame") target.ScrollingEnabled = box.IsChecked == true;
         if (property == "Circular" && target.Type == "UIPageLayout") target.Circular = box.IsChecked == true;
         if (property == "RequiresHandle" && target.Type == "Tool") target.RequiresHandle = box.IsChecked == true;
@@ -7322,7 +7339,7 @@ public partial class MainWindow : Window
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.Add("TextWrapped");
         if(node.Type is "TextLabel" or "TextButton")members.Add("TextTruncate");
         if (node.Type is "TextButton" or "ImageButton") members.Add("AutoButtonColor");
-        if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText"]);
+        if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText", "PlaceholderColor3"]);
         if (node.Type is "TextButton" or "ImageButton" or "Tool") members.Add("Activated");
         if (node.Type == "Tool") members.AddRange(["Equipped", "Unequipped"]);
         if (node.Type is "TextButton" or "ImageButton") members.AddRange(["MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseButton2Down", "MouseButton2Up", "SecondaryActivated"]);
@@ -7336,7 +7353,7 @@ public partial class MainWindow : Window
         if (node.Type == "UIShadow") members.AddRange(["BlurRadius", "Color", "Enabled", "Inset", "Mode", "Offset", "ShowBehindParent", "Spread", "Transparency", "ZIndex"]);
         if (node.Type == "UIPadding") members.AddRange(["PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom"]);
         if (node.Type == "UIScale") members.Add("Scale");
-        if (node.Type == "UIListLayout") members.AddRange(["AbsoluteContentSize", "FillDirection", "Padding", "LayoutDirection", "LayoutSpacing", "HorizontalAlignment", "VerticalAlignment", "SortOrder"]);
+        if (node.Type == "UIListLayout") members.AddRange(["AbsoluteContentSize", "FillDirection", "Padding", "LayoutDirection", "LayoutSpacing", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Wraps"]);
         if (node.Type == "UIFlexItem") members.AddRange(["FlexMode", "GrowRatio", "ShrinkRatio", "ItemLineAlignment"]);
         if (node.Type == "UIGridLayout") members.AddRange(["AbsoluteContentSize", "AbsoluteCellSize", "AbsoluteCellCount", "CellSize", "CellPadding", "FillDirection", "FillDirectionMaxCells", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder"]);
         if (node.Type == "UITableLayout") members.AddRange(["LayoutSpacing", "TableColumns"]);
@@ -10209,6 +10226,7 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["TextEditable"] = "boolean — allow typing into a TextBox.",
         ["ClearTextOnFocus"] = "boolean — clear a TextBox when it receives focus during play.",
         ["PlaceholderText"] = "string — hint shown in an empty TextBox.",
+        ["PlaceholderColor3"] = "Color3 — color of the hint shown in an empty TextBox.",
         ["MinTextSize"] = "number — minimum rendered font size for UITextSizeConstraint.",
         ["MaxTextSize"] = "number — maximum rendered font size for UITextSizeConstraint.",
         ["Anchored"] = "boolean — Whether the part is anchored.",

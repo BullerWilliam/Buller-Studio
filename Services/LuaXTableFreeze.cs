@@ -50,7 +50,7 @@ public sealed partial class LuaXRuntime
             if (original.Type is DataType.Function or DataType.ClrFunction)
                 script.Globals.Set(name, script.Call(factory, original, guard));
         }
-        foreach (var name in new[] { "insert", "remove", "sort" })
+        foreach (var name in new[] { "sort" })
         {
             var original = library.Get(name);
             if (original.Type is DataType.Function or DataType.ClrFunction)

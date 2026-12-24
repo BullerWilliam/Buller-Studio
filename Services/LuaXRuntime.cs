@@ -403,6 +403,7 @@ public sealed partial class LuaXRuntime
         activeTweens.Clear();
         animationTracks.Clear();
         registeredLocalAnimations.Clear();
+        ResetLocalSoundListener();
         bindableInvocationScopes.Clear();
         activeScripts.Clear();
         scheduledTasks.Clear();
@@ -1133,6 +1134,7 @@ public sealed partial class LuaXRuntime
         InstallLocalGuiEnums(enumTable);
         InstallLocalGuiStateEnum(enumTable);
         InstallLocalSortDirectionEnum(enumTable);
+        InstallLocalListenerTypeEnum(enumTable);
         var keyCodeEnum = new Table(script);
         foreach (var keyCode in SupportedKeyCodes.Where(keyCode => keyCode != "Unknown")) keyCodeEnum.Set(keyCode, DynValue.NewString(keyCode));
         enumTable.Set("KeyCode", DynValue.NewTable(keyCodeEnum));
@@ -1893,6 +1895,43 @@ public sealed partial class LuaXRuntime
     {
         if (script.Globals.Get("table").Type != DataType.Table) return;
         var library = script.Globals.Get("table").Table;
+        static int ReadMutatorIndex(DynValue value, string method)
+        {
+            var index = Math.Truncate(value.CastToNumber() ?? double.NaN);
+            if (!double.IsFinite(index) || index < int.MinValue || index > int.MaxValue)
+                throw new ScriptRuntimeException($"table.{method} expects a signed 32-bit index.");
+            return (int)index;
+        }
+        library.Set("insert", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count is not (2 or 3)) throw new ScriptRuntimeException("table.insert expects two or three arguments.");
+            var table = RequireLuauTable(args[0], "insert");
+            if (table.ReadOnly) throw new ScriptRuntimeException("cannot modify a frozen table.");
+            int length = table.Length;
+            if (args.Count == 2 && length == int.MaxValue) throw new ScriptRuntimeException("table.insert index overflow.");
+            int position = args.Count == 2 ? length + 1 : ReadMutatorIndex(args[1], "insert");
+            if (position >= 1 && position <= length)
+            {
+                if (length == int.MaxValue || (long)length - position >= 1000000) throw new ScriptRuntimeException("table.insert shift exceeds local limit.");
+                for (int index = length; index >= position; index--) table.Set(DynValue.NewNumber(index + 1), table.Get(DynValue.NewNumber(index)));
+            }
+            table.Set(DynValue.NewNumber(position), args[args.Count - 1]);
+            return DynValue.Void;
+        }));
+        library.Set("remove", DynValue.NewCallback((_, args) =>
+        {
+            if (args.Count == 0) throw new ScriptRuntimeException("table.remove expects a table.");
+            var table = RequireLuauTable(args[0], "remove");
+            int length = table.Length;
+            int position = args.Count < 2 || args[1].IsNil() ? length : ReadMutatorIndex(args[1], "remove");
+            if (position < 1 || position > length) return DynValue.Void;
+            if (table.ReadOnly) throw new ScriptRuntimeException("cannot modify a frozen table.");
+            if ((long)length - position >= 1000000) throw new ScriptRuntimeException("table.remove shift exceeds local limit.");
+            var result = table.Get(DynValue.NewNumber(position));
+            for (int index = position; index < length; index++) table.Set(DynValue.NewNumber(index), table.Get(DynValue.NewNumber(index + 1)));
+            table.Set(DynValue.NewNumber(length), DynValue.Nil);
+            return result.IsNil() ? DynValue.Nil : result;
+        }));
         library.Set("getn", DynValue.NewCallback((_, args) =>
         {
             if (args.Count == 0) throw new ScriptRuntimeException("table.getn expects a table.");
@@ -2675,6 +2714,7 @@ public sealed partial class LuaXRuntime
             instance.Set("KeyboardKeyCode", DynValue.NewString(node.KeyboardKeyCode));
         }
         if (node.Type is "ProximityPrompt" or "ClickDetector") instance.Set("MaxActivationDistance", DynValue.NewNumber(node.MaxActivationDistance));
+        if (node.Type == "SoundService") InstallLocalSoundListener(node, instance);
         if (node.Type is "Sound" or "SoundGroup" or "SoundService")
             instance.Set("Volume", DynValue.NewNumber(node.Type == "SoundGroup" ? node.SoundGroupVolume : node.Type == "SoundService" ? node.SoundServiceVolume : node.Volume));
         if (node.Type == "PitchShiftSoundEffect") instance.Set("Octave", DynValue.NewNumber(node.PitchShiftOctave));
@@ -4159,6 +4199,8 @@ public sealed partial class LuaXRuntime
             if (IsLocalGuiFontMember(node,name)) return GetLocalGuiFont(node,name);
             if (IsLocalImageSamplingMember(node,name)) return GetLocalImageSampling(node,name);
             if (IsScrollBarTransparencyMember(node,name)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
+            if (IsLocalPlaceholderColorMember(node,name)) return TextColorValue(node.PlaceholderColor3);
+            if (IsLocalListWrapMember(node,name)) return DynValue.NewBoolean(node.ListWraps);
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
             if (IsLocalTextStrokeMember(node,name)) return GetLocalTextStroke(node,name);
             if (IsTextBoxWrapMember(node,name)) return DynValue.NewBoolean(node.TextWrapped);
@@ -4210,6 +4252,8 @@ public sealed partial class LuaXRuntime
                 if (IsLocalGuiFontMember(node,args[1].String)) return SetLocalGuiFont(node,args[1].String,args[2]);
                 if (IsLocalImageSamplingMember(node,args[1].String)) return SetLocalImageSampling(node,args[1].String,args[2]);
                 if (IsScrollBarTransparencyMember(node,args[1].String)) return SetScrollBarTransparency(node,args[2]);
+                if (IsLocalPlaceholderColorMember(node,args[1].String)) return SetLocalPlaceholderColor(node,args[2]);
+                if (IsLocalListWrapMember(node,args[1].String)) return SetLocalListWrap(node,args[2]);
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
                 if (IsLocalTextStrokeMember(node,args[1].String)) return SetLocalTextStroke(node,args[1].String,args[2]);
                 if (IsTextBoxWrapMember(node,args[1].String)) return SetTextBoxWrap(node,args[2]);
@@ -4618,7 +4662,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalTextTruncateMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4630,6 +4674,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity")
         || IsBasePartCFrameMember(node, name)
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
+        || node.Type == "SoundService" && name is ("GetListener" or "SetListener")
         || node.Type == "Tool" && name == "TextureId"
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
         || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint")
@@ -8967,7 +9012,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9377,6 +9422,8 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiFontMember(node,property)) return SetLocalGuiFont(node,property,value);
         if (IsLocalImageSamplingMember(node,property)) return SetLocalImageSampling(node,property,value);
         if (IsScrollBarTransparencyMember(node,property)) return SetScrollBarTransparency(node,value);
+        if (IsLocalPlaceholderColorMember(node,property)) return SetLocalPlaceholderColor(node,value);
+        if (IsLocalListWrapMember(node,property)) return SetLocalListWrap(node,value);
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
         if (IsLocalTextStrokeMember(node,property)) return SetLocalTextStroke(node,property,value);
         if (IsTextBoxWrapMember(node,property)) return SetTextBoxWrap(node,value);
@@ -11942,6 +11989,8 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiFontMember(node,property)) return GetLocalGuiFont(node,property);
         if (IsLocalImageSamplingMember(node,property)) return GetLocalImageSampling(node,property);
         if (IsScrollBarTransparencyMember(node,property)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
+        if (IsLocalPlaceholderColorMember(node,property)) return TextColorValue(node.PlaceholderColor3);
+        if (IsLocalListWrapMember(node,property)) return DynValue.NewBoolean(node.ListWraps);
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
         if (IsLocalTextStrokeMember(node,property)) return GetLocalTextStroke(node,property);
         if (IsTextBoxWrapMember(node,property)) return DynValue.NewBoolean(node.TextWrapped);
