@@ -17,7 +17,8 @@ public sealed partial class LuaXRuntime
         });
         var factory = script.DoString("""
             local type, tonumber, tostring, error = type, tonumber, tostring, error
-            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match)
+            local pack, unpack, len = table.pack, table.unpack, string.len
+            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate)
                 if find then
                     return function(s, p, init, plain)
                         if plain or isLiteral(p) then return plainFind(s, p, init) end
@@ -31,6 +32,27 @@ public sealed partial class LuaXRuntime
                             return ''
                         end
                         return native(s,transform(p),init)
+                    end
+                end
+                if iterate then
+                    return function(s, p)
+                        if p=='()' then
+                            local st=type(s)
+                            if st~='string' and st~='number' then error('string.gmatch expects a string') end
+                            local finish, position=len(tostring(s))+1, 0
+                            return function()
+                                position=position+1
+                                if position<=finish then return position end
+                            end
+                        end
+                        local iterator = native(s, transform(p))
+                        local done=false
+                        return function()
+                            if done then return end
+                            local results=pack(iterator())
+                            if results[1]==nil then done=true; return end
+                            return unpack(results,1,results.n)
+                        end
                     end
                 end
                 if substitute then
@@ -68,7 +90,7 @@ public sealed partial class LuaXRuntime
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match")));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch")));
         }
     }
 

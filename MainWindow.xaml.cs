@@ -7422,7 +7422,7 @@ public partial class MainWindow : Window
         if (node.Type == "SpawnLocation") members.Add("Enabled");
         if (node.Type == "Seat") members.AddRange(["Occupant", "Disabled", "Sit"]);
         if (node.Type == "VehicleSeat") members.AddRange(["Occupant", "Disabled", "HeadsUpDisplay", "MaxSpeed", "Torque", "TurnSpeed", "ThrottleFloat", "SteerFloat", "AreHingesDetected"]);
-        if (node.Type == "Humanoid") members.AddRange(["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "Animator", "LoadAnimation", "TakeDamage"]);
+        if (node.Type == "Humanoid") members.AddRange(["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "Animator", "LoadAnimation", "TakeDamage", "GetLimb", "GetBodyPartR15"]);
         if (node.Type == "Animator") members.AddRange(["LoadAnimation", "GetPlayingAnimationTracks"]);
         if (node.Type == "ForceField") members.Add("Visible");
         if (node.Type == "Explosion") members.AddRange(["Position", "BlastRadius", "BlastPressure", "DestroyJointRadiusPercent", "Visible", "Hit"]);

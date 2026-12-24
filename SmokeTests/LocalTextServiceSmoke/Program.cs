@@ -18,8 +18,9 @@ var lua=new GameScript {Source="""
     params.Font=Font.fromName("Roboto",Enum.FontWeight.Light,Enum.FontStyle.Italic)
     params.Width=30
     assert(service:GetTextBoundsAsync(params)==Vector2.new(42,19))
+    params.Text="<b>abc</b><br/>&lt;x&gt;"
     params.RichText=true
-    assert(not pcall(function() service:GetTextBoundsAsync(params) end))
+    assert(service:GetTextBoundsAsync(params)==Vector2.new(42,19),"RichText bounds must be supported")
     params.RichText=false
     params.Font=Font.fromId(1234)
     assert(not pcall(function() service:GetTextBoundsAsync(params) end))
@@ -45,7 +46,8 @@ var expected=new LocalTextMeasureRequest[]
 {
     new("hello",20,"Segoe UI",700,false,120,50),
     new("abc",12.5,"Consolas",400,false,0,0),
-    new("abc",12.5,"Arial",300,true,30,0)
+    new("abc",12.5,"Arial",300,true,30,0),
+    new("<b>abc</b><br/>&lt;x&gt;",12.5,"Arial",300,true,30,0,true)
 };
 if(!requests.SequenceEqual(expected)) throw new Exception(string.Join(Environment.NewLine, requests));
 lua.Source="""

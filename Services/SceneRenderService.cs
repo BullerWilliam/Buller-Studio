@@ -819,7 +819,17 @@ public sealed class SceneRenderService
         else if (node.Type == "Explosion") builder.AddSphere(Vector3.Zero, node.ExplosionAge < 0 ? Math.Max(.1f, node.BlastRadius) : 2 + node.ExplosionAge * 6, 24, 16);
         else if (node.Type is "MeshPart" or "UnionOperation" && !string.IsNullOrWhiteSpace(node.Asset) && File.Exists(ResolveAsset(project, node.Asset)))
         {
-            try { builder = ReadMeshAsset(ResolveAsset(project, node.Asset), project, out importedMaterialFactors); }
+            try
+            {
+                if(node.Type=="MeshPart"&&node.LocalObjFactory is not null)
+                {
+                    var mesh=LocalObjMeshFactory.ReadRegistered(project,LocalObjMeshFactory.AssetUri(node.Asset));
+                    foreach(var triangle in mesh.Triangles)
+                        builder.AddTriangle(new Vector3(triangle.A.X,triangle.A.Y,triangle.A.Z),
+                            new Vector3(triangle.B.X,triangle.B.Y,triangle.B.Z),new Vector3(triangle.C.X,triangle.C.Y,triangle.C.Z));
+                }
+                else builder = ReadMeshAsset(ResolveAsset(project, node.Asset), project, out importedMaterialFactors);
+            }
             catch { importedMaterialFactors = null; builder.AddBox(Vector3.Zero, 1, 1, 1); }
         }
         else if (specialMesh is not null && specialMeshType == "FileMesh" && !string.IsNullOrWhiteSpace(specialMesh.Asset) && File.Exists(ResolveAsset(project, specialMesh.Asset)))

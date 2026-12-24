@@ -2,7 +2,7 @@ using BullerStudio.Models;
 
 namespace BullerStudio.Services;
 
-public sealed record LocalTextMeasureRequest(string Text, double Size, string NativeFamily, int Weight, bool Italic, double Width, double Height);
+public sealed record LocalTextMeasureRequest(string Text, double Size, string NativeFamily, int Weight, bool Italic, double Width, double Height, bool RichText=false);
 
 internal static class LocalTextFontMap
 {

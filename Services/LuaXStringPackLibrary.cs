@@ -134,7 +134,7 @@ public sealed partial class LuaXRuntime
         }
         byte[] EncodeInteger(BigInteger number, int width, bool signed, bool big)
         {
-            BigInteger limit = BigInteger.One << (width * 8 - (signed ? 1 : 0));
+            BigInteger limit = BigInteger.One << (Math.Min(width, 8) * 8 - (signed ? 1 : 0));
             if (number < (signed ? -limit : BigInteger.Zero) || number >= limit) throw StringPackError("integer overflow");
             if (number < 0) number += BigInteger.One << (width * 8);
             var raw = number.ToByteArray(isUnsigned: true);
@@ -213,7 +213,16 @@ public sealed partial class LuaXRuntime
             else
             {
                 var number = new BigInteger(Read(width), isUnsigned: !signed, isBigEndian: field.BigEndian);
-                result.Add(DynValue.NewNumber((double)number));
+                if (signed)
+                {
+                    if (number < long.MinValue || number > long.MaxValue) throw StringPackError("integer does not fit in signed 64 bits");
+                    result.Add(DynValue.NewNumber((double)(long)number));
+                }
+                else
+                {
+                    if (number < 0 || number > ulong.MaxValue) throw StringPackError("integer does not fit in unsigned 64 bits");
+                    result.Add(DynValue.NewNumber((double)(ulong)number));
+                }
             }
         }
         if (mode == 'p') return DynValue.NewString(Encoding.Latin1.GetString(output.ToArray()));

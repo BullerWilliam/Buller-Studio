@@ -43,14 +43,13 @@ public sealed partial class LuaXRuntime
             if (args.Count != i+1 || ReadLiveInstance(args[i]) is not { Type: "GetTextBoundsParams" } node)
                 throw new ScriptRuntimeException("GetTextBoundsAsync expects a live GetTextBoundsParams.");
             var data = node.TextBoundsParameters ?? new TextBoundsParametersData();
-            if (data.RichText) throw new ScriptRuntimeException("Local text measurement does not support rich-text markup.");
-            return MeasureLocalText(data.Text, data.Size, data.Font, data.Width, 0);
+            return MeasureLocalText(data.Text, data.Size, data.Font, data.Width, 0, data.RichText);
         }));
         service.ReadOnly = true;
         return service;
     }
 
-    private DynValue MeasureLocalText(string text, double size, LocalFontFaceData font, double width, double height)
+    private DynValue MeasureLocalText(string text, double size, LocalFontFaceData font, double width, double height,bool richText=false)
     {
         if (text.Length > 16384 || !double.IsFinite(size) || size <= 0 || size > 1000
             || !double.IsFinite(width) || width < 0 || !double.IsFinite(height) || height < 0)
@@ -58,7 +57,7 @@ public sealed partial class LuaXRuntime
         if (!LocalTextFontMap.TryNativeFont(font, out var family, out var weight, out var italic))
             throw new ScriptRuntimeException("This font family has no local text measurement mapping.");
         if (textMeasurement is null) throw new ScriptRuntimeException("The local text measurement host is unavailable.");
-        var request = new LocalTextMeasureRequest(text, size, family, weight, italic, Math.Min(width, 1000000), Math.Min(height, 1000000));
+        var request = new LocalTextMeasureRequest(text, size, family, weight, italic, Math.Min(width, 1000000), Math.Min(height, 1000000),richText);
         var bounds = textMeasurement(request);
         if (!double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height) || bounds.Width < 0 || bounds.Height < 0
             || bounds.Width > float.MaxValue || bounds.Height > float.MaxValue)

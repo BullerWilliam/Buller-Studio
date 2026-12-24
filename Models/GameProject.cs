@@ -721,6 +721,7 @@ public sealed class SceneNode
     public string ClothingColor3 { get; set; } = "#FFFFFF";
     public string Video { get; set; } = string.Empty;
     public string Texture { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalObjFactoryData? LocalObjFactory { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SurfaceAppearanceFactoryMapsLocked { get; set; }
     public string SurfaceAppearanceColorMap { get; set; } = string.Empty;
     public string SurfaceAppearanceNormalMap { get; set; } = string.Empty;

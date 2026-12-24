@@ -45,6 +45,7 @@ public sealed partial class LuaXRuntime
         }));
         InstallLocalOpaqueImageMethods(service);
         InstallLocalSurfaceAppearanceFactory(service);
+        InstallLocalObjMeshFactory(service);
         service.ReadOnly = true;
         return service;
     }

@@ -1166,6 +1166,7 @@ public sealed partial class LuaXRuntime
         InstallHapticEffectEnum(enumTable);
         InstallAvatarDescriptionEnums(enumTable);
         InstallLocalRigCreationEnums(enumTable);
+        InstallLocalHumanoidLimbEnums(enumTable);
         InstallLocalWrapEnums(enumTable);
         InstallLocalDragEnums(enumTable);
         InstallLocalDigitsEnums(enumTable);
@@ -1176,6 +1177,7 @@ public sealed partial class LuaXRuntime
         InstallAvatarRuleEnums(enumTable);
         InstallContentSourceType(enumTable);
         InstallLocalCreateContentResult(enumTable);
+        InstallLocalMeshFactoryEnums(enumTable);
         InstallMaterialAuthoringEnums(enumTable);
         InstallInputActionEnums(enumTable);
         InstallInputLabelEnums(enumTable);
@@ -3307,13 +3309,14 @@ public sealed partial class LuaXRuntime
             RegisterHumanoidRunningSignal(node, instance);
             RegisterHumanoidAirStateSignals(node, instance);
             RegisterHumanoidSeatedSignal(node, instance);
+            InstallLocalHumanoidLimbQueries(node,instance);
         }
         if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node)) instance.Set("Value", GetValueObjectValue(node));
-        if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture")
+        if ((node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture")&&node.LocalObjFactory is null)
             instance.Set("Asset", DynValue.NewString(node.Asset));
         if (node.Type is "MeshPart" or "SpecialMesh" or "FileMesh")
         {
-            instance.Set("MeshId", DynValue.NewString(node.Asset));
+            if(node.LocalObjFactory is null)instance.Set("MeshId", DynValue.NewString(node.Asset));
             instance.Set("TextureId", DynValue.NewString(node.Texture));
         }
         if (node.Type == "MeshPart") meshPartAssetStates[node.Id] = node.Asset;
@@ -4342,6 +4345,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
             if(IsLockedSurfaceFactoryMap(node,name))return ReadLockedSurfaceFactoryMap(node,name);
+            if(IsLocalObjFactoryProperty(node,name))return GetLocalObjFactoryProperty(node,name);
             if (LegacyAnnouncementService.IsAnnouncement(node) && name.Equals("Text", StringComparison.OrdinalIgnoreCase)) return GetPropertyValue(node, name);
             if (DataStoreReadOptionProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (HapticEffectProperty(node, name) is not null) return GetPropertyValue(node, name);
@@ -4469,6 +4473,7 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if(IsLockedSurfaceFactoryMap(node,args[1].String))throw new ScriptRuntimeException("Factory surface maps are read-only.");
                 if(IsLocalTerrainAppearanceProperty(node,args[1].String))return SetLocalTerrainAppearanceProperty(node,args[1].String,args[2]);
+                if(IsLocalObjFactoryProperty(node,args[1].String))throw new ScriptRuntimeException("Factory mesh geometry and fidelity are read-only.");
                 if(IsLocalViewportCameraProperty(node,args[1].String))return SetLocalViewportCameraProperty(node,args[1].String,args[2]);
                 if (IsBasePartCFrameMember(node, args[1].String)) return SetBasePartCFrame(node, args[2]);
                 if(IsLocalStarterGearProperty(node,args[1].String))throw new ScriptRuntimeException("StarterGear.Loaded is read-only.");
@@ -4920,7 +4925,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLockedSurfaceFactoryMap(node,name) ||
+        IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
         node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
@@ -4930,7 +4935,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity")
+        || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15")
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
         || IsBasePartCFrameMember(node, name)
@@ -9282,7 +9287,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if(IsLockedSurfaceFactoryMap(node,normalizedProperty))return;
+        if(IsLockedSurfaceFactoryMap(node,normalizedProperty)||IsLocalObjFactoryProperty(node,normalizedProperty))return;
         if(IsLocalTerrainAppearanceProperty(node,normalizedProperty))return;
         if(IsLocalViewportCameraProperty(node,normalizedProperty))return;
         if(IsLocalStarterGearProperty(node,normalizedProperty))return;
@@ -9691,6 +9696,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         if(IsLockedSurfaceFactoryMap(node,property))throw new ScriptRuntimeException("Factory surface maps are read-only.");
+        if(IsLocalObjFactoryProperty(node,property))throw new ScriptRuntimeException("Factory mesh geometry and fidelity are read-only.");
         if (IsLocalGuiGeometryMember(node, property)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
         if (IsLocalGuiInteractionMember(node, property)) return SetLocalGuiInteractionProperty(node, property, value);
         if (IsAutoButtonColorMember(node, property)) return SetAutoButtonColor(node, value);
@@ -12284,6 +12290,7 @@ public sealed partial class LuaXRuntime
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
         if(IsLockedSurfaceFactoryMap(node,property))return ReadLockedSurfaceFactoryMap(node,property);
+        if(IsLocalObjFactoryProperty(node,property))return GetLocalObjFactoryProperty(node,property);
         if (IsLocalGuiGeometryMember(node, property)) return GetLocalGuiGeometryProperty(node, property);
         if (IsLocalGuiInteractionMember(node, property)) return GetLocalGuiInteractionProperty(node, property);
         if (IsAutoButtonColorMember(node, property)) return DynValue.NewBoolean(node.AutoButtonColor);
@@ -14039,16 +14046,20 @@ public sealed partial class LuaXRuntime
             }
             if (node.Type == "MeshPart")
             {
-                var previousAsset = meshPartAssetStates.GetValueOrDefault(node.Id, node.Asset);
-                var assetAlias = instance.Get("Asset");
-                var meshIdAlias = instance.Get("MeshId");
-                var assetChanged = assetAlias.Type == DataType.String && !string.Equals(assetAlias.String, previousAsset, StringComparison.Ordinal);
-                var meshIdChanged = meshIdAlias.Type == DataType.String && !string.Equals(meshIdAlias.String, previousAsset, StringComparison.Ordinal);
-                var requestedMeshId = meshIdChanged ? meshIdAlias.String : assetChanged ? assetAlias.String : node.Asset;
-                Assign(node, "MeshId", node.Asset, requestedMeshId, value => node.Asset = value);
-                instance.Set("Asset", DynValue.NewString(node.Asset));
-                instance.Set("MeshId", DynValue.NewString(node.Asset));
-                meshPartAssetStates[node.Id] = node.Asset;
+                if(node.LocalObjFactory is null)
+                {
+                    var previousAsset = meshPartAssetStates.GetValueOrDefault(node.Id, node.Asset);
+                    var assetAlias = instance.Get("Asset");
+                    var meshIdAlias = instance.Get("MeshId");
+                    var assetChanged = assetAlias.Type == DataType.String && !string.Equals(assetAlias.String, previousAsset, StringComparison.Ordinal);
+                    var meshIdChanged = meshIdAlias.Type == DataType.String && !string.Equals(meshIdAlias.String, previousAsset, StringComparison.Ordinal);
+                    var requestedMeshId = meshIdChanged ? meshIdAlias.String : assetChanged ? assetAlias.String : node.Asset;
+                    Assign(node, "MeshId", node.Asset, requestedMeshId, value => node.Asset = value);
+                    instance.Set("Asset", DynValue.NewString(node.Asset));
+                    instance.Set("MeshId", DynValue.NewString(node.Asset));
+                    meshPartAssetStates[node.Id] = node.Asset;
+                }
+                else ClearRawLocalObjFactoryProperties(instance);
                 if (instance.Get("TextureId").Type == DataType.String)
                     Assign(node, "TextureId", node.Texture, instance.Get("TextureId").String, value => node.Texture = value);
                 instance.Set("TextureId", DynValue.NewString(node.Texture));

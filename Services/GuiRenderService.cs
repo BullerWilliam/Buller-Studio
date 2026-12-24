@@ -1662,15 +1662,32 @@ public static class GuiRenderService
 
     public static (double Width, double Height) MeasureLocalText(LocalTextMeasureRequest request, double pixelsPerDip)
     {
-        if (request.Text.Length == 0) return (0, 0);
+        var document=request.RichText?LocalRichText.Parse(request.Text):null;
+        var rendered=document?.Text??request.Text;
+        if(rendered.Length==0)return (0,0);
         var face = new Typeface(new FontFamily(request.NativeFamily),
             request.Italic ? FontStyles.Italic : FontStyles.Normal,
             FontWeight.FromOpenTypeWeight(request.Weight), FontStretches.Normal);
-        var text = new FormattedText(request.Text, System.Globalization.CultureInfo.CurrentCulture,
+        var text = new FormattedText(rendered, System.Globalization.CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight, face, request.Size, Brushes.Black, pixelsPerDip)
         {
             Trimming = TextTrimming.None
         };
+        if(document is not null)
+        {
+            var offset=0;
+            foreach(var segment in document.Segments)
+            {
+                var count=segment.Text.Length;
+                if(count>0)
+                {
+                    if(segment.Style.Bold)text.SetFontWeight(FontWeights.Bold,offset,count);
+                    if(segment.Style.Italic)text.SetFontStyle(FontStyles.Italic,offset,count);
+                    if(segment.Style.Underline||segment.Style.Strike)text.SetTextDecorations(RichDecorations(segment.Style),offset,count);
+                }
+                offset+=count;
+            }
+        }
         if (request.Width > 0) text.MaxTextWidth = request.Width;
         if (request.Height > 0) text.MaxTextHeight = request.Height;
         return (text.WidthIncludingTrailingWhitespace, text.Height);

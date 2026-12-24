@@ -2806,6 +2806,28 @@
           "Typed persistent ImageColor3 and isolated alpha-preserving WPF tint effect; native pixel fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-humanoid-limb-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidLimbSmoke/LocalHumanoidLimbSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidLimbSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual structural sibling-name R6/R15 limb and bodypart classification, live rename/reparent/destroy/clone/reload; no native rig identity parity."
+        ]
+      }
+    },
+    {
+      "id": "local-obj-mesh-factory-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalObjMeshFactorySmoke/LocalObjMeshFactorySmoke.csproj",
+      "source": "SmokeTests/LocalObjMeshFactorySmoke/Program.cs",
+      "coverage": {
+        "MeshPart": [
+          "Validated registered bounded local OBJ triangle geometry, normalized local mesh and actual box collision, immutable factory maps, clone/reload/asset move; no native visual/convex parity."
+        ]
+      }
     }
   ]
 }

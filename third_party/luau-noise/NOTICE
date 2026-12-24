@@ -83,3 +83,16 @@ Literal matching uses existing ordinal operations within the local string
 representation; nonliteral matching still uses the local interpreter.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX string.gmatch iterator return and exhaustion arity and bare position
+capture progression were checked against Luau's gmatch implementation.
+The local wrapper adapts the pinned interpreter's genuine callable iterator;
+matching for other patterns remains the interpreter's implementation.
+
+LuaX string.pack/unpack integer formats wider than eight bytes now enforce
+signed/unsigned 64-bit bounds and sign/zero extension consistent with the
+Luau VM's unpackint rules. Managed conversion to double uses the appropriate
+64-bit integer type after validation. The local strict pack input validation
+and one-byte string representation are preserved.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
+Consulted 2026-12-24; the same MIT license applies.
