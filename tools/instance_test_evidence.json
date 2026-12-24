@@ -1516,6 +1516,32 @@
           "Typed local source/target pins, acyclic graph validation and lifecycle events, clone and persisted reload; no playback"
         ]
       }
+    },
+    {
+      "id": "avatar-rules-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AvatarRulesAuthoringSmoke/AvatarRulesAuthoringSmoke.csproj",
+      "source": "SmokeTests/AvatarRulesAuthoringSmoke/Program.cs",
+      "coverage": {
+        "AvatarRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ],
+        "AvatarAccessoryRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ],
+        "AvatarAnimationRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ],
+        "AvatarBodyRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ],
+        "AvatarClothingRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ],
+        "AvatarCollisionRules": [
+          "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
+        ]
+      }
     }
   ]
 }

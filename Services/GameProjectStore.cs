@@ -1061,6 +1061,10 @@ public static class GameProjectStore
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
+        if (source.Type == "AvatarRules")
+            return IsWorkspaceSubtreeCompatible(source, destinationParent.Type) && (destinationParent.Type != "HumanoidDescription" || !destinationParent.Children.Any(child => child.Type == "AvatarRules" && child.Id != source.Id));
+        if (AvatarRuleData.IsRuleNode(destinationParent)) return false;
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1210,6 +1214,10 @@ public static class GameProjectStore
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
+        if (source.Type == "AvatarRules")
+            return IsWorkspaceSubtreeCompatible(source, destinationParent.Type) && (destinationParent.Type != "HumanoidDescription" || !destinationParent.Children.Any(child => child.Type == "AvatarRules" && child.Id != source.Id));
+        if (AvatarRuleData.IsRuleNode(destinationParent)) return false;
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1461,9 +1469,14 @@ public static class GameProjectStore
         if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
             && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType is "AudioFader" or "AudioDistortion" or "Wire") return false;
+        if (node.Type == "AvatarRules") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "HumanoidDescription")
+            && AvatarRuleData.ValidRuleChildren(node);
+        if (AvatarRuleData.IsCategory(node)) return parentType == "AvatarRules" && node.Children.Count == 0;
+        if (parentType == "AvatarRules" || AvatarRuleData.Fields.ContainsKey(parentType ?? string.Empty)) return false;
         if (node.Type == "HumanoidDescription")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
-                && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0);
+                && node.Children.Count(child => child.Type == "AvatarRules") <= 1
+                && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0 || child.Type == "AvatarRules" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType == "HumanoidDescription") return AvatarDescriptionPartData.IsDescription(node) && node.Children.Count == 0;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")

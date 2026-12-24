@@ -173,6 +173,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public StyleRuleData? StyleRule { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IKControlData? IKControl { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarRuleData? AvatarRule { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarDescriptionPartData? AvatarDescriptionPart { get; set; }
     public bool HasModelPivot { get; set; }
     public string PrimaryPart { get; set; } = string.Empty;

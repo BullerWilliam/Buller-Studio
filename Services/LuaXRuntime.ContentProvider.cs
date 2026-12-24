@@ -20,8 +20,11 @@ public sealed partial class LuaXRuntime
             var i = GetServiceMethodArgumentIndex(service, args);
             if (args.Count != i + 1 || args[i].Type != DataType.String || args[i].String.Length > 1024)
                 throw new ScriptRuntimeException("GetAssetFetchStatus expects a content reference.");
-            return DynValue.NewString(LocalContentAssetCache.Status(project, args[i].String));
+            var status = LocalContentAssetCache.Status(project, args[i].String);
+            RefreshContentWatches();
+            return DynValue.NewString(status);
         }));
+        InstallContentProviderSignals(service);
         var validate = DynValue.NewCallback((_, args) =>
         {
             if (args.Count < 1 || args[0].Type != DataType.Table || runtimeTypeTags.TryGetValue(args[0].Table, out var ignoredTag)
@@ -59,7 +62,15 @@ public sealed partial class LuaXRuntime
         });
         var fetch = DynValue.NewCallback((_, args) =>
         {
-            var status = LocalContentAssetCache.Preload(project, args[0].String, (int)args[1].Number, out var loaded);
+            var reference = args[0].String;
+            RefreshContentWatches();
+            var status = LocalContentAssetCache.Preload(project, reference, (int)args[1].Number, out var loaded);
+            RefreshContentWatches();
+            if (status == "Failure")
+            {
+                QueueContentEvent(ContentFailureKey, reference);
+                DrainContentEvents();
+            }
             return DynValue.NewTuple(DynValue.NewString(status), DynValue.NewNumber(loaded));
         });
         var factory = script.DoString("""
