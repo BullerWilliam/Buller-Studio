@@ -40,6 +40,24 @@ public static class GuiRenderService
         return canvas;
     }
 
+    public static IReadOnlyList<SceneNode> GetGuiObjectsAtPosition(Canvas canvas, double x, double y)
+    {
+        var result = new List<SceneNode>();
+        if (!double.IsFinite(x) || !double.IsFinite(y) || x < 0 || y < 0
+            || x >= canvas.ActualWidth || y >= canvas.ActualHeight) return result;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        VisualTreeHelper.HitTest(canvas,
+            visual => visual is UIElement { Visibility: not Visibility.Visible }
+                ? HitTestFilterBehavior.ContinueSkipSelfAndChildren : HitTestFilterBehavior.Continue,
+            hit =>
+            {
+                if (hit.VisualHit is Border { Tag: SceneNode node } && seen.Add(node.Id)) result.Add(node);
+                return HitTestResultBehavior.Continue;
+            },
+            new PointHitTestParameters(new Point(x, y)));
+        return result;
+    }
+
     public static void AddBillboards(Canvas canvas, GameProject project, Vector3 cameraPosition, Vector3 lookDirection,
         Vector3 upDirection, float fieldOfView, double viewportWidth, double viewportHeight, bool isInteractive,
         Action<SceneNode>? activated = null, Action<SceneNode, string>? textChanged = null, string? selectedId = null, Action<SceneNode, string>? propertyChanged = null, Action<SceneNode, string, double, double>? dragSignal = null, Action<SceneNode, string>? mouseButtonSignal = null, Action<SceneNode, string, bool>? textFocusSignal = null)

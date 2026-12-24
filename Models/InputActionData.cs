@@ -6,9 +6,10 @@ public sealed class InputActionData
     public static readonly string[] BindingTypes = ["Automatic", "Scriptable"];
     public static readonly string[] ContextProperties = ["Enabled", "Priority", "Sink"];
     public static readonly string[] ActionProperties = ["Enabled", "Type", "DisplayName", "PreferredBinding"];
-    public static readonly string[] BindingProperties = ["Type", "DisplayName", "KeyCode"];
+    public static readonly string[] BindingProperties = ["Type", "DisplayName", "KeyCode", "DisplayImage"];
     public string Type { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    public string DisplayImageUri { get; set; } = string.Empty;
     public string KeyCode { get; set; } = "Unknown";
     public int Priority { get; set; }
     public bool Sink { get; set; }

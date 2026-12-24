@@ -72,7 +72,9 @@ public sealed partial class LuaXRuntime
     private void RecordLastInputType(string type)
     {
         if (lastInputType == type) return;
+        var prompts = CaptureLocalInputPrompts();
         lastInputType = type;
+        NotifyLocalInputPromptChanges(prompts);
         QueueUserInputListeners("LastInputTypeChanged", [DynValue.NewString(type)]);
     }
 

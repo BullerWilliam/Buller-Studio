@@ -39,6 +39,8 @@ public sealed partial class LuaXRuntime
             "Type" => DynValue.NewString(data.GetTypeName(node)),
             "DisplayName" => DynValue.NewString(data.DisplayName),
             "KeyCode" => DynValue.NewString(data.KeyCode),
+            "DisplayImage" => MakeUriContent(data.DisplayImageUri),
+            "PreferredBinding" => GetObjectValueReference(LocalPreferredBinding(node)?.Id ?? string.Empty),
             _ => DynValue.Nil
         };
     }
@@ -106,6 +108,7 @@ public sealed partial class LuaXRuntime
         if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
         var data = node.InputAction ?? new InputActionData();
         var before = GetInputActionProperty(node, name);
+        var prompts = node.Type == "InputBinding" ? CaptureLocalInputPrompts() : null;
         switch (name)
         {
             case "Enabled" when value.Type == DataType.Boolean:
@@ -136,10 +139,16 @@ public sealed partial class LuaXRuntime
             case "KeyCode" when value.Type == DataType.String && SceneNodeTypes.KeyCodes.Contains(value.String):
                 if (before.String == value.String) return DynValue.Nil;
                 data.KeyCode = value.String; break;
+            case "DisplayImage":
+                if (value.Type != DataType.Table || !uriContents.TryGetValue(value.Table, out var content)) throw new ScriptRuntimeException("Expected empty or URI Content.");
+                if (data.DisplayImageUri == content.Uri) return DynValue.Nil;
+                data.DisplayImageUri = content.Uri;
+                break;
             default: throw new ScriptRuntimeException("Invalid or read-only input action property.");
         }
         node.InputAction = data;
         NotifyPropertyChanged(node, name, GetInputActionProperty(node, name));
+        if (prompts is not null) NotifyLocalInputPromptChanges(prompts);
         return DynValue.Nil;
     }
 

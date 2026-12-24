@@ -1609,6 +1609,31 @@
           "Actual owning animator playback/replay signal, track argument, lifecycle and disconnect"
         ]
       }
+    },
+    {
+      "id": "team-membership-signals-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TeamMembershipSignalsSmoke/TeamMembershipSignalsSmoke.csproj",
+      "source": "SmokeTests/TeamMembershipSignalsSmoke/Program.cs",
+      "coverage": {
+        "Team": [
+          "Actual local roster membership transfer, host changes, no-op/invalid assignment and lifecycle signal delivery; no remote players"
+        ]
+      }
+    },
+    {
+      "id": "input-action-label-headless",
+      "platform": "headless",
+      "project": "SmokeTests/InputActionLabelSmoke/InputActionLabelSmoke.csproj",
+      "source": "SmokeTests/InputActionLabelSmoke/Program.cs",
+      "coverage": {
+        "InputActionLabel": [
+          "Typed local label config, dynamic preferred binding, custom names and image content, signals, clone and persisted reload; no renderer or platform icon claim"
+        ],
+        "InputBinding": [
+          "Typed DisplayImage and local preferred-binding resolution"
+        ]
+      }
     }
   ]
 }

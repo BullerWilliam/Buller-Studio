@@ -215,6 +215,11 @@ public partial class PlayerWindow : Window
             }), textMeasurement: request => Dispatcher.Invoke(() => GuiRenderService.MeasureLocalText(request, VisualTreeHelper.GetDpi(GameGuiCanvas).PixelsPerDip)));
         runtime = gameRuntime;
         gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
+        gameRuntime.SetLocalGuiHitTest((x, y) => Dispatcher.Invoke(() =>
+        {
+            GameGuiCanvas.UpdateLayout();
+            return GuiRenderService.GetGuiObjectsAtPosition(GameGuiCanvas, x, y);
+        }));
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();
