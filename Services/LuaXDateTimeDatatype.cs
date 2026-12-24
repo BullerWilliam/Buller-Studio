@@ -92,6 +92,7 @@ public sealed partial class LuaXRuntime
 
     private static long DateTimeTimestamp(CallbackArguments args, bool seconds)
     {
+        if (args.Count == 0) return 0;
         if (args.Count != 1 || args[0].Type != DataType.Number) throw DateTimeError("expected one numeric Unix timestamp.");
         double timestamp = args[0].Number;
         long minimum = seconds ? RobloxDateTimeMinMillis / 1000 : RobloxDateTimeMinMillis;
@@ -338,6 +339,7 @@ public sealed partial class LuaXRuntime
         ];
         library.Set("fromIsoDate", DynValue.NewCallback((_, args) =>
         {
+            if (args.Count == 0) return DynValue.Nil;
             if (args.Count != 1 || args[0].Type != DataType.String) throw DateTimeError("fromIsoDate expects one ISO date string.");
             if (!DateTimeOffset.TryParseExact(args[0].String, isoFormats, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)) return DynValue.Nil;

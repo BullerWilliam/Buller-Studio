@@ -51,7 +51,7 @@ internal static class InstanceClassHierarchy
         "InstanceAdornment" => node.Type == "SelectionBox",
         "PVAdornment" => node.Type == "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node),
         "HandleAdornment" => LocalHandleAdornmentData.IsHandle(node),
-        "UIBase" or "UIComponent" => node.Type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem" or "UIDragDetector",
+        "UIBase" or "UIComponent" => node.Type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIBlur" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem" or "UIDragDetector",
         "UILayout" or "UIGridStyleLayout" => node.Type is "UIListLayout" or "UIGridLayout" or "UIPageLayout" or "UITableLayout",
         "UIConstraint" => node.Type is "UIAspectRatioConstraint" or "UIAspectRatio" or "UISizeConstraint" or "UITextSizeConstraint",
         "GuiButton" => node.Type is "ImageButton" or "TextButton",

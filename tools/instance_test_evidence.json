@@ -3272,6 +3272,50 @@
           "Actual parsed nested uppercase/uc displayed content and unchanged raw text; renderer fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-humanoid-platform-stand-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidPlatformStandSmoke/LocalHumanoidPlatformStandSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidPlatformStandSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual local movement, jump and seat relinquishment, external physics, state signals and restore; no ragdoll parity."
+        ]
+      }
+    },
+    {
+      "id": "int-value-rounding-headless",
+      "platform": "headless",
+      "project": "SmokeTests/IntValueRoundingSmoke/IntValueRoundingSmoke.csproj",
+      "source": "SmokeTests/IntValueRoundingSmoke/Program.cs",
+      "coverage": {
+        "IntValue": [
+          "Actual nearest/ties-away-from-zero writes, immediate virtual reads, deduped signals, clone and reload."
+        ]
+      }
+    },
+    {
+      "id": "local-main-camera-cframe-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalMainCameraCFrameSmoke/LocalMainCameraCFrameSmoke.csproj",
+      "source": "SmokeTests/LocalMainCameraCFrameSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual rigid Custom CFrame and shared renderer look/up vectors, host orbit synchronization, Subject mode scoped; native compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-ui-blur-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUiBlurSmoke/LocalUiBlurSmoke.csproj",
+      "source": "SmokeTests/LocalUiBlurSmoke/Program.cs",
+      "coverage": {
+        "UIBlur": [
+          "Actual constructor, typed local properties/signals, hierarchy and clone; bounded backdrop renderer geometry/pixel fixture compiled but not executed."
+        ]
+      }
     }
   ]
 }

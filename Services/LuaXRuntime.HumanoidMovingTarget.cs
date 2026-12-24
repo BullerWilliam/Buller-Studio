@@ -81,6 +81,7 @@ public sealed partial class LuaXRuntime
         var local=point;
         if(part is not null&&(!TryReadLiveAttachmentFrame(part,out var frame)||!CFrameDirection.TryToObjectRigid(frame,point,true,out local)))
             throw new ScriptRuntimeException("The moving target has no valid local transform.");
+        if(node.PlatformStand)return DynValue.Nil;
         var previous=ReadLocalWalkGoal(node);var next=new LocalWalkGoal(point,part);
         localWalkGoals[node.Id]=next;
         humanoidScriptMoveIntent.Remove(node);

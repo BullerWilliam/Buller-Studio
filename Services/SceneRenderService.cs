@@ -821,10 +821,10 @@ public sealed class SceneRenderService
         }
         var rotation = cameraNode.Rotation;
         orbitYaw = rotation[1]; orbitPitch = rotation[0];
-        var direction = LookDirection(rotation[0], rotation[1]);
-        camera.Position = new Point3D(cameraNode.Position[0], cameraNode.Position[1], cameraNode.Position[2]);
-        camera.LookDirection = new Vector3D(direction.X, direction.Y, direction.Z);
-        camera.UpDirection = new Vector3D(0, 1, 0);
+        if(!LocalMainCameraPoseMath.TryRenderPose(cameraNode,out var authoredPosition,out var direction,out var up))return;
+        camera.Position = new Point3D(authoredPosition.X,authoredPosition.Y,authoredPosition.Z);
+        camera.LookDirection = new Vector3D(direction.X,direction.Y,direction.Z);
+        camera.UpDirection = new Vector3D(up.X,up.Y,up.Z);
         UpdateSkybox(camera.Position);
         UpdateClouds(camera.Position);
         RefreshFogMaterials();

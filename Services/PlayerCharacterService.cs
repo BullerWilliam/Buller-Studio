@@ -108,6 +108,12 @@ public sealed class PlayerCharacterService
     public Vector3 ApplyInput(PhysicsSimulationService physics, float cameraYaw, float forward, float strafe, bool jump, float elapsedSeconds = .02f)
     {
         var elapsed = Math.Clamp(float.IsFinite(elapsedSeconds) ? elapsedSeconds : .02f, .001f, .25f);
+        if(Humanoid.PlatformStand)
+        {
+            Humanoid.Jump=false;
+            gaitStrength=0;
+            return Vector3.Zero;
+        }
         if (Humanoid.Health <= 0)
         {
             Root.Velocity[0] = 0;
@@ -142,6 +148,11 @@ public sealed class PlayerCharacterService
     public IReadOnlyList<SceneNode> UpdatePose()
     {
         var changed = new List<SceneNode>();
+        if(Humanoid.PlatformStand)
+        {
+            facingYaw=Root.Rotation[1];
+            return changed;
+        }
         if (Root.Rotation[1] != facingYaw)
         {
             Root.Rotation[1] = facingYaw;

@@ -278,6 +278,7 @@ public sealed class SceneNode
     public float OffsetStudsV { get; set; }
     public string Material { get; set; } = "Plastic";
     public float Transparency { get; set; }
+    public string UiBlurStrength { get; set; } = "Heavy";
     public float BackgroundTransparency { get; set; }
     public float GroupTransparency { get; set; }
     public string GroupColor3 { get; set; } = "#FFFFFF";
@@ -698,6 +699,7 @@ public sealed class SceneNode
     public float JumpPower { get; set; } = 10;
     public float JumpHeight { get; set; } = 7.2f;
     public bool Jump { get; set; }
+    public bool PlatformStand { get; set; }
     public bool UseJumpPower { get; set; } = true;
     public bool AutoRotate { get; set; } = true;
     public float CameraMinZoomDistance { get; set; } = 2;

@@ -561,7 +561,7 @@ public partial class PlayerWindow : Window
         previousRightStick = rightStick;
         if (IsActive && Keyboard.FocusedElement is not TextBox && Keyboard.FocusedElement is not Button
             && !rightStickConsumed && rightStick.LengthSquared() > 0)
-            renderer.SetCameraOrbit(-rightStick.X * 120f * elapsed, rightStick.Y * 100f * elapsed, 0, project);
+            UpdateLocalCameraOrbit(-rightStick.X * 120f * elapsed, rightStick.Y * 100f * elapsed);
         UpdateAutoManageCharacter();
         UpdateSpawnProtection(elapsed);
         var canMove = IsActive && Keyboard.FocusedElement is not TextBox && Keyboard.FocusedElement is not Button;
@@ -1303,7 +1303,7 @@ public partial class PlayerWindow : Window
             GameViewport.Cursor = detector is null ? Cursors.Arrow : Cursors.Hand;
             return;
         }
-        renderer.SetCameraOrbit(-(float)(point.X - lastPointer.X) * .25f, -(float)(point.Y - lastPointer.Y) * .25f, 0, project);
+        UpdateLocalCameraOrbit(-(float)(point.X - lastPointer.X) * .25f, -(float)(point.Y - lastPointer.Y) * .25f);
         lastPointer = point;
         e.Handled = true;
     }
@@ -1328,9 +1328,15 @@ public partial class PlayerWindow : Window
             runtime?.InvokeClickDetectorHover(nextId, localPlayer.Id, entered: true);
     }
 
+    private void UpdateLocalCameraOrbit(float yaw,float pitch,float zoom=0)
+    {
+        renderer.SetCameraOrbit(yaw,pitch,zoom,project);
+        if(project.Workspace.Children.FirstOrDefault(node=>node.Type=="Camera") is {} camera)runtime?.SynchronizeLocalCameraTransform(camera);
+    }
+
     private void Viewport_MouseWheel(object sender, MouseWheelEventArgs e)
     {
-        renderer.SetCameraOrbit(0, 0, e.Delta > 0 ? -1 : 1, project);
+        UpdateLocalCameraOrbit(0, 0, e.Delta > 0 ? -1 : 1);
         e.Handled = true;
         runtime?.NotifyLocalPointerWheel(e.Delta, e.Handled);
     }

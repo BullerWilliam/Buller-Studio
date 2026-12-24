@@ -139,7 +139,8 @@ foreach (var (name, offset, value) in new (string, int, int)[] {
     ("misaligned-headers", 148, 400), ("misaligned-raw-size", 328 + 16, 511),
     ("misaligned-virtual-address", 328 + 12, 0x1001), ("misaligned-raw-offset", 328 + 20, 513),
     ("too-many-data-directories", 88 + 108, 17), ("negative-data-directory-count", 88 + 108, -1),
-    ("virtual-header-overlap", 328 + 12, 0)
+    ("virtual-header-overlap", 328 + 12, 0), ("import-directory-outside-image", 88 + 120, 0x1ff0),
+    ("certificate-directory-outside-file", 88 + 144, 1016)
 })
 {
     var invalid = name == "misaligned-raw-offset" ? template.Concat(new byte[512]).ToArray() : template.ToArray();
@@ -147,6 +148,11 @@ foreach (var (name, offset, value) in new (string, int, int)[] {
     else BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset), value);
     if (name == "misaligned-virtual-address") BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(104), value);
     if (name == "virtual-header-overlap") BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(104), 16);
+    if (name is "import-directory-outside-image" or "certificate-directory-outside-file")
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(88 + 108), 16);
+        BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(offset + 4), name == "import-directory-outside-image" ? 32 : 16);
+    }
     invalidPEs.Add(name, invalid);
     await File.WriteAllBytesAsync(templatePath, invalid);
     var invalidReports = new List<string>();

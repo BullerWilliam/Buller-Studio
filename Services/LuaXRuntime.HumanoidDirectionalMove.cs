@@ -12,7 +12,7 @@ public sealed partial class LuaXRuntime
     {
         input=Vector3.Zero;
         if(!humanoidScriptMoveIntent.TryGetValue(humanoid,out var sample))return false;
-        if(!ReferenceEquals(root,sample.Root)||humanoid.Health<=0||IsHumanoidSeated(humanoid)||!IsHumanoidInWorkspace(humanoid)||
+        if(!ReferenceEquals(root,sample.Root)||humanoid.Health<=0||humanoid.PlatformStand||IsHumanoidSeated(humanoid)||!IsHumanoidInWorkspace(humanoid)||
             !IsHumanoidInWorkspace(root)||!TryGetHumanoidRoot(humanoid,out var current)||!ReferenceEquals(root,current))
         {
             humanoidScriptMoveIntent.Remove(humanoid);return false;
@@ -71,7 +71,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue ApplyLocalHumanoidDirection(SceneNode humanoid,Table instance,Vector3 direction,SceneNode? player)
     {
-        if(!TryGetHumanoidRoot(humanoid,out var root)||!IsHumanoidInWorkspace(humanoid)||!IsHumanoidInWorkspace(root)||humanoid.Health<=0||IsHumanoidSeated(humanoid))
+        if(!TryGetHumanoidRoot(humanoid,out var root)||!IsHumanoidInWorkspace(humanoid)||!IsHumanoidInWorkspace(root)||humanoid.Health<=0||humanoid.PlatformStand||IsHumanoidSeated(humanoid))
         {humanoidScriptMoveIntent.Remove(humanoid);return DynValue.Nil;}
         bool cancelled=humanoidMoveTargets.Remove(humanoid.Id);
         humanoidScriptMoveIntent[humanoid]=(root,direction,player);

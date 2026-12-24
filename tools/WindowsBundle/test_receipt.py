@@ -312,6 +312,73 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(notices=True)
         self.assertTrue(self.write().is_file())
 
+    def test_rejects_local_crc_and_size_disagreement_without_data_descriptor(self):
+        def modify(raw, offset):
+            data = bytearray(raw)
+            self.assertEqual(data[:4], b"PK\x03\x04")
+            self.assertFalse(struct.unpack_from("<H", data, 6)[0] & 8)
+            old = struct.unpack_from("<I", data, offset)[0]
+            struct.pack_into("<I", data, offset, old ^ 1)
+            return bytes(data)
+
+        for layer in ("outer", "source", "notices"):
+            for offset in (14, 18, 22):
+                with self.subTest(layer=layer, offset=offset):
+                    if layer == "outer":
+                        self.make_package()
+                        self.archive.write_bytes(modify(self.archive.read_bytes(), offset))
+                        self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                    elif layer == "source":
+                        self.make_package(source=modify(self.source, offset))
+                    else:
+                        self.make_package(notices=modify(self.notice_zip(), offset))
+                    with self.assertRaisesRegex(ValueError, "ZIP local CRC or size disagrees"):
+                        receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                    self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
+
+    def test_rejects_data_outside_the_zip_envelope(self):
+        def modify(raw, trailing):
+            extra = b"untracked fixture bytes"
+            return raw + extra if trailing else extra + raw
+
+        for layer in ("outer", "source", "notices"):
+            for trailing in (False, True):
+                with self.subTest(layer=layer, trailing=trailing):
+                    if layer == "outer":
+                        self.make_package()
+                        self.archive.write_bytes(modify(self.archive.read_bytes(), trailing))
+                        self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                    elif layer == "source":
+                        self.make_package(source=modify(self.source, trailing))
+                    else:
+                        self.make_package(notices=modify(self.notice_zip(), trailing))
+                    with self.assertRaisesRegex(ValueError, "Data outside ZIP envelope"):
+                        receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                    self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
+
+    def test_accepts_correct_zip64_local_sizes_and_descriptor_streams(self):
+        data = io.BytesIO()
+        with ZipFile(data, "w") as archive:
+            with archive.open("member.txt", "w", force_zip64=True) as member:
+                member.write(b"fixture")
+        with ZipFile(io.BytesIO(data.getvalue())) as archive:
+            receipt.verify_zip_member_headers(archive)
+            self.assertEqual(archive.read("member.txt"), b"fixture")
+        class NonSeekable(io.BytesIO):
+            def seek(self, *args):
+                raise OSError("non-seekable")
+        data = NonSeekable()
+        with ZipFile(data, "w") as archive:
+            archive.writestr("member.txt", b"fixture")
+        with ZipFile(io.BytesIO(data.getvalue())) as archive:
+            self.assertTrue(archive.getinfo("member.txt").flag_bits & 8)
+            receipt.verify_zip_member_headers(archive)
+            self.assertEqual(archive.read("member.txt"), b"fixture")
+
     def test_rejects_local_header_disagreeing_with_central_directory(self):
         def modify(raw, flags):
             data = bytearray(raw)

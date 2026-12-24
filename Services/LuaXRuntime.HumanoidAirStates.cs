@@ -7,6 +7,7 @@ public sealed partial class LuaXRuntime
 {
     private readonly Dictionary<string, List<ScriptCallback>> humanoidJumpingCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> humanoidFreeFallingCallbacks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<ScriptCallback>> humanoidPlatformStandingCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> humanoidAirObservedStates = new(StringComparer.Ordinal);
 
     private bool IsHumanoidInWorkspace(SceneNode humanoid) =>
@@ -18,6 +19,7 @@ public sealed partial class LuaXRuntime
             humanoidAirObservedStates[humanoid.Id] = initial;
         instance.Set("Jumping", DynValue.NewTable(CreateHumanoidAirStateSignal(humanoid, instance, "Jumping", humanoidJumpingCallbacks)));
         instance.Set("FreeFalling", DynValue.NewTable(CreateHumanoidAirStateSignal(humanoid, instance, "FreeFalling", humanoidFreeFallingCallbacks)));
+        instance.Set("PlatformStanding", DynValue.NewTable(CreateHumanoidAirStateSignal(humanoid, instance, "PlatformStanding", humanoidPlatformStandingCallbacks)));
     }
 
     private Table CreateHumanoidAirStateSignal(SceneNode humanoid, Table instance, string name, Dictionary<string, List<ScriptCallback>> registry)
@@ -70,6 +72,7 @@ public sealed partial class LuaXRuntime
         {
             "Jumping" => humanoidJumpingCallbacks,
             "Freefall" => humanoidFreeFallingCallbacks,
+            "PlatformStanding" => humanoidPlatformStandingCallbacks,
             _ => null
         };
         if (registry is null || !registry.TryGetValue(humanoid.Id, out var callbacks)
@@ -82,8 +85,10 @@ public sealed partial class LuaXRuntime
     {
         DisconnectCallbacksInRegistry(humanoidJumpingCallbacks);
         DisconnectCallbacksInRegistry(humanoidFreeFallingCallbacks);
+        DisconnectCallbacksInRegistry(humanoidPlatformStandingCallbacks);
         humanoidJumpingCallbacks.Clear();
         humanoidFreeFallingCallbacks.Clear();
+        humanoidPlatformStandingCallbacks.Clear();
         humanoidAirObservedStates.Clear();
     }
 
@@ -91,6 +96,7 @@ public sealed partial class LuaXRuntime
     {
         DisconnectCallbacksForNode(humanoidJumpingCallbacks, id);
         DisconnectCallbacksForNode(humanoidFreeFallingCallbacks, id);
+        DisconnectCallbacksForNode(humanoidPlatformStandingCallbacks, id);
         humanoidAirObservedStates.Remove(id);
     }
 
@@ -98,5 +104,6 @@ public sealed partial class LuaXRuntime
     {
         RemoveCallbacksOwnedBy(scriptIds, humanoidJumpingCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, humanoidFreeFallingCallbacks);
+        RemoveCallbacksOwnedBy(scriptIds, humanoidPlatformStandingCallbacks);
     }
 }

@@ -61,7 +61,7 @@ public static class GuiRenderService
         return (ControlTemplate)resources["LocalTintedScrollBar"];
     });
 
-    private static readonly HashSet<string> Components = ["UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"];
+    private static readonly HashSet<string> Components = ["UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIBlur", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"];
 
     public static void SetLocalMouseIconVisibility(FrameworkElement surface, bool enabled, Cursor? originalCursor, bool originalForceCursor)
     {
@@ -830,6 +830,7 @@ public static class GuiRenderService
             Panel.SetZIndex(visual, node.ZIndex);
             canvas.Children.Add(visual);
         }
+        AddLocalUiBlurBackdrops(canvas,parent,availableWidth,availableHeight);
         if(pageLayout is not null && children.Length==1)
             localRenderedPages.Add(canvas,new(pageLayout,parent,children[0]));
         if(gridLayout is not null)
@@ -846,6 +847,58 @@ public static class GuiRenderService
             var main=children.Select((node,index)=>(horizontal?listSizes[index].Width:listSizes[index].Height)*GetScale(node)).Sum()
                 +listSpacing*Math.Max(0,children.Length-1);
             localLayoutGeometry.Add(canvas,new(listLayout,horizontal?main:listCrossSize,horizontal?listCrossSize:main,0,0,0,0));
+        }
+    }
+
+    private static void AddLocalUiBlurBackdrops(Canvas canvas,SceneNode parent,double parentWidth,double parentHeight)
+    {
+        if(!canvas.Children.OfType<FrameworkElement>().Any(visual=>visual.Tag is SceneNode node&&node.Children.Any(child=>child.Type=="UIBlur"&&child.Enabled)))return;
+        var ordered=canvas.Children.OfType<FrameworkElement>().Where(visual=>visual.Tag is SceneNode)
+            .OrderBy(Panel.GetZIndex).ToArray();
+        bool Simple(FrameworkElement visual)=>visual.RenderTransform.Value.IsIdentity&&double.IsFinite(visual.Width)&&double.IsFinite(visual.Height)
+            &&visual.Width>0&&visual.Height>0&&double.IsFinite(Canvas.GetLeft(visual))&&double.IsFinite(Canvas.GetTop(visual));
+        Rect Bounds(FrameworkElement visual)=>new(Canvas.GetLeft(visual),Canvas.GetTop(visual),visual.Width,visual.Height);
+        var added=0;
+        for(var i=0;i<ordered.Length&&added<8;i++)
+        {
+            var target=ordered[i];var node=(SceneNode)target.Tag;
+            if(node.Children.FirstOrDefault(child=>child.Type=="UIBlur"&&child.Enabled) is not {} blur||!Simple(target)
+                ||node.Type is "CanvasGroup" or "UICanvasGroup"||node.Children.Any(child=>child.Type=="UIDragDetector")
+                ||target.Width>2048||target.Height>2048||target.Width*target.Height>2000000)continue;
+            var bounds=Bounds(target);var radius=LocalUiBlur.Radius(blur.UiBlurStrength);var halo=radius*2;
+            var sample=new Rect(bounds.Left-halo,bounds.Top-halo,bounds.Width+2*halo,bounds.Height+2*halo);
+            var sources=ordered.Take(i).Where(Simple).Where(source=>Bounds(source).IntersectsWith(sample)).ToArray();
+            if(sources.Length>32)continue;
+            var hasParent=IsRenderable(parent.Type)&&parent.BackgroundTransparency<1&&double.IsFinite(parentWidth)&&double.IsFinite(parentHeight)&&parentWidth>0&&parentHeight>0;
+            if(sources.Length==0&&!hasParent)continue;
+            var plate=new Canvas {Width=sample.Width,Height=sample.Height,IsHitTestVisible=false,ClipToBounds=true,Effect=new BlurEffect {Radius=radius,KernelType=KernelType.Gaussian}};
+            void Place(FrameworkElement item,double x,double y)
+            {
+                Canvas.SetLeft(item,x-sample.Left);Canvas.SetTop(item,y-sample.Top);plate.Children.Add(item);
+            }
+            if(hasParent)Place(new Border {Width=parentWidth,Height=parentHeight,Background=BackgroundFor(parent),IsHitTestVisible=false},0,0);
+            foreach(var source in sources)
+            {
+                var rect=Bounds(source);
+                var brush=new VisualBrush(source) {ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,rect.Width,rect.Height),ViewportUnits=BrushMappingMode.RelativeToBoundingBox,Viewport=new Rect(0,0,1,1),Stretch=Stretch.Fill,TileMode=TileMode.None,AutoLayoutContent=false};
+                Place(new Border {Width=rect.Width,Height=rect.Height,Background=brush,IsHitTestVisible=false},rect.Left,rect.Top);
+            }
+            var tintLayer=new Canvas {Width=sample.Width,Height=sample.Height,IsHitTestVisible=false};
+            tintLayer.Children.Add(plate);
+            var tint=ColorFrom(blur.Color,Colors.White);var tintTransparency=Math.Clamp(blur.Transparency,0,1);
+            byte Channel(byte channel)=>(byte)Math.Round(channel+(255-channel)*tintTransparency);
+            var effectiveTint=Color.FromRgb(Channel(tint.R),Channel(tint.G),Channel(tint.B));
+            if(effectiveTint!=Colors.White)tintLayer.Effect=new LocalCanvasGroupTintEffect {Tint=effectiveTint};
+            var clipper=new Canvas {Tag="LocalUIBlurBackdrop",Width=bounds.Width,Height=bounds.Height,IsHitTestVisible=false,ClipToBounds=true};
+            if(node.Children.FirstOrDefault(child=>child.Type=="UICorner") is {} corner)
+            {
+                var radii=UICornerRadiusService.Render(corner,bounds.Width,bounds.Height);
+                var clipRadius=Math.Min(Math.Min(radii.TopLeft,radii.TopRight),Math.Min(radii.BottomRight,radii.BottomLeft));
+                clipper.Clip=new RectangleGeometry(new Rect(0,0,bounds.Width,bounds.Height),clipRadius,clipRadius);
+            }
+            Canvas.SetLeft(tintLayer,-halo);Canvas.SetTop(tintLayer,-halo);clipper.Children.Add(tintLayer);
+            Canvas.SetLeft(clipper,bounds.Left);Canvas.SetTop(clipper,bounds.Top);Panel.SetZIndex(clipper,Panel.GetZIndex(target));
+            canvas.Children.Insert(canvas.Children.IndexOf(target),clipper);added++;
         }
     }
 
@@ -1033,10 +1086,10 @@ public static class GuiRenderService
         AddChildren(childCanvas, node, project, childLayoutWidth, childLayoutHeight, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
         if (node.Type == "ScrollingFrame" && node.AutomaticCanvasSize != "None")
         {
-            var contentWidth = childCanvas.Children.OfType<FrameworkElement>()
+            var contentWidth = childCanvas.Children.OfType<FrameworkElement>().Where(child=>!Equals(child.Tag,"LocalUIBlurBackdrop"))
                 .Select(child => Canvas.GetLeft(child) + (double.IsFinite(child.Width) ? child.Width : child.ActualWidth))
                 .Where(double.IsFinite).DefaultIfEmpty(childLayoutWidth).Max();
-            var contentHeight = childCanvas.Children.OfType<FrameworkElement>()
+            var contentHeight = childCanvas.Children.OfType<FrameworkElement>().Where(child=>!Equals(child.Tag,"LocalUIBlurBackdrop"))
                 .Select(child => Canvas.GetTop(child) + (double.IsFinite(child.Height) ? child.Height : child.ActualHeight))
                 .Where(double.IsFinite).DefaultIfEmpty(childLayoutHeight).Max();
             if (node.AutomaticCanvasSize is "X" or "XY") childCanvas.Width = Math.Max(childCanvas.Width, contentWidth);

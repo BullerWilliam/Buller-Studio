@@ -126,3 +126,20 @@ class PeValidationTest(unittest.TestCase):
         struct.pack_into("<I", image, 328 + 12, 512)
         struct.pack_into("<I", image, 88 + 16, 512)
         package.verify_pe_stream(BytesIO(image), "AdjacentToHeaders.exe")
+
+    def test_requires_data_directory_extents_to_fit_image_or_file(self):
+        for index, address, size, reason in (
+            (1, 0x1ff0, 32, "PE data directory extends outside image"),
+            (4, 1016, 16, "PE certificate directory extends outside file"),
+        ):
+            with self.subTest(index=index):
+                image = bytearray(pe_fixture())
+                struct.pack_into("<I", image, 88 + 108, 16)
+                struct.pack_into("<II", image, 88 + 112 + index * 8, address, size)
+                with self.assertRaisesRegex(ValueError, reason):
+                    package.verify_pe_stream(BytesIO(image), "Player.exe")
+        image = bytearray(pe_fixture()) + bytearray(8192)
+        struct.pack_into("<I", image, 88 + 108, 16)
+        struct.pack_into("<II", image, 88 + 112 + 8, 4096, 16)
+        struct.pack_into("<II", image, 88 + 112 + 4 * 8, 8192, 16)
+        package.verify_pe_stream(BytesIO(image), "FileOffsetCertificate.exe")

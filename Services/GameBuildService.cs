@@ -174,6 +174,7 @@ public sealed class GameBuildService
                     (Start: (long)section.VirtualAddress, End: (long)section.VirtualAddress + Math.Max(section.VirtualSize, section.SizeOfRawData)))) ||
                 HasOverlappingSections(headers.SectionHeaders.Select(section =>
                     (Start: (long)section.PointerToRawData, End: (long)section.PointerToRawData + section.SizeOfRawData))) ||
+                !DataDirectoriesFit(source, headers.PEHeaderStartOffset, pe.NumberOfRvaAndSizes, pe.SizeOfImage) ||
                 pe.AddressOfEntryPoint <= 0 ||
                 !headers.SectionHeaders.Any(section =>
                     (section.SectionCharacteristics & SectionCharacteristics.MemExecute) != 0 &&
@@ -183,6 +184,19 @@ public sealed class GameBuildService
                 throw new InvalidDataException(message);
         }
         source.Position = 0;
+    }
+
+    private static bool DataDirectoriesFit(Stream source, int optionalHeaderStart, int count, int imageSize)
+    {
+        source.Position = (long)optionalHeaderStart + 112;
+        using var reader = new BinaryReader(source, System.Text.Encoding.UTF8, leaveOpen: true);
+        for (var index = 0; index < Math.Min(count, 15); index++)
+        {
+            var address = reader.ReadUInt32();
+            var size = reader.ReadUInt32();
+            if (size != 0 && (long)address + size > (index == 4 ? source.Length : imageSize)) return false;
+        }
+        return true;
     }
 
     private static bool HasOverlappingSections(IEnumerable<(long Start, long End)> ranges)

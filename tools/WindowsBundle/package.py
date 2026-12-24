@@ -63,6 +63,13 @@ def verify_pe_stream(stream, name):
     stream.seek(0, os.SEEK_END)
     length = stream.tell()
     require(header_size <= length, f"Truncated PE headers: {name}")
+    for index in range(min(directories, 15)):
+        address, size = struct.unpack_from("<II", optional, 112 + index * 8)
+        if size:
+            if index == 4:
+                require(address + size <= length, f"PE certificate directory extends outside file: {name}")
+            else:
+                require(address + size <= image_size, f"PE data directory extends outside image: {name}")
     entry_backed = False
     virtual_ranges = []
     raw_ranges = []
@@ -105,7 +112,47 @@ def check_output_space(root, names, directory):
             f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} ZIP bytes required.")
 
 
+def local_zip_sizes(extra, uncompressed, compressed, name):
+    sizes = [uncompressed, compressed]
+    if 0xffffffff not in sizes:
+        return sizes
+    offset = 0
+    zip64 = None
+    while offset + 4 <= len(extra):
+        kind, length = struct.unpack_from("<HH", extra, offset)
+        offset += 4
+        require(offset + length <= len(extra), f"Invalid ZIP local extra field: {name}")
+        if kind == 1:
+            require(zip64 is None, f"Duplicate ZIP local ZIP64 sizes: {name}")
+            zip64 = extra[offset:offset + length]
+        offset += length
+    require(zip64 is not None, f"Missing ZIP local ZIP64 sizes: {name}")
+    offset = 0
+    for i, size in enumerate(sizes):
+        if size == 0xffffffff:
+            require(offset + 8 <= len(zip64), f"Truncated ZIP local ZIP64 sizes: {name}")
+            sizes[i] = struct.unpack_from("<Q", zip64, offset)[0]
+            offset += 8
+    return sizes
+
+
+def verify_zip_envelope(archive):
+    members = archive.infolist()
+    require(not members or min(member.header_offset for member in members) == 0,
+            "Data outside ZIP envelope before first local header")
+    position = archive.fp.tell()
+    try:
+        archive.fp.seek(-22 - len(archive.comment), os.SEEK_END)
+        end = archive.fp.read(22)
+        require(len(end) == 22 and end[:4] == b"PK\x05\x06"
+                and struct.unpack_from("<H", end, 20)[0] == len(archive.comment),
+                "Data outside ZIP envelope after end-of-central-directory")
+    finally:
+        archive.fp.seek(position)
+
+
 def verify_zip_member_headers(archive):
+    verify_zip_envelope(archive)
     for member in archive.infolist():
         require("\x00" not in member.orig_filename, f"NUL in ZIP member name: {member.orig_filename!r}")
         require(not member.flag_bits & 1, f"Encrypted ZIP member: {member.filename}")
@@ -115,13 +162,21 @@ def verify_zip_member_headers(archive):
         try:
             archive.fp.seek(member.header_offset)
             local = archive.fp.read(30)
+            require(len(local) == 30 and local[:4] == b"PK\x03\x04",
+                    f"Invalid ZIP local header: {member.filename}")
+            flags, method = struct.unpack_from("<HH", local, 6)
+            require(flags == member.flag_bits and method == member.compress_type,
+                    f"ZIP local header disagrees with central directory: {member.filename}")
+            if not flags & 8:
+                crc, compressed, uncompressed, name_length, extra_length = struct.unpack_from("<IIIHH", local, 14)
+                archive.fp.seek(name_length, os.SEEK_CUR)
+                extra = archive.fp.read(extra_length)
+                require(len(extra) == extra_length, f"Truncated ZIP local extra field: {member.filename}")
+                uncompressed, compressed = local_zip_sizes(extra, uncompressed, compressed, member.filename)
+                require((crc, compressed, uncompressed) == (member.CRC, member.compress_size, member.file_size),
+                        f"ZIP local CRC or size disagrees with central directory: {member.filename}")
         finally:
             archive.fp.seek(position)
-        require(len(local) == 30 and local[:4] == b"PK\x03\x04",
-                f"Invalid ZIP local header: {member.filename}")
-        flags, method = struct.unpack_from("<HH", local, 6)
-        require(flags == member.flag_bits and method == member.compress_type,
-                f"ZIP local header disagrees with central directory: {member.filename}")
 
 
 def verify_regular_zip_members(archive):

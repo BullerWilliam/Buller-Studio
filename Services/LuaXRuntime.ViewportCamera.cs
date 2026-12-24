@@ -50,12 +50,12 @@ public sealed partial class LuaXRuntime
 
     private static bool IsLocalViewportCameraProperty(SceneNode node,string name)=>node.Type=="ViewportCamera"
         &&name.ToLowerInvariant() is "cframe" or "fieldofview" or "viewportsize"
-        ||node.Type=="Camera"&&(name.Equals("ViewportSize",StringComparison.OrdinalIgnoreCase)||name.Equals("NearPlaneZ",StringComparison.OrdinalIgnoreCase))
+        ||node.Type=="Camera"&&(name.Equals("ViewportSize",StringComparison.OrdinalIgnoreCase)||name.Equals("NearPlaneZ",StringComparison.OrdinalIgnoreCase)||name.Equals("CFrame",StringComparison.OrdinalIgnoreCase))
         ||node.Type=="ViewportFrame"&&name.Equals("CurrentCamera",StringComparison.OrdinalIgnoreCase);
 
     private DynValue GetLocalViewportCameraProperty(SceneNode node,string name)=>name.ToLowerInvariant() switch
     {
-        "cframe"=>TryReadLiveAttachmentFrame(node,out var frame)?MakeCFrame(frame):DynValue.Nil,
+        "cframe"=>node.Type=="Camera"?GetLocalMainCameraCFrame(node):TryReadLiveAttachmentFrame(node,out var frame)?MakeCFrame(frame):DynValue.Nil,
         "fieldofview"=>DynValue.NewNumber(node.FieldOfView),
         "viewportsize"=>Vector2Value([GetLocalCameraViewportSize(node).X,GetLocalCameraViewportSize(node).Y]),
         "nearplanez"=>DynValue.NewNumber(GetLocalCameraNearPlaneZ(node)),
@@ -91,6 +91,12 @@ public sealed partial class LuaXRuntime
                 var position=target[..3];var rotation=PivotToMath.Degrees(target);
                 if(!InstancePivotMath.TryFrame(position,rotation,out var recomposed)||target.Zip(recomposed,(a,b)=>Math.Abs(a-b)).Any(d=>d>.00002))
                     throw new ScriptRuntimeException("Invalid local camera transform.");
+                if(node.Type=="Camera")
+                {
+                    SynchronizeInstances();
+                    if(!IsLiveInstance(node,instance)||node.CameraMode!="Custom")throw new ScriptRuntimeException("Local Camera CFrame writes require Custom mode.");
+                    if(InstancePivotMath.TryFrame(node.Position,node.Rotation,out var previous)&&previous.SequenceEqual(target))return DynValue.Nil;
+                }
                 bool moved=!node.Position.SequenceEqual(position),turned=!node.Rotation.SequenceEqual(rotation);
                 node.Position=position;node.Rotation=rotation;
                 instance.Set("Position",VectorValue(position));instance.Set("Rotation",VectorValue(rotation));

@@ -44,7 +44,8 @@ public sealed partial class LuaXRuntime
             ("DisplaySize",new[]{"Small","Medium","Large"}),
             ("ScreenInsets",new[]{"None","DeviceSafeInsets","CoreUISafeInsets","TopbarSafeInsets"}),
             ("GuiNavigationDirection",new[]{"None","Up","Down","Left","Right","Forward","Backward"}),
-            ("SelectionBehavior",new[]{"Escape","Stop"})
+            ("SelectionBehavior",new[]{"Escape","Stop"}),
+            ("UIBlurStrength",new[]{"Light","Medium","Heavy"})
         })
         {
             var table=new Table(script);

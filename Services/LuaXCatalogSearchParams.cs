@@ -140,6 +140,7 @@ public sealed partial class LuaXRuntime
             InstallLocalEnumIntrospection(name, group, items);
             enumTable.Set(name, DynValue.NewTable(group));
             groups.Add(name, group);
+            if(name=="AvatarAssetType")localAvatarAssetTypeEnum=group;
         }
         Group("AvatarAssetType",
             ("TShirt", 2), ("Hat", 8), ("Shirt", 11), ("Pants", 12),

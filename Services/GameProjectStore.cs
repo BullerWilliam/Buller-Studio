@@ -613,6 +613,7 @@ public static class GameProjectStore
             node.LineThickness = float.IsFinite(node.LineThickness) ? Math.Clamp(node.LineThickness, 0, 10) : .05f;
             if (node.Type == "UICorner") UICornerRadiusService.Normalize(node);
             if (node.Type == "UIShadow") UIShadowService.Normalize(node);
+            if(node.Type=="UIBlur")LocalUiBlur.Normalize(node);
             node.Adornee ??= string.Empty;
             node.ViewportCurrentCameraId ??= string.Empty;
             if(node.ViewportAmbientColor is null||!System.Text.RegularExpressions.Regex.IsMatch(node.ViewportAmbientColor,"^#[0-9A-Fa-f]{6}$"))node.ViewportAmbientColor="#C8C8C8";
@@ -1638,7 +1639,7 @@ public static class GameProjectStore
 
     private static bool IsGuiObject(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup";
 
-    private static bool IsGuiComponent(string type) => type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem";
+    private static bool IsGuiComponent(string type) => type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIBlur" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem";
 
     private static bool CanParentHapticEffect(SceneNode node, string? parentType) => node.Children.Count == 0 &&
         (parentType is ("Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterGui" or "PlayerGui")

@@ -39,7 +39,7 @@ public sealed class SeatInteractionService
     {
         if (targetSeat.Type is not ("Seat" or "VehicleSeat") || !targetSeat.CanCollide
             || !GameProjectStore.CanCollisionGroupsCollide(project, targetSeat.CollisionGroup, root.CollisionGroup)
-            || targetSeat.VehicleSeatDisabled || humanoid.Id != this.humanoid.Id || this.humanoid.Health <= 0
+            || targetSeat.VehicleSeatDisabled || humanoid.Id != this.humanoid.Id || this.humanoid.Health <= 0 || this.humanoid.PlatformStand
             || !string.IsNullOrEmpty(targetSeat.Occupant) && targetSeat.Occupant != humanoid.Id
             || !GameProjectStore.Flatten(project.Workspace.Children).Any(node => ReferenceEquals(node, targetSeat))) return [];
 
@@ -179,7 +179,7 @@ public sealed class SeatInteractionService
             && GameProjectStore.Flatten(project.Workspace.Children).Any(node => node.Id == humanoid.Id);
         if (stillPresent && characterPresent && seat.CanCollide
             && GameProjectStore.CanCollisionGroupsCollide(project, seat.CollisionGroup, root.CollisionGroup)
-            && !seat.VehicleSeatDisabled && humanoid.Health > 0 && !jump) return [];
+            && !seat.VehicleSeatDisabled && humanoid.Health > 0 && !humanoid.PlatformStand && !jump) return [];
 
         var oldSeat = seat;
         seat = null;
@@ -196,6 +196,7 @@ public sealed class SeatInteractionService
 
     public IReadOnlyList<SceneNode> AfterPhysics()
     {
+        if(humanoid.PlatformStand)return BeforePhysics(false);
         if (humanoid.Health <= 0 || !GameProjectStore.Flatten(project.Workspace.Children).Any(node => node.Id == root.Id)) return [];
         if (seat is null)
         {
