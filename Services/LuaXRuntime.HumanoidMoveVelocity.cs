@@ -49,8 +49,9 @@ public sealed partial class LuaXRuntime
         Vector3 input;
         if (humanoidMoveTargets.TryGetValue(humanoid.Id, out var target))
         {
-            var horizontal = new Vector3(target.Position.X - root.Position[0], 0, target.Position.Z - root.Position[2]);
-            var verticalOffset = target.Position.Y + root.Size[1] * .5f - root.Position[1];
+            if(!TryResolveLocalWalkTarget(target,out var destination))return Vector3.Zero;
+            var horizontal = new Vector3(destination.X - root.Position[0], 0, destination.Z - root.Position[2]);
+            var verticalOffset = destination.Y + root.Size[1] * .5f - root.Position[1];
             if (!IsFinite(horizontal) || target.Elapsed >= 8 || horizontal.LengthSquared() <= .0001f
                 || (horizontal.Length() <= 1 && Math.Abs(verticalOffset) <= Math.Max(2, root.Size[1] * .5f)))
                 return Vector3.Zero;

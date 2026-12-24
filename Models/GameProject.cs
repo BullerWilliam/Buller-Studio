@@ -634,6 +634,8 @@ public sealed class SceneNode
     public string ItemLineAlignment { get; set; } = "Automatic";
     public bool Visible { get; set; } = true;
     public bool GuiInteractable { get; set; } = true;
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? GuiSelectable { get; set; }
+    public int GuiSelectionOrder { get; set; }
     public string GuiDragStyle { get; set; } = "TranslatePlane";
     public float[] GuiDragAxis { get; set; } = [1,0];
     public string GuiDragResponseStyle { get; set; } = "Offset";

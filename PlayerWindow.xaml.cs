@@ -252,6 +252,10 @@ public partial class PlayerWindow : Window
         gameRuntime.SetLocalRenderedCameraPose(node => Dispatcher.Invoke(() => renderer.GetRenderedCameraPose(node)));
         gameRuntime.SetLocalViewportProjection((node, point) => Dispatcher.Invoke(() => renderer.ProjectWorldToViewport(node, point)));
         gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
+        gameRuntime.SetLocalGuiSelectionHost(()=>Dispatcher.Invoke(()=>
+        {
+            GameGuiCanvas.UpdateLayout();return GuiRenderService.ReadLocalGuiSelectionCandidates(GameGuiCanvas);
+        }));
         gameRuntime.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         gameRuntime.SetLocalGuiHitTest((x, y) => Dispatcher.Invoke(() =>
         {
@@ -490,6 +494,7 @@ public partial class PlayerWindow : Window
     private void UpdateTimer_Tick(object? sender, EventArgs e)
     {
         runtime?.UpdateLocalGuiStateSamples(GuiRenderService.ReadLocalGuiInteractionStates(GameGuiCanvas));
+        GuiRenderService.UpdateLocalGuiSelectionAdorner(GameGuiCanvas,runtime?.GetLocalSelectedGuiCandidate());
         runtime?.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         var now = Stopwatch.GetTimestamp();
         var wallElapsed = Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds;
@@ -505,7 +510,9 @@ public partial class PlayerWindow : Window
         }
         foreach (var change in gamepadChanges)
         {
-            var consumed = runtime?.FireUserInput(change.KeyCode, change.IsDown, false, inputType: "Gamepad1") == true;
+            var navigation=Keyboard.FocusedElement is not TextBox&&runtime?.CanHandleLocalGuiNavigation(change.KeyCode)==true;
+            var consumed = runtime?.FireUserInput(change.KeyCode, change.IsDown, navigation, inputType: "Gamepad1") == true;
+            if(change.IsDown&&!consumed&&navigation&&runtime?.HandleLocalGuiNavigation(change.KeyCode)==true)continue;
             if (!change.IsDown)
             {
                 promptGamepadKeysDown.Remove(change.KeyCode);
@@ -776,7 +783,8 @@ public partial class PlayerWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        var gameProcessed = Keyboard.FocusedElement is TextBox or Button;
+        var navigation=Keyboard.FocusedElement is not TextBox&&runtime?.CanHandleLocalGuiNavigation(GetKeyCodeName(e.Key))==true;
+        var gameProcessed = Keyboard.FocusedElement is TextBox or Button||navigation;
         var contextSunk = runtime?.FireUserInput(GetKeyCodeName(e.Key), true, gameProcessed, e.IsRepeat) == true;
         if (contextSunk || contextSunkKeys.Contains(e.Key))
         {
@@ -784,6 +792,8 @@ public partial class PlayerWindow : Window
             e.Handled = true;
             return;
         }
+        if(navigation&&e.Key==Key.OemBackslash&&e.IsRepeat){e.Handled=true;return;}
+        if(navigation&&runtime?.HandleLocalGuiNavigation(GetKeyCodeName(e.Key))==true){e.Handled=true;return;}
         if (gameProcessed) return;
         if (FindLocalPlayerInteractionRoot() is { } interactionRoot
             && ProximityPromptService.FindNearest(project, interactionRoot, runtime?.ProximityPromptsEnabled ?? true) is { IsIndicatorOnly: false } nearbyPrompt

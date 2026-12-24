@@ -13,7 +13,8 @@ public sealed partial class LuaXRuntime
         {
             Table? environment = null;
             var target = args.Count == 0 ? DynValue.Nil : args[0];
-            if (target.IsNil() || target.CastToNumber() == 1)
+            if (target.IsNil() || (target.Type is DataType.Number or DataType.String &&
+                target.CastToNumber() is { } level && Math.Truncate(level) == 1))
             {
                 environment = context.CurrentGlobalEnv;
             }

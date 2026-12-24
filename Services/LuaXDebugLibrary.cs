@@ -17,15 +17,19 @@ public sealed partial class LuaXRuntime
 
     private static int LocalDebugLevel(DynValue value)
     {
-        var number = value.CastToNumber();
-        if (number is null || !double.IsFinite(number.Value) || number.Value < 0 || number.Value > int.MaxValue)
+        var number = Math.Truncate(value.CastToNumber() ?? double.NaN);
+        if (!double.IsFinite(number) || number < 0 || number > int.MaxValue)
             throw LocalDebugError("expected a non-negative stack level.");
-        return (int)Math.Truncate(number.Value);
+        return (int)number;
     }
 
     private static string LocalDebugString(DynValue value)
     {
-        if (value.Type is DataType.String or DataType.Number && value.CastToString() is { } text) return text;
+        if (value.Type is DataType.String or DataType.Number && value.CastToString() is { } text)
+        {
+            int terminator = text.IndexOf('\0');
+            return terminator < 0 ? text : text[..terminator];
+        }
         throw LocalDebugError("expected a string.");
     }
 

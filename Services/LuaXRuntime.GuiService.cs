@@ -42,7 +42,8 @@ public sealed partial class LuaXRuntime
         foreach(var (name,values) in new[]
         {
             ("DisplaySize",new[]{"Small","Medium","Large"}),
-            ("ScreenInsets",new[]{"None","DeviceSafeInsets","CoreUISafeInsets","TopbarSafeInsets"})
+            ("ScreenInsets",new[]{"None","DeviceSafeInsets","CoreUISafeInsets","TopbarSafeInsets"}),
+            ("GuiNavigationDirection",new[]{"None","Up","Down","Left","Right","Forward","Backward"})
         })
         {
             var table=new Table(script);
@@ -88,7 +89,10 @@ public sealed partial class LuaXRuntime
         {
             ["TopbarInset"]=CreateLocalGuiSignal("TopbarInset"),
             ["ViewportDisplaySize"]=CreateLocalGuiSignal("ViewportDisplaySize"),
-            ["ReducedMotionEnabled"]=CreateLocalGuiSignal("ReducedMotionEnabled")
+            ["ReducedMotionEnabled"]=CreateLocalGuiSignal("ReducedMotionEnabled"),
+            ["SelectedObject"]=CreateLocalGuiSignal("SelectedObject"),
+            ["GuiNavigationEnabled"]=CreateLocalGuiSignal("GuiNavigationEnabled"),
+            ["AutoSelectGuiEnabled"]=CreateLocalGuiSignal("AutoSelectGuiEnabled")
         };
         service.Set("GetPropertyChangedSignal",DynValue.NewCallback((_,args)=>
         {
@@ -97,19 +101,26 @@ public sealed partial class LuaXRuntime
                 throw new ScriptRuntimeException("Unknown local GuiService property.");
             return DynValue.NewTable(signal);
         }));
+        service.Set("Select",DynValue.NewCallback((_,args)=>SelectLocalGui(service,args)));
+        InstallLocalGuiNotificationMethods(service);
+        var members=new Table(script);
+        foreach(var pair in service.Pairs.ToArray()){members.Set(pair.Key,pair.Value);service.Set(pair.Key,DynValue.Nil);}
+        members.ReadOnly=true;
         var meta=new Table(script);
         meta.Set("__index",DynValue.NewCallback((_,args)=>args.Count==2 && args[1].Type==DataType.String?args[1].String switch
         {
             "TopbarInset"=>LocalTopbarInset(),
             "ViewportDisplaySize"=>DynValue.NewString(LocalViewportDisplaySize()),
             "ReducedMotionEnabled"=>DynValue.NewBoolean(localReducedMotion),
-            _=>DynValue.Nil
+            "SelectedObject"=>GetLocalSelectedGui(),
+            "GuiNavigationEnabled"=>DynValue.NewBoolean(localGuiNavigationEnabled),
+            "AutoSelectGuiEnabled"=>DynValue.NewBoolean(localAutoSelectGuiEnabled),
+            _=>members.Get(args[1])
         }:DynValue.Nil));
-        meta.Set("__newindex",DynValue.NewCallback((_,_)=>throw new ScriptRuntimeException("Local GuiService host-derived properties are read-only.")));
+        meta.Set("__newindex",DynValue.NewCallback((_,args)=>args.Count==3&&args[1].Type==DataType.String?SetLocalGuiSelectionServiceProperty(args[1].String,args[2]):throw new ScriptRuntimeException("Invalid local GuiService property.")));
+        meta.Set("__metatable",DynValue.False);
         meta.ReadOnly=true;
         service.MetaTable=meta;
-        InstallLocalGuiNotificationMethods(service);
-        service.ReadOnly=true;
         return service;
     }
 

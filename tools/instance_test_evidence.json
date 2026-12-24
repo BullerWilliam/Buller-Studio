@@ -2978,6 +2978,51 @@
           "Typed local ImageContent URI/none/live EditableImage/opaque snapshot, actual pixel state and coalesced renderer refresh, native visual fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-part-resize-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartResizeSmoke/LocalPartResizeSmoke.csproj",
+      "source": "SmokeTests/LocalPartResizeSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual face resize, preserved opposite face and orientation, geometry/attachment and reload checks; bounded primitive subset."
+        ],
+        "WedgePart": [
+          "Actual face resize, preserved opposite face and orientation, geometry/attachment and reload checks; bounded primitive subset."
+        ],
+        "CornerWedgePart": [
+          "Actual face resize, preserved opposite face and orientation, geometry/attachment and reload checks; bounded primitive subset."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-selection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiSelectionSmoke/LocalGuiSelectionSmoke.csproj",
+      "source": "SmokeTests/LocalGuiSelectionSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual local selectable defaults, selection order, selection signals, directional and auto-selection using real host candidates; native compile only."
+        ],
+        "ImageButton": [
+          "Actual local selectable defaults, selection order, selection signals, directional and auto-selection using real host candidates; native compile only."
+        ],
+        "TextBox": [
+          "Actual local selectable defaults, selection order, selection signals, directional and auto-selection using real host candidates; native compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-moving-target-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidMovingTargetSmoke/LocalHumanoidMovingTargetSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidMovingTargetSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual moving-target relative offset and real local movement, cancellation, timeout, transient goals; no native controller parity."
+        ]
+      }
     }
   ]
 }

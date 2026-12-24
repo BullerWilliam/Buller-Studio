@@ -143,6 +143,7 @@ public sealed partial class LuaXRuntime
             state.Vertices[id]=point;return DynValue.Nil;
         }));
         mesh.Set("GetFaceVertices",DynValue.NewCallback((_,args)=>{var i=Args(args,1);return LocalMeshIdArray(LocalMeshTriangle(state,ReadLocalEditableMeshId(args[i])).Vertices);}));
+        InstallLocalEditableMeshTopologyEdits(mesh,state);
         mesh.Set("GetAdjacentFaces",DynValue.NewCallback((_,args)=>
         {
             var i=Args(args,1);var id=ReadLocalEditableMeshId(args[i]);var face=LocalMeshTriangle(state,id);

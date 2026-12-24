@@ -370,6 +370,39 @@ public static class GuiRenderService
         return [0, 0, 0, 0];
     }
 
+    public static IReadOnlyList<LocalGuiSelectionCandidate> ReadLocalGuiSelectionCandidates(Canvas viewport)
+    {
+        var result=new List<LocalGuiSelectionCandidate>();var seen=new HashSet<string>(StringComparer.Ordinal);
+        if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return result;
+        var pending=new Stack<DependencyObject>();pending.Push(viewport);
+        while(pending.TryPop(out var item))
+        {
+            if(item is UIElement {Visibility:not Visibility.Visible})continue;
+            if(item is Border {Tag:SceneNode node} border&&(IsRenderable(node.Type)||node.Type=="InputActionLabel")&&seen.Add(node.Id))
+            {
+                Rect Bounds(FrameworkElement element)=>element.TransformToAncestor(viewport).TransformBounds(new Rect(new Point(),element.RenderSize));
+                var bounds=Bounds(border);bounds.Intersect(new Rect(0,0,viewport.ActualWidth,viewport.ActualHeight));
+                for(var ancestor=VisualTreeHelper.GetParent(border);ancestor is not null&&!ReferenceEquals(ancestor,viewport)&&!bounds.IsEmpty;ancestor=VisualTreeHelper.GetParent(ancestor))
+                    if(ancestor is FrameworkElement element&&(element.ClipToBounds||element is ScrollContentPresenter))bounds.Intersect(Bounds(element));
+                if(!bounds.IsEmpty&&bounds.Width>0&&bounds.Height>0)result.Add(new(node,bounds.X,bounds.Y,bounds.Width,bounds.Height));
+            }
+            for(int i=VisualTreeHelper.GetChildrenCount(item)-1;i>=0;i--)pending.Push(VisualTreeHelper.GetChild(item,i));
+        }
+        return result;
+    }
+
+    public static void UpdateLocalGuiSelectionAdorner(Canvas viewport,LocalGuiSelectionCandidate? candidate)
+    {
+        var highlight=viewport.Children.OfType<Border>().FirstOrDefault(border=>Equals(border.Tag,"LocalGuiSelectionAdorner"));
+        if(candidate is not {Valid:true}){if(highlight is not null)viewport.Children.Remove(highlight);return;}
+        if(highlight is null)
+        {
+            highlight=new Border {Tag="LocalGuiSelectionAdorner",BorderBrush=new SolidColorBrush(Color.FromRgb(74,163,255)),BorderThickness=new Thickness(2),IsHitTestVisible=false};
+            Panel.SetZIndex(highlight,int.MaxValue);viewport.Children.Add(highlight);
+        }
+        highlight.Width=candidate.Width;highlight.Height=candidate.Height;Canvas.SetLeft(highlight,candidate.X);Canvas.SetTop(highlight,candidate.Y);
+    }
+
     public static double[] GetGuiAbsoluteGeometry(Canvas viewport, SceneNode target)
     {
         if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return [0, 0, 0, 0];
