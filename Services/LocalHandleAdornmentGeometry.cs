@@ -10,7 +10,7 @@ public static class LocalHandleAdornmentGeometry
     public static bool TryCreate(SceneNode adornment, SceneNode target, out LocalHandlePreview preview)
     {
         preview = null!;
-        if (!LocalHandleAdornmentData.IsHandle(adornment) || adornment.Type == "WireframeHandleAdornment" || !SceneNodeTypes.IsBasePart(target) || adornment.Adornee != target.Id) return false;
+        if (!LocalHandleAdornmentData.IsLocalAdornment(adornment) || adornment.Type == "WireframeHandleAdornment" || !SceneNodeTypes.IsBasePart(target) || adornment.Adornee != target.Id) return false;
         var data = adornment.LocalHandleAdornment ?? new LocalHandleAdornmentData();
         if (!data.Visible || !float.IsFinite(data.Transparency) || data.Transparency >= 1 || data.Transparency < 0
             || data.SizeRelativeOffset is not { Length: 3 } || !data.SizeRelativeOffset.All(float.IsFinite)
@@ -18,6 +18,12 @@ public static class LocalHandleAdornmentGeometry
             || target.Size is not { Length: 3 } || !target.Size.All(value => float.IsFinite(value) && value >= 0)
             || !InstancePivotMath.TryFrame(target.Position, target.Rotation, out var targetFrame)
             || !CFrameDirection.IsRigid(data.Frame)) return false;
+        if (adornment.Type == "SurfaceSelection")
+        {
+            if (!TrySurfaceTriangles(target.Size,data.TargetSurface,out var face)) return false;
+            preview=new(targetFrame,false,[..target.Size],0,[..data.Color],1-data.Transparency,face);
+            return true;
+        }
         var local = (float[])data.Frame.Clone();
         for (int i = 0; i < 3; i++)
             local[i] = (float)((double)local[i] + (double)data.SizeRelativeOffset[i] * target.Size[i] / 2);
@@ -41,6 +47,22 @@ public static class LocalHandleAdornmentGeometry
         else if (sphere ? !float.IsFinite(data.Radius) || data.Radius <= 0 : data.Size is not { Length: 3 } || !data.Size.All(value => float.IsFinite(value) && value > 0)) return false;
         preview = new(world, sphere, [.. data.Size], data.Radius, [.. data.Color], 1 - data.Transparency, radial, lineEnd, data.Thickness);
         return true;
+    }
+
+    private static bool TrySurfaceTriangles(float[] size,string face,out Vector3[] triangles)
+    {
+        triangles=[];
+        if(size.Any(value=>value<=0) || !AxisFaceGeometry.TryFace(face,out var normal))return false;
+        var dimensions=new Vector3(size[0],size[1],size[2]);
+        var u=Math.Abs(normal.X)>0?Vector3.UnitY:Vector3.UnitX;
+        var v=Vector3.Cross(normal,u);
+        var halfU=u*Vector3.Dot(Vector3.Abs(u),dimensions)/2;
+        var halfV=v*Vector3.Dot(Vector3.Abs(v),dimensions)/2;
+        float offset=Vector3.Dot(Vector3.Abs(normal),dimensions)/2;
+        var center=normal*(offset+Math.Clamp(offset*.0001f,.0001f,.01f));
+        var a=center-halfU-halfV;var b=center+halfU-halfV;var c=center+halfU+halfV;var d=center-halfU+halfV;
+        triangles=[a,b,c,a,c,d];
+        return triangles.All(point=>float.IsFinite(point.X)&&float.IsFinite(point.Y)&&float.IsFinite(point.Z));
     }
 
     private static bool TryPyramidTriangles(LocalHandleAdornmentData data, out Vector3[] triangles)

@@ -1,0 +1,7 @@
+# Humanoid.GetRelativeVelocityAtFloor
+
+The current Creator Hub documents actual root velocity relative to its floor surface, subtracting floor velocity and preserving the last grounded floor contribution while airborne; the result is zero if there is no root: https://create.roblox.com/docs/reference/engine/classes/Humanoid#GetRelativeVelocityAtFloor
+
+This bounded local method uses the existing model-backed floor collision query and finite linear velocities. The same floor observation used by FloorMaterial in the post-physics humanoid pass updates the cache while the local state is grounded Running/Landed. The getter also observes a valid grounded floor at query time; while airborne it retains the last valid contribution for the same attached root. Detachment, replacement root identity and runtime reset discard stale data. Anchored bodies are stationary in the existing local solver, so their motion contribution is zero. No angular velocity/contact-point calculation, new locomotion, native physical input, exact Roblox platform physics, or remote replication is claimed.
+
+The actual headless fixture drives local PhysicsSimulationService and host property synchronization, tests moving floor subtraction, no-floor and no-root, a grounded observation without a getter followed by nearby upward and high airborne cache retention, floor switching, static floor, method collision and invalid args, detached/re-attached and replacement root lifecycle.

@@ -1901,6 +1901,42 @@
           "Typed scale/thickness and local line/path authoring, atomic input and cap, transformed world line preview, target/ref/clone/persistence; AddText and native visual/interaction unsupported"
         ]
       }
+    },
+    {
+      "id": "local-spatial-audio-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalSpatialAudioSmoke/LocalSpatialAudioSmoke.csproj",
+      "source": "SmokeTests/LocalSpatialAudioSmoke/Program.cs",
+      "coverage": {
+        "AudioEmitter": [
+          "Typed directional graph pins, matching interaction groups and world position refs, atomic distance/angle curve validation, approximate local audibility math, clone/ref cleanup/persistence; no DSP/playback or native acoustic simulation"
+        ],
+        "AudioListener": [
+          "Typed directional graph pins, matching interaction groups and world position refs, atomic distance/angle curve validation, approximate local audibility math, clone/ref cleanup/persistence; no DSP/playback or native acoustic simulation"
+        ]
+      }
+    },
+    {
+      "id": "local-surface-selection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalSurfaceSelectionSmoke/LocalSurfaceSelectionSmoke.csproj",
+      "source": "SmokeTests/LocalSurfaceSelectionSmoke/Program.cs",
+      "coverage": {
+        "SurfaceSelection": [
+          "Typed PartAdornment properties, target refs, six oriented bound-face quads, clone/ref cleanup/persisted reload; no native non-box mesh visual claim"
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-relative-floor-velocity-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidRelativeFloorVelocitySmoke/LocalHumanoidRelativeFloorVelocitySmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidRelativeFloorVelocitySmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual local grounded collision floor and linear root minus floor velocity, airborne cache, root replacement and detach lifecycle; no angular platform or native exact claim"
+        ]
+      }
     }
   ]
 }

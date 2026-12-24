@@ -297,7 +297,7 @@ public sealed class SceneRenderService
         SetSelections(selectedIds, selectedId);
             return;
         }
-        if (node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node))
+        if (node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsLocalAdornment(node))
         {
             RefreshSelectionAdornments(project);
             return;
@@ -1620,8 +1620,8 @@ public sealed class SceneRenderService
         handleAdornmentVisuals.Clear();
         var workspaceNodes = GameProjectStore.Flatten(project.Workspace.Children);
         var targets = workspaceNodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        hasSelectionAdornments = workspaceNodes.Any(node => node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node));
-        foreach (var handle in workspaceNodes.Where(LocalHandleAdornmentData.IsHandle))
+        hasSelectionAdornments = workspaceNodes.Any(node => node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsLocalAdornment(node));
+        foreach (var handle in workspaceNodes.Where(LocalHandleAdornmentData.IsLocalAdornment))
         {
             targets.TryGetValue(handle.Adornee, out var target);
             if (handle.Type == "WireframeHandleAdornment")
@@ -1768,7 +1768,7 @@ public sealed class SceneRenderService
     private static bool AffectsSelectionAdornment(SceneNode changed, GameProject project)
     {
         var nodes = GameProjectStore.Flatten(project.Workspace.Children);
-        foreach (var box in nodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere") && node.Visible || LocalHandleAdornmentData.IsHandle(node)))
+        foreach (var box in nodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere") && node.Visible || LocalHandleAdornmentData.IsLocalAdornment(node)))
         {
             if (box.Adornee == changed.Id) return true;
             var target = nodes.FirstOrDefault(node => node.Id == box.Adornee);

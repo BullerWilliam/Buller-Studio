@@ -37,6 +37,20 @@ public sealed partial class LuaXRuntime
 
     private bool IsLocalGuiRotationMember(SceneNode node,string name)=>IsGuiObject(node) && name.Equals("Rotation",StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsLocalGuiSizeConstraintReservedMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node) && node.Type!="ScreenGui" && name.Equals("SizeConstraint",StringComparison.OrdinalIgnoreCase);
+
+    private bool IsLocalGuiSizeConstraintMember(SceneNode node,string name)=>IsGuiObject(node) && name.Equals("SizeConstraint",StringComparison.OrdinalIgnoreCase);
+
+    private DynValue SetLocalGuiSizeConstraint(SceneNode node,DynValue value)
+    {
+        if(!instances.ContainsKey(node.Id)) throw new ScriptRuntimeException("GUI object is no longer live.");
+        if(value.Type!=DataType.String || value.String is not ("RelativeXY" or "RelativeXX" or "RelativeYY")) throw new ScriptRuntimeException("Invalid SizeConstraint.");
+        if(node.SizeConstraint==value.String) return DynValue.Nil;
+        node.SizeConstraint=value.String;
+        NotifyPropertyChanged(node,"SizeConstraint",value);
+        return DynValue.Nil;
+    }
+
     private DynValue GetLocalGuiRotation(SceneNode node)=>DynValue.NewNumber(node.Rotation[2]);
 
     private DynValue SetLocalGuiRotation(SceneNode node,DynValue value,bool allowLegacyVector)

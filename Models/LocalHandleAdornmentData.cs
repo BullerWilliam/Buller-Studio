@@ -9,6 +9,8 @@ public sealed class LocalHandleAdornmentData
     public float[] SizeRelativeOffset { get; set; } = [0, 0, 0];
     public float[] Size { get; set; } = [1, 1, 1];
     public float Radius { get; set; } = 1;
+    public string TargetSurface { get; set; } = "Front";
+    public static readonly string[] TargetSurfaces = ["Right", "Top", "Back", "Left", "Bottom", "Front"];
     public float PyramidSize { get; set; } = 1;
     public int Sides { get; set; } = 4;
     public float Length { get; set; } = 1;
@@ -31,8 +33,10 @@ public sealed class LocalHandleAdornmentData
     public string Shading { get; set; } = "Default";
 
     public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment";
+    public static bool IsLocalAdornment(SceneNode? node) => IsHandle(node) || node?.Type == "SurfaceSelection";
     public static string[] Properties(SceneNode node) => node.Type switch
     {
+        "SurfaceSelection" => ["Adornee", "Color3", "Color", "Transparency", "Visible", "TargetSurface"],
         "BoxHandleAdornment" => [.. CommonProperties, "Size"],
         "CylinderHandleAdornment" => [.. CommonProperties, "Radius", "Height", "InnerRadius", "Angle"],
         "ConeHandleAdornment" => [.. CommonProperties, "Radius", "Height", "Hollow"],
@@ -43,7 +47,7 @@ public sealed class LocalHandleAdornmentData
     };
     public static bool CanTarget(SceneNode source, SceneNode? target) =>
         SceneNodeTypes.IsBasePart(target) || source.Type == "WireframeHandleAdornment" && target?.Type == "Terrain";
-    public static bool CanParent(SceneNode source, string? parentType) => IsHandle(source)
+    public static bool CanParent(SceneNode source, string? parentType) => IsLocalAdornment(source)
         && (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "Actor" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" || SceneNodeTypes.IsBasePartType(parentType))
         && source.Children.All(child => child.Type == "Folder" && IsFolderTree(child));
     private static bool IsFolderTree(SceneNode node) => node.Type == "Folder" && node.Children.All(IsFolderTree);

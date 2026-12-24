@@ -236,9 +236,9 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
-        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
+        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "SurfaceSelection", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
@@ -361,6 +361,7 @@ public sealed partial class LuaXRuntime
         humanoidRunningSpeeds.Clear();
         ResetHumanoidAirStateSignals();
         ResetHumanoidSeatedSignals();
+        humanoidFloorVelocityCache.Clear();
         humanoidStates.Clear();
         humanoidHealthChangedCallbacks.Clear();
         humanoidMoveToFinishedCallbacks.Clear();
@@ -1101,6 +1102,7 @@ public sealed partial class LuaXRuntime
         InstallInputLabelEnums(enumTable);
         InstallAudioSearchEnums(enumTable);
         InstallLocalAudioLayoutEnum(enumTable);
+        InstallLocalSpatialAudioEnums(enumTable);
         InstallChatFontEnums(enumTable);
         InstallLocalTestEnums(enumTable);
         InstallLocalTextFontEnum(enumTable);
@@ -1187,6 +1189,9 @@ public sealed partial class LuaXRuntime
         enumTable.Set("FillDirection", DynValue.NewTable(layoutDirectionEnum));
         enumTable.Set("ScrollingDirection", DynValue.NewTable(scrollingDirectionEnum));
         enumTable.Set("AutomaticSize", DynValue.NewTable(automaticSizeEnum));
+        var sizeConstraintEnum = new Table(script);
+        foreach (var item in new[] { "RelativeXY", "RelativeXX", "RelativeYY" }) sizeConstraintEnum.Set(item, DynValue.NewString(item));
+        enumTable.Set("SizeConstraint", DynValue.NewTable(sizeConstraintEnum));
         var positionAlignmentModeEnum = new Table(script);
         positionAlignmentModeEnum.Set("OneAttachment", DynValue.NewString("OneAttachment"));
         positionAlignmentModeEnum.Set("TwoAttachment", DynValue.NewString("TwoAttachment"));
@@ -1272,6 +1277,10 @@ public sealed partial class LuaXRuntime
         vector3.Set("xAxis", VectorValue([1, 0, 0]));
         vector3.Set("yAxis", VectorValue([0, 1, 0]));
         vector3.Set("zAxis", VectorValue([0, 0, 1]));
+        vector3.Set("max", DynValue.NewCallback((context, args) => args.Count > 0 && TryReadVector3(args[0], out _)
+            ? Vector3ComponentExtremum(args[0].Table, args, Math.Max) : DynValue.Nil));
+        vector3.Set("min", DynValue.NewCallback((context, args) => args.Count > 0 && TryReadVector3(args[0], out _)
+            ? Vector3ComponentExtremum(args[0].Table, args, Math.Min) : DynValue.Nil));
         var fromAxis = DynValue.NewCallback((_, args) =>
             args.Count == 1 && args[0].Type == DataType.String && AxisFaceGeometry.TryAxis(args[0].String, out var unit)
                 ? VectorValue(VectorArray(unit)) : DynValue.Nil);
@@ -1384,6 +1393,10 @@ public sealed partial class LuaXRuntime
         vector2.Set("one", Vector2Value([1, 1]));
         vector2.Set("xAxis", Vector2Value([1, 0]));
         vector2.Set("yAxis", Vector2Value([0, 1]));
+        vector2.Set("max", DynValue.NewCallback((context, args) => args.Count > 0 && TryReadVector2(args[0], out _)
+            ? Vector2ComponentExtremum(args[0].Table, args, Math.Max) : DynValue.Nil));
+        vector2.Set("min", DynValue.NewCallback((context, args) => args.Count > 0 && TryReadVector2(args[0], out _)
+            ? Vector2ComponentExtremum(args[0].Table, args, Math.Min) : DynValue.Nil));
         script.Globals.Set("Vector2", DynValue.NewTable(vector2));
         var rect = new Table(script);
         rect.Set("new", DynValue.NewCallback((_, args) =>
@@ -2203,7 +2216,7 @@ public sealed partial class LuaXRuntime
             if (args.Count != 2 || args[1].Type != DataType.String || !TryReadVector2(args[0], out var vector)) return DynValue.Nil;
             return args[1].String switch
             {
-                "Unit" => Vector2Value(VectorGeometry.Unit(vector)),
+                "Unit" or "unit" => Vector2Value(VectorGeometry.Unit(vector)),
                 "Perpendicular" => Vector2Value([-vector[1], vector[0]]),
                 _ => DynValue.Nil
             };
@@ -2221,7 +2234,7 @@ public sealed partial class LuaXRuntime
             DynValue.NewString(args.Count > 0 && TryReadVector2(args[0], out var vector) ? $"{vector[0]}, {vector[1]}" : "Vector2")));
         vector3Metatable = new Table(script);
         vector3Metatable.Set("__index", DynValue.NewCallback((_, args) =>
-            args.Count == 2 && args[1].Type == DataType.String && args[1].String == "Unit" && TryReadVector3(args[0], out var vector)
+            args.Count == 2 && args[1].Type == DataType.String && args[1].String is ("Unit" or "unit") && TryReadVector3(args[0], out var vector)
                 ? VectorValue(VectorGeometry.Unit(VectorArray(vector))) : DynValue.Nil));
         vector3Metatable.Set("__add", DynValue.NewCallback((_, args) => args.Count >= 2 ? VectorValue(CombineVectors(args, (left, right) => left + right)) : DynValue.Nil));
         vector3Metatable.Set("__sub", DynValue.NewCallback((_, args) => args.Count >= 2 ? VectorValue(CombineVectors(args, (left, right) => left - right)) : DynValue.Nil));
@@ -2336,7 +2349,7 @@ public sealed partial class LuaXRuntime
         }
         if (HasRotationProperty(node) && node.Type != "Pose" && !IsGuiObject(node)) instance.Set("Rotation", VectorValue(node.Type == "AlignOrientation" ? node.AlignOrientationRotation : node.Rotation));
         if (HasSizeProperty(node)) instance.Set("Size", SceneNodeTypes.IsSizedParticleEffect(node) || SceneNodeTypes.IsPostEffect(node) ? DynValue.NewNumber(node.EffectSize) : IsGuiObject(node) || node.Type == "BillboardGui" ? CreateUDim2Value(node.SizeScale, node.Size) : VectorValue(node.Size));
-        if (node.Type is not ("BodyPartDescription" or "AnimationConstraint") && !LocalHandleAdornmentData.IsHandle(node)) instance.Set("Color", ColorValue(node.Color));
+        if (node.Type is not ("BodyPartDescription" or "AnimationConstraint") && !LocalHandleAdornmentData.IsLocalAdornment(node)) instance.Set("Color", ColorValue(node.Color));
         if (node.Type == "Sparkles") instance.Set("SparkleColor", ColorValue(node.Color));
         if (node.Type == "Fire") instance.Set("SecondaryColor", ColorValue(node.SecondaryColor));
         if (node.Type == "Highlight")
@@ -2892,7 +2905,9 @@ public sealed partial class LuaXRuntime
             instance.Set("AutoRotate", DynValue.NewBoolean(node.AutoRotate));
             instance.Set("Sit", DynValue.NewBoolean(IsHumanoidSeated(node)));
             instance.Set("MoveDirection", VectorValue(VectorArray(GetHumanoidMoveDirection(node))));
-            instance.Set("FloorMaterial", DynValue.NewString(GetHumanoidFloorMaterial(node)));
+            var floor = GetHumanoidFloorPart(node);
+            instance.Set("FloorMaterial", DynValue.NewString(GetFloorPartMaterial(floor)));
+            RegisterHumanoidRelativeFloorVelocity(node, instance, floor);
             instance.Set("GetState", DynValue.NewCallback((_, _) => DynValue.NewString(GetHumanoidStateName(node))));
             instance.Set("ChangeState", DynValue.NewCallback((_, args) =>
             {
@@ -3978,6 +3993,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalGuiInteractionMember(node, name)) return GetLocalGuiInteractionProperty(node, name);
             if (IsLocalTextBoxSelectionMember(node, name)) return GetLocalTextBoxSelectionProperty(node, name);
             if (IsLocalGuiRotationMember(node, name)) return GetLocalGuiRotation(node);
+            if (IsLocalGuiSizeConstraintMember(node, name)) return DynValue.NewString(node.SizeConstraint);
             if (IsLocalGuiTextMetricsMember(node, name)) return GetLocalGuiTextMetrics(node, name);
             if (IsLocalGuiScrollMember(node, name)) return GetLocalGuiScrollGeometry(node, name);
             if (node.Type == "Player" && name == "Character") return GetCharacterValue(node);
@@ -4006,7 +4022,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (LocalHandleAdornmentData.IsHandle(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || node.Type is "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "ExperienceInviteOptions")
+        if (LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || node.Type is "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -4015,6 +4031,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalGuiInteractionMember(node, args[1].String)) return SetLocalGuiInteractionProperty(node, args[1].String, args[2]);
                 if (IsLocalTextBoxSelectionMember(node, args[1].String)) return SetLocalTextBoxSelectionProperty(node, args[1].String, args[2]);
                 if (IsLocalGuiRotationMember(node, args[1].String)) return SetLocalGuiRotation(node, args[2], false);
+                if (IsLocalGuiSizeConstraintMember(node, args[1].String)) return SetLocalGuiSizeConstraint(node, args[2]);
                 if (IsLocalGuiTextMetricsMember(node, args[1].String)) throw new ScriptRuntimeException("Rendered text metrics are read-only.");
                 if (IsLocalGuiScrollMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
                 if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
@@ -4415,7 +4432,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4424,7 +4441,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated")
+        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
         || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint")
@@ -4469,6 +4486,7 @@ public sealed partial class LuaXRuntime
         || LocalHandleProperty(node, name) is not null || node.Type == "WireframeHandleAdornment" && LocalHandleAdornmentData.WireframeMethods.Contains(name)
         || AnimationConstraintProperty(node, name) is not null
         || IKControlProperty(node, name) is not null || node.Type == "IKControl" && name is ("GetChainCount" or "GetChainLength")
+        || LocalSpatialAudioData.IsSpatial(node) && LocalSpatialAudioData.Methods(node).Contains(name)
         || LocalAudioProperty(node, name) is not null || LocalAudioGraphData.IsEffect(node) && LocalAudioGraphData.EffectMethods.Contains(name)
         || AvatarRuleData.Field(node, name) is not null
         || StyleReferenceProperty(node, name) is not null || node.Type == "StyleSheet" && name is ("GetDerives" or "SetDerives")
@@ -7532,6 +7550,7 @@ public sealed partial class LuaXRuntime
             humanoidRunningSpeeds.Remove(removed.Id);
             DisconnectHumanoidAirStateSignals(removed.Id);
             DisconnectHumanoidSeatedSignals(removed.Id);
+            humanoidFloorVelocityCache.Remove(removed.Id);
             DisconnectCallbacksForNode(humanoidHealthChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidMoveToFinishedCallbacks, removed.Id);
             humanoidMoveTargets.Remove(removed.Id);
@@ -7604,10 +7623,10 @@ public sealed partial class LuaXRuntime
             sensor.ObjectValueId = string.Empty;
             NotifyControllerSensorOutputs(sensor, ["SensedPart"]);
         }
-        foreach (var objectValue in KnownNodes().Where(item => (item.Type is "ObjectValue" or "InputActionLabel" || AvatarDescriptionPartData.IsDescription(item)) && removedIds.Contains(item.ObjectValueId)))
+        foreach (var objectValue in KnownNodes().Where(item => (item.Type is "ObjectValue" or "InputActionLabel" || AvatarDescriptionPartData.IsDescription(item) || LocalSpatialAudioData.IsSpatial(item)) && removedIds.Contains(item.ObjectValueId)))
         {
             objectValue.ObjectValueId = string.Empty;
-            NotifyPropertyChanged(objectValue, objectValue.Type == "InputActionLabel" ? "InputAction" : AvatarDescriptionPartData.IsDescription(objectValue) ? "Instance" : "Value", DynValue.Nil);
+            NotifyPropertyChanged(objectValue, objectValue.Type == "InputActionLabel" ? "InputAction" : LocalSpatialAudioData.IsSpatial(objectValue) ? "PositionInstance" : AvatarDescriptionPartData.IsDescription(objectValue) ? "Instance" : "Value", DynValue.Nil);
         }
         foreach (var viewportFrame in KnownNodes().Where(item => item.Type == "ViewportFrame" && removedIds.Contains(item.ViewportCurrentCameraId)))
         {
@@ -7627,7 +7646,7 @@ public sealed partial class LuaXRuntime
             if (instances.TryGetValue(effect.Id, out var effectInstance)) effectInstance.Set("SideChain", DynValue.Nil);
             NotifyPropertyChanged(effect, "SideChain", DynValue.Nil);
         }
-        foreach (var handle in KnownNodes().Where(item => LocalHandleAdornmentData.IsHandle(item) && removedIds.Contains(item.Adornee)).ToArray())
+        foreach (var handle in KnownNodes().Where(item => LocalHandleAdornmentData.IsLocalAdornment(item) && removedIds.Contains(item.Adornee)).ToArray())
         {
             handle.Adornee = string.Empty;
             NotifyPropertyChanged(handle, "Adornee", DynValue.Nil);
@@ -8657,7 +8676,7 @@ public sealed partial class LuaXRuntime
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
         if (IsLocalPlayerIdentityProperty(node, normalizedProperty)) return;
-        if (IsLocalGuiRotationMember(node, normalizedProperty)) return;
+        if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
             || UsesVirtualVisible(node) && normalizedProperty == "visible"
@@ -8763,6 +8782,7 @@ public sealed partial class LuaXRuntime
             "scrollingdirection" => "ScrollingDirection",
             "automaticcanvassize" => "AutomaticCanvasSize",
             "automaticsize" => "AutomaticSize",
+            "sizeconstraint" => "SizeConstraint",
             "clipsdescendants" => "ClipsDescendants",
             "anchorpoint" => "AnchorPoint",
             "filldirection" => "FillDirection",
@@ -9045,6 +9065,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiInteractionMember(node, property)) return SetLocalGuiInteractionProperty(node, property, value);
         if (IsLocalTextBoxSelectionMember(node, property)) return SetLocalTextBoxSelectionProperty(node, property, value);
         if (IsLocalGuiRotationMember(node, property)) return SetLocalGuiRotation(node, value, true);
+        if (IsLocalGuiSizeConstraintMember(node, property)) return SetLocalGuiSizeConstraint(node, value);
         if (IsLocalGuiTextMetricsMember(node, property)) throw new ScriptRuntimeException("Rendered text metrics are read-only.");
         if (IsLocalGuiScrollMember(node, property)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
         if (IsLocalPlayerIdentityProperty(node, property)) throw new ScriptRuntimeException("Local player identity is read-only.");
@@ -11326,11 +11347,10 @@ public sealed partial class LuaXRuntime
         return direction.LengthSquared() > .0001f ? Vector3.Normalize(direction) : Vector3.Zero;
     }
 
-    private string GetHumanoidFloorMaterial(SceneNode humanoid)
-    {
-        var floor = GetHumanoidFloorPart(humanoid);
-        return floor is not null && SceneNodeTypes.IsMaterial(floor.Material) ? floor.Material : "Air";
-    }
+    private string GetHumanoidFloorMaterial(SceneNode humanoid) => GetFloorPartMaterial(GetHumanoidFloorPart(humanoid));
+
+    private static string GetFloorPartMaterial(SceneNode? floor) =>
+        floor is not null && SceneNodeTypes.IsMaterial(floor.Material) ? floor.Material : "Air";
 
     private SceneNode? GetHumanoidFloorPart(SceneNode humanoid)
     {
@@ -11352,6 +11372,7 @@ public sealed partial class LuaXRuntime
         var workspaceNodes = GameProjectStore.Flatten(project.Workspace.Children).ToArray();
         var worldNodes = new HashSet<SceneNode>(workspaceNodes, ReferenceEqualityComparer.Instance);
         PruneHumanoidRunningSnapshots(worldNodes);
+        PruneHumanoidFloorVelocitySnapshots(worldNodes);
         PruneHumanoidAirStateSnapshots(worldNodes);
         var occupiedSeats = CaptureLocalHumanoidSeats(workspaceNodes);
         foreach (var humanoid in KnownNodes().Where(node => node.Type == "Humanoid"))
@@ -11360,8 +11381,10 @@ public sealed partial class LuaXRuntime
             var runningSpeed = ReadHumanoidRunningSpeed(humanoid, state, worldNodes);
             if (instances.TryGetValue(humanoid.Id, out var humanoidInstance))
             {
+                var floor = GetHumanoidFloorPart(humanoid);
                 humanoidInstance.Set("MoveDirection", VectorValue(VectorArray(GetHumanoidMoveDirection(humanoid))));
-                humanoidInstance.Set("FloorMaterial", DynValue.NewString(GetHumanoidFloorMaterial(humanoid)));
+                humanoidInstance.Set("FloorMaterial", DynValue.NewString(GetFloorPartMaterial(floor)));
+                ObserveHumanoidFloorVelocity(humanoid, state, floor, worldNodes);
             }
             if (!humanoidStates.TryGetValue(humanoid.Id, out var previous))
                 humanoidStates[humanoid.Id] = state;
@@ -11587,6 +11610,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiInteractionMember(node, property)) return GetLocalGuiInteractionProperty(node, property);
         if (IsLocalTextBoxSelectionMember(node, property)) return GetLocalTextBoxSelectionProperty(node, property);
         if (IsLocalGuiRotationMember(node, property)) return GetLocalGuiRotation(node);
+        if (IsLocalGuiSizeConstraintMember(node, property)) return DynValue.NewString(node.SizeConstraint);
         if (IsLocalGuiTextMetricsMember(node, property)) return GetLocalGuiTextMetrics(node, property);
         if (IsLocalGuiScrollMember(node, property)) return GetLocalGuiScrollGeometry(node, property);
         if (IsLocalPlayerIdentityProperty(node, property)) return GetLocalPlayerIdentityProperty(node, property);
@@ -12400,6 +12424,11 @@ public sealed partial class LuaXRuntime
         table.Set("XVector", table.Get("RightVector"));
         table.Set("YVector", table.Get("UpVector"));
         table.Set("ZVector", VectorValue([components[5], components[8], components[11]]));
+        foreach (var (alias, canonical) in new[]
+        {
+            ("p", "Position"), ("x", "X"), ("y", "Y"), ("z", "Z"),
+            ("lookVector", "LookVector"), ("rightVector", "RightVector"), ("upVector", "UpVector")
+        }) table.Set(alias, table.Get(canonical));
         var metaTable = new Table(script);
         metaTable.Set("__index", DynValue.NewCallback((_, args) =>
         {
@@ -12409,6 +12438,22 @@ public sealed partial class LuaXRuntime
             Array.Clear(rotation, 0, 3);
             return MakeCFrame(rotation);
         }));
+        DynValue TranslateFrame(CallbackArguments args, bool subtract)
+        {
+            if (args.Count != 2 || args[0].Type != DataType.Table || !ReferenceEquals(args[0].Table, table)
+                || !TryReadRayVector(args[1], out var offset)) return DynValue.Nil;
+            var delta = VectorArray(offset);
+            var translated = (float[])components.Clone();
+            for (int i = 0; i < 3; i++)
+            {
+                double position = translated[i] + (subtract ? -(double)delta[i] : delta[i]);
+                if (!double.IsFinite(position) || Math.Abs(position) > float.MaxValue) return DynValue.Nil;
+                translated[i] = (float)position;
+            }
+            return MakeCFrame(translated);
+        }
+        metaTable.Set("__add", DynValue.NewCallback((_, args) => TranslateFrame(args, false)));
+        metaTable.Set("__sub", DynValue.NewCallback((_, args) => TranslateFrame(args, true)));
         metaTable.Set("__mul", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != 2 || !IsTypedValue(args[0], "CFrame") ||
@@ -12536,6 +12581,7 @@ public sealed partial class LuaXRuntime
         }
         table.Set("GetComponents", DynValue.NewCallback((_, _) =>
             DynValue.NewTuple(components.Select(x => DynValue.NewNumber(x)).ToArray())));
+        table.Set("components", table.Get("GetComponents"));
         table.ReadOnly = true;
         return DynValue.NewTable(table);
     }
@@ -15128,6 +15174,15 @@ public sealed partial class LuaXRuntime
         return VectorValue([(float)pitch, (float)yaw, 0]);
     }
 
+    private static double ReadFuzzyEpsilon(CallbackArguments args, int index, double maximum)
+    {
+        if (args.Count <= index || args[index].IsNil()) return .00001;
+        if (args.Count != index + 1 || args[index].Type != DataType.Number || !double.IsFinite(args[index].Number)
+            || args[index].Number <= 0 || args[index].Number > maximum)
+            throw new ScriptRuntimeException("FuzzyEq expects a finite positive epsilon within the supported range.");
+        return args[index].Number;
+    }
+
     private DynValue Vector2Value(float[] values)
     {
         var table = new Table(script);
@@ -15138,6 +15193,8 @@ public sealed partial class LuaXRuntime
         table.Set(2, DynValue.NewNumber(values[1]));
         var magnitude = VectorGeometry.Magnitude(values);
         table.Set("Magnitude", DynValue.NewNumber(magnitude));
+        table.Set("x", table.Get("X")); table.Set("y", table.Get("Y"));
+        table.Set("magnitude", table.Get("Magnitude"));
         table.Set("Dot", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
@@ -15152,6 +15209,7 @@ public sealed partial class LuaXRuntime
             var alpha = (float)args[index + 1].Number;
             return Vector2Value([values[0] + (other[0] - values[0]) * alpha, values[1] + (other[1] - values[1]) * alpha]);
         }));
+        table.Set("lerp", table.Get("Lerp"));
         table.Set("Cross", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
@@ -15169,8 +15227,7 @@ public sealed partial class LuaXRuntime
         {
             var index = GetVectorMethodArgumentIndex(table, args);
             if (args.Count <= index || !TryReadVector2(args[index], out var other)) return DynValue.NewBoolean(false);
-            var epsilon = args.Count > index + 1 && args[index + 1].Type == DataType.Number && double.IsFinite(args[index + 1].Number)
-                ? (float)Math.Clamp(args[index + 1].Number, 0, 1000000) : 0.00001f;
+            double epsilon = ReadFuzzyEpsilon(args, index + 1, .1);
             return DynValue.NewBoolean(Math.Abs(values[0] - other[0]) <= epsilon && Math.Abs(values[1] - other[1]) <= epsilon);
         }));
         table.Set("Abs", DynValue.NewCallback((_, _) => Vector2Value([Math.Abs(values[0]), Math.Abs(values[1])])));
@@ -15553,28 +15610,32 @@ public sealed partial class LuaXRuntime
         table.Set(1, DynValue.NewNumber(values[0])); table.Set(2, DynValue.NewNumber(values[1])); table.Set(3, DynValue.NewNumber(values[2]));
         var magnitude = VectorGeometry.Magnitude(values);
         table.Set("Magnitude", DynValue.NewNumber(magnitude));
+        table.Set("x", table.Get("X")); table.Set("y", table.Get("Y")); table.Set("z", table.Get("Z"));
+        table.Set("magnitude", table.Get("Magnitude"));
         table.Set("Dot", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index) return DynValue.Nil;
-            var other = ReadVector(args[index], [0, 0, 0]);
+            if (args.Count != index + 1 || !TryReadVector3(args[index], out var vector)) return DynValue.Nil;
+            var other = VectorArray(vector);
             return DynValue.NewNumber(values[0] * other[0] + values[1] * other[1] + values[2] * other[2]);
         }));
         table.Set("Cross", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index) return DynValue.Nil;
-            var other = ReadVector(args[index], [0, 0, 0]);
+            if (args.Count != index + 1 || !TryReadVector3(args[index], out var vector)) return DynValue.Nil;
+            var other = VectorArray(vector);
             return VectorValue([values[1] * other[2] - values[2] * other[1], values[2] * other[0] - values[0] * other[2], values[0] * other[1] - values[1] * other[0]]);
         }));
         table.Set("Lerp", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index + 1 || args[index + 1].Type != DataType.Number) return DynValue.Nil;
-            var other = ReadVector(args[index], [0, 0, 0]);
+            if (args.Count != index + 2 || args[index + 1].Type != DataType.Number || !double.IsFinite(args[index + 1].Number)
+                || Math.Abs(args[index + 1].Number) > float.MaxValue || !TryReadVector3(args[index], out var vector)) return DynValue.Nil;
+            var other = VectorArray(vector);
             var alpha = (float)args[index + 1].Number;
             return VectorValue([values[0] + (other[0] - values[0]) * alpha, values[1] + (other[1] - values[1]) * alpha, values[2] + (other[2] - values[2]) * alpha]);
         }));
+        table.Set("lerp", table.Get("Lerp"));
         table.Set("Angle", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
@@ -15590,12 +15651,13 @@ public sealed partial class LuaXRuntime
         table.Set("FuzzyEq", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index) return DynValue.NewBoolean(false);
-            var other = ReadVector(args[index], [0, 0, 0]);
-            var epsilon = args.Count > index + 1 && args[index + 1].Type == DataType.Number && double.IsFinite(args[index + 1].Number)
-                ? (float)Math.Clamp(args[index + 1].Number, 0, 1000000) : 0.00001f;
-            return DynValue.NewBoolean(Enumerable.Range(0, 3).All(axis => Math.Abs(values[axis] - other[axis]) <= epsilon));
+            if (args.Count <= index || !TryReadVector3(args[index], out var vector)) return DynValue.NewBoolean(false);
+            var other = VectorArray(vector);
+            double epsilon = ReadFuzzyEpsilon(args, index + 1, double.MaxValue);
+            return DynValue.NewBoolean(Enumerable.Range(0, 3).All(axis =>
+                Math.Abs((double)values[axis] - other[axis]) <= epsilon * Math.Max(1, Math.Max(Math.Abs(values[axis]), Math.Abs(other[axis])))));
         }));
+        table.Set("isClose", table.Get("FuzzyEq"));
         table.Set("Abs", DynValue.NewCallback((_, _) => VectorValue(values.Select(Math.Abs).ToArray())));
         table.Set("Ceil", DynValue.NewCallback((_, _) => VectorValue(values.Select(MathF.Ceiling).ToArray())));
         table.Set("Floor", DynValue.NewCallback((_, _) => VectorValue(values.Select(MathF.Floor).ToArray())));

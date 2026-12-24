@@ -212,6 +212,7 @@ public sealed class SceneNode
     public float[] Size { get; set; } = [2, 2, 2];
     public float[] SizeScale { get; set; } = [0, 0];
     public string AutomaticSize { get; set; } = "None";
+    public string SizeConstraint { get; set; } = "RelativeXY";
     private bool clipsDescendants = true;
     public bool ClipsDescendants { get => Type == "CanvasGroup" || clipsDescendants; set => clipsDescendants = value; }
     public string BorderColor3 { get; set; } = "#000000";

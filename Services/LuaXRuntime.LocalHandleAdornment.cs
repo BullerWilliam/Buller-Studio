@@ -16,7 +16,7 @@ public sealed partial class LuaXRuntime
     }
 
     private static string? LocalHandleProperty(SceneNode node, string name) =>
-        LocalHandleAdornmentData.IsHandle(node) ? LocalHandleAdornmentData.Properties(node).FirstOrDefault(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
+        LocalHandleAdornmentData.IsLocalAdornment(node) ? LocalHandleAdornmentData.Properties(node).FirstOrDefault(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
 
     private DynValue GetLocalHandleProperty(SceneNode node, string name)
     {
@@ -28,6 +28,7 @@ public sealed partial class LuaXRuntime
             "Color" => MakeBrickColor(BrickColorPalette.Closest(data.Color[0], data.Color[1], data.Color[2])),
             "Transparency" => DynValue.NewNumber(data.Transparency),
             "Visible" => DynValue.NewBoolean(data.Visible),
+            "TargetSurface" => DynValue.NewString(data.TargetSurface),
             "CFrame" => MakeCFrame([.. data.Frame]),
             "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
             "Size" when node.Type == "PyramidHandleAdornment" => DynValue.NewNumber(data.PyramidSize),
@@ -56,6 +57,11 @@ public sealed partial class LuaXRuntime
         var data = node.LocalHandleAdornment ?? new LocalHandleAdornmentData();
         switch (name)
         {
+            case "TargetSurface":
+                if (value.Type != DataType.String || !LocalHandleAdornmentData.TargetSurfaces.Contains(value.String))
+                    throw new ScriptRuntimeException("Expected NormalId.");
+                if (data.TargetSurface == value.String) return DynValue.Nil;
+                data.TargetSurface = value.String; break;
             case "Adornee":
                 var reference = value.IsNil() ? null : ReadLiveInstance(value);
                 if (!value.IsNil() && !LocalHandleAdornmentData.CanTarget(node, reference)) throw new ScriptRuntimeException("Expected a supported live adornee or nil.");

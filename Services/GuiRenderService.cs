@@ -1641,8 +1641,10 @@ public static class GuiRenderService
 
     private static Size GetElementSize(SceneNode node, double availableWidth, double availableHeight, double? widthOverride = null)
     {
-        var width = Math.Max(1, widthOverride ?? node.SizeScale[0] * availableWidth + node.Size[0]);
-        double height = Math.Max(1, node.SizeScale[1] * availableHeight + node.Size[1]);
+        var widthReference = node.SizeConstraint == "RelativeYY" ? availableHeight : availableWidth;
+        var heightReference = node.SizeConstraint == "RelativeXX" ? availableWidth : availableHeight;
+        var width = Math.Max(1, widthOverride ?? node.SizeScale[0] * widthReference + node.Size[0]);
+        double height = Math.Max(1, node.SizeScale[1] * heightReference + node.Size[1]);
         var constrained = ApplyLayoutConstraints(node, width, height, availableWidth, availableHeight);
         if (node.Type != "ScrollingFrame" && node.AutomaticSize != "None")
         {

@@ -67,6 +67,7 @@ public sealed partial class LuaXRuntime
     private DynValue GetLocalAudioProperty(SceneNode node, string name)
     {
         var data = node.LocalAudioGraph ?? new LocalAudioGraphData();
+        if (LocalSpatialAudioData.IsSpatial(node)) return GetLocalSpatialAudioProperty(node,name);
         if (name == "Connected")
         {
             RefreshLocalAudioEdges();
@@ -92,6 +93,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetLocalAudioProperty(SceneNode node, string name, DynValue value)
     {
         if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
+        if (LocalSpatialAudioData.IsSpatial(node)) return SetLocalSpatialAudioProperty(node,name,value);
         var data = node.LocalAudioGraph ?? new LocalAudioGraphData();
         if (node.Type == "Wire") RefreshLocalAudioEdges();
         switch (name)
@@ -198,5 +200,6 @@ public sealed partial class LuaXRuntime
                 ? ConnectScriptCallback(propertyChangedSignalCallbacks, $"{node.Id}::property::WiringChanged", args[index], "WiringChanged") : DynValue.Nil;
         }));
         instance.Set("WiringChanged", DynValue.NewTable(signal));
+        if (LocalSpatialAudioData.IsSpatial(node)) InstallLocalSpatialAudioMethods(node,instance);
     }
 }
