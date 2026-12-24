@@ -11,6 +11,23 @@ internal static class VectorGeometry
         return magnitude == 0 ? new float[vector.Length] : vector.Select(component => (float)(component / magnitude)).ToArray();
     }
 
+    internal static bool TryLerp(float[] first, float[] second, double alpha, out float[] result)
+    {
+        result = [];
+        if (first.Length != second.Length || first.Length is not (2 or 3) ||
+            !first.All(float.IsFinite) || !second.All(float.IsFinite) ||
+            !double.IsFinite(alpha) || Math.Abs(alpha) > float.MaxValue) return false;
+        var values = new float[first.Length];
+        for (int i = 0; i < values.Length; i++)
+        {
+            values[i] = alpha == 0 ? first[i] : alpha == 1 ? second[i]
+                : (float)(first[i] + ((double)second[i] - first[i]) * alpha);
+            if (!float.IsFinite(values[i])) return false;
+        }
+        result = values;
+        return true;
+    }
+
     internal static float[] Extremum(float[] initial, IEnumerable<float[]> others, Func<float, float, float> operation)
     {
         var result = (float[])initial.Clone();

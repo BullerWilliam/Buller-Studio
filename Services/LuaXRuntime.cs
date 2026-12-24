@@ -3412,6 +3412,7 @@ public sealed partial class LuaXRuntime
             RegisterLocalRenderCameraCFrame(node, instance);
             RegisterLocalWorldToViewportPoint(node, instance);
             RegisterLocalViewportRays(node, instance);
+            RegisterLocalCameraObscuring(node, instance);
         }
         if (node.Type == "ParticleEmitter")
         {
@@ -3861,59 +3862,13 @@ public sealed partial class LuaXRuntime
                 if (!IsLiveInstance(node, instance) || index + 1 != args.Count ||
                     !IsTypedValue(args[index], "CFrame") || !cframeComponents.TryGetValue(args[index].Table, out var target))
                     return DynValue.Nil;
-                var moved = PivotToMath.Walk(node).Where(PivotToMath.IsPhysical).ToArray();
-                var pendingParts = moved.Where(SceneNodeTypes.IsBasePart).Where(part => instances.ContainsKey(part.Id))
-                    .Select(part => (Part: part, Position: part.Position, Rotation: part.Rotation)).ToArray();
-                var translated = false;
-                try
-                {
-                    foreach (var (part, position, rotation) in pendingParts)
-                    {
-                        if (TryReadVector3(instances[part.Id].Get("Position"), out var pendingPosition))
-                            part.Position = [pendingPosition.X, pendingPosition.Y, pendingPosition.Z];
-                        if (TryReadVector3(instances[part.Id].Get("Rotation"), out var pendingRotation))
-                            part.Rotation = [pendingRotation.X, pendingRotation.Y, pendingRotation.Z];
-                    }
-                    translated = PivotToMath.TryMove(node, target, SceneModelService.TryGetPivotFrame);
-                }
-                finally
-                {
-                    if (!translated)
-                        foreach (var (part, position, rotation) in pendingParts)
-                        {
-                            part.Position = position;
-                            part.Rotation = rotation;
-                        }
-                }
-                if (!translated) return DynValue.Nil;
-                foreach (var child in moved)
-                {
-                    if (instances.TryGetValue(child.Id, out var childInstance))
-                    {
-                        PublishPosition(child, childInstance, VectorValue(SceneNodeTypes.IsModel(child) ? SceneModelService.GetPivot(child) : child.Position));
-                        childInstance.Set("Rotation", VectorValue(child.Rotation));
-                    }
-                    if (SceneNodeTypes.IsBasePart(child)) scriptDrivenTransformChanges.Add(child.Id);
-                }
-                foreach(var part in moved.Where(SceneNodeTypes.IsBasePart))RefreshBasePartModelAncestors(part);
-                foreach (var child in moved)
-                    if (instances.ContainsKey(child.Id))
-                    {
-                        propertyChanged?.Invoke(child, "Position", GetPropertyValue(child, "Position"));
-                        propertyChanged?.Invoke(child, "Rotation", GetPropertyValue(child, "Rotation"));
-                        if(SceneNodeTypes.IsBasePart(child))NotifyPropertyChanged(child,"CFrame",GetBasePartCFrame(child));
-                        else if(SceneModelService.TryGetPivotFrame(child,out var frame))NotifyPropertyChanged(child,"WorldPivot",MakeCFrame(frame));
-                    }
+                MoveLocalPivotTo(node,target);
                 return DynValue.Nil;
             }));
         if (SceneNodeTypes.IsModel(node))
         {
-            instance.Set("GetExtentsSize", DynValue.NewCallback((_, _) => SceneModelService.TryGetBoundingBox(node, out _, out var size) ? VectorValue(size) : DynValue.Nil));
-            instance.Set("GetBoundingBox", DynValue.NewCallback((_, _) =>
-            {
-                return SceneModelService.TryGetBoundingBox(node, out var frame, out var size)
-                    ? DynValue.NewTuple(MakeCFrame(frame), VectorValue(size)) : DynValue.Nil;
-            }));
+            InstallLocalPrimaryPartCFrame(node,instance);
+            InstallLocalLiveModelBounds(node,instance);
             instance.Set("GetScale", DynValue.NewCallback((_, _) => DynValue.NewNumber(node.ModelScale)));
             instance.Set("ScaleTo", DynValue.NewCallback((_, args) =>
             {
@@ -4269,6 +4224,7 @@ public sealed partial class LuaXRuntime
                 return DynValue.NewTable(results);
             }));
         }
+        if(IsLocalGuiGeometryType(node))instance.Set("SelectionChanged",DynValue.NewTable(CreateRemoteSignal(node,"SelectionChanged",()=>IsLiveInstance(node,instance))));
         if (IsGuiObject(node))
         {
             InstallLegacyGuiTweens(node, instance);
@@ -5034,6 +4990,7 @@ public sealed partial class LuaXRuntime
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
         node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
+        IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded" or "SelectionGained" or "SelectionLost") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
@@ -5050,7 +5007,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
-        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint" or "WorldToScreenPoint" or "ViewportPointToRay" or "ScreenPointToRay")
+        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint" or "WorldToScreenPoint" or "ViewportPointToRay" or "ScreenPointToRay" or "GetPartsObscuringTarget")
         || node.Type == "Player" && name is ("Character" or "CharacterAdded" or "CharacterRemoving" or "DistanceFromCharacter" or "Move")
         || IsLocalStarterGearProperty(node,name)
         || IsLocalPlayerIdentityProperty(node, name)
@@ -5060,7 +5017,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "LightingChanged")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId" or "AnimationPlayed")
-        || SceneNodeTypes.IsModel(node) && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot")
+        || SceneNodeTypes.IsModel(node) && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot" or "GetPrimaryPartCFrame" or "SetPrimaryPartCFrame")
         || (SceneNodeTypes.IsModel(node) || SceneNodeTypes.IsBasePart(node)) && name is ("GetPivot" or "PivotTo")
         || node.Type == "Seat" && name == "Disabled"
         || UsesVirtualVisible(node) && name == "Visible"
@@ -8247,6 +8204,7 @@ public sealed partial class LuaXRuntime
         var removedAnimationJointActive = KnownNodes().Where(item => item.Type == "AnimationConstraint" && AnimationConstraintActive(item)).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         var removesAudioGraph = LocalAudioGraphData.IsGraphNode(node) || GameProjectStore.Flatten(node.Children).Any(LocalAudioGraphData.IsGraphNode);
         if (removesAudioGraph) RefreshLocalAudioEdges();
+        if(localSelectedGui is {} selectedGui&&(ReferenceEquals(node,selectedGui)||IsBelowLocalSelectionParent(selectedGui,node)))SetLocalSelectedGui(null,"None");
         var wasAttached = IsAttached(node);
         var oldParent = FindParentNode(node);
         var sourceCollection = FindSourceCollection(node);
@@ -16141,10 +16099,10 @@ public sealed partial class LuaXRuntime
         table.Set("Lerp", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count <= index + 1 || args[index + 1].Type != DataType.Number || !double.IsFinite(args[index + 1].Number)
-                || !TryReadVector2(args[index], out var other)) return DynValue.Nil;
-            var alpha = (float)args[index + 1].Number;
-            return Vector2Value([values[0] + (other[0] - values[0]) * alpha, values[1] + (other[1] - values[1]) * alpha]);
+            if (args.Count <= index + 1 || args[index + 1].Type != DataType.Number ||
+                !TryReadVector2(args[index], out var other) ||
+                !VectorGeometry.TryLerp(values, other, args[index + 1].Number, out var result)) return DynValue.Nil;
+            return Vector2Value(result);
         }));
         table.Set("lerp", table.Get("Lerp"));
         table.Set("Cross", DynValue.NewCallback((_, args) =>
@@ -16594,11 +16552,9 @@ public sealed partial class LuaXRuntime
         table.Set("Lerp", DynValue.NewCallback((_, args) =>
         {
             var index = GetVectorMethodArgumentIndex(table, args);
-            if (args.Count != index + 2 || args[index + 1].Type != DataType.Number || !double.IsFinite(args[index + 1].Number)
-                || Math.Abs(args[index + 1].Number) > float.MaxValue || !TryReadVector3(args[index], out var vector)) return DynValue.Nil;
-            var other = VectorArray(vector);
-            var alpha = (float)args[index + 1].Number;
-            return VectorValue([values[0] + (other[0] - values[0]) * alpha, values[1] + (other[1] - values[1]) * alpha, values[2] + (other[2] - values[2]) * alpha]);
+            if (args.Count != index + 2 || args[index + 1].Type != DataType.Number || !TryReadVector3(args[index], out var vector) ||
+                !VectorGeometry.TryLerp(values, VectorArray(vector), args[index + 1].Number, out var result)) return DynValue.Nil;
+            return VectorValue(result);
         }));
         table.Set("lerp", table.Get("Lerp"));
         table.Set("Angle", DynValue.NewCallback((_, args) =>

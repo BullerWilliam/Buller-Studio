@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path, PureWindowsPath
 import re
 import sys
@@ -124,6 +126,16 @@ def main(editor, player, output):
         if notice_manifest(*editor_notice) != notice_manifest(*player_notice):
             raise ValueError(f"Editor and player notices differ for {key}; inspect both restores before packaging.")
         collected[key] = editor_notice
+    with tempfile.TemporaryDirectory(prefix=".buller-notices-", dir=output.parent) as temp:
+        staged = Path(temp) / "notices.zip"
+        write_notice_archive(staged, collected)
+        with ZipFile(staged) as archive:
+            if archive.testzip() is not None:
+                raise ValueError("Notice archive failed CRC verification.")
+        os.link(staged, output)
+
+
+def write_notice_archive(output, collected):
     index = [
         "Buller Studio dependency license and notice inventory",
         "",
@@ -134,7 +146,7 @@ def main(editor, player, output):
         "",
     ]
     with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
-        for key in sorted(editor_packages):
+        for key in sorted(collected):
             base, docs, description = collected[key]
             if key == "wattlescript.interpreter.bullerstudio/1.0.0-buller.e3229a9.21bc8ef9":
                 index.extend((key, "  Private local package; not published on NuGet.org.",

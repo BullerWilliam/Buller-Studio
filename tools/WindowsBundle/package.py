@@ -8,7 +8,7 @@ import struct
 import stat
 import sys
 import tempfile
-from zipfile import ZipFile, ZIP_STORED
+from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
 
 from notices import (RUNTIME_PACKS, LUAU_NOISE_SOURCE, LUAU_NOISE_NOTICE_DIR,
                      LUAU_NOISE_NOTICE_KEY, LUAU_NOISE_NOTICE_FILES)
@@ -93,19 +93,25 @@ def verify_pe(exe):
         verify_pe_stream(stream, exe.name)
 
 def check_output_space(root, names, directory):
-    minimum = sum((root / name).stat().st_size for name in names)
+    minimum = 22
+    for name in names:
+        encoded_name = f"BullerStudio/{name}".encode("utf-8")
+        minimum += (root / name).stat().st_size + 30 + 46 + 2 * len(encoded_name)
     available = shutil.disk_usage(directory).free
     require(available >= minimum,
-            f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} payload bytes required before ZIP overhead.")
+            f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} ZIP bytes required.")
 
 
-def verify_zip_member_names(archive):
+def verify_zip_member_headers(archive):
     for member in archive.infolist():
         require("\x00" not in member.orig_filename, f"NUL in ZIP member name: {member.orig_filename!r}")
+        require(not member.flag_bits & 1, f"Encrypted ZIP member: {member.filename}")
+        require(member.compress_type in (ZIP_STORED, ZIP_DEFLATED),
+                f"Unsupported ZIP compression method {member.compress_type}: {member.filename}")
 
 
 def verify_regular_zip_members(archive):
-    verify_zip_member_names(archive)
+    verify_zip_member_headers(archive)
     for member in archive.infolist():
         kind = stat.S_IFMT(member.external_attr >> 16)
         # Some ZIP writers omit Unix file type bits. Accept those regular-file
@@ -213,7 +219,7 @@ def main(root, output):
     for name in executables:
         verify_pe(root / name)
     with ZipFile(root / "Source.zip") as source:
-        verify_zip_member_names(source)
+        verify_zip_member_headers(source)
         require(source.testzip() is None, "Source archive failed CRC verification")
         require("Buller-Studio-source/BullerStudio.csproj" in source.namelist(), "Source project missing")
     verify_notices(root / "Third-Party-Notices.zip")

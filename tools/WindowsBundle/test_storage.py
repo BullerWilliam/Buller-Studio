@@ -10,18 +10,27 @@ import package
 
 
 class BundleStorageTests(unittest.TestCase):
-    def test_definitely_insufficient_payload_space(self):
+    def test_definitely_insufficient_stored_zip_space(self):
+        from zipfile import ZipFile, ZIP_STORED
+        from zip_metadata import write_file
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "editor").write_bytes(b"editor")
-            (root / "player").write_bytes(b"player")
-            for free in (0, 11):
-                with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=free)) as usage:
-                    with self.assertRaisesRegex(ValueError, "at least 12 payload bytes"):
-                        package.check_output_space(root, ["editor", "player"], root)
-                    usage.assert_called_once_with(root)
-            with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=12)):
-                package.check_output_space(root, ["editor", "player"], root)
+            (root / "pläyer").write_bytes(b"player")
+            names = ["editor", "pläyer"]
+            with ZipFile(root / "expected.zip", "w", compression=ZIP_STORED) as archive:
+                for name in names:
+                    write_file(archive, root / name, f"BullerStudio/{name}")
+            needed = (root / "expected.zip").stat().st_size
+            self.assertGreater(needed, 12)
+            for free in (0, 11, 12, needed - 1):
+                with self.subTest(free=free):
+                    with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=free)) as usage:
+                        with self.assertRaisesRegex(ValueError, f"at least {needed} ZIP bytes"):
+                            package.check_output_space(root, names, root)
+                        usage.assert_called_once_with(root)
+            with patch("package.shutil.disk_usage", return_value=SimpleNamespace(free=needed)):
+                package.check_output_space(root, names, root)
 
     @unittest.skipUnless(os.name == "posix", "Bundle builder requires Bash and POSIX paths")
     def test_invalid_staging_stops_before_publishing(self):

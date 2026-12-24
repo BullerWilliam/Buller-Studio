@@ -312,6 +312,41 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(notices=True)
         self.assertTrue(self.write().is_file())
 
+    def test_cli_rejects_encrypted_or_unsupported_compression_in_all_layers(self):
+        def modify(raw, encrypted):
+            data = bytearray(raw)
+            eocd = data.rfind(b"PK\x05\x06")
+            central = struct.unpack_from("<I", data, eocd + 16)[0]
+            self.assertEqual(data[:4], b"PK\x03\x04")
+            self.assertEqual(data[central:central + 4], b"PK\x01\x02")
+            for offset in (6, central + 8) if encrypted else (8, central + 10):
+                value = struct.unpack_from("<H", data, offset)[0] | 1 if encrypted else 99
+                struct.pack_into("<H", data, offset, value)
+            return bytes(data)
+
+        for layer in ("outer", "source", "notices"):
+            for encrypted in (False, True):
+                with self.subTest(layer=layer, encrypted=encrypted):
+                    if layer == "outer":
+                        self.make_package()
+                        self.archive.write_bytes(modify(self.archive.read_bytes(), encrypted))
+                        self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                    elif layer == "source":
+                        self.make_package(source=modify(self.source, encrypted))
+                    else:
+                        self.make_package(notices=modify(self.notice_zip(), encrypted))
+                    result = subprocess.run(
+                        [sys.executable, receipt.__file__, str(self.archive), "--repo", str(self.root),
+                         "--commit", self.commit, "--tree", self.tree, "--archive-sha256", self.sha],
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    expected = "Encrypted ZIP member" if encrypted else "Unsupported ZIP compression method"
+                    self.assertIn(expected, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+
     def test_receipt_rejects_embedded_nul_names_in_all_archive_layers(self):
         def replace_name(raw, name):
             placeholder = (name + "!hidden").encode()

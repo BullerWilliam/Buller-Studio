@@ -1255,9 +1255,17 @@ public static class GuiRenderService
     private static Brush RichForeground(string color,double transparency)
         =>new SolidColorBrush(WithTransparency(ColorFrom(color,Colors.White),(float)transparency));
 
+    private static Brush RichOpacity(Brush brush,double? transparency)
+    {
+        if(transparency is not {} amount||amount==0)return brush;
+        if(amount==1)return Brushes.Transparent;
+        var adjusted=brush.CloneCurrentValue();adjusted.Opacity*=1-amount;
+        return adjusted;
+    }
+
     private static LocalRichText.Document GuiDisplayDocument(SceneNode node,string text)=>node.GuiRichText?LocalRichText.Parse(text):new(text,[new(text,new())]);
 
-    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency,int limit=-1,double sizeScale=1)
+    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency,int limit=-1,double sizeScale=1,Brush? sourceForeground=null)
     {
         var visible=LocalVisibleGraphemes.VisibleLength(document.Text,limit);
         var position=0;
@@ -1274,7 +1282,8 @@ public static class GuiRenderService
                 if(segment.Style.EffectiveItalic)run.FontStyle=FontStyles.Italic;
                 if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
                 if(hidden)run.Foreground=Brushes.Transparent;
-                else if(colors&&segment.Style.Color is { } color)run.Foreground=RichForeground(color,transparency);
+                else if(colors&&segment.Style.Color is { } color)run.Foreground=RichOpacity(RichForeground(color,transparency),segment.Style.Transparency);
+                else if(segment.Style.Transparency is {} opacity)run.Foreground=RichOpacity(sourceForeground??block.Foreground,opacity);
                 block.Inlines.Add(run);
             }
             var count=Math.Clamp(visible-position,0,segment.Text.Length);
@@ -1302,7 +1311,7 @@ public static class GuiRenderService
                         ||node.Type=="TextBox"&&(node.GuiRichText||node.MaxVisibleGraphemes>=0)&&Equals(text.Tag,"LocalTextBoxRich"))
                     {
                         var document=GuiDisplayDocument(node,node.Text);
-                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes,node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1);
+                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes,node.TextScaled?text.FontSize/Math.Max(1,node.TextSize):1,richColors?ForegroundFor(node):text.Foreground);
                     }
                     else if(node.Type=="TextBox"&&Equals(text.Tag,"LocalTextBoxPlaceholder"))
                         ApplyRichRuns(text,new(node.PlaceholderText,[new(node.PlaceholderText,new())]),false,node.TextTransparency,node.MaxVisibleGraphemes);
@@ -1716,7 +1725,8 @@ public static class GuiRenderService
                             if(segment.Style.Size is {} size)formatted.SetFontSize(LocalRichText.RenderSize(size,richSizeScale),index,count);
                             if(segment.Style.EffectiveItalic)formatted.SetFontStyle(FontStyles.Italic,index,count);
                             if(segment.Style.Underline||segment.Style.Strike)formatted.SetTextDecorations(RichDecorations(segment.Style),index,count);
-                            if(segment.Style.Color is { } color)formatted.SetForegroundBrush(RichForeground(color,textTransparency),index,count);
+                            if(segment.Style.Color is { } color)formatted.SetForegroundBrush(RichOpacity(RichForeground(color,textTransparency),segment.Style.Transparency),index,count);
+                            else if(segment.Style.Transparency is {} opacity)formatted.SetForegroundBrush(RichOpacity(foreground,opacity),index,count);
                         }
                         position+=segment.Text.Length;
                     }

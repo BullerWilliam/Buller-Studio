@@ -3167,6 +3167,67 @@
           "Actual nested directional group boundaries, Escape/Stop, explicit links and signals; native compile only."
         ]
       }
+    },
+    {
+      "id": "local-primary-part-cframe-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPrimaryPartCFrameSmoke/LocalPrimaryPartCFrameSmoke.csproj",
+      "source": "SmokeTests/LocalPrimaryPartCFrameSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Actual primary body-frame transformation, nested model and pivot offsets, signals, reload and invalid atomicity."
+        ]
+      }
+    },
+    {
+      "id": "local-live-model-bounds-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalLiveModelBoundsSmoke/LocalLiveModelBoundsSmoke.csproj",
+      "source": "SmokeTests/LocalLiveModelBoundsSmoke/Program.cs",
+      "coverage": {
+        "Model": [
+          "Actual immediate model bounding geometry and extent after pending size, position, primary and hierarchy writes; reload."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-selection-changed-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiSelectionChangedSmoke/LocalGuiSelectionChangedSmoke.csproj",
+      "source": "SmokeTests/LocalGuiSelectionChangedSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual typed selection change propagation, ancestor dedup and destruction/hidden cleanup; native fixture compile only."
+        ],
+        "Frame": [
+          "Actual typed selection change propagation, ancestor dedup and destruction/hidden cleanup; native fixture compile only."
+        ],
+        "ScreenGui": [
+          "Actual typed selection change propagation, ancestor dedup and destruction/hidden cleanup; native fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-camera-obscuring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalCameraObscuringSmoke/LocalCameraObscuringSmoke.csproj",
+      "source": "SmokeTests/LocalCameraObscuringSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual rendered-origin bounded local geometry intersection, dedup and exclusion/filter checks; not renderer-pixel visibility."
+        ]
+      }
+    },
+    {
+      "id": "local-rich-text-transparency-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRichTextTransparencySmoke/LocalRichTextTransparencySmoke.csproj",
+      "source": "SmokeTests/LocalRichTextTransparencySmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Actual parsed rich transparency tags and original text metrics; local renderer visual fixture compile only."
+        ]
+      }
     }
   ]
 }

@@ -6,7 +6,7 @@ namespace BullerStudio.Services;
 
 internal static class LocalRichText
 {
-    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null,string? NativeFamily=null,int? FaceWeight=null,bool FaceItalic=false)
+    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null,string? NativeFamily=null,int? FaceWeight=null,bool FaceItalic=false,double? Transparency=null)
     {
         internal int? EffectiveWeight=>Weight??(Bold?700:FaceWeight);
         internal bool EffectiveItalic=>Italic||FaceItalic;
@@ -60,6 +60,9 @@ internal static class LocalRichText
                                         if(faceSpecified||!LocalTextFontMap.TryRichFamily(reader.Value,reader.Name=="face",out var family,out var faceWeight,out var faceItalic))return Literal();
                                         faceSpecified=true;
                                         style=style with {NativeFamily=family,FaceWeight=faceWeight,FaceItalic=faceItalic};break;
+                                    case "transparency":
+                                        if(!double.TryParse(reader.Value,NumberStyles.Float,CultureInfo.InvariantCulture,out var transparency)||!double.IsFinite(transparency)||transparency<0||transparency>1)return Literal();
+                                        style=style with {Transparency=transparency};break;
                                     case "weight":
                                         if(!TryWeight(reader.Value,out var weight))return Literal();
                                         style=style with {Weight=weight,Bold=false};break;

@@ -79,7 +79,26 @@ public sealed partial class LuaXRuntime
         var previous=localSelectedGui;localSelectedGui=node;
         if(previous is not null)QueueLocalGuiSelectionEvent(previous,"SelectionLost",direction);
         if(node is not null)QueueLocalGuiSelectionEvent(node,"SelectionGained",direction);
+        QueueLocalGuiSelectionChanged(previous,node);
         QueueLocalGuiProperty("SelectedObject");
+    }
+    private void QueueLocalGuiSelectionChanged(SceneNode? previous,SceneNode? next)
+    {
+        DynValue Reference(SceneNode? node)=>node is not null&&instances.TryGetValue(node.Id,out var instance)?DynValue.NewTable(instance):DynValue.Nil;
+        var oldValue=Reference(previous);var newValue=Reference(next);
+        var visited=new HashSet<string>(StringComparer.Ordinal);
+        void Bubble(SceneNode? selection)
+        {
+            for(var current=selection;current is not null;current=FindParentNode(current))
+            {
+                if(!IsLocalGuiGeometryType(current)||!visited.Add(current.Id)||!instances.ContainsKey(current.Id)
+                    ||!bindableEventCallbacks.TryGetValue(RemoteSignalKey(current.Id,"SelectionChanged"),out var listeners))continue;
+                var payload=new[]{DynValue.NewBoolean(ReferenceEquals(current,next)),oldValue,newValue};
+                foreach(var listener in listeners.ToArray())
+                    if(listener.Connected&&IsTaskOwnerActive(listener.Owner))scheduledTasks.Add(new ScheduledTask(listener.Owner,script.CreateCoroutine(listener.Function),payload,0,true){SourceConnection=listener});
+            }
+        }
+        Bubble(previous);Bubble(next);
     }
     private void QueueLocalGuiSelectionEvent(SceneNode node,string name,string direction)
     {

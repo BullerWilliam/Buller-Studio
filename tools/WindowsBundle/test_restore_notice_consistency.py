@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import notices
@@ -58,6 +59,26 @@ class RestoreNoticeConsistencyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Editor and player notices differ"):
             self.generate()
         self.assertFalse(self.output.exists())
+
+    def test_interrupted_notice_write_leaves_no_partial_output_and_can_retry(self):
+        write = notices.write_file
+        def fail_after_partial_write(archive, doc, name):
+            write(archive, doc, name)
+            raise OSError("simulated notice output interruption")
+        with patch.object(notices, "write_file", side_effect=fail_after_partial_write):
+            with self.assertRaisesRegex(OSError, "simulated notice output interruption"):
+                self.generate()
+        self.assertFalse(self.output.exists(), "partial notice archive must not become final output")
+        self.assertEqual(list(self.root.glob(".buller-notices-*")), [])
+        self.generate()
+        with ZipFile(self.output) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertIn("INDEX.txt", archive.namelist())
+        first = self.output.read_bytes()
+        with self.assertRaises(FileExistsError):
+            self.generate()
+        self.assertEqual(self.output.read_bytes(), first)
+        self.assertEqual(list(self.root.glob(".buller-notices-*")), [])
 
     def test_identical_notices_from_separate_caches_pass(self):
         self.generate()
