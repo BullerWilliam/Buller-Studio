@@ -1723,6 +1723,48 @@
           "Actual local viewport extent bridge and read-only geometry, pending writes, hidden/stale, reserved child validation; native visual geometry unverified"
         ]
       }
+    },
+    {
+      "id": "local-world-viewport-projection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalWorldToViewportPointSmoke/LocalWorldToViewportPointSmoke.csproj",
+      "source": "SmokeTests/LocalWorldToViewportPointSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual desktop projection adapter, signed depth, bounds and unavailable/nonfinite validation; native render context unverified, no VR/occlusion claim"
+        ]
+      }
+    },
+    {
+      "id": "local-gui-text-metrics-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiTextMetricsSmoke/LocalGuiTextMetricsSmoke.csproj",
+      "source": "SmokeTests/LocalGuiTextMetricsSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Read-only local rendered text geometry and fit bridge, pending writes, hidden/stale, reserved child validation; native WPF fixture crosscompile only"
+        ],
+        "TextButton": [
+          "Read-only local rendered text geometry and fit bridge, pending writes, hidden/stale, reserved child validation; native WPF fixture crosscompile only"
+        ],
+        "TextBox": [
+          "Read-only local rendered text geometry and fit bridge, pending writes, hidden/stale, reserved child validation; native WPF fixture crosscompile only"
+        ]
+      }
+    },
+    {
+      "id": "local-handle-adornment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHandleAdornmentSmoke/LocalHandleAdornmentSmoke.csproj",
+      "source": "SmokeTests/LocalHandleAdornmentSmoke/Program.cs",
+      "coverage": {
+        "BoxHandleAdornment": [
+          "Typed shared and shape fields, BasePart adornee reference lifecycle, composed rotated world geometry, clone and persisted reload; no native visual or advanced shading/interaction claims"
+        ],
+        "SphereHandleAdornment": [
+          "Typed shared and shape fields, BasePart adornee reference lifecycle, composed rotated world geometry, clone and persisted reload; no native visual or advanced shading/interaction claims"
+        ]
+      }
     }
   ]
 }

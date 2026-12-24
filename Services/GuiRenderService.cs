@@ -40,6 +40,88 @@ public static class GuiRenderService
         return canvas;
     }
 
+    public static (double Width, double Height, bool Fits) GetGuiTextMetrics(Canvas viewport, SceneNode target)
+    {
+        if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0 || target.Type is not ("TextLabel" or "TextButton" or "TextBox"))
+            return (0, 0, false);
+        var pending = new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while (pending.TryPop(out var item))
+        {
+            if (item is UIElement { Visibility: not Visibility.Visible }) continue;
+            if (item is Border root && ReferenceEquals(root.Tag, target) && root.Child is Grid content)
+            {
+                var width = content.RenderSize.Width;
+                var height = content.RenderSize.Height;
+                TextBlock? probe = null;
+                if (target.Type == "TextLabel")
+                {
+                    if (content.Children.OfType<TextBlock>().FirstOrDefault() is { } label)
+                    {
+                        probe = CopyTextMeasurement(label);
+                        width -= label.Padding.Left + label.Padding.Right;
+                        height -= label.Padding.Top + label.Padding.Bottom;
+                    }
+                    else if (content.Children.OfType<StrokeTextVisual>().FirstOrDefault() is { } stroke)
+                        probe = stroke.CreateMeasurementProbe();
+                }
+                else if (target.Type == "TextButton" && content.Children.OfType<Button>().FirstOrDefault() is { } button)
+                {
+                    width = button.RenderSize.Width - button.Padding.Left - button.Padding.Right - button.BorderThickness.Left - button.BorderThickness.Right;
+                    height = button.RenderSize.Height - button.Padding.Top - button.Padding.Bottom - button.BorderThickness.Top - button.BorderThickness.Bottom;
+                    probe = button.Content switch
+                    {
+                        TextBlock textBlock => CopyTextMeasurement(textBlock),
+                        StrokeTextVisual stroke => stroke.CreateMeasurementProbe(),
+                        _ => CreateControlMeasurement(button, target.Text, TextWrapping.NoWrap)
+                    };
+                }
+                else if (target.Type == "TextBox")
+                {
+                    var input = content.Children.OfType<Grid>().SelectMany(grid => grid.Children.OfType<TextBox>()).FirstOrDefault();
+                    if (input is null) return (0, 0, false);
+                    width = input.RenderSize.Width - input.Padding.Left - input.Padding.Right - input.BorderThickness.Left - input.BorderThickness.Right;
+                    height = input.RenderSize.Height - input.Padding.Top - input.Padding.Bottom - input.BorderThickness.Top - input.BorderThickness.Bottom;
+                    if (input.Template?.FindName("PART_ContentHost", input) is ScrollViewer scroll && scroll.ViewportWidth > 0 && scroll.ViewportHeight > 0)
+                    {
+                        width = scroll.ViewportWidth;
+                        height = scroll.ViewportHeight;
+                    }
+                    probe = CreateControlMeasurement(input, input.Text, input.TextWrapping);
+                }
+                if (probe is null) return (0, 0, false);
+                if (string.IsNullOrEmpty(probe.Text)) return (0, 0, true);
+                width = Math.Max(0, width);
+                height = Math.Max(0, height);
+                probe.Measure(new Size(probe.TextWrapping == TextWrapping.NoWrap ? double.PositiveInfinity : Math.Max(1, width), double.PositiveInfinity));
+                var bounds = probe.DesiredSize;
+                var transform = root.TransformToAncestor(viewport);
+                var origin = transform.Transform(new Point(0, 0));
+                var scaleX = (transform.Transform(new Point(1, 0)) - origin).Length;
+                var scaleY = (transform.Transform(new Point(0, 1)) - origin).Length;
+                return (bounds.Width * scaleX, bounds.Height * scaleY, bounds.Width <= width + .5 && bounds.Height <= height + .5);
+            }
+            for (var i = VisualTreeHelper.GetChildrenCount(item) - 1; i >= 0; i--)
+                pending.Push(VisualTreeHelper.GetChild(item, i));
+        }
+        return (0, 0, false);
+    }
+
+    private static TextBlock CopyTextMeasurement(TextBlock source) => new()
+    {
+        Text = source.Text, FontFamily = source.FontFamily, FontStyle = source.FontStyle, FontWeight = source.FontWeight,
+        FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
+        TextWrapping = source.TextWrapping, TextTrimming = TextTrimming.None, LineHeight = source.LineHeight,
+        LineStackingStrategy = source.LineStackingStrategy
+    };
+
+    private static TextBlock CreateControlMeasurement(Control source, string text, TextWrapping wrapping) => new()
+    {
+        Text = text, FontFamily = source.FontFamily, FontStyle = source.FontStyle, FontWeight = source.FontWeight,
+        FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
+        TextWrapping = wrapping, TextTrimming = TextTrimming.None
+    };
+
     public static double[] GetGuiScrollGeometry(Canvas viewport, SceneNode target)
     {
         if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0 || target.Type != "ScrollingFrame")
@@ -870,6 +952,12 @@ public static class GuiRenderService
             Height = height;
             IsHitTestVisible = false;
         }
+
+        public TextBlock CreateMeasurementProbe() => new()
+        {
+            Text = text, FontFamily = SystemFonts.MessageFontFamily, FontSize = fontSize,
+            TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None
+        };
 
         public void SetText(string value)
         {

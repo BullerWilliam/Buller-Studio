@@ -23,6 +23,7 @@ public sealed class SceneRenderService
     private readonly Dictionary<string, MeshGeometryModel3D> highlightFills = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D? Surface, MeshGeometryModel3D? Outline)> selectionBoxVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D? Surface, MeshGeometryModel3D? Outline)> selectionSphereVisuals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MeshGeometryModel3D> handleAdornmentVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MeshGeometryModel3D> forceFieldVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D Outer, MeshGeometryModel3D? Inner)> particleEffectVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> particleEffectTimes = new(StringComparer.Ordinal);
@@ -178,6 +179,8 @@ public sealed class SceneRenderService
             if (outline is not null) viewport.Items.Remove(outline);
         }
         selectionSphereVisuals.Clear();
+        foreach (var visual in handleAdornmentVisuals.Values) viewport.Items.Remove(visual);
+        handleAdornmentVisuals.Clear();
         forceFieldVisuals.Clear();
         particleEffectVisuals.Clear();
         highlightSources.Clear();
@@ -294,7 +297,7 @@ public sealed class SceneRenderService
         SetSelections(selectedIds, selectedId);
             return;
         }
-        if (node.Type is "SelectionBox" or "SelectionSphere")
+        if (node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node))
         {
             RefreshSelectionAdornments(project);
             return;
@@ -730,6 +733,23 @@ public sealed class SceneRenderService
         return (new System.Numerics.Vector3((float)camera.Position.X, (float)camera.Position.Y, (float)camera.Position.Z),
             new System.Numerics.Vector3((float)camera.LookDirection.X, (float)camera.LookDirection.Y, (float)camera.LookDirection.Z),
             new System.Numerics.Vector3((float)camera.UpDirection.X, (float)camera.UpDirection.Y, (float)camera.UpDirection.Z));
+    }
+
+    public (System.Numerics.Vector2 Point, System.Numerics.Vector3 Position, System.Numerics.Vector3 LookDirection, double Width, double Height)?
+        ProjectWorldToViewport(SceneNode node, System.Numerics.Vector3 worldPoint)
+    {
+        if (!ReferenceEquals(node, cameraNode)
+            || viewport.Camera is not HelixToolkit.Wpf.SharpDX.PerspectiveCamera camera
+            || viewport.RenderContext is not { Camera: { } renderedCamera } context
+            || !ReferenceEquals(renderedCamera, camera.CameraInternal)
+            || !double.IsFinite(context.DpiScale) || context.DpiScale <= 0
+            || context.ActualWidth <= 0 || context.ActualHeight <= 0)
+            return null;
+        var point = context.Project(new Vector3(worldPoint.X, worldPoint.Y, worldPoint.Z));
+        return (new System.Numerics.Vector2(point.X, point.Y),
+            new System.Numerics.Vector3(renderedCamera.Position.X, renderedCamera.Position.Y, renderedCamera.Position.Z),
+            new System.Numerics.Vector3(renderedCamera.LookDirection.X, renderedCamera.LookDirection.Y, renderedCamera.LookDirection.Z),
+            context.ActualWidth / context.DpiScale, context.ActualHeight / context.DpiScale);
     }
 
     public void UpdateCamera(GameProject? project = null)
@@ -1596,9 +1616,35 @@ public sealed class SceneRenderService
             if (outline is not null) viewport.Items.Remove(outline);
         }
         selectionSphereVisuals.Clear();
+        foreach (var visual in handleAdornmentVisuals.Values) viewport.Items.Remove(visual);
+        handleAdornmentVisuals.Clear();
         var workspaceNodes = GameProjectStore.Flatten(project.Workspace.Children);
         var targets = workspaceNodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
-        hasSelectionAdornments = workspaceNodes.Any(node => node.Type is "SelectionBox" or "SelectionSphere");
+        hasSelectionAdornments = workspaceNodes.Any(node => node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node));
+        foreach (var handle in workspaceNodes.Where(LocalHandleAdornmentData.IsHandle))
+        {
+            if (!targets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
+            var builder = new MeshBuilder();
+            if (preview.Sphere) builder.AddSphere(Vector3.Zero, preview.Radius, 32, 24);
+            else builder.AddBox(Vector3.Zero, preview.Size[0], preview.Size[1], preview.Size[2]);
+            var frame = preview.WorldFrame;
+            var transform = new MatrixTransform3D(new Matrix3D(
+                frame[3], frame[6], frame[9], 0,
+                frame[4], frame[7], frame[10], 0,
+                frame[5], frame[8], frame[11], 0,
+                frame[0], frame[1], frame[2], 1));
+            var mesh = new MeshGeometryModel3D
+            {
+                Geometry = builder.ToMeshGeometry3D(),
+                Material = new PhongMaterial { DiffuseColor = new Color4(preview.Color[0], preview.Color[1], preview.Color[2], preview.Opacity) },
+                Transform = transform,
+                IsTransparent = preview.Opacity < 1,
+                IsHitTestVisible = false,
+                IsThrowingShadow = false
+            };
+            handleAdornmentVisuals[handle.Id] = mesh;
+            viewport.Items.Add(mesh);
+        }
         foreach (var box in workspaceNodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere") && node.Visible))
         {
             if (!targets.TryGetValue(box.Adornee, out var target) || !TryGetSelectionBounds(target, out var size, out var transform)) continue;
@@ -1676,7 +1722,7 @@ public sealed class SceneRenderService
     private static bool AffectsSelectionAdornment(SceneNode changed, GameProject project)
     {
         var nodes = GameProjectStore.Flatten(project.Workspace.Children);
-        foreach (var box in nodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere") && node.Visible))
+        foreach (var box in nodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere") && node.Visible || LocalHandleAdornmentData.IsHandle(node)))
         {
             if (box.Adornee == changed.Id) return true;
             var target = nodes.FirstOrDefault(node => node.Id == box.Adornee);

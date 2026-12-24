@@ -1,0 +1,27 @@
+namespace BullerStudio.Models;
+
+public sealed class LocalHandleAdornmentData
+{
+    public static readonly string[] Shadings = ["Default", "Shaded", "XRay", "XRayShaded", "AlwaysOnTop"];
+    public static readonly string[] CullingModes = ["Automatic", "Never"];
+    public static readonly string[] CommonProperties = ["Adornee", "Color3", "Color", "Transparency", "Visible", "CFrame", "SizeRelativeOffset", "AlwaysOnTop", "ZIndex", "AdornCullingMode", "DoubleSided", "Shading"];
+    public float[] Frame { get; set; } = SceneNode.IdentityCFrame();
+    public float[] SizeRelativeOffset { get; set; } = [0, 0, 0];
+    public float[] Size { get; set; } = [1, 1, 1];
+    public float Radius { get; set; } = 1;
+    public float[] Color { get; set; } = [1, 1, 1];
+    public float Transparency { get; set; }
+    public bool Visible { get; set; } = true;
+    public bool DoubleSided { get; set; }
+    public bool AlwaysOnTop { get; set; }
+    public int ZIndex { get; set; }
+    public string AdornCullingMode { get; set; } = "Automatic";
+    public string Shading { get; set; } = "Default";
+
+    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment";
+    public static string[] Properties(SceneNode node) => node.Type == "BoxHandleAdornment" ? [.. CommonProperties, "Size"] : [.. CommonProperties, "Radius"];
+    public static bool CanParent(SceneNode source, string? parentType) => IsHandle(source)
+        && (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "Actor" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" || SceneNodeTypes.IsBasePartType(parentType))
+        && source.Children.All(child => child.Type == "Folder" && IsFolderTree(child));
+    private static bool IsFolderTree(SceneNode node) => node.Type == "Folder" && node.Children.All(IsFolderTree);
+}

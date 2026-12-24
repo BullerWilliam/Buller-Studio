@@ -1,0 +1,7 @@
+# Camera.WorldToViewportPoint
+
+Creator Hub describes viewport-relative X/Y, signed depth in studs, and an in-bounds boolean; it does not raycast: https://create.roblox.com/docs/reference/engine/classes/Camera#WorldToViewportPoint
+
+The desktop host calls its actual Helix 2.27.3 RenderContext.Project and captures that same context's camera pose and DPI-adjusted bounds. The installed package IL confirms Project updates and applies the screen-view-projection matrix, dividing by DPI scale. This preserves the renderer's local viewport coordinate units without guessing its projection/FOV or using the stored scene camera position. The runtime validates finite Vector3 input, live current camera identity, projection and positive extents, computes signed camera-space depth and checks front-facing bounds; off-screen and behind points remain projected when finite. No raycast or obstruction check is performed. Undefined nonfinite projections, missing render context, non-current/ViewportFrame cameras and VR are explicitly outside this local scope.
+
+The actual headless adapter fixture verifies projected coordinates, signed depth, independent current renderer pose and bounds, tuple value types, visible/behind/outside/boundary cases, invalid and missing context, method collision, argument checks, and an occluding part without claiming physical occlusion. Native projection interaction is not claimed.

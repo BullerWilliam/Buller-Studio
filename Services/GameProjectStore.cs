@@ -944,6 +944,9 @@ public static class GameProjectStore
             .Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var adornment in Flatten(project).Where(node => node.Type is ("SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui") && node.Adornee.Length > 0))
             if (!validAdorneeIds.Contains(adornment.Adornee)) adornment.Adornee = string.Empty;
+        var validHandleTargets = Flatten(project).Where(SceneNodeTypes.IsBasePart).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var handle in Flatten(project).Where(node => LocalHandleAdornmentData.IsHandle(node) && node.Adornee.Length > 0))
+            if (!validHandleTargets.Contains(handle.Adornee)) handle.Adornee = string.Empty;
         var validCameraIds = Flatten(project).Where(node => node.Type == "Camera").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var viewport in Flatten(project).Where(node => node.Type == "ViewportFrame" && node.ViewportCurrentCameraId.Length > 0))
             if (!validCameraIds.Contains(viewport.ViewportCurrentCameraId)) viewport.ViewportCurrentCameraId = string.Empty;
@@ -1085,6 +1088,8 @@ public static class GameProjectStore
         if (IsNodeInTree(project.MaterialService, destinationParent.Id)) return MaterialAuthoringData.MaterialFolder(source);
         if (destinationParent.Type == "CurveAnimation" || CurveAnimationData.IsInside(destinationParent, Flatten(project))) return CurveAnimationData.CanInsert(source, destinationParent);
         if (AdornmentMetadata.IsInside(destinationParent, Flatten(project))) return AdornmentMetadata.IsFolderTree(source);
+        if (LocalHandleAdornmentData.IsHandle(source)) return LocalHandleAdornmentData.CanParent(source, destinationParent.Type);
+        if (LocalHandleAdornmentData.IsHandle(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1255,6 +1260,8 @@ public static class GameProjectStore
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "Terrain") return false;
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
+        if (LocalHandleAdornmentData.IsHandle(source)) return LocalHandleAdornmentData.CanParent(source, destinationParent.Type);
+        if (LocalHandleAdornmentData.IsHandle(destinationParent)) return AdornmentMetadata.IsFolderTree(source);
         if (source.Type == "HapticEffect") return CanParentHapticEffect(source, destinationParent.Type);
         if (destinationParent.Type == "HapticEffect") return false;
         if (FaceControlsData.IsFaceControls(source)) return FaceControlsData.CanParent(source, destinationParent);
@@ -1467,6 +1474,7 @@ public static class GameProjectStore
 
     private static bool IsGuiSubtreeCompatible(SceneNode node, bool isGuiServiceChild, string? destinationType = null)
     {
+        if (LocalHandleAdornmentData.IsHandle(node)) return LocalHandleAdornmentData.CanParent(node, isGuiServiceChild ? "StarterGui" : destinationType);
         if (node.Type == "HapticEffect") return isGuiServiceChild ? node.Children.Count == 0 : CanParentHapticEffect(node, destinationType);
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))
             return IsViewportFrameChildCompatible(node);
@@ -1628,6 +1636,8 @@ public static class GameProjectStore
         if (node.Type == "Sound")
             return (parentType is "Workspace" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
+        if (LocalHandleAdornmentData.IsHandle(node)) return LocalHandleAdornmentData.CanParent(node, parentType);
+        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment") return AdornmentMetadata.IsFolderTree(node);
         if (node.Type is "SelectionBox" or "SelectionSphere")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Highlight")

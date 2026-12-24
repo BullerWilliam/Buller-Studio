@@ -1,0 +1,115 @@
+using BullerStudio.Models;
+using WattleScript.Interpreter;
+
+namespace BullerStudio.Services;
+
+public sealed partial class LuaXRuntime
+{
+    private void InstallHandleAdornmentEnums(Table enums)
+    {
+        foreach (var (name, values) in new[] { ("AdornShading", LocalHandleAdornmentData.Shadings), ("AdornCullingMode", LocalHandleAdornmentData.CullingModes) })
+        {
+            var items = new Table(script);
+            foreach (var value in values) items.Set(value, DynValue.NewString(value));
+            enums.Set(name, DynValue.NewTable(items));
+        }
+    }
+
+    private static string? LocalHandleProperty(SceneNode node, string name) =>
+        LocalHandleAdornmentData.IsHandle(node) ? LocalHandleAdornmentData.Properties(node).FirstOrDefault(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
+
+    private DynValue GetLocalHandleProperty(SceneNode node, string name)
+    {
+        var data = node.LocalHandleAdornment ?? new LocalHandleAdornmentData();
+        return name switch
+        {
+            "Adornee" => FindNode(node.Adornee) is { } target && IsBasePart(target) ? GetObjectValueReference(node.Adornee) : DynValue.Nil,
+            "Color3" => CreateColor(data.Color[0], data.Color[1], data.Color[2]),
+            "Color" => MakeBrickColor(BrickColorPalette.Closest(data.Color[0], data.Color[1], data.Color[2])),
+            "Transparency" => DynValue.NewNumber(data.Transparency),
+            "Visible" => DynValue.NewBoolean(data.Visible),
+            "CFrame" => MakeCFrame([.. data.Frame]),
+            "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
+            "Size" => VectorValue([.. data.Size]),
+            "Radius" => DynValue.NewNumber(data.Radius),
+            "AlwaysOnTop" => DynValue.NewBoolean(data.AlwaysOnTop),
+            "DoubleSided" => DynValue.NewBoolean(data.DoubleSided),
+            "ZIndex" => DynValue.NewNumber(data.ZIndex),
+            "AdornCullingMode" => DynValue.NewString(data.AdornCullingMode),
+            "Shading" => DynValue.NewString(data.Shading),
+            _ => DynValue.Nil
+        };
+    }
+
+    private DynValue SetLocalHandleProperty(SceneNode node, string name, DynValue value)
+    {
+        if (!instances.ContainsKey(node.Id)) return DynValue.Nil;
+        var data = node.LocalHandleAdornment ?? new LocalHandleAdornmentData();
+        switch (name)
+        {
+            case "Adornee":
+                var reference = value.IsNil() ? null : ReadLiveInstance(value);
+                if (!value.IsNil() && !IsBasePart(reference)) throw new ScriptRuntimeException("Expected a live BasePart or nil.");
+                var id = reference?.Id ?? string.Empty;
+                if (node.Adornee == id) return DynValue.Nil;
+                node.Adornee = id; break;
+            case "Color3" or "Color":
+                float[] color;
+                if (name == "Color3")
+                {
+                    if (!TryReadContrastColor(value, out color)) throw new ScriptRuntimeException("Expected Color3.");
+                }
+                else
+                {
+                    if (!IsTypedValue(value, "BrickColor")) throw new ScriptRuntimeException("Expected BrickColor.");
+                    var brick = BrickColorPalette.FromNumber((int)value.Table.Get("Number").Number);
+                    color = [brick.Red / 255f, brick.Green / 255f, brick.Blue / 255f];
+                }
+                if (data.Color.SequenceEqual(color)) return DynValue.Nil;
+                var oldBrick = BrickColorPalette.Closest(data.Color[0], data.Color[1], data.Color[2]).Number;
+                data.Color = color;
+                node.LocalHandleAdornment = data;
+                NotifyPropertyChanged(node, "Color3", GetLocalHandleProperty(node, "Color3"));
+                if (oldBrick != BrickColorPalette.Closest(color[0], color[1], color[2]).Number)
+                    NotifyPropertyChanged(node, "Color", GetLocalHandleProperty(node, "Color"));
+                return DynValue.Nil;
+            case "CFrame":
+                if (!IsTypedValue(value, "CFrame") || !cframeComponents.TryGetValue(value.Table, out var frame) || !CFrameDirection.IsRigid(frame))
+                    throw new ScriptRuntimeException("Expected a finite rigid CFrame.");
+                if (data.Frame.SequenceEqual(frame)) return DynValue.Nil;
+                data.Frame = [.. frame]; break;
+            case "Size" or "SizeRelativeOffset":
+                if (!TryReadVector3(value, out var vector)) throw new ScriptRuntimeException("Expected finite Vector3.");
+                if (name == "Size" && (vector.X < 0 || vector.Y < 0 || vector.Z < 0)) throw new ScriptRuntimeException("Handle size must be nonnegative.");
+                float[] values = [vector.X, vector.Y, vector.Z];
+                if ((name == "Size" ? data.Size : data.SizeRelativeOffset).SequenceEqual(values)) return DynValue.Nil;
+                if (name == "Size") data.Size = values; else data.SizeRelativeOffset = values; break;
+            case "Radius" or "Transparency":
+                if (value.Type != DataType.Number || !double.IsFinite(value.Number) || name == "Radius" && (value.Number < 0 || value.Number > float.MaxValue))
+                    throw new ScriptRuntimeException("Invalid handle geometry number.");
+                var number = (float)(name == "Transparency" ? Math.Clamp(value.Number, 0, 1) : value.Number);
+                if ((name == "Transparency" ? data.Transparency : data.Radius) == number) return DynValue.Nil;
+                if (name == "Transparency") data.Transparency = number; else data.Radius = number; break;
+            case "ZIndex":
+                if (value.Type != DataType.Number || !double.IsFinite(value.Number) || Math.Truncate(value.Number) != value.Number)
+                    throw new ScriptRuntimeException("Expected integer draw order.");
+                var z = (int)Math.Clamp(value.Number, -1, 10);
+                if (data.ZIndex == z) return DynValue.Nil;
+                data.ZIndex = z; break;
+            case "Visible" or "AlwaysOnTop" or "DoubleSided":
+                if (value.Type != DataType.Boolean) throw new ScriptRuntimeException("Expected boolean.");
+                var old = name == "Visible" ? data.Visible : name == "AlwaysOnTop" ? data.AlwaysOnTop : data.DoubleSided;
+                if (old == value.Boolean) return DynValue.Nil;
+                if (name == "Visible") data.Visible = value.Boolean; else if (name == "AlwaysOnTop") data.AlwaysOnTop = value.Boolean; else data.DoubleSided = value.Boolean; break;
+            case "Shading" or "AdornCullingMode":
+                if (value.Type != DataType.String || !(name == "Shading" ? LocalHandleAdornmentData.Shadings : LocalHandleAdornmentData.CullingModes).Contains(value.String))
+                    throw new ScriptRuntimeException("Expected handle rendering enum.");
+                if ((name == "Shading" ? data.Shading : data.AdornCullingMode) == value.String) return DynValue.Nil;
+                if (name == "Shading") data.Shading = value.String; else data.AdornCullingMode = value.String; break;
+            default: throw new ScriptRuntimeException("Unknown handle property.");
+        }
+        node.LocalHandleAdornment = data;
+        NotifyPropertyChanged(node, name, GetLocalHandleProperty(node, name));
+        return DynValue.Nil;
+    }
+}
