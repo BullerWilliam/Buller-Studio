@@ -24,7 +24,7 @@ public sealed partial class LuaXRuntime
         }
         RuntimeClasses("TweenService","Tween");
         RuntimeClasses("PathfindingService","Path");
-        RuntimeClasses("AssetService","EditableImage");
+        RuntimeClasses("AssetService","EditableImage","EditableMesh");
         RuntimeClasses("UserInputService","InputObject");
         RuntimeClasses("LocalizationService","Translator");
         RuntimeClasses("MemoryStoreService","MemoryStoreQueue","MemoryStoreHashMap","MemoryStoreHashMapPages");

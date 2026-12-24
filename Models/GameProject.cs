@@ -638,6 +638,10 @@ public sealed class SceneNode
     public string GuiDragResponseStyle { get; set; } = "Offset";
     public float[] GuiDragTranslationScale { get; set; } = [0,0];
     public float[] GuiDragTranslationOffset { get; set; } = [0,0];
+    public float[] GuiDragMinScale { get; set; } = [0,0];
+    public float[] GuiDragMinOffset { get; set; } = [0,0];
+    public float[] GuiDragMaxScale { get; set; } = [0,0];
+    public float[] GuiDragMaxOffset { get; set; } = [0,0];
     public bool AutoButtonColor { get; set; } = true;
     public string SkyboxFront { get; set; } = string.Empty;
     public string SkyboxBack { get; set; } = string.Empty;

@@ -877,7 +877,7 @@ public partial class MainWindow : Window
                     AddTextField("Transparency", selected.Transparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     AddTextField("Reflectance", selected.Reflectance.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
-                if (selected.Type == "Part") AddComboField("Shape", ["Block", "Ball", "Cylinder"], selected.Shape);
+                if (selected.Type == "Part") AddComboField("Shape", SceneNodeTypes.PartShapes, selected.Shape);
                 if (selected.Type == "Part") AddTextField("Texture", selected.Texture);
                 AddCheckField("CastShadow", selected.CastShadow);
                 propertyTarget = AddPropertySection("Behavior");
@@ -2940,6 +2940,8 @@ public partial class MainWindow : Window
             AddTextField("DragAxis",VectorText(node.GuiDragAxis));
             AddComboField("ResponseStyle",["Offset","Scale","CustomOffset","CustomScale"],node.GuiDragResponseStyle);
             AddTextField("DragUDim2",GuiUDim2Text(node.GuiDragTranslationOffset,node.GuiDragTranslationScale));
+            AddTextField("MinDragTranslation",GuiUDim2Text(node.GuiDragMinOffset,node.GuiDragMinScale));
+            AddTextField("MaxDragTranslation",GuiUDim2Text(node.GuiDragMaxOffset,node.GuiDragMaxScale));
         }
         if (node.Type == "UIGridLayout")
         {
@@ -4041,6 +4043,16 @@ public partial class MainWindow : Window
             }
             target.GuiDragAxis=axis!;
             box.Text=VectorText(target.GuiDragAxis);
+        }
+        else if(target.Type=="UIDragDetector"&&property is ("MinDragTranslation" or "MaxDragTranslation"))
+        {
+            var minimum=property=="MinDragTranslation";
+            var values=ParseGuiUDim2(text);
+            if(values is null){box.Text=GuiUDim2Text(minimum?target.GuiDragMinOffset:target.GuiDragMaxOffset,minimum?target.GuiDragMinScale:target.GuiDragMaxScale);return;}
+            float[] scale=[values[0],values[2]],offset=[values[1],values[3]];
+            if(minimum){target.GuiDragMinScale=scale;target.GuiDragMinOffset=offset;}
+            else {target.GuiDragMaxScale=scale;target.GuiDragMaxOffset=offset;}
+            box.Text=GuiUDim2Text(offset,scale);
         }
         else if(target.Type=="UIDragDetector"&&property=="DragUDim2")
         {
@@ -5501,7 +5513,7 @@ public partial class MainWindow : Window
         if (property == "LineJoinMode" && target.Type == "UIStroke" && value is ("Round" or "Bevel" or "Miter")) target.StrokeLineJoinMode = value;
         if (property == "TileMode" && target.Type == "UIGradient" && value is ("Clamp" or "Repeat" or "Mirror")) target.GradientTileMode = value;
         if (property == "Type" && target.Type == "UIGradient" && value is ("Linear" or "Radial" or "Conical" or "Elliptical")) target.GradientType = value;
-        if (property == "Shape" && target.Type == "Part") target.Shape = value;
+        if (property == "Shape" && target.Type == "Part" && SceneNodeTypes.IsPartShape(value)) target.Shape = value;
         if (property == "MeshType" && SceneNodeTypes.IsSpecialMesh(target) && value is ("Brick" or "FileMesh" or "Head" or "Sphere" or "Cylinder" or "Wedge" or "Torso" or "Prism" or "Pyramid" or "ParallelRamp" or "RightAngleRamp" or "CornerWedge")) target.SpecialMeshType = value;
         if (property == "Material" && SceneNodeTypes.IsBasePart(target)) target.Material = value;
         if (property == "TonemapperPreset" && target.Type == "ColorGradingEffect" && value is ("Default" or "Retro")) target.ColorGradingTonemapperPreset = value;
@@ -7316,7 +7328,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "BorderStrokePosition", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "PartType", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "BorderStrokePosition", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
@@ -7332,6 +7344,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.UserInputState") return ["Begin", "Change", "End", "Cancel"];
         if (receiver == "Enum.ContextActionResult") return ["Pass", "Sink"];
         if (receiver == "Enum.Material") return SceneNodeTypes.EnumMaterials.ToArray();
+        if(receiver=="Enum.PartType")return SceneNodeTypes.PartShapes.ToArray();
         if (receiver == "Enum.MeshType") return ["Head", "Torso", "Wedge", "Sphere", "Cylinder", "FileMesh", "Brick", "Prism", "Pyramid", "ParallelRamp", "RightAngleRamp", "CornerWedge"];
         if (receiver == "Enum.NormalId") return ["Top", "Bottom", "Front", "Back", "Left", "Right"];
         if (receiver == "Enum.CameraMode") return ["Custom", "Subject"];
@@ -7648,7 +7661,7 @@ public partial class MainWindow : Window
         if (node.Type == "UIAspectRatioConstraint") members.AddRange(["AspectType", "DominantAxis"]);
         if (node.Type == "UISizeConstraint") members.AddRange(["MinSize", "MaxSize"]);
         if (node.Type == "UITextSizeConstraint") members.AddRange(["MinTextSize", "MaxTextSize"]);
-        if(node.Type=="UIDragDetector")members.AddRange(["DragStyle","DragAxis","ResponseStyle","DragUDim2","DragStart","DragContinue","DragEnd"]);
+        if(node.Type=="UIDragDetector")members.AddRange(["DragStyle","DragAxis","ResponseStyle","DragUDim2","MinDragTranslation","MaxDragTranslation","DragStart","DragContinue","DragEnd"]);
         return members.Concat(node.Children.Select(child => child.Name)).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 

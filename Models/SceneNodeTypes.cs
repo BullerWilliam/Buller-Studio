@@ -79,6 +79,11 @@ public static class SceneNodeTypes
 
     public static bool IsBasePart(SceneNode? node) => IsBasePartType(node?.Type);
 
+    public static IReadOnlyList<string> PartShapes { get; } = ["Ball","Block","Cylinder","Wedge","CornerWedge"];
+    public static bool IsPartShape(string? shape)=>shape is not null&&PartShapes.Contains(shape,StringComparer.Ordinal);
+    public static bool IsWedgeShape(SceneNode node)=>node.Type=="WedgePart"||node.Type=="Part"&&node.Shape=="Wedge";
+    public static bool IsCornerWedgeShape(SceneNode node)=>node.Type=="CornerWedgePart"||node.Type=="Part"&&node.Shape=="CornerWedge";
+
     public static bool IsDataStoreReadOption(SceneNode? node) => node?.Type is "DataStoreGetOptions" or "DataStoreOptions";
 
     public static bool IsAttachment(SceneNode? node) => node?.Type is "Attachment" or "Bone";

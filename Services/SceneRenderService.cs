@@ -845,8 +845,8 @@ public sealed class SceneRenderService
         else if (specialMesh is not null && specialMeshType == "Pyramid") AddPyramid(builder);
         else if (node.Type == "Part" && node.Shape == "Ball") builder.AddSphere(Vector3.Zero, .5, 24, 16);
         else if (node.Type == "Part" && node.Shape == "Cylinder") builder.AddCylinder(new Vector3(0, -.5f, 0), new Vector3(0, .5f, 0), .5, 24, true, true);
-        else if (node.Type == "WedgePart") AddWedge(builder);
-        else if (node.Type == "CornerWedgePart") AddCornerWedge(builder);
+        else if (SceneNodeTypes.IsWedgeShape(node)) AddWedge(builder);
+        else if (SceneNodeTypes.IsCornerWedgeShape(node)) AddCornerWedge(builder);
         else if (node.Type == "SpawnLocation") AddSpawnLocation(builder);
         else if (node.Type is "Seat" or "VehicleSeat") AddSeat(builder);
         else if (node.Type == "TrussPart") AddTruss(builder);

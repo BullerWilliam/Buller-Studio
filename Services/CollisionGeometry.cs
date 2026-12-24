@@ -102,7 +102,7 @@ internal static class CollisionGeometry
             return new RayHit(cylinderHit, Vector3.Normalize(bestNormal), direction.Length() * bestTime);
         }
 
-        if (part.Type is "WedgePart" or "CornerWedgePart")
+        if (IsWedge(part))
         {
             var wedgeCenter = new Vector3(part.Position[0], part.Position[1], part.Position[2]);
             var inverseRotation = Matrix4x4.Transpose(RotationFor(part));
@@ -414,7 +414,7 @@ internal static class CollisionGeometry
             var radialSupport = MathF.Sqrt(cylinderRadiusX * cylinderRadiusX * xAxis.Y * xAxis.Y + cylinderRadiusZ * cylinderRadiusZ * zAxis.Y * zAxis.Y);
             return cylinderCenter.Y + cylinderHalfHeight * MathF.Abs(yAxis.Y) + radialSupport;
         }
-        if (node.Type is "WedgePart" or "CornerWedgePart")
+        if (IsWedge(node))
             return WedgeTriangles(node).SelectMany(triangle => new[] { triangle.A, triangle.B, triangle.C })
                 .Max(vertex => (Vector3.TransformNormal(vertex, RotationFor(node)) + new Vector3(node.Position[0], node.Position[1], node.Position[2])).Y);
         var box = new Box(node);
@@ -445,7 +445,7 @@ internal static class CollisionGeometry
             var hit = Raycast(node, new Vector3(x, cylinderCenter.Y + rayReach, z), new Vector3(0, -2 * rayReach, 0));
             return hit?.Position.Y;
         }
-        if (node.Type is "WedgePart" or "CornerWedgePart")
+        if (IsWedge(node))
         {
             var center = new Vector3(node.Position[0], node.Position[1], node.Position[2]);
             var reach = MathF.Sqrt(node.Size[0] * node.Size[0] + node.Size[1] * node.Size[1] + node.Size[2] * node.Size[2]) + 1;
@@ -571,7 +571,7 @@ internal static class CollisionGeometry
             && Math.Abs(Math.Abs(node.Size[0]) - Math.Abs(node.Size[2])) < .0001f;
     }
 
-    private static bool IsWedge(SceneNode node) => node.Type is "WedgePart" or "CornerWedgePart";
+    private static bool IsWedge(SceneNode node) => SceneNodeTypes.IsWedgeShape(node)||SceneNodeTypes.IsCornerWedgeShape(node);
     private static bool IsCylinder(SceneNode node) => TryGetCylinderRadii(node, out _, out _, out _, out _, out _);
     private static bool IsEllipsoid(SceneNode node) => TryGetEllipsoid(node, out _, out _, out _);
 
@@ -883,7 +883,7 @@ internal static class CollisionGeometry
         var f = new Vector3(x, y, z);
         yield return (a, b, c);
         yield return (a, c, d);
-        if (node.Type == "WedgePart")
+        if (SceneNodeTypes.IsWedgeShape(node))
         {
             yield return (d, c, f);
             yield return (d, f, e);

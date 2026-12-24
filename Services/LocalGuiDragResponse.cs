@@ -30,6 +30,35 @@ public static class LocalGuiDragResponse
         return new(scale,offset,move?x:0,move?y:0,move);
     }
 
+    public static Translation TranslateBounded(SceneNode detector,float[] startScale,float[] startOffset,double x,double y,double width,double height)
+    {
+        var response=Translate(detector.GuiDragResponseStyle,startScale,startOffset,x,y,width,height);
+        if(!ValidTranslation(startScale)||!ValidTranslation(startOffset)||!ValidStyle(detector.GuiDragResponseStyle)||!double.IsFinite(x)||!double.IsFinite(y))return response;
+        var scaled=detector.GuiDragResponseStyle is "Scale" or "CustomScale";
+        var min=scaled?detector.GuiDragMinScale:detector.GuiDragMinOffset;
+        var max=scaled?detector.GuiDragMaxScale:detector.GuiDragMaxOffset;
+        if(!ValidTranslation(min)||!ValidTranslation(max)||min[0]>=max[0]||min[1]>=max[1])return response;
+        var start=scaled?startScale:startOffset;
+        var proposal=scaled?response.Scale:response.Offset;
+        var next=new float[2];
+        for(int i=0;i<2;i++)next[i]=Math.Clamp(proposal[i],Math.Min(start[i],min[i]),Math.Max(start[i],max[i]));
+        if(detector.GuiDragStyle=="TranslateLine")
+        {
+            var fraction=1d;
+            for(int i=0;i<2;i++)
+            {
+                var delta=(double)proposal[i]-start[i];
+                if(delta!=0)fraction=Math.Min(fraction,Math.Clamp(((double)next[i]-start[i])/delta,0,1));
+            }
+            for(int i=0;i<2;i++)next[i]=Math.Clamp((float)(start[i]+((double)proposal[i]-start[i])*fraction),Math.Min(start[i],min[i]),Math.Max(start[i],max[i]));
+        }
+        var moves=response.MovesParent;
+        var px=moves?((double)next[0]-start[0])*(scaled?(double.IsFinite(width)&&width>0?width:0):1):0;
+        var py=moves?((double)next[1]-start[1])*(scaled?(double.IsFinite(height)&&height>0?height:0):1):0;
+        if(!double.IsFinite(px)||!double.IsFinite(py))return new(startScale.ToArray(),startOffset.ToArray(),0,0,false);
+        return new(scaled?next:response.Scale,scaled?response.Offset:next,px,py,moves);
+    }
+
     public static bool TryMoveParent(SceneNode parent,float[] initialScale,float[] initialOffset,float[] oldScale,float[] oldOffset,float[] nextScale,float[] nextOffset)
     {
         if(!ValidTranslation(initialScale)||initialOffset is not {Length:>=2}||!initialOffset.Take(2).All(float.IsFinite)

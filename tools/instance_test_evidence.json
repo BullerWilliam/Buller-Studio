@@ -2909,6 +2909,28 @@
           "Bounded local font size/weight markup with nested styles and literal fallback; native rendering/measurement fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-part-shape-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartShapeSmoke/LocalPartShapeSmoke.csproj",
+      "source": "SmokeTests/LocalPartShapeSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual five local Part.Shape modes use shared collision/nearest/raycast geometry, preserve identity/clone/reload; native renderer parity unverified."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-drag-bounds-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiDragBoundsSmoke/LocalGuiDragBoundsSmoke.csproj",
+      "source": "SmokeTests/LocalGuiDragBoundsSmoke/Program.cs",
+      "coverage": {
+        "UIDragDetector": [
+          "Typed local Min/Max translation UDim2, generated movement clamp in four modes and line projection; native visual fixture compile only."
+        ]
+      }
     }
   ]
 }

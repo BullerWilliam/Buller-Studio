@@ -269,6 +269,7 @@ public sealed partial class LuaXRuntime
     public void RunAll()
     {
         DestroyLocalEditableImages();
+        DestroyLocalEditableMeshes();
         ClearLocalSoundCopies();
         ClearLocalAnimatedImageClips();
         ClearLocalOpaqueImageContents();
@@ -1269,6 +1270,9 @@ public sealed partial class LuaXRuntime
         var materialEnum = new Table(script);
         foreach (var material in SceneNodeTypes.EnumMaterials) materialEnum.Set(material, DynValue.NewString(material));
         enumTable.Set("Material", DynValue.NewTable(materialEnum));
+        var partTypeEnum=new Table(script);
+        foreach(var shape in SceneNodeTypes.PartShapes)partTypeEnum.Set(shape,DynValue.NewString(shape));
+        partTypeEnum.ReadOnly=true;enumTable.Set("PartType",DynValue.NewTable(partTypeEnum));
         var meshTypeEnum = new Table(script);
         foreach (var meshType in new[] { "Brick", "FileMesh", "Head", "Sphere", "Cylinder", "Wedge", "Torso", "Prism", "Pyramid", "ParallelRamp", "RightAngleRamp", "CornerWedge" }) meshTypeEnum.Set(meshType, DynValue.NewString(meshType));
         enumTable.Set("MeshType", DynValue.NewTable(meshTypeEnum));
@@ -2824,7 +2828,7 @@ public sealed partial class LuaXRuntime
         }
         if (SceneNodeTypes.IsBasePart(node))
         {
-            instance.Set("Shape", DynValue.NewString(node.Shape));
+            if(node.Type!="Part")instance.Set("Shape", DynValue.NewString(node.Shape));
             instance.Set("Material", DynValue.NewString(node.Material));
         }
         if (node.Type is "Decal" or "Texture" or "SurfaceLight" or "SurfaceGui") instance.Set("Face", DynValue.NewString(node.Face));
@@ -4498,6 +4502,7 @@ public sealed partial class LuaXRuntime
             if(IsLocalTerrainAppearanceProperty(node,name))return GetLocalTerrainAppearanceProperty(node,name);
             if(IsLocalViewportCameraProperty(node,name))return GetLocalViewportCameraProperty(node,name);
             if (IsBasePartCFrameMember(node, name)) return GetBasePartCFrame(node);
+            if(IsLocalPartShape(node,name))return DynValue.NewString(node.Shape);
             if (SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame")) return GetAttachmentFrameValue(node, name == "WorldCFrame");
             if (SceneNodeTypes.IsAttachment(node) && name == "WorldPosition") return GetAttachmentWorldTransformValue(node, false);
             if (SceneNodeTypes.IsAttachment(node) && name is ("WorldRotation" or "WorldOrientation")) return GetAttachmentWorldTransformValue(node, true);
@@ -4524,6 +4529,7 @@ public sealed partial class LuaXRuntime
                 if(IsLocalObjFactoryProperty(node,args[1].String))throw new ScriptRuntimeException("Factory mesh geometry and fidelity are read-only.");
                 if(IsLocalViewportCameraProperty(node,args[1].String))return SetLocalViewportCameraProperty(node,args[1].String,args[2]);
                 if (IsBasePartCFrameMember(node, args[1].String)) return SetBasePartCFrame(node, args[2]);
+                if(IsLocalPartShape(node,args[1].String))return SetLocalPartShape(node,args[2]);
                 if(IsLocalStarterGearProperty(node,args[1].String))throw new ScriptRuntimeException("StarterGear.Loaded is read-only.");
                 if (IsLocalPlayerIdentityProperty(node, args[1].String)) throw new ScriptRuntimeException("Local player identity is read-only.");
                 if (IsLocalGuiGeometryMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
@@ -4990,7 +4996,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15" or "GetAppliedDescription" or "ApplyDescriptionAsync" or "ApplyDescriptionResetAsync" or "ApplyDescriptionFinished")
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
-        || IsBasePartCFrameMember(node, name)
+        || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name)
         || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
@@ -9345,6 +9351,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
+        if(IsLocalPartShape(node,normalizedProperty))return;
         if(IsLockedSurfaceFactoryMap(node,normalizedProperty)||IsLocalObjFactoryProperty(node,normalizedProperty))return;
         if(IsLocalTerrainAppearanceProperty(node,normalizedProperty))return;
         if(IsLocalViewportCameraProperty(node,normalizedProperty))return;
@@ -9890,6 +9897,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainAppearanceProperty(node,property))return SetLocalTerrainAppearanceProperty(node,property,value);
         if(IsLocalViewportCameraProperty(node,property))return SetLocalViewportCameraProperty(node,property,value);
         if (IsBasePartCFrameMember(node, property)) return SetBasePartCFrame(node, value);
+        if(IsLocalPartShape(node,property))return SetLocalPartShape(node,value);
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
             return SetAttachmentFrameValue(node, value, normalized == "worldcframe");
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("worldposition" or "orientation" or "worldorientation" or "worldrotation"))
@@ -11013,10 +11021,6 @@ public sealed partial class LuaXRuntime
                 case "outlinetransparency":
                     if (node.Type != "Highlight" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
                     node.OutlineTransparency = (float)Math.Clamp(value.Number, 0, 1);
-                    break;
-                case "shape":
-                    if (node.Type != "Part" || value.CastToString() is not { } shape || shape is not ("Block" or "Ball" or "Cylinder")) return DynValue.Nil;
-                    node.Shape = shape;
                     break;
                 case "face":
                     if (node.Type is not ("Decal" or "Texture" or "SurfaceLight" or "SurfaceGui") || !SceneNodeTypes.IsFace(value.CastToString())) return DynValue.Nil;
@@ -14438,8 +14442,6 @@ public sealed partial class LuaXRuntime
                 if (node.Type == "SelectionBox" && instance.Get("LineThickness") is { Type: DataType.Number } lineThickness && double.IsFinite(lineThickness.Number))
                     Assign(node, "LineThickness", node.LineThickness, (float)Math.Clamp(lineThickness.Number, 0, 10), value => node.LineThickness = value);
             }
-            if (node.Type == "Part" && instance.Get("Shape").CastToString() is "Block" or "Ball" or "Cylinder")
-                Assign(node, "Shape", node.Shape, instance.Get("Shape").String, value => node.Shape = value);
             if (node.Type is ("Decal" or "Texture" or "SurfaceLight" or "SurfaceGui") && SceneNodeTypes.IsFace(instance.Get("Face").CastToString()))
                 Assign(node, "Face", node.Face, instance.Get("Face").String, value => node.Face = value);
             if (node.Type == "Texture")

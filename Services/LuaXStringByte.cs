@@ -22,10 +22,10 @@ public sealed partial class LuaXRuntime
             long Index(int index, long fallback)
             {
                 if (args.Count <= index || args[index].IsNil()) return fallback;
-                var number = args[index].CastToNumber();
-                if (number is null || !double.IsFinite(number.Value) || number.Value < int.MinValue || number.Value > int.MaxValue)
+                var number = Math.Truncate(args[index].CastToNumber() ?? double.NaN);
+                if (!double.IsFinite(number) || number < int.MinValue || number > int.MaxValue)
                     throw new ScriptRuntimeException("string.byte expects a finite signed 32-bit index.");
-                return Relative((long)Math.Truncate(number.Value));
+                return Relative((long)number);
             }
 
             var initial = Index(1, 1);

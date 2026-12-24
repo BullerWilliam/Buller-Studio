@@ -504,7 +504,7 @@ public static class GameProjectStore
             if (node.FillDirection is not ("Horizontal" or "Vertical")) node.FillDirection = "Horizontal";
             node.FillDirectionMaxCells = Math.Clamp(node.FillDirectionMaxCells, 0, 1000);
             node.Scale = float.IsFinite(node.Scale) ? Math.Clamp(node.Scale, .01f, 100) : 1;
-            if (node.Shape is not ("Block" or "Ball" or "Cylinder")) node.Shape = "Block";
+            if (node.Type=="Part"?!SceneNodeTypes.IsPartShape(node.Shape):node.Shape is not ("Block" or "Ball" or "Cylinder")) node.Shape = "Block";
             if (node.Type == "BlockMesh") node.SpecialMeshType = "Brick";
             else if (node.Type == "CylinderMesh") node.SpecialMeshType = "Cylinder";
             else if (node.Type == "FileMesh") node.SpecialMeshType = "FileMesh";
@@ -587,6 +587,10 @@ public static class GameProjectStore
             if(!LocalGuiDragResponse.ValidStyle(node.GuiDragResponseStyle))node.GuiDragResponseStyle="Offset";
             if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragTranslationScale))node.GuiDragTranslationScale=[0,0];
             if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragTranslationOffset))node.GuiDragTranslationOffset=[0,0];
+            if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragMinScale))node.GuiDragMinScale=[0,0];
+            if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragMinOffset))node.GuiDragMinOffset=[0,0];
+            if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragMaxScale))node.GuiDragMaxScale=[0,0];
+            if(!LocalGuiDragResponse.ValidTranslation(node.GuiDragMaxOffset))node.GuiDragMaxOffset=[0,0];
             if (node.GridStartCorner is not ("TopLeft" or "TopRight" or "BottomLeft" or "BottomRight")) node.GridStartCorner = "TopLeft";
             if (node.HorizontalAlignment is not ("Left" or "Center" or "Right")) node.HorizontalAlignment = "Left";
             if (node.VerticalAlignment is not ("Top" or "Center" or "Bottom")) node.VerticalAlignment = "Top";

@@ -1123,7 +1123,7 @@ public static class GuiRenderService
         float[] startPositionScale,float[] startPosition,float[] startDragScale,float[] startDragOffset,double deltaX,double deltaY,
         double parentWidth,double parentHeight,Action<SceneNode,string> propertyChanged)
     {
-        var translation=LocalGuiDragResponse.Translate(detector.GuiDragResponseStyle,startDragScale,startDragOffset,deltaX,deltaY,parentWidth,parentHeight);
+        var translation=LocalGuiDragResponse.TranslateBounded(detector,startDragScale,startDragOffset,deltaX,deltaY,parentWidth,parentHeight);
         if(translation.MovesParent)
         {
             if(!LocalGuiDragResponse.TryMoveParent(node,startPositionScale,startPosition,startDragScale,startDragOffset,translation.Scale,translation.Offset))return;
@@ -2009,8 +2009,8 @@ public static class GuiRenderService
         }
         if (node.Type == "Part" && node.Shape == "Ball") return CreateViewportSphere();
         if (node.Type == "Part" && node.Shape == "Cylinder") return CreateViewportCylinder();
-        if (node.Type == "WedgePart") return CreateViewportWedge(false);
-        if (node.Type == "CornerWedgePart") return CreateViewportWedge(true);
+        if (SceneNodeTypes.IsWedgeShape(node)) return CreateViewportWedge(false);
+        if (SceneNodeTypes.IsCornerWedgeShape(node)) return CreateViewportWedge(true);
         if (node.Type == "SpawnLocation") return CreateViewportSpawnLocation();
         if (node.Type is "Seat" or "VehicleSeat") return CreateViewportSeat();
         if (node.Type == "TrussPart") return CreateViewportTruss();

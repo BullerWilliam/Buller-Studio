@@ -8,10 +8,15 @@ public sealed partial class LuaXRuntime
     private readonly HashSet<string> localActiveGuiDragIds=new(StringComparer.Ordinal);
 
     private static bool IsLocalGuiDragResponseMember(SceneNode node,string name)=>node.Type=="UIDragDetector"&&
-        (name.Equals("ResponseStyle",StringComparison.OrdinalIgnoreCase)||name.Equals("DragUDim2",StringComparison.OrdinalIgnoreCase));
+        name.ToLowerInvariant() is ("responsestyle" or "dragudim2" or "mindragtranslation" or "maxdragtranslation");
 
-    private DynValue GetLocalGuiDragResponse(SceneNode node,string name)=>name.Equals("ResponseStyle",StringComparison.OrdinalIgnoreCase)
-        ?DynValue.NewString(node.GuiDragResponseStyle):CreateUDim2Value(node.GuiDragTranslationScale,node.GuiDragTranslationOffset);
+    private DynValue GetLocalGuiDragResponse(SceneNode node,string name)=>name.ToLowerInvariant() switch
+    {
+        "responsestyle"=>DynValue.NewString(node.GuiDragResponseStyle),
+        "mindragtranslation"=>CreateUDim2Value(node.GuiDragMinScale,node.GuiDragMinOffset),
+        "maxdragtranslation"=>CreateUDim2Value(node.GuiDragMaxScale,node.GuiDragMaxOffset),
+        _=>CreateUDim2Value(node.GuiDragTranslationScale,node.GuiDragTranslationOffset)
+    };
 
     private DynValue SetLocalGuiDragResponse(SceneNode node,string name,DynValue value)
     {
@@ -22,6 +27,22 @@ public sealed partial class LuaXRuntime
             if(node.GuiDragResponseStyle==value.String)return DynValue.Nil;
             node.GuiDragResponseStyle=value.String;
             NotifyPropertyChanged(node,"ResponseStyle",value);
+            return DynValue.Nil;
+        }
+        if(name.Equals("MinDragTranslation",StringComparison.OrdinalIgnoreCase)||name.Equals("MaxDragTranslation",StringComparison.OrdinalIgnoreCase))
+        {
+            if(!IsTypedValue(value,"UDim2")||!TryReadUDim2(value,out var boundScale,out var boundOffset))throw new ScriptRuntimeException("Drag translation limits require a finite UDim2.");
+            if(name.Equals("MinDragTranslation",StringComparison.OrdinalIgnoreCase))
+            {
+                if(node.GuiDragMinScale.SequenceEqual(boundScale)&&node.GuiDragMinOffset.SequenceEqual(boundOffset))return DynValue.Nil;
+                node.GuiDragMinScale=boundScale;node.GuiDragMinOffset=boundOffset;name="MinDragTranslation";
+            }
+            else
+            {
+                if(node.GuiDragMaxScale.SequenceEqual(boundScale)&&node.GuiDragMaxOffset.SequenceEqual(boundOffset))return DynValue.Nil;
+                node.GuiDragMaxScale=boundScale;node.GuiDragMaxOffset=boundOffset;name="MaxDragTranslation";
+            }
+            NotifyPropertyChanged(node,name,GetLocalGuiDragResponse(node,name));
             return DynValue.Nil;
         }
         if(localActiveGuiDragIds.Contains(node.Id))throw new ScriptRuntimeException("DragUDim2 cannot be set during an active drag.");
