@@ -11,7 +11,7 @@ public static class LocalGifAnimation
     public const int MaxFileBytes=8*1024*1024;
     public const string AssetPrefix="buller-asset://";
 
-    public static LocalGifClip? Load(GameProject project,string uri)
+    internal static ProjectAsset? ResolveRegisteredAsset(GameProject project,string uri)
     {
         if(string.IsNullOrEmpty(uri)||string.IsNullOrWhiteSpace(project.ProjectPath))return null;
         var path=LocalImageAdornmentAsset.LocalPath(uri);
@@ -19,6 +19,13 @@ public static class LocalGifAnimation
             ?project.Assets.FirstOrDefault(a=>string.Equals(a.Id,uri[AssetPrefix.Length..],StringComparison.OrdinalIgnoreCase))
             :path is null?null:project.Assets.FirstOrDefault(a=>string.Equals(a.RelativePath.Replace('\\','/'),path,StringComparison.OrdinalIgnoreCase));
         if(asset is null||!string.Equals(Path.GetExtension(asset.RelativePath),".gif",StringComparison.OrdinalIgnoreCase))return null;
+        return asset;
+    }
+
+    public static LocalGifClip? Load(GameProject project,string uri)
+    {
+        var asset=ResolveRegisteredAsset(project,uri);
+        if(asset is null)return null;
         try
         {
             var resolved=GameProjectStore.GetSafeAssetFilePath(project,asset.RelativePath.Replace('\\',Path.DirectorySeparatorChar).Replace('/',Path.DirectorySeparatorChar));

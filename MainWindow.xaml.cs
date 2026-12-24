@@ -1189,6 +1189,7 @@ public partial class MainWindow : Window
             foreach (var name in HumanoidDescriptionData.Accessories) AddTextField(name, description.GetAccessory(name));
             foreach (var name in HumanoidDescriptionData.Colors) AddTextField(name, VectorText(description.GetColor(name)));
             foreach (var name in HumanoidDescriptionData.Booleans) AddCheckField(name, description.GetBoolean(name));
+            AddLabel($"Local emotes: {description.Emotes.Count} names, {description.EquippedEmotes.Count} equipped slots. Use the emote scripting APIs to edit.","Emotes");
             AddLabel("Local avatar description data. Applying descriptions and loading avatar assets are not supported.");
         }
         if (selected.Type == "Path2D")
@@ -2918,6 +2919,8 @@ public partial class MainWindow : Window
             AddCheckField("Enabled", node.Enabled);
             AddComboField("DragStyle", ["TranslatePlane", "TranslateLine"], node.GuiDragStyle);
             AddTextField("DragAxis",VectorText(node.GuiDragAxis));
+            AddComboField("ResponseStyle",["Offset","Scale","CustomOffset","CustomScale"],node.GuiDragResponseStyle);
+            AddTextField("DragUDim2",GuiUDim2Text(node.GuiDragTranslationOffset,node.GuiDragTranslationScale));
         }
         if (node.Type == "UIGridLayout")
         {
@@ -3995,6 +3998,25 @@ public partial class MainWindow : Window
             }
             target.GuiDragAxis=axis!;
             box.Text=VectorText(target.GuiDragAxis);
+        }
+        else if(target.Type=="UIDragDetector"&&property=="DragUDim2")
+        {
+            var values=ParseGuiUDim2(text);
+            if(values is null)
+            {
+                box.Text=GuiUDim2Text(target.GuiDragTranslationOffset,target.GuiDragTranslationScale);
+                return;
+            }
+            float[] scale=[values[0],values[2]],offset=[values[1],values[3]];
+            if(LocalGuiDragResponse.MovesParent(target.GuiDragResponseStyle)&&FindParentNode(target) is {} parent&&IsGuiNode(parent)
+                &&!LocalGuiDragResponse.TryMoveParent(parent,parent.PositionScale,parent.Position,target.GuiDragTranslationScale,target.GuiDragTranslationOffset,scale,offset))
+            {
+                box.Text=GuiUDim2Text(target.GuiDragTranslationOffset,target.GuiDragTranslationScale);
+                return;
+            }
+            target.GuiDragTranslationScale=scale;
+            target.GuiDragTranslationOffset=offset;
+            box.Text=GuiUDim2Text(offset,scale);
         }
         else if (property == "AnchorPoint" && target.Type is ("Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox"))
         {
@@ -5547,6 +5569,7 @@ public partial class MainWindow : Window
                 target.GuiFontLegacyName=LocalTextFontMap.LegacyNameFor(target.GuiFontFace,target.GuiFontLegacyName);
             }
         }
+        if(property=="ResponseStyle" && target.Type=="UIDragDetector" && LocalGuiDragResponse.ValidStyle(value))target.GuiDragResponseStyle=value;
         if(property=="DragStyle" && target.Type=="UIDragDetector" && value is ("TranslatePlane" or "TranslateLine"))target.GuiDragStyle=value;
         if (property == "LayoutDirection") target.LayoutDirection = value;
         if (property == "FillDirection" && target.Type == "UIListLayout" && value is ("Horizontal" or "Vertical")) target.LayoutDirection = value;
@@ -7220,7 +7243,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
@@ -7248,6 +7271,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.VerticalAlignment") return ["Top", "Center", "Bottom"];
         if (receiver == "Enum.SortOrder") return ["Name", "LayoutOrder"];
         if(receiver=="Enum.ResamplerMode")return ["Default","Pixelated"];
+        if(receiver=="Enum.UIDragDetectorResponseStyle")return ["Offset","Scale","CustomOffset","CustomScale"];
         if(receiver=="Enum.UIDragDetectorDragStyle")return ["TranslatePlane", "TranslateLine"];
         if(receiver=="Enum.BorderMode")return ["Outline","Middle","Inset"];
         if(receiver=="Enum.UIFlexAlignment")return ["None","Fill","SpaceAround","SpaceBetween","SpaceEvenly"];
@@ -7357,7 +7381,7 @@ public partial class MainWindow : Window
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
         if (node.Type == "HapticEffect") members.AddRange(["Looped", "Position", "Radius", "Type", "GetWaveformKeys", "SetWaveformKeys"]);
-        if (node.Type == "HumanoidDescription") members.AddRange(HumanoidDescriptionData.Properties);
+        if (node.Type == "HumanoidDescription") members.AddRange(HumanoidDescriptionData.Properties.Concat(HumanoidDescriptionData.EmoteMembers));
         if (node.Type == "AccessoryDescription") members.AddRange(["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale", "GetAppliedInstance"]);
         if (node.Type == "CharacterMesh") members.AddRange(CharacterMeshData.Properties);
         if (MaterialAuthoringData.IsMaterialNode(node)) members.AddRange(MaterialAuthoringData.Properties(node));
@@ -7549,7 +7573,7 @@ public partial class MainWindow : Window
         if (node.Type == "UIAspectRatioConstraint") members.AddRange(["AspectType", "DominantAxis"]);
         if (node.Type == "UISizeConstraint") members.AddRange(["MinSize", "MaxSize"]);
         if (node.Type == "UITextSizeConstraint") members.AddRange(["MinTextSize", "MaxTextSize"]);
-        if(node.Type=="UIDragDetector")members.AddRange(["DragStyle","DragAxis","DragStart","DragContinue","DragEnd"]);
+        if(node.Type=="UIDragDetector")members.AddRange(["DragStyle","DragAxis","ResponseStyle","DragUDim2","DragStart","DragContinue","DragEnd"]);
         return members.Concat(node.Children.Select(child => child.Name)).Distinct(StringComparer.Ordinal).OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 

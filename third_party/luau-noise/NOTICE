@@ -69,3 +69,10 @@ types were checked against Luau's base library, while preserving the local
 interpreter's raw access and protected metatable implementation.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lbaselib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX coroutine.running result arity was checked against Luau's coroutine
+library. The wrapper uses the local interpreter's actual coroutine identity,
+returning only that thread (or nil for its main thread) rather than the
+extra main-thread flag. Other coroutine lifecycle behavior is unchanged.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lcorolib.cpp
+Consulted 2026-12-24; the same MIT license applies.

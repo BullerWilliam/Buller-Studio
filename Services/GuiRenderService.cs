@@ -763,7 +763,7 @@ public static class GuiRenderService
             }
             left -= Math.Clamp(node.AnchorPoint[0], 0, 1) * width * visualScale;
             top -= Math.Clamp(node.AnchorPoint[1], 0, 1) * height * visualScale;
-            var visual = CreateNode(node, project, width, height, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
+            var visual = CreateNode(node, project, width, height, innerWidth, innerHeight, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
             if (visual is null) continue;
             Canvas.SetLeft(visual, left);
             Canvas.SetTop(visual, top);
@@ -789,7 +789,7 @@ public static class GuiRenderService
         }
     }
 
-    private static FrameworkElement? CreateNode(SceneNode node, GameProject project, double width, double height, string? selectedId, Action<SceneNode>? activated, Action<SceneNode, string>? textChanged, Action<SceneNode, string>? propertyChanged, Action<SceneNode, string, double, double>? dragSignal, Action<SceneNode, string>? mouseButtonSignal, Action<SceneNode, string, bool>? textFocusSignal)
+    private static FrameworkElement? CreateNode(SceneNode node, GameProject project, double width, double height, double parentWidth, double parentHeight, string? selectedId, Action<SceneNode>? activated, Action<SceneNode, string>? textChanged, Action<SceneNode, string>? propertyChanged, Action<SceneNode, string, double, double>? dragSignal, Action<SceneNode, string>? mouseButtonSignal, Action<SceneNode, string, bool>? textFocusSignal)
     {
         var rounded = node.Children.FirstOrDefault(child => child.Type == "UICorner");
         var textNode = node.Type is "TextLabel" or "TextButton" or "TextBox";
@@ -966,7 +966,7 @@ public static class GuiRenderService
             .OrderBy(child => child.ZIndex).ToArray();
         if (outerShadows.Length == 0)
         {
-            AttachDragBehavior(root, node, propertyChanged, dragSignal);
+            AttachDragBehavior(root, node, parentWidth, parentHeight, propertyChanged, dragSignal);
             return root;
         }
         var layer = new Canvas { Tag = node, Width = width, Height = height, RenderTransform = transform };
@@ -974,11 +974,11 @@ public static class GuiRenderService
         foreach (var shadow in outerShadows)
             layer.Children.Add(CreateShadowVisual(node, shadow, width, height, rounded));
         layer.Children.Add(root);
-        AttachDragBehavior(layer, node, propertyChanged, dragSignal);
+        AttachDragBehavior(layer, node, parentWidth, parentHeight, propertyChanged, dragSignal);
         return layer;
     }
 
-    private static void AttachDragBehavior(FrameworkElement visual, SceneNode node, Action<SceneNode, string>? propertyChanged, Action<SceneNode, string, double, double>? dragSignal)
+    private static void AttachDragBehavior(FrameworkElement visual, SceneNode node, double parentWidth, double parentHeight, Action<SceneNode, string>? propertyChanged, Action<SceneNode, string, double, double>? dragSignal)
     {
         var detectors = node.Children.Where(child => child.Type == "UIDragDetector").ToArray();
         if (propertyChanged is null || detectors.Length == 0) return;
@@ -989,8 +989,9 @@ public static class GuiRenderService
         TouchDevice? activeTouchDevice=null;
         var leftStart = 0d;
         var topStart = 0d;
-        var xStart = node.Position[0];
-        var yStart = node.Position[1];
+        var startPosition=node.Position.ToArray();
+        var startPositionScale=node.PositionScale.ToArray();
+        float[] startDragScale=[0,0],startDragOffset=[0,0];
         bool BeginDrag(Point pointer, Func<bool> capture,TouchDevice? touchDevice=null)
         {
             if (dragging) return false;
@@ -1002,8 +1003,10 @@ public static class GuiRenderService
             topStart = Canvas.GetTop(visual);
             if (!double.IsFinite(leftStart)) leftStart = 0;
             if (!double.IsFinite(topStart)) topStart = 0;
-            xStart = node.Position[0];
-            yStart = node.Position[1];
+            startPosition=node.Position.ToArray();
+            startPositionScale=node.PositionScale.ToArray();
+            startDragScale=activeDetector.GuiDragTranslationScale.ToArray();
+            startDragOffset=activeDetector.GuiDragTranslationOffset.ToArray();
             dragging = capture();
             if (!dragging)
             {
@@ -1025,11 +1028,8 @@ public static class GuiRenderService
             }
             var (deltaX,deltaY)=LocalGuiDragProjection.Project(activeDetector.GuiDragStyle,activeDetector.GuiDragAxis,node.Rotation[2],
                 pointer.X-pointerStart.X,pointer.Y-pointerStart.Y);
-            Canvas.SetLeft(visual, leftStart + deltaX);
-            Canvas.SetTop(visual, topStart + deltaY);
-            node.Position[0] = (float)(xStart + deltaX);
-            node.Position[1] = (float)(yStart + deltaY);
-            propertyChanged(node, "Position");
+            ApplyLocalGuiDragResponse(visual,node,activeDetector,leftStart,topStart,startPositionScale,startPosition,
+                startDragScale,startDragOffset,deltaX,deltaY,parentWidth,parentHeight,propertyChanged);
             dragSignal?.Invoke(activeDetector, "DragContinue", pointer.X, pointer.Y);
         }
         void EndDrag(Point pointer, Action releaseCapture)
@@ -1085,6 +1085,26 @@ public static class GuiRenderService
         {
             if(dragging&&ReferenceEquals(activeTouchDevice,args.TouchDevice)&&ReferenceEquals(args.OriginalSource,visual))EndDrag(lastPointer,()=>{});
         };
+    }
+
+    public static void ApplyLocalGuiDragResponse(FrameworkElement visual,SceneNode node,SceneNode detector,double leftStart,double topStart,
+        float[] startPositionScale,float[] startPosition,float[] startDragScale,float[] startDragOffset,double deltaX,double deltaY,
+        double parentWidth,double parentHeight,Action<SceneNode,string> propertyChanged)
+    {
+        var translation=LocalGuiDragResponse.Translate(detector.GuiDragResponseStyle,startDragScale,startDragOffset,deltaX,deltaY,parentWidth,parentHeight);
+        if(translation.MovesParent)
+        {
+            if(!LocalGuiDragResponse.TryMoveParent(node,startPositionScale,startPosition,startDragScale,startDragOffset,translation.Scale,translation.Offset))return;
+            Canvas.SetLeft(visual,leftStart+translation.PixelX);
+            Canvas.SetTop(visual,topStart+translation.PixelY);
+            propertyChanged(node,"Position");
+        }
+        if(!detector.GuiDragTranslationScale.SequenceEqual(translation.Scale)||!detector.GuiDragTranslationOffset.SequenceEqual(translation.Offset))
+        {
+            detector.GuiDragTranslationScale=translation.Scale;
+            detector.GuiDragTranslationOffset=translation.Offset;
+            propertyChanged(detector,"DragUDim2");
+        }
     }
 
     private static Canvas? ParentCanvas(DependencyObject node)

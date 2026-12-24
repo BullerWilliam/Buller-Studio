@@ -42,5 +42,9 @@ public sealed partial class LuaXRuntime
         if(target is not null)DispatchLocalGuiPrimaryMouse(target,"MouseButton1Up",x,y);
     }
 
-    private void CancelLocalGuiPrimaryPress()=>localGuiPrimaryPressedId=null;
+    private void CancelLocalGuiPrimaryPress()
+    {
+        localGuiPrimaryPressedId=null;
+        CancelLocalPrimaryActivation();
+    }
 }

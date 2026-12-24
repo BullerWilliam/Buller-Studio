@@ -2704,6 +2704,53 @@
           "Actual bounded pixel-space length, analytical bounds, arc-length inversion and normalized tangents; numerical oracle and local measured geometry, no native parity."
         ]
       }
+    },
+    {
+      "id": "local-humanoid-emotes-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidEmotesSmoke/LocalHumanoidEmotesSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidEmotesSmoke/Program.cs",
+      "coverage": {
+        "HumanoidDescription": [
+          "Typed persisted emote metadata, exact IDs, eight equipped slots and signals; no asset playback or fetching."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-drag-response-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiDragResponseSmoke/LocalGuiDragResponseSmoke.csproj",
+      "source": "SmokeTests/LocalGuiDragResponseSmoke/Program.cs",
+      "coverage": {
+        "UIDragDetector": [
+          "Actual four local response modes and DragUDim2, bounded parent geometry and signal lifecycle; native visual fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-primary-activated-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPrimaryActivatedSmoke/LocalPrimaryActivatedSmoke.csproj",
+      "source": "SmokeTests/LocalPrimaryActivatedSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual primary mouse Activated End input and successful repeat count; separate zero-argument MouseButton1Click, native WPF fixture compile only."
+        ],
+        "ImageButton": [
+          "Actual primary mouse Activated End input and successful repeat count; separate zero-argument MouseButton1Click, native WPF fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-animated-image-custom-clips-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAnimatedImageCustomClipSmoke/LocalAnimatedImageCustomClipSmoke.csproj",
+      "source": "SmokeTests/LocalAnimatedImageCustomClipSmoke/Program.cs",
+      "coverage": {
+        "AnimationPlayer": [
+          "Actual registered local GIF frame ordering/timing and clip selection, signal lifecycle; no generated media or native visual claim."
+        ]
+      }
     }
   ]
 }

@@ -626,6 +626,9 @@ public sealed class SceneNode
     public bool GuiInteractable { get; set; } = true;
     public string GuiDragStyle { get; set; } = "TranslatePlane";
     public float[] GuiDragAxis { get; set; } = [1,0];
+    public string GuiDragResponseStyle { get; set; } = "Offset";
+    public float[] GuiDragTranslationScale { get; set; } = [0,0];
+    public float[] GuiDragTranslationOffset { get; set; } = [0,0];
     public bool AutoButtonColor { get; set; } = true;
     public string SkyboxFront { get; set; } = string.Empty;
     public string SkyboxBack { get; set; } = string.Empty;

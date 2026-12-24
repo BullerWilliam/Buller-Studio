@@ -26,6 +26,10 @@ public sealed record LocalGifClip(int Width,int Height,LocalGifFrame[] Frames,do
 public sealed class LocalAnimationPlayback
 {
     public LocalGifClip? Clip {get;set;}
+    public LocalGifClip? SourceClip {get;set;}
+    public ProjectAsset? SourceAsset {get;set;}
+    public string ClipName {get;set;}="Default";
+    public bool ClientClipScope {get;set;}
     public string Uri {get;set;}=string.Empty;
     public double Time {get;set;}
     public bool Playing {get;set;}

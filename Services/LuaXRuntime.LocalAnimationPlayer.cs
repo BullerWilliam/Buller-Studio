@@ -11,10 +11,14 @@ public sealed partial class LuaXRuntime
         var state=node.LocalAnimationPlayback;
         if(state is null||state.Uri!=config.Uri||retry&&state.Clip is null)
         {
-            state=new LocalAnimationPlayback{Uri=config.Uri};
-            var used=KnownNodes().Where(n=>n.Id!=node.Id).Sum(n=>n.LocalAnimationPlayback?.Clip?.ByteSize??0);
-            if(used<LocalGifAnimation.MaxTotalBytes&&LocalGifAnimation.Load(project,config.Uri) is {} clip&&used+clip.ByteSize<=LocalGifAnimation.MaxTotalBytes)
-                state.Clip=clip;
+            state=new LocalAnimationPlayback{Uri=config.Uri,ClientClipScope=LocalAnimatedImageClientScope()};
+            var used=KnownNodes().Where(n=>n.Id!=node.Id).Sum(n=>n.LocalAnimationPlayback?.SourceClip?.ByteSize??0);
+            if(used<LocalGifAnimation.MaxTotalBytes&&LocalGifAnimation.ResolveRegisteredAsset(project,config.Uri) is {} asset&&
+               LocalGifAnimation.Load(project,config.Uri) is {} clip&&used+clip.ByteSize<=LocalGifAnimation.MaxTotalBytes)
+            {
+                state.SourceClip=clip;state.SourceAsset=asset;
+                state.Clip=EffectiveLocalGifClip(asset,state.ClientClipScope,"Default",clip,out var ignoredFrames);
+            }
             node.LocalAnimationPlayback=state;
         }
         if(automatic&&config.AutoPlay&&node.Enabled&&!state.Started&&state.Clip is not null&&IsAttached(node)&&FindParentNode(node)?.Type=="ImageLabel")
@@ -121,11 +125,25 @@ public sealed partial class LuaXRuntime
                     var state=AnimationPlayerState(node);
                     var name=args[i].String;
                     if(method=="GetParameter")return state.Clip is null?DynValue.Nil:name switch
-                    {"Clip"=>DynValue.NewString("Default"),"CurrentFrame"=>DynValue.NewNumber(state.FrameIndex+1),_=>DynValue.Nil};
+                    {"Clip"=>DynValue.NewString(state.ClipName),"CurrentFrame"=>DynValue.NewNumber(state.FrameIndex+1),_=>DynValue.Nil};
                     var value=args.Count==i+2?args[i+1]:DynValue.Nil;
                     if(name=="Clip")
                     {
-                        if(value.Type!=DataType.Nil&&(value.Type!=DataType.String||value.String!="Default"))throw new ScriptRuntimeException("Local GIFs have one Default clip.");
+                        if(!value.IsNil()&&value.Type!=DataType.String)throw new ScriptRuntimeException("Expected a local GIF clip name.");
+                        var clipName=value.IsNil()?"Default":NormalizeLocalGifClipName(value.String);
+                        if(state.SourceClip is null||state.SourceAsset is null)
+                        {
+                            if(clipName=="Default")return DynValue.Nil;
+                            throw new ScriptRuntimeException("Local GIF content is not loaded.");
+                        }
+                        var scope=LocalAnimatedImageClientScope();
+                        var selected=EffectiveLocalGifClip(state.SourceAsset,scope,clipName,state.SourceClip,out var ignoredFrames);
+                        if(state.ClipName==clipName&&state.ClientClipScope==scope)return DynValue.Nil;
+                        state.ClipName=clipName;state.ClientClipScope=scope;state.Clip=selected;
+                        state.Time=(node.LocalAnimationPlayer?.Speed??1)<0?selected.Duration:0;
+                        state.Restart=false;
+                        NotifyPropertyChanged(node,"TimePosition",DynValue.NewNumber(state.Time));
+                        RefreshAnimatedParent(node);
                         return DynValue.Nil;
                     }
                     if(name!="CurrentFrame")throw new ScriptRuntimeException("Unknown local GIF parameter.");

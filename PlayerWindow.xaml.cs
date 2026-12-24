@@ -267,7 +267,11 @@ public partial class PlayerWindow : Window
             var point=args.GetPosition(GameGuiCanvas);
             var owner=ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point);
             if(owner is null)return;
-            if(args.ChangedButton==MouseButton.Left)runtime?.BeginLocalGuiPrimaryPress(owner.Id,point.X,point.Y);
+            if(args.ChangedButton==MouseButton.Left)
+            {
+                if(args.StylusDevice is null)runtime?.BeginLocalGuiPrimaryActivationPress(owner.Id,point.X,point.Y,Math.Max(0,args.ClickCount-1));
+                else runtime?.BeginLocalGuiPrimaryPress(owner.Id,point.X,point.Y);
+            }
             else runtime?.BeginLocalGuiSecondaryPress(owner.Id,point.X,point.Y);
         }),true);
         AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler((_,args)=>
@@ -277,7 +281,15 @@ public partial class PlayerWindow : Window
             var point=args.GetPosition(GameGuiCanvas);
             var owner=args.ChangedButton is (MouseButton.Left or MouseButton.Right)?ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point):null;
             runtime?.EndLocalGuiMouseButton(type,point.X,point.Y);
-            if(args.ChangedButton==MouseButton.Left)runtime?.EndLocalGuiPrimaryPress(owner?.Id,point.X,point.Y);
+            if(args.ChangedButton==MouseButton.Left && runtime is {} currentRuntime)
+            {
+                if(args.StylusDevice is null)
+                {
+                    var token=currentRuntime.EndLocalGuiPrimaryActivationPress(owner?.Id,point.X,point.Y);
+                    Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(()=>currentRuntime.CompleteLocalGuiPrimaryRelease(token)));
+                }
+                else currentRuntime.EndLocalGuiPrimaryPress(owner?.Id,point.X,point.Y);
+            }
             else if(args.ChangedButton==MouseButton.Right)runtime?.EndLocalGuiSecondaryPress(owner?.Id,point.X,point.Y);
         }),true);
         GameViewport.MouseDown += GameViewport_MouseDown;
@@ -1016,7 +1028,7 @@ public partial class PlayerWindow : Window
             true,
             GameGuiCanvas.ActualWidth,
             GameGuiCanvas.ActualHeight,
-            activated: node => runtime?.InvokeGuiActivated(node.Id),
+            activated: node => runtime?.InvokeLocalGuiNativeActivated(node.Id),
             textChanged: (node, value) => runtime?.UpdateGuiTextInput(node.Id, value),
             screenGuiRoot: playerGui,
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
@@ -1092,7 +1104,7 @@ public partial class PlayerWindow : Window
             new Vector3((float)camera.LookDirection.X, (float)camera.LookDirection.Y, (float)camera.LookDirection.Z),
             new Vector3((float)camera.UpDirection.X, (float)camera.UpDirection.Y, (float)camera.UpDirection.Z),
             (float)camera.FieldOfView, GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight, true,
-            activated: node => runtime?.InvokeGuiActivated(node.Id),
+            activated: node => runtime?.InvokeLocalGuiNativeActivated(node.Id),
             textChanged: (node, value) => runtime?.UpdateGuiTextInput(node.Id, value),
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
             dragSignal: (node, eventName, x, y) => runtime?.InvokeUIDragDetectorSignal(node.Id, eventName, x, y),
@@ -1102,7 +1114,7 @@ public partial class PlayerWindow : Window
             new Vector3((float)camera.LookDirection.X, (float)camera.LookDirection.Y, (float)camera.LookDirection.Z),
             new Vector3((float)camera.UpDirection.X, (float)camera.UpDirection.Y, (float)camera.UpDirection.Z),
             (float)camera.FieldOfView, GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight, true,
-            activated: node => runtime?.InvokeGuiActivated(node.Id),
+            activated: node => runtime?.InvokeLocalGuiNativeActivated(node.Id),
             textChanged: (node, value) => runtime?.UpdateGuiTextInput(node.Id, value),
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
             dragSignal: (node, eventName, x, y) => runtime?.InvokeUIDragDetectorSignal(node.Id, eventName, x, y),

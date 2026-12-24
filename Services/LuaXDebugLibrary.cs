@@ -6,6 +6,13 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
+    private readonly List<(DynValue Function, string Name)> localDebugBuiltins = new();
+
+    private void RegisterLocalDebugBuiltin(string name, DynValue function)
+    {
+        if (function.Type == DataType.Function) localDebugBuiltins.Add((function, name));
+    }
+
     private static ScriptRuntimeException LocalDebugError(string text) => new($"debug: {text}");
 
     private static int LocalDebugLevel(DynValue value)
@@ -46,6 +53,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallLuauDebug()
     {
+        localDebugBuiltins.Clear();
         var library = new Table(script);
         DynValue infoCallback = DynValue.Nil;
         infoCallback = DynValue.NewCallback((context, args) =>
@@ -66,7 +74,16 @@ public sealed partial class LuaXRuntime
             {
                 functionIdentity = value;
                 native = value.Type == DataType.ClrFunction;
-                if (value.Type == DataType.Function)
+                var builtinName = value.Type == DataType.Function
+                    ? localDebugBuiltins.FirstOrDefault(entry => ReferenceEquals(entry.Function.Function, value.Function)).Name
+                    : null;
+                if (builtinName is not null)
+                {
+                    native = true;
+                    name = builtinName;
+                    location = ("[C]", -1);
+                }
+                else if (value.Type == DataType.Function)
                 {
                     if (options.Contains('l')) throw LocalDebugError("function declaration lines are unavailable in the local runtime.");
                     name = LocalDebugName(value.Function.Function.Name);

@@ -13,6 +13,30 @@ public sealed class HumanoidDescriptionData
     public Dictionary<string, string> AccessoryValues { get; set; } = new();
     public Dictionary<string, float[]> ColorValues { get; set; } = new();
     public Dictionary<string, bool> BooleanValues { get; set; } = new();
+    public Dictionary<string,List<long>> Emotes {get;set;}=new(StringComparer.Ordinal);
+    public List<HumanoidEquippedEmoteData> EquippedEmotes {get;set;}=[];
+    public static readonly string[] EmoteMembers=["AddEmote","RemoveEmote","SetEmotes","GetEmotes","SetEquippedEmotes","GetEquippedEmotes","EmotesChanged","EquippedEmotesChanged"];
+    public const int MaxEmoteNames=128,MaxEmoteIdsPerName=32,MaxEmoteIds=1024,MaxEquippedEmotes=8;
+    public static bool ValidEmoteName(string? name)=>!string.IsNullOrWhiteSpace(name)&&name.Length<=128&&!name.Any(char.IsControl);
+    public static bool ValidEmoteId(long id)=>id>0&&id<=9007199254740991L;
+    public void NormalizeEmotes()
+    {
+        var next=new Dictionary<string,List<long>>(StringComparer.Ordinal);int total=0;
+        if(Emotes is not null)
+        foreach(var (name,ids) in Emotes)
+        {
+            if(next.Count>=MaxEmoteNames||total>=MaxEmoteIds)break;
+            if(!ValidEmoteName(name)||ids is null)continue;
+            var valid=ids.Where(ValidEmoteId).Distinct().Take(Math.Min(MaxEmoteIdsPerName,MaxEmoteIds-total)).ToList();
+            if(valid.Count==0)continue;
+            next[name]=valid;total+=valid.Count;
+        }
+        Emotes=next;
+        var seen=new HashSet<int>();
+        EquippedEmotes=(EquippedEmotes??[]).Where(slot=>slot is not null&&slot.Slot>=1&&slot.Slot<=MaxEquippedEmotes&&
+            ValidEmoteName(slot.Name)&&Emotes.TryGetValue(slot.Name,out var ids)&&(!slot.Id.HasValue||ids.Contains(slot.Id.Value))&&seen.Add(slot.Slot)).Take(MaxEquippedEmotes).ToList();
+    }
+
     public double GetNumber(string name) => Assets.Contains(name) ? (double)AssetValues.GetValueOrDefault(name) : ScaleValues.GetValueOrDefault(name, name is "BodyTypeScale" or "ProportionScale" ? 0f : 1f);
     public bool TrySetNumber(string name, double value)
     {
@@ -27,3 +51,5 @@ public sealed class HumanoidDescriptionData
     public float[] GetColor(string name) => ColorValues.TryGetValue(name, out var value) && value is { Length: 3 } ? value : [1, 1, 1];
     public bool GetBoolean(string name) => BooleanValues.GetValueOrDefault(name);
 }
+
+public sealed record HumanoidEquippedEmoteData(int Slot,string Name,long? Id=null);
