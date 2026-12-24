@@ -1873,7 +1873,7 @@ public static class GuiRenderService
     private static FrameworkElement CreateViewportFrame(SceneNode node, GameProject project)
     {
         var container = new Grid { Background = BackgroundFor(node), ClipToBounds = true };
-        var viewport = new Viewport3D { ClipToBounds = true };
+        var viewport = new Viewport3D { ClipToBounds = true,Opacity=1-Math.Clamp(node.ImageTransparency,0,1) };
         var allNodes = GameProjectStore.Flatten(project).ToArray();
         var camera = allNodes.FirstOrDefault(item => item.Id == node.ViewportCurrentCameraId && item.Type is ("Camera" or "ViewportCamera"));
         if (camera is null) return container;
@@ -1907,8 +1907,10 @@ public static class GuiRenderService
             };
         }
         var scene = new Model3DGroup();
-        scene.Children.Add(new AmbientLight(Color.FromRgb(120, 120, 120)));
-        scene.Children.Add(new DirectionalLight(Colors.White, new Vector3D(-.5, -1, -.7)));
+        scene.Children.Add(new AmbientLight(ColorFrom(node.ViewportAmbientColor,Color.FromRgb(200,200,200))));
+        if(LocalViewportLighting.Direction(node.ViewportLightDirection) is {} illumination)
+            scene.Children.Add(new DirectionalLight(ColorFrom(node.ViewportLightColor,Color.FromRgb(140,140,140)),
+                new Vector3D(illumination[0],illumination[1],illumination[2])));
         var bodyColorOverrides = BodyColorsService.BuildOverrides(node);
         foreach (var part in GameProjectStore.Flatten(node.Children).Where(SceneNodeTypes.IsBasePart).Take(1000))
         {

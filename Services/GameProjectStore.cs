@@ -601,6 +601,9 @@ public static class GameProjectStore
             if (node.Type == "UIShadow") UIShadowService.Normalize(node);
             node.Adornee ??= string.Empty;
             node.ViewportCurrentCameraId ??= string.Empty;
+            if(node.ViewportAmbientColor is null||!System.Text.RegularExpressions.Regex.IsMatch(node.ViewportAmbientColor,"^#[0-9A-Fa-f]{6}$"))node.ViewportAmbientColor="#C8C8C8";
+            if(node.ViewportLightColor is null||!System.Text.RegularExpressions.Regex.IsMatch(node.ViewportLightColor,"^#[0-9A-Fa-f]{6}$"))node.ViewportLightColor="#8C8C8C";
+            if(!LocalViewportLighting.ValidDirection(node.ViewportLightDirection))node.ViewportLightDirection=[-1,-1,-1];
             if(node.Type=="ViewportCamera")node.FieldOfView=float.IsFinite(node.FieldOfView)?Math.Clamp(node.FieldOfView,1,120):55;
             node.Video ??= string.Empty;
             node.HoverImage ??= string.Empty;

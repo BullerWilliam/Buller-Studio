@@ -76,3 +76,10 @@ returning only that thread (or nil for its main thread) rather than the
 extra main-thread flag. Other coroutine lifecycle behavior is unchanged.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lcorolib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX string.find automatic literal detection and string.match empty-pattern
+boundary handling were checked against Luau's str_find_aux and nospecials.
+Literal matching uses existing ordinal operations within the local string
+representation; nonliteral matching still uses the local interpreter.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
+Consulted 2026-12-24; the same MIT license applies.

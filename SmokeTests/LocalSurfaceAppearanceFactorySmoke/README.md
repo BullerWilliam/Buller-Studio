@@ -1,0 +1,5 @@
+# Local registered PNG SurfaceAppearance factory
+
+AssetService.CreateSurfaceAppearanceAsync validates a dictionary of supported local PNG URI Content maps using the existing bounded PNG decoder (max 512 pixels per axis, 4 MiB compressed bytes per map) and returns a real detached SurfaceAppearance with canonical registered local file paths that the existing MeshPart renderer can resolve. The five map slots, typed Content getters, legacy URI aliases and script-level immutability persist across clone and project reload. Ordinary manually authored SurfaceAppearances retain their existing editable map behavior. All map validation happens before instance creation. Empty maps are allowed; unregistered, malformed, traversal, remote, live EditableImage and opaque content are explicitly rejected. The fixture verifies source file bytes, actual renderer-consumable paths, registered asset move rewriting, attach/clone/reload and readonly maps. This does not claim native visual execution, live texture editing or Roblox asset upload.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/AssetService#CreateSurfaceAppearanceAsync

@@ -44,6 +44,7 @@ public sealed partial class LuaXRuntime
             return AllocateLocalEditableImage(width, height);
         }));
         InstallLocalOpaqueImageMethods(service);
+        InstallLocalSurfaceAppearanceFactory(service);
         service.ReadOnly = true;
         return service;
     }

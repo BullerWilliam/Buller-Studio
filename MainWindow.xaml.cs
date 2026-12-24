@@ -2764,6 +2764,11 @@ public partial class MainWindow : Window
                 RenderProperties();
             };
             propertyTarget.Children.Add(clearCamera);
+            propertyTarget=AddPropertySection("Viewport Appearance");
+            AddTextField("Ambient",node.ViewportAmbientColor);
+            AddTextField("LightColor",node.ViewportLightColor);
+            AddTextField("LightDirection",VectorText(node.ViewportLightDirection));
+            AddTextField("ImageTransparency",node.ImageTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         if (node.Type is "TextButton" or "ImageButton")
         {
@@ -4357,6 +4362,26 @@ public partial class MainWindow : Window
                 return;
             }
             target.BorderColor3 = text.ToUpperInvariant();
+        }
+        else if(target.Type=="ViewportFrame"&&property is ("Ambient" or "LightColor"))
+        {
+            if(!System.Text.RegularExpressions.Regex.IsMatch(text,"^#[0-9A-Fa-f]{6}$"))
+            {
+                box.Text=property=="Ambient"?target.ViewportAmbientColor:target.ViewportLightColor;
+                return;
+            }
+            if(property=="Ambient")target.ViewportAmbientColor=text.ToUpperInvariant();
+            else target.ViewportLightColor=text.ToUpperInvariant();
+        }
+        else if(target.Type=="ViewportFrame"&&property=="LightDirection")
+        {
+            var direction=ParseVector(text);
+            if(!LocalViewportLighting.ValidDirection(direction))
+            {
+                box.Text=VectorText(target.ViewportLightDirection);
+                return;
+            }
+            target.ViewportLightDirection=direction!;
         }
         else if (property == "GroupColor3" && target.Type is ("CanvasGroup" or "UICanvasGroup"))
         {
@@ -7381,7 +7406,7 @@ public partial class MainWindow : Window
         if (node.Type == "BindableEvent") members.AddRange(["Event", "Fire"]);
         if (node.Type == "BindableFunction") members.AddRange(["OnInvoke", "Invoke"]);
         if (node.Type == "HapticEffect") members.AddRange(["Looped", "Position", "Radius", "Type", "GetWaveformKeys", "SetWaveformKeys"]);
-        if (node.Type == "HumanoidDescription") members.AddRange(HumanoidDescriptionData.Properties.Concat(HumanoidDescriptionData.EmoteMembers));
+        if (node.Type == "HumanoidDescription") { members.AddRange(HumanoidDescriptionData.Properties.Concat(HumanoidDescriptionData.EmoteMembers)); members.AddRange(["GetAccessories","SetAccessories"]); }
         if (node.Type == "AccessoryDescription") members.AddRange(["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale", "GetAppliedInstance"]);
         if (node.Type == "CharacterMesh") members.AddRange(CharacterMeshData.Properties);
         if (MaterialAuthoringData.IsMaterialNode(node)) members.AddRange(MaterialAuthoringData.Properties(node));
@@ -7514,7 +7539,7 @@ public partial class MainWindow : Window
         if (node.Type == "Pose") members.AddRange(["CFrame", "Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose", "RemoveSubPose"]);
         if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation"]);
         if(node.Type=="ViewportCamera")members.AddRange(["CFrame","FieldOfView","ViewportSize","GetRenderCFrame","WorldToViewportPoint","Position","Rotation"]);
-        if (node.Type == "ViewportFrame") members.Add("CurrentCamera");
+        if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency"]);
         if (node.Type == "Workspace") members.AddRange(["GetServerTimeNow", "Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
         if (node.Type == "WorldModel") members.AddRange(["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius"]);
         if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "ClearBlock", "Clear", "CopyRegion", "PasteRegion", "CountCells"]);

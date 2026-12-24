@@ -260,6 +260,9 @@ public sealed class SceneNode
     public float SurfaceTransparency { get; set; } = 1;
     public float LineThickness { get; set; } = .05f;
     public string ViewportCurrentCameraId { get; set; } = string.Empty;
+    public string ViewportAmbientColor { get; set; } = "#C8C8C8";
+    public string ViewportLightColor { get; set; } = "#8C8C8C";
+    public float[] ViewportLightDirection { get; set; } = [-1,-1,-1];
     public string Shape { get; set; } = "Block";
     public string SpecialMeshType { get; set; } = "Brick";
     public float[] SpecialMeshScale { get; set; } = [1, 1, 1];
@@ -716,6 +719,7 @@ public sealed class SceneNode
     public string ClothingColor3 { get; set; } = "#FFFFFF";
     public string Video { get; set; } = string.Empty;
     public string Texture { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SurfaceAppearanceFactoryMapsLocked { get; set; }
     public string SurfaceAppearanceColorMap { get; set; } = string.Empty;
     public string SurfaceAppearanceNormalMap { get; set; } = string.Empty;
     public string SurfaceAppearanceRoughnessMap { get; set; } = string.Empty;

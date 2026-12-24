@@ -247,6 +247,7 @@ public sealed partial class LuaXRuntime
             RequireArity(args, index + 2);
             return DynValue.NewString(Encoding.Latin1.GetString(ComputeLocalHash(ReadByteString(args[index]), args[index + 1])));
         }));
+        InstallLocalZstdMethods(service);
         return service;
     }
 }

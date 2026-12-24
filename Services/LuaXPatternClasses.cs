@@ -17,11 +17,20 @@ public sealed partial class LuaXRuntime
         });
         var factory = script.DoString("""
             local type, tonumber, tostring, error = type, tonumber, tostring, error
-            return function(native, transform, find, plainFind, substitute, replacementText)
+            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match)
                 if find then
                     return function(s, p, init, plain)
-                        if plain then return plainFind(s, p, init) end
+                        if plain or isLiteral(p) then return plainFind(s, p, init) end
                         return native(s, transform(p), init, plain)
+                    end
+                end
+                if match then
+                    return function(s, p, init)
+                        if p=='' then
+                            if plainFind(s,p,init)==nil then return nil end
+                            return ''
+                        end
+                        return native(s,transform(p),init)
                     end
                 end
                 if substitute then
@@ -51,12 +60,15 @@ public sealed partial class LuaXRuntime
                 end
             end
             """);
+        var isLiteral = DynValue.NewCallback((_, args) => DynValue.NewBoolean(
+            args.Count > 0 && args[0].Type is DataType.String or DataType.Number &&
+            args[0].CastToString() is { } pattern && pattern.IndexOfAny("^$*+?.([%-".ToCharArray()) < 0));
         var replacementText = DynValue.NewCallback((_, args) => NormalizeGsubReplacement(args[0].String, args[1].String));
         foreach (var member in new[] { "find", "match", "gmatch", "gsub" })
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match")));
         }
     }
 

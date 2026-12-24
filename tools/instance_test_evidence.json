@@ -2751,6 +2751,39 @@
           "Actual registered local GIF frame ordering/timing and clip selection, signal lifecycle; no generated media or native visual claim."
         ]
       }
+    },
+    {
+      "id": "local-humanoid-accessory-metadata-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidAccessoriesMetadataSmoke/LocalHumanoidAccessoriesMetadataSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidAccessoriesMetadataSmoke/Program.cs",
+      "coverage": {
+        "HumanoidDescription": [
+          "Typed defensive legacy layered and rigid accessory metadata roundtrip, complete validation and persistence; no avatar asset fetch or application."
+        ]
+      }
+    },
+    {
+      "id": "local-surface-appearance-factory-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalSurfaceAppearanceFactorySmoke/LocalSurfaceAppearanceFactorySmoke.csproj",
+      "source": "SmokeTests/LocalSurfaceAppearanceFactorySmoke/Program.cs",
+      "coverage": {
+        "SurfaceAppearance": [
+          "Validated registered local PNG factory maps, typed immutable Content, asset move and persistence; no remote or native visual claim."
+        ]
+      }
+    },
+    {
+      "id": "local-viewport-appearance-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalViewportAppearanceSmoke/LocalViewportAppearanceSmoke.csproj",
+      "source": "SmokeTests/LocalViewportAppearanceSmoke/Program.cs",
+      "coverage": {
+        "ViewportFrame": [
+          "Typed persistent local light and opacity controls with actual WPF lights; native fixture compile only."
+        ]
+      }
     }
   ]
 }
