@@ -2562,6 +2562,34 @@
           "Typed persistent ScrollBarImageColor3, property/signals and custom local WPF thumb tint template; native visual fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-gui-image-loaded-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiImageLoadedSmoke/LocalGuiImageLoadedSmoke.csproj",
+      "source": "SmokeTests/LocalGuiImageLoadedSmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Actual virtual Image source updates and read-only IsLoaded using safe local decoder host; no remote or async streaming, native fixture compile only."
+        ],
+        "ImageButton": [
+          "Actual virtual Image source updates and read-only IsLoaded using safe local decoder host; no remote or async streaming, native fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-starter-gear-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalStarterGearSmoke/LocalStarterGearSmoke.csproj",
+      "source": "SmokeTests/LocalStarterGearSmoke/Program.cs",
+      "coverage": {
+        "StarterGear": [
+          "Actual per-player persistent tool templates, managed respawn clone/remap and script lifecycle; no remote player service."
+        ],
+        "Backpack": [
+          "Fresh managed backpack from own gear and starter pack on spawn/respawn, valid hierarchy, no external player service."
+        ]
+      }
     }
   ]
 }

@@ -2300,6 +2300,9 @@ public static class GuiRenderService
             Math.Clamp(height, Math.Max(0, min[1]), Math.Max(min[1], max[1])));
     }
 
+    public static bool IsLocalImageLoaded(GameProject project,SceneNode image)=>
+        image.Type is ("ImageLabel" or "ImageButton") && LoadImage(project,image.Asset) is BitmapSource {PixelWidth:>0,PixelHeight:>0};
+
     private static ImageSource? LoadImage(GameProject project, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return null;

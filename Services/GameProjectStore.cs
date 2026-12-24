@@ -1165,6 +1165,8 @@ public static class GameProjectStore
             &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
         if(destinationParent.Type=="AnimationPlayer")return false;
         if(destinationParent.Type=="TerrainRegion")return false;
+        if(source.Type is "Backpack" or "StarterGear")return CanAttachPlayerInventory(source,destinationParent);
+        if(destinationParent.Type is "Backpack" or "StarterGear")return IsPlayerInventoryChild(source);
         if(source.Type=="TerrainRegion")return IsWorkspaceSubtreeCompatible(source,destinationParent.Type);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
@@ -1304,6 +1306,16 @@ public static class GameProjectStore
             && IsWorkspaceSubtreeCompatible(source, "Backpack");
         if (IsNodeInTree(project.Players, destinationParent.Id))
         {
+            var inventory=project.Players.Children.Where(n=>n.Type=="Player").SelectMany(n=>n.Children)
+                .FirstOrDefault(n=>n.Type is "Backpack" or "StarterGear"&&IsNodeInTree(n,destinationParent.Id));
+            if(inventory is not null)
+            {
+                bool insideTool=destinationParent.Type=="Tool";
+                for(var parent=FindParentNode(inventory,destinationParent);parent is not null&&parent.Id!=inventory.Id;parent=FindParentNode(inventory,parent))
+                    if(parent.Type=="Tool"){insideTool=true;break;}
+                return insideTool?IsWorkspaceSubtreeCompatible(source,destinationParent.Type=="Tool"?"Model":destinationParent.Type):IsPlayerInventoryChild(source);
+            }
+
             if (destinationParent.Type == "Player") return source.Type == "Backpack" && source.Name == "Backpack"
                 || source.Type == "PlayerScripts" && source.Name == "PlayerScripts";
             if (destinationParent.Type == "PlayerGui") return source.Type == "LocalScript" && source.Children.Count == 0 || source.Type == "ScreenGui" && IsGuiSubtreeCompatible(source, true);
@@ -1355,6 +1367,8 @@ public static class GameProjectStore
             &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
         if(destinationParent.Type=="AnimationPlayer")return false;
         if(destinationParent.Type=="TerrainRegion")return false;
+        if(source.Type is "Backpack" or "StarterGear")return CanAttachPlayerInventory(source,destinationParent);
+        if(destinationParent.Type is "Backpack" or "StarterGear")return IsPlayerInventoryChild(source);
         if(source.Type=="TerrainRegion")return IsWorkspaceSubtreeCompatible(source,destinationParent.Type);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
@@ -1561,6 +1575,16 @@ public static class GameProjectStore
     private static bool IsNodeInTree(SceneNode root, string nodeId) =>
         root.Id == nodeId || Flatten(root.Children).Any(node => node.Id == nodeId);
 
+    private static bool CanAttachPlayerInventory(SceneNode source,SceneNode player)=>player.Type=="Player"&&source.Name==source.Type
+        &&!player.Children.Any(n=>n.Type==source.Type&&n.Id!=source.Id)&&source.Children.All(IsPlayerInventoryChild);
+    private static bool IsPlayerInventoryChild(SceneNode node)=>node.Type switch
+    {
+        "Tool"=>IsWorkspaceSubtreeCompatible(node,"Backpack"),
+        "Folder"=>node.Children.All(IsPlayerInventoryChild),
+        "Script" or "LocalScript" or "ModuleScript"=>node.Children.Count==0,
+        _=>false
+    };
+
     private static bool IsStarterPlayerTemplateCompatible(SceneNode node) => node.Type switch
     {
         "Folder" => node.Children.All(IsStarterPlayerTemplateCompatible),
@@ -1713,7 +1737,8 @@ public static class GameProjectStore
         if (node.Type is "RemoteEvent" or "UnreliableRemoteEvent" or "RemoteFunction")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsBasePartType(parentType))
                 && node.Children.Count == 0;
-        if (node.Type == "Tool") return (parentType is "Workspace" or "Folder" or "Model" or "StarterPack" or "Backpack")
+        if(node.Type is "StarterGear" or "Backpack")return parentType=="Player"&&node.Children.All(IsPlayerInventoryChild);
+        if (node.Type == "Tool") return (parentType is "Workspace" or "Folder" or "Model" or "StarterPack" or "Backpack" or "StarterGear")
             && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Model"));
         if (LocalAccoutrementData.IsAccoutrement(node)) return (parentType is "Workspace" or "Folder" or "Model")
             && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Model"));

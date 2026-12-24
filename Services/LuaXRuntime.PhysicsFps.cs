@@ -9,8 +9,13 @@ public sealed partial class LuaXRuntime
     private readonly Queue<double> localPhysicsFrameIntervals = new();
     private PhysicsSimulationService? localPhysicsFrameSource;
     private long localObservedPhysicsFrame;
+    private int localPhysicsActivePartCount;
 
-    private void ClearLocalPhysicsFrameSamples() => localPhysicsFrameIntervals.Clear();
+    private void ClearLocalPhysicsFrameSamples()
+    {
+        localPhysicsFrameIntervals.Clear();
+        localPhysicsActivePartCount=0;
+    }
 
     public void ObserveLocalPhysicsFrame(PhysicsSimulationService source, double wallElapsedSeconds)
     {
@@ -25,9 +30,15 @@ public sealed partial class LuaXRuntime
 
         localPhysicsFrameSource=source;
         localObservedPhysicsFrame=count;
-        if (simulationPaused || wallElapsedSeconds<=0 || !double.IsFinite(wallElapsedSeconds) || !double.IsFinite(1/wallElapsedSeconds))
+        if (simulationPaused)
         {
             ClearLocalPhysicsFrameSamples();
+            return;
+        }
+        localPhysicsActivePartCount=source.LastCompletedActivePartCount;
+        if (wallElapsedSeconds<=0 || !double.IsFinite(wallElapsedSeconds) || !double.IsFinite(1/wallElapsedSeconds))
+        {
+            localPhysicsFrameIntervals.Clear();
             return;
         }
         localPhysicsFrameIntervals.Enqueue(wallElapsedSeconds);
@@ -36,6 +47,12 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalPhysicsFps(SceneNode node,Table instance)
     {
+        instance.Set("GetNumAwakeParts",DynValue.NewCallback((_,args)=>
+        {
+            if(!IsLiveInstance(node,instance) || args.Count!=SearchArgumentIndex(instance,args))
+                throw new ScriptRuntimeException("GetNumAwakeParts expects no arguments on a live Workspace.");
+            return DynValue.NewNumber(simulationPaused?0:localPhysicsActivePartCount);
+        }));
         instance.Set("GetRealPhysicsFPS",DynValue.NewCallback((_,args)=>
         {
             if(!IsLiveInstance(node,instance) || args.Count!=SearchArgumentIndex(instance,args))

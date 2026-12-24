@@ -24,6 +24,7 @@ public sealed class PhysicsSimulationService
     }
 
     public long CompletedFrameCount { get; private set; }
+    public int LastCompletedActivePartCount { get; private set; }
     internal bool TracksProject(GameProject candidate) => ReferenceEquals(project,candidate);
 
     public void Step(float elapsedSeconds)
@@ -38,6 +39,7 @@ public sealed class PhysicsSimulationService
         var activeAssemblies = weldedGroups.Values.Distinct().Select(AssemblyKey).ToHashSet(StringComparer.Ordinal);
         foreach (var key in weldedVelocities.Keys.Where(key => !activeAssemblies.Contains(key)).ToArray()) weldedVelocities.Remove(key);
         foreach (var key in weldedTransforms.Keys.Where(key => !activeAssemblies.Contains(key)).ToArray()) weldedTransforms.Remove(key);
+        var integratedParts = new HashSet<string>(StringComparer.Ordinal);
         var remaining = Math.Min(elapsedSeconds, .25f);
         while (remaining > 0)
         {
@@ -65,7 +67,7 @@ public sealed class PhysicsSimulationService
                 stepForces[partId] = stepForces.GetValueOrDefault(partId) + force;
             foreach (var (partId, force) in BuildRodForceMap(parts))
                 stepForces[partId] = stepForces.GetValueOrDefault(partId) + force;
-        SimulateStep(parts, weldedGroups, stepForces, velocityTargets, ignoredPairs, deltaTime);
+        SimulateStep(parts, weldedGroups, stepForces, velocityTargets, ignoredPairs, deltaTime, integratedParts);
             var appliedForceTorques = BuildVectorForceTorqueMap(parts, weldedGroups);
             foreach (var (partId, torque) in BuildBodyThrustTorqueMap(parts, weldedGroups))
                 appliedForceTorques[partId] = appliedForceTorques.GetValueOrDefault(partId) + torque;
@@ -98,6 +100,8 @@ public sealed class PhysicsSimulationService
                 remainingIds.ExceptWith(removedIds);
             }
         }
+        LastCompletedActivePartCount = integratedParts.Count == 0 ? 0
+            : GameProjectStore.Flatten(project.Workspace.Children).Count(part => integratedParts.Contains(part.Id));
         CompletedFrameCount++;
     }
 
@@ -1919,22 +1923,22 @@ public sealed class PhysicsSimulationService
 
     private void SimulateStep(SceneNode[] parts, Dictionary<string, SceneNode[]> weldedGroups,
         Dictionary<string, Vector3> appliedForces, Dictionary<string, List<VelocityTarget>> velocityTargets,
-        HashSet<(string, string)> ignoredPairs, float deltaTime)
+        HashSet<(string, string)> ignoredPairs, float deltaTime, HashSet<string> integratedParts)
     {
         foreach (var part in parts)
         {
             if (weldedGroups.TryGetValue(part.Id, out var group))
             {
-                if (ReferenceEquals(group[0], part)) SimulateWeldedGroup(group, parts, weldedGroups, appliedForces, velocityTargets, ignoredPairs, deltaTime);
+                if (ReferenceEquals(group[0], part)) SimulateWeldedGroup(group, parts, weldedGroups, appliedForces, velocityTargets, ignoredPairs, deltaTime, integratedParts);
                 continue;
             }
-            SimulateSingle(part, parts, weldedGroups, appliedForces, velocityTargets, ignoredPairs, deltaTime);
+            SimulateSingle(part, parts, weldedGroups, appliedForces, velocityTargets, ignoredPairs, deltaTime, integratedParts);
         }
     }
 
     private void SimulateWeldedGroup(SceneNode[] group, SceneNode[] parts, Dictionary<string, SceneNode[]> weldedGroups,
         Dictionary<string, Vector3> appliedForces, Dictionary<string, List<VelocityTarget>> velocityTargets,
-        HashSet<(string, string)> ignoredPairs, float deltaTime)
+        HashSet<(string, string)> ignoredPairs, float deltaTime, HashSet<string> integratedParts)
     {
         var assemblyKey = AssemblyKey(group);
         ReconcileWeldedTransforms(group, assemblyKey);
@@ -1950,6 +1954,7 @@ public sealed class PhysicsSimulationService
             RememberWeldedTransforms(group, assemblyKey);
             return;
         }
+        foreach (var member in group) integratedParts.Add(member.Id);
         var oldVelocities = group.Select(part => (float[])part.Velocity.Clone()).ToArray();
         var movedPositions = new bool[group.Length];
         var driver = weldedVelocities.TryGetValue(assemblyKey, out var priorVelocity)
@@ -2143,9 +2148,10 @@ public sealed class PhysicsSimulationService
 
     private void SimulateSingle(SceneNode part, SceneNode[] parts, Dictionary<string, SceneNode[]> weldedGroups,
         Dictionary<string, Vector3> appliedForces, Dictionary<string, List<VelocityTarget>> velocityTargets,
-        HashSet<(string, string)> ignoredPairs, float deltaTime)
+        HashSet<(string, string)> ignoredPairs, float deltaTime, HashSet<string> integratedParts)
     {
         if (part.Anchored) return;
+        integratedParts.Add(part.Id);
         var velocity = part.Velocity;
         var oldVelocity = (float[])velocity.Clone();
         velocity[1] -= Math.Clamp(project.Workspace.Gravity, 0, 1000) * deltaTime;

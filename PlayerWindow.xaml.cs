@@ -20,7 +20,7 @@ public partial class PlayerWindow : Window
     private readonly PhysicsSimulationService physics;
     private PlayerCharacterService? character;
     private readonly SceneNode localPlayer;
-    private readonly SceneNode backpack;
+    private SceneNode backpack;
     private readonly SceneNode playerGui;
     private readonly List<SceneNode> toolHotbar = [];
     private readonly HashSet<Key> contextSunkKeys = [];
@@ -92,8 +92,11 @@ public partial class PlayerWindow : Window
         project.Players.Children.RemoveAll(node => node.Type == "Player" && node.Name == "LocalPlayer");
         localPlayer = new SceneNode { Type = "Player", Name = "LocalPlayer" };
         localPlayer.Team = project.Teams.Children.FirstOrDefault(team => team.Type == "Team" && team.AutoAssignable)?.Id ?? string.Empty;
-        backpack = new SceneNode { Type = "Backpack", Name = "Backpack" };
+        var inventory=LocalInventoryService.PrepareBackpack(project,localPlayer);
+        backpack=inventory.Backpack;
         localPlayer.Children.Add(backpack);
+        project.Scripts.AddRange(inventory.Scripts);
+        toolHotbar.AddRange(backpack.Children.Where(n=>n.Type=="Tool"));
         var playerScripts = new SceneNode { Type = "PlayerScripts", Name = "PlayerScripts" };
         localPlayer.Children.Add(playerScripts);
         var starterPlayerScripts = project.StarterPlayer.Children.First(node => node.Name == "StarterPlayerScripts");
@@ -112,13 +115,6 @@ public partial class PlayerWindow : Window
             }
         localPlayer.Children.Add(playerGui);
         project.Players.Children.Add(localPlayer);
-        foreach (var starterItem in project.StarterPack.Children)
-            if (GameProjectStore.CloneSubtree(starterItem, out var renewedIds, respectArchivable: true) is { } item)
-            {
-                backpack.Children.Add(item);
-                if (item.Type == "Tool") toolHotbar.Add(item);
-                CopyLocalScripts(item, renewedIds);
-            }
         var camera = project.Workspace.Children.First(node => node.Type == "Camera");
         autoManageCharacterEnabled = project.Workspace.AutoManageCharacter;
         cameraModeBeforeAutoManage = camera.CameraMode;
@@ -250,6 +246,7 @@ public partial class PlayerWindow : Window
             GameGuiCanvas.UpdateLayout();
             return GuiRenderService.GetGuiTextMetrics(GameGuiCanvas, node);
         }));
+        gameRuntime.SetLocalImageLoadedProvider(node=>Dispatcher.Invoke(()=>GuiRenderService.IsLocalImageLoaded(project,node)));
         var originalGameCursor = GameSurface.Cursor;
         var originalGameForceCursor = GameSurface.ForceCursor;
         gameRuntime.SetLocalMouseIconHost(enabled => Dispatcher.Invoke(() =>
@@ -374,12 +371,22 @@ public partial class PlayerWindow : Window
         camera.CameraMode = "Subject";
         camera.Subject = character.Root.Id;
         runtime?.RegisterExternalSubtree(character.Model);
+        ResetManagedBackpack();
         runtime?.SetExternalPlayerCharacter(localPlayer, character.Model);
         autoManagedCameraOverride = true;
         runtime?.SynchronizeExternalProperty(camera, "CameraMode");
         runtime?.SynchronizeExternalProperty(camera, "Subject");
         renderer.Refresh(project);
         renderer.UpdateCamera(project);
+    }
+
+    private void ResetManagedBackpack()
+    {
+        if(activeTool is not null)EquipTool(null);
+        if(runtime?.ResetLocalPlayerBackpack(localPlayer) is not {} replacement)return;
+        backpack=replacement;
+        toolHotbar.Clear();
+        toolHotbar.AddRange(backpack.Children.Where(n=>n.Type=="Tool"));
     }
 
     private void ResetPlayerGui()
@@ -501,6 +508,7 @@ public partial class PlayerWindow : Window
             if (seats is not null)
                 foreach (var node in seats.BeforePhysics(true)) SyncSeatNode(node);
             if (activeTool is not null) EquipTool(null);
+            ResetManagedBackpack();
             foreach (var node in character.Respawn()) SyncCharacterNode(node);
             runtime?.SetLocalHumanoidMoveInput(character.Humanoid, character.Root, Vector3.Zero);
             ResetSpawnProtection();

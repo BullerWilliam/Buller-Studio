@@ -34,3 +34,9 @@ raw table operations, including out-of-range insertion and empty removal
 results, independently implemented in managed C# with local bounds.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/ltablib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX select behavior was checked against the Luau VM's base library, including
+count prefix, signed argument indexing and result arity, independently
+implemented in managed C# with finite signed 32-bit index validation.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lbaselib.cpp
+Consulted 2026-12-24; the same MIT license applies.

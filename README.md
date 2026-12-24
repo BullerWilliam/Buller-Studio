@@ -227,6 +227,8 @@ local imagePath = GetAssetPath("logo.png")
 
 `SetProperty(instance, property, value)`, `GetProperty(instance, property)`, `instance:GetPropertyChangedSignal(property)`, `WaitForChild(parent, childName)`, `ConnectTouched(instance, callback)`, `GetAssetPath(assetName)`, and `print(...)` are available. `GetPropertyChangedSignal` fires with no arguments; `Changed` passes the property name for regular instances and the new value for Value objects. These signals respond to script and runtime property updates. `waitforchild` and lowercase `touched` aliases are supported. `Touched` and `TouchEnded` are generated for overlapping BasePart bounds when both parts have `CanTouch` enabled and at least one part is unanchored; `CanCollide` does not affect touch events. Direct Position or Rotation assignments do not synthesize touch events. Setting `CanTouch` to false disconnects those listeners, and connecting while it is false raises a script error.
 
+`print(...)` and `warn(...)` use the captured interpreter conversion, including `__tostring` metamethods, and return no results. Local output continues to separate arguments with tabs rather than Roblox's documented spaces; warning severity and LogService history are preserved.
+
 `instance:WaitForChild(childName, timeout?)` yields the current script until that direct child appears; it returns `nil` when the optional timeout elapses. This allows scripts to wait for objects that another script creates later.
 
 Instances expose `FindFirstChildOfClass(className)` and `GetDescendants()` alongside `FindFirstChild()` and `GetChildren()`. Models also expose `MoveTo(position)` and `RotateTo(rotation)`; rotation values use degrees and can be read or assigned through the Model's `Rotation` property.
