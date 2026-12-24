@@ -52,11 +52,25 @@ public sealed partial class LuaXRuntime
         throw SharedTableError("expected a local SharedTable.");
     }
 
-    private void ValidateSharedValue(DynValue value)
+    private DynValue CopySharedValue(DynValue value)
     {
         if (value.IsNil() || value.Type is DataType.Boolean or DataType.Number or DataType.String ||
-            TryGetSharedTable(value, out _) || TryGetLocalVector(value, out _)) return;
-        throw SharedTableError("unsupported local value; expected primitive, vector, or SharedTable.");
+            TryGetSharedTable(value, out _) || TryGetLocalVector(value, out _)) return value;
+
+        if (TryReadVector3(value, out var vector3)) return VectorValue(VectorArray(vector3));
+        if (TryReadVector2(value, out var vector2)) return Vector2Value(vector2);
+        if (IsTypedValue(value, "Color3") && new[] { "R", "G", "B" }.All(name =>
+            value.Table.Get(name).Type == DataType.Number && value.Table.Get(name).Number is >= 0 and <= 1) &&
+            TryReadContrastColor(value, out var channels))
+            return CreateColor(channels[0], channels[1], channels[2]);
+        if (IsTypedValue(value, "CFrame") && cframeComponents.TryGetValue(value.Table, out var frame) &&
+            frame.All(float.IsFinite))
+            return MakeCFrame(frame);
+        if (TryReadUDim(value, out var udim)) return CreateUDim(udim[0], udim[1]);
+        if (TryReadTypedUDim2Components(value, out var udim2)) return CreateUDim2(udim2[0], udim2[1], udim2[2], udim2[3]);
+        if (TryReadNumberRange(value, out var range) && range[0] <= range[1]) return NumberRangeValue(range);
+        if (TryReadRectBounds(value, out var bounds)) return RectValue(bounds);
+        throw SharedTableError("unsupported local value; expected primitive, supported value datatype, vector, or SharedTable.");
     }
 
     private static void EnsureSharedWritable(LocalSharedTable table)
@@ -67,7 +81,7 @@ public sealed partial class LuaXRuntime
 
     private void SetSharedEntry(LocalSharedTable table, SharedKey key, DynValue value)
     {
-        ValidateSharedValue(value);
+        value = CopySharedValue(value);
         if (value.IsNil()) table.Entries.Remove(key);
         else
         {
@@ -86,7 +100,7 @@ public sealed partial class LuaXRuntime
         public DynValue Index(Script owner, object obj, DynValue index, bool direct)
         {
             var table = (LocalSharedTable)obj;
-            return table.Entries.GetValueOrDefault(ReadSharedKey(index), DynValue.Nil);
+            return runtime.CopySharedValue(table.Entries.GetValueOrDefault(ReadSharedKey(index), DynValue.Nil));
         }
 
         public bool SetIndex(Script owner, object obj, DynValue index, DynValue value, bool direct)
@@ -109,7 +123,7 @@ public sealed partial class LuaXRuntime
                 {
                     if (index >= entries.Length) return DynValue.Nil;
                     var pair = entries[index++];
-                    return DynValue.NewTuple(pair.Key.ToValue(), pair.Value);
+                    return DynValue.NewTuple(pair.Key.ToValue(), runtime.CopySharedValue(pair.Value));
                 });
                 return DynValue.NewTuple(iterator, DynValue.Nil, DynValue.Nil);
             });
@@ -227,7 +241,7 @@ public sealed partial class LuaXRuntime
             table.Updating = true;
             try
             {
-                var call = script.Call(protectedUpdate, args[2], table.Entries.GetValueOrDefault(key, DynValue.Nil));
+                var call = script.Call(protectedUpdate, args[2], CopySharedValue(table.Entries.GetValueOrDefault(key, DynValue.Nil)));
                 if (call.Type != DataType.Tuple || call.Tuple.Length < 2)
                     throw SharedTableError("update callback did not complete locally.");
                 if (!call.Tuple[0].Boolean)

@@ -72,6 +72,7 @@ public sealed partial class LuaXRuntime
 
     private void RecordLastInputType(string type)
     {
+        UpdateLocalPreferredInputFromActivity(type);
         if (lastInputType == type) return;
         var prompts = CaptureLocalInputPrompts();
         lastInputType = type;
@@ -83,7 +84,8 @@ public sealed partial class LuaXRuntime
     {
         if (gamepadAvailable == available) return;
         gamepadAvailable = available;
-        userInputService?.Set("GamepadEnabled", DynValue.NewBoolean(available));
+        NotifyLocalInputCapabilityProperty("GamepadEnabled");
+        if (!available) SetLocalPreferredInput("KeyboardAndMouse");
         if (!available) ClearLocalGamepadSample();
         if (!available)
             foreach (var key in pressedInputTypes.Where(pair => pair.Value == "Gamepad1").Select(pair => pair.Key).ToArray())
@@ -97,5 +99,6 @@ public sealed partial class LuaXRuntime
         pressedInputTypes.Clear();
         pressedMouseButtons.Clear();
         lastInputType = "None";
+        localPreferredInput = "KeyboardAndMouse";
     }
 }

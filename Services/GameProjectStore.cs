@@ -925,6 +925,12 @@ public static class GameProjectStore
         var validSensorParts = Flatten(project).Where(SceneNodeTypes.IsBasePart).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var sensor in Flatten(project).Where(node => node.Type == "ControllerPartSensor" && node.ObjectValueId.Length > 0))
             if (!validSensorParts.Contains(sensor.ObjectValueId)) sensor.ObjectValueId = string.Empty;
+        var validAnimationAttachments = Flatten(project).Where(SceneNodeTypes.IsAttachment).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var animationJoint in Flatten(project).Where(node => node.Type == "AnimationConstraint"))
+        {
+            if (!validAnimationAttachments.Contains(animationJoint.Attachment0)) animationJoint.Attachment0 = string.Empty;
+            if (!validAnimationAttachments.Contains(animationJoint.Attachment1)) animationJoint.Attachment1 = string.Empty;
+        }
         var validSoundGroupIds = Flatten(project).Where(node => node.Type == "SoundGroup").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var sound in Flatten(project).Where(node => node.Type == "Sound" && node.SoundGroupId.Length > 0))
             if (!validSoundGroupIds.Contains(sound.SoundGroupId)) sound.SoundGroupId = string.Empty;
@@ -1595,7 +1601,7 @@ public static class GameProjectStore
             return (SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsAttachmentType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Attachment"));
         if (node.Type is "BodyForce" or "BodyThrust" or "BodyVelocity" or "BodyPosition" or "BodyGyro" or "BodyAngularVelocity" or "RocketPropulsion") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
-        if (node.Type is "Beam" or "Trail" or "VectorForce" or "LineForce" or "LinearVelocity" or "AlignPosition" or "AlignOrientation" or "AngularVelocity" or "Torque" or "SpringConstraint" or "TorsionSpringConstraint" or "RopeConstraint" or "RodConstraint" or "BallSocketConstraint" or "HingeConstraint" or "PrismaticConstraint" or "CylindricalConstraint" or "PlaneConstraint" or "UniversalConstraint" or "RigidConstraint")
+        if (node.Type is "Beam" or "Trail" or "VectorForce" or "LineForce" or "LinearVelocity" or "AlignPosition" or "AlignOrientation" or "AngularVelocity" or "Torque" or "SpringConstraint" or "TorsionSpringConstraint" or "RopeConstraint" or "RodConstraint" or "BallSocketConstraint" or "HingeConstraint" or "PrismaticConstraint" or "CylindricalConstraint" or "PlaneConstraint" or "UniversalConstraint" or "RigidConstraint" or "AnimationConstraint")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType))
                 && node.Children.Count == 0;
         if (SceneNodeTypes.IsValueObject(node))

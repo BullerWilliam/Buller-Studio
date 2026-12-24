@@ -1656,6 +1656,17 @@
           "Typed sensor config and manual values, local on-read floor rays, reference and output lifecycle, clone and persisted reload; no native humanoid/ladder solver"
         ]
       }
+    },
+    {
+      "id": "animation-constraint-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationConstraintAuthoringSmoke/AnimationConstraintAuthoringSmoke.csproj",
+      "source": "SmokeTests/AnimationConstraintAuthoringSmoke/Program.cs",
+      "coverage": {
+        "AnimationConstraint": [
+          "Typed rig data and attachment queries, derived read-only aliases, validation, reference cleanup, clone and persisted reload; no solver or animation playback claim"
+        ]
+      }
     }
   ]
 }

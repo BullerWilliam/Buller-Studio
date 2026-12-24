@@ -220,6 +220,11 @@ public partial class PlayerWindow : Window
             GameGuiCanvas.UpdateLayout();
             return GuiRenderService.GetGuiObjectsAtPosition(GameGuiCanvas, x, y);
         }));
+        gameRuntime.SetLocalGuiGeometryProvider(node => Dispatcher.Invoke(() =>
+        {
+            GameGuiCanvas.UpdateLayout();
+            return GuiRenderService.GetGuiAbsoluteGeometry(GameGuiCanvas, node);
+        }));
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();

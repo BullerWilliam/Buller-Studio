@@ -25,7 +25,7 @@ public static class GuiRenderService
         var height = double.IsFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 800;
         foreach (var screen in (screenGuiRoot ?? project.Gui).Children.Where(node => node.Type == "ScreenGui" && node.Enabled && node.Visible).OrderBy(node => node.DisplayOrder))
         {
-            var screenCanvas = new Canvas { Width = width, Height = height, Background = Brushes.Transparent };
+            var screenCanvas = new Canvas { Tag = screen, Width = width, Height = height, Background = Brushes.Transparent };
             AddChildren(screenCanvas, screen, project, width, height, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
             if (screen.Id == selectedId)
             {
@@ -38,6 +38,32 @@ public static class GuiRenderService
             canvas.Children.Add(screenCanvas);
         }
         return canvas;
+    }
+
+    public static double[] GetGuiAbsoluteGeometry(Canvas viewport, SceneNode target)
+    {
+        if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return [0, 0, 0, 0];
+        FrameworkElement? visual = null;
+        var pending = new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while (pending.TryPop(out var item))
+        {
+            if (item is FrameworkElement element && ReferenceEquals(element.Tag, target))
+            {
+                visual = element;
+                break;
+            }
+            if (item is UIElement { Visibility: not Visibility.Visible }) continue;
+            for (var i = VisualTreeHelper.GetChildrenCount(item) - 1; i >= 0; i--)
+                pending.Push(VisualTreeHelper.GetChild(item, i));
+        }
+        if (visual is null || visual.Visibility != Visibility.Visible) return [0, 0, 0, 0];
+        var transform = visual.TransformToAncestor(viewport);
+        var origin = transform.Transform(new Point(0, 0));
+        var width = (transform.Transform(new Point(visual.RenderSize.Width, 0)) - origin).Length;
+        var height = (transform.Transform(new Point(0, visual.RenderSize.Height)) - origin).Length;
+        var center = transform.Transform(new Point(visual.RenderSize.Width / 2, visual.RenderSize.Height / 2));
+        return [center.X - width / 2, center.Y - height / 2, width, height];
     }
 
     public static IReadOnlyList<SceneNode> GetGuiObjectsAtPosition(Canvas canvas, double x, double y)
