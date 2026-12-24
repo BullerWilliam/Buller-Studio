@@ -167,6 +167,7 @@ await File.WriteAllBytesAsync(sdkFixture + ".truncated", template[..^1]);
 foreach (var (name, invalid) in invalidPEs) await File.WriteAllBytesAsync(sdkFixture + "." + name, invalid);
 await File.WriteAllTextAsync(fakeSdk, """
 #!/bin/sh
+if [ -n "$BULLER_TEST_EXPECT_PROJECT" ] && [ "$2" != "$BULLER_TEST_EXPECT_PROJECT" ]; then exit 25; fi
 while [ "$#" -gt 0 ]; do
     if [ "$1" = "--output" ]; then out="$2"; shift; fi
     case "$1" in -p:AssemblyName=*) assembly="${1#*=}";; esac
@@ -319,6 +320,51 @@ foreach (var title in new[] { new string('A', 240), new string('B', 300), new st
     await File.WriteAllBytesAsync(templatePath, template);
 }
 Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 31, "long title exports leave only completed output folders");
+
+File.Delete(templatePath);
+foreach (var malformedTemplate in new[] { "dangling-link", "directory" })
+{
+    if (malformedTemplate == "dangling-link")
+        File.CreateSymbolicLink(templatePath, Path.Combine(root, "absent-player-template.exe"));
+    else
+        Directory.CreateDirectory(templatePath);
+    reports.Clear();
+    await Expect<InvalidDataException>(() => fakeService.BuildAsync(project, false, reports.Add), "player template");
+    Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 31, "malformed player template leaves no output");
+    Require(!reports.Any(report => report.StartsWith("Publishing ", StringComparison.Ordinal)), "malformed player template rejected before SDK fallback");
+    if (malformedTemplate == "dangling-link") File.Delete(templatePath);
+    else Directory.Delete(templatePath);
+}
+var missingTemplateFallback = await fakeService.BuildAsync(project, false, null);
+Equal(missingTemplateFallback, template);
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 32, "genuinely missing player template still permits SDK fallback");
+
+var editorProjectFile = Path.Combine(AppContext.BaseDirectory, "BullerStudio.csproj");
+var currentProjectFile = Path.Combine(root, "BullerStudio.csproj");
+var currentOnlyFolder = Directory.CreateDirectory(Path.Combine(root, "working-source")).FullName;
+var currentOnlyProjectFile = Path.Combine(currentOnlyFolder, "BullerStudio.csproj");
+await File.WriteAllTextAsync(editorProjectFile, "<Project />");
+File.Delete(templatePath);
+try
+{
+    Environment.SetEnvironmentVariable("BULLER_TEST_EXPECT_PROJECT", editorProjectFile);
+    foreach (var included in new[] { true, false })
+        Equal(await fakeService.BuildAsync(project, included, null), template);
+    File.Delete(editorProjectFile);
+    File.Delete(currentProjectFile);
+    await File.WriteAllTextAsync(currentOnlyProjectFile, "<Project />");
+    Environment.CurrentDirectory = currentOnlyFolder;
+    Environment.SetEnvironmentVariable("BULLER_TEST_EXPECT_PROJECT", currentOnlyProjectFile);
+    foreach (var included in new[] { true, false })
+        Equal(await fakeService.BuildAsync(project, included, null), template);
+}
+finally
+{
+    Environment.CurrentDirectory = root;
+    Environment.SetEnvironmentVariable("BULLER_TEST_EXPECT_PROJECT", null);
+}
+Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 36, "editor-source precedence and working-source fallback exports completed");
+
 
 Console.WriteLine("Passed: byte preservation, nested assets, independent exports, malformed asset-root and link rejection, optional missing assets, malformed template and SDK executable rejection, SDK-safe project filenames, SDK fallback and transactional cleanup.");
 

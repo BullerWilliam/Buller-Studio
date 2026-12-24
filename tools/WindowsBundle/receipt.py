@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from package import (verify_notices, verify_pe_stream, verify_regular_zip_members,
+from package import (verify_notices, verify_pe_stream, verify_regular_zip_members, verify_zip_member_names,
                      verify_private_interpreter_notices, verify_luau_noise_notices)
 
 EXECUTABLES = {
@@ -60,6 +60,7 @@ def verify(archive, repo, commit, tree, sha256):
             source = package.read(SOURCE)
             expected = git(repo, "archive", "--format=zip", "--prefix=Buller-Studio-source/", commit)
             with ZipFile(io.BytesIO(source)) as source_zip, ZipFile(io.BytesIO(expected)) as expected_zip:
+                verify_zip_member_names(source_zip)
                 require(source_zip.comment == commit.encode(), "Source archive commit comment mismatch.")
                 require(source_zip.testzip() is None, "Source archive CRC verification failed.")
                 actual_names = source_zip.namelist()

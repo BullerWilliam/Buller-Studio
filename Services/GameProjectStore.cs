@@ -971,6 +971,16 @@ public static class GameProjectStore
             if(!AvatarDescriptionPartData.AccessoryTypes.Contains(data.AccessoryType))data.AccessoryType="Unknown";
         }
         var validObjectIds = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var guiDirectionTargets=Flatten(project).Where(LocalGuiSelectionCandidate.ReferenceType).Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var gui in Flatten(project).Where(node=>node.GuiDirectionLinks is not null))
+        {
+            if(!LocalGuiSelectionCandidate.ReferenceType(gui)){gui.GuiDirectionLinks=null;continue;}
+            foreach(var key in gui.GuiDirectionLinks!.Keys.ToArray())
+            {
+                if(!LocalGuiSelectionCandidate.DirectionMembers.Contains(key)){gui.GuiDirectionLinks.Remove(key);continue;}
+                if(!guiDirectionTargets.Contains(gui.GuiDirectionLinks[key]))gui.GuiDirectionLinks[key]=string.Empty;
+            }
+        }
         var localChannelIds=Flatten(project.TextChatService.Children).Where(n=>n.Type=="TextChannel").Select(n=>n.Id).ToHashSet(StringComparer.Ordinal);
         foreach(var window in Flatten(project).Where(n=>n.Type=="TextChannelWindow"&&n.LocalChatWindow is not null))
             if(!localChannelIds.Contains(window.LocalChatWindow!.TargetId))window.LocalChatWindow.TargetId=string.Empty;
@@ -1151,6 +1161,9 @@ public static class GameProjectStore
             if(node.LocalRigDescription is {} rig)
                 foreach(var key in rig.ReferenceIds.Keys.ToArray())
                     if(idMap.TryGetValue(rig.ReferenceIds[key],out var mappedRigJoint))rig.ReferenceIds[key]=mappedRigJoint;
+            if(node.GuiDirectionLinks is {} directions)
+                foreach(var key in directions.Keys.ToArray())
+                    if(idMap.TryGetValue(directions[key],out var mappedDirection))directions[key]=mappedDirection;
             if(node.LocalDragDetector is {} dragData&&idMap.TryGetValue(dragData.ReferenceId,out var mappedDragReference))dragData.ReferenceId=mappedDragReference;
             if(node.LocalChatWindow is {} windowData&&idMap.TryGetValue(windowData.TargetId,out var mappedChannel))windowData.TargetId=mappedChannel;
 

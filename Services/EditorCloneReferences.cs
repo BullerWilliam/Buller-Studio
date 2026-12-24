@@ -29,6 +29,8 @@ public static class EditorCloneReferences
             node.SoundGroupId = Resolve(node.SoundGroupId);
             node.Adornee = Resolve(node.Adornee);
             node.ViewportCurrentCameraId = Resolve(node.ViewportCurrentCameraId);
+            if(node.GuiDirectionLinks is {} directions)
+                foreach(var key in directions.Keys.ToArray())directions[key]=Resolve(directions[key]);
             node.Team = Resolve(node.Team);
             node.CompressorSideChainId = Resolve(node.CompressorSideChainId);
             foreach (var child in node.Children) Visit(child);

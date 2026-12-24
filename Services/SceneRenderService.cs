@@ -752,6 +752,23 @@ public sealed class SceneRenderService
             context.ActualWidth / context.DpiScale, context.ActualHeight / context.DpiScale);
     }
 
+    public (System.Numerics.Matrix4x4 ScreenViewProjection, System.Numerics.Vector3 Position, System.Numerics.Vector3 LookDirection,
+        double DpiScale,double Width,double Height)? CaptureViewportRayFrame(SceneNode node)
+    {
+        if (!ReferenceEquals(node,cameraNode) || viewport.Camera is not HelixToolkit.Wpf.SharpDX.PerspectiveCamera camera
+            || viewport.RenderContext is not { Camera: { } renderedCamera } context || !ReferenceEquals(renderedCamera,camera.CameraInternal)
+            || !double.IsFinite(context.DpiScale) || context.DpiScale<=0 || context.ActualWidth<=0 || context.ActualHeight<=0)
+            return null;
+        ((IRenderMatrices)context).Update();
+        if (!ReferenceEquals(context.Camera,renderedCamera) || !((IRenderMatrices)context).IsPerspective) return null;
+        var m=context.ScreenViewProjectionMatrix;
+        return (new System.Numerics.Matrix4x4(m.M11,m.M12,m.M13,m.M14,m.M21,m.M22,m.M23,m.M24,
+            m.M31,m.M32,m.M33,m.M34,m.M41,m.M42,m.M43,m.M44),
+            new System.Numerics.Vector3(renderedCamera.Position.X,renderedCamera.Position.Y,renderedCamera.Position.Z),
+            new System.Numerics.Vector3(renderedCamera.LookDirection.X,renderedCamera.LookDirection.Y,renderedCamera.LookDirection.Z),
+            context.DpiScale,context.ActualWidth,context.ActualHeight);
+    }
+
     public void UpdateCamera(GameProject? project = null)
     {
         if (cameraNode.CameraMode != "Custom")

@@ -1239,7 +1239,7 @@ public sealed partial class LuaXRuntime
         enumTable.Set("ProximityPromptStyle", DynValue.NewTable(promptStyleEnum));
         InstallProximityPromptInputTypes(enumTable);
         var easingStyleEnum = new Table(script);
-        foreach (var style in new[] { "Linear", "Sine", "Quad", "Cubic", "Quart", "Quint", "Exponential", "Circular", "Back", "Bounce", "Elastic" }) easingStyleEnum.Set(style, DynValue.NewString(style));
+        foreach (var style in new[] { "Linear", "Sine", "Quad", "Cubic", "Quart", "Quint", "Exponential", "Circular", "Back", "Bounce", "Elastic", "Bezier", "Spring" }) easingStyleEnum.Set(style, DynValue.NewString(style));
         enumTable.Set("EasingStyle", DynValue.NewTable(easingStyleEnum));
         var easingDirectionEnum = new Table(script);
         foreach (var direction in new[] { "In", "Out", "InOut" }) easingDirectionEnum.Set(direction, DynValue.NewString(direction));
@@ -1365,7 +1365,7 @@ public sealed partial class LuaXRuntime
         InstallCatalogSearchParams(enumTable);
         script.Globals.Set("Enum", DynValue.NewTable(enumTable));
         var tweenInfoLibrary = new Table(script);
-        tweenInfoLibrary.Set("new", DynValue.NewCallback((_, args) => CreateTweenInfo(args)));
+        tweenInfoLibrary.Set("new", DynValue.NewCallback((_, args) => CreateTweenInfo(tweenInfoLibrary, args)));
         script.Globals.Set("TweenInfo", DynValue.NewTable(tweenInfoLibrary));
         var raycastParams = new Table(script);
         raycastParams.Set("new", DynValue.NewCallback((_, _) =>
@@ -3404,6 +3404,7 @@ public sealed partial class LuaXRuntime
         {
             RegisterLocalRenderCameraCFrame(node, instance);
             RegisterLocalWorldToViewportPoint(node, instance);
+            RegisterLocalViewportRays(node, instance);
         }
         if (node.Type == "ParticleEmitter")
         {
@@ -4212,15 +4213,19 @@ public sealed partial class LuaXRuntime
             instance.Set("GetVelocityAtPosition", DynValue.NewCallback((_, args) =>
             {
                 var argumentIndex = GetInstanceMethodArgumentIndex(node, args);
-                if (args.Count != argumentIndex + 1 || args[argumentIndex].Type != DataType.Table) return DynValue.Nil;
-                var point = ReadVector(args[argumentIndex], [0, 0, 0]);
-                if (point.Length < 3 || point.Take(3).Any(component => !float.IsFinite(component))) return DynValue.Nil;
+                if (!IsLiveInstance(node,instance) || args.Count != argumentIndex + 1
+                    || !TryReadVector3(args[argumentIndex], out var point))
+                    throw new ScriptRuntimeException("GetVelocityAtPosition expects a finite world-space Vector3 on a live BasePart.");
+                SynchronizeInstances();
+                if (!IsLiveInstance(node,instance))
+                    throw new ScriptRuntimeException("The BasePart is no longer live.");
                 var centerOfMass = PhysicsSimulationService.AssemblyCenterOfMass(project, node);
-                var offset = new Vector3(point[0], point[1], point[2]) - centerOfMass;
+                var offset = point - centerOfMass;
                 var angularVelocity = node.AssemblyAngularVelocity;
                 var angular = new Vector3(angularVelocity[0], angularVelocity[1], angularVelocity[2]);
                 var velocity = new Vector3(node.Velocity[0], node.Velocity[1], node.Velocity[2]) + Vector3.Cross(angular, offset);
-                return VectorValue([velocity.X, velocity.Y, velocity.Z]);
+                if (!IsFinite(velocity)) throw new ScriptRuntimeException("The local velocity exceeds finite Vector3 range.");
+                return VectorValue(VectorArray(velocity));
             }));
             instance.Set("GetMass", DynValue.NewCallback((_, args) =>
                 args.Count == GetInstanceMethodArgumentIndex(node, args)
@@ -5036,7 +5041,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
-        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint")
+        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint" or "WorldToScreenPoint" or "ViewportPointToRay" or "ScreenPointToRay")
         || node.Type == "Player" && name is ("Character" or "CharacterAdded" or "CharacterRemoving" or "DistanceFromCharacter" or "Move")
         || IsLocalStarterGearProperty(node,name)
         || IsLocalPlayerIdentityProperty(node, name)
@@ -6760,18 +6765,35 @@ public sealed partial class LuaXRuntime
         return service;
     }
 
-    private DynValue CreateTweenInfo(CallbackArguments args)
+    private DynValue CreateTweenInfo(Table library, CallbackArguments args)
     {
-        var index = args.Count > 0 && args[0].Type == DataType.Table ? 1 : 0;
-        var time = args.Count > index && args[index].Type == DataType.Number && double.IsFinite(args[index].Number)
-            ? (float)Math.Clamp(args[index].Number, 0, 86400) : 1f;
-        var style = args.Count > index + 1 ? args[index + 1].CastToString() ?? "Quad" : "Quad";
-        var direction = args.Count > index + 2 ? args[index + 2].CastToString() ?? "Out" : "Out";
-        var repeatCount = args.Count > index + 3 && args[index + 3].Type == DataType.Number && double.IsFinite(args[index + 3].Number)
-            ? (int)Math.Clamp(Math.Truncate(args[index + 3].Number), -1, 10000) : 0;
-        var reverses = args.Count > index + 4 && args[index + 4].CastToBool();
-        var delay = args.Count > index + 5 && args[index + 5].Type == DataType.Number && double.IsFinite(args[index + 5].Number)
-            ? (float)Math.Clamp(args[index + 5].Number, 0, 86400) : 0;
+        var index = args.Count > 0 && args[0].Type == DataType.Table && ReferenceEquals(args[0].Table, library) ? 1 : 0;
+        DynValue Argument(int position) => args.Count > index + position ? args[index + position] : DynValue.Nil;
+        double Number(int position, double fallback)
+        {
+            var value = Argument(position);
+            if (value.IsNil()) return fallback;
+            if (value.Type != DataType.Number || !double.IsFinite(value.Number))
+                throw new ScriptRuntimeException("TweenInfo.new expects finite numeric timing and repeat arguments.");
+            return value.Number;
+        }
+        string Easing(int position, string fallback, Func<string, bool> validate)
+        {
+            var value = Argument(position);
+            if (value.IsNil()) return fallback;
+            if (value.Type != DataType.String || !validate(value.String))
+                throw new ScriptRuntimeException("TweenInfo.new expects a supported easing style and direction.");
+            return value.String;
+        }
+        var time = (float)Math.Clamp(Number(0, 1), 0, 86400);
+        var style = Easing(1, "Quad", IsPoseEasingStyle);
+        var direction = Easing(2, "Out", IsPoseEasingDirection);
+        var repeatCount = (int)Math.Clamp(Math.Truncate(Number(3, 0)), -1, 10000);
+        var reverseArgument = Argument(4);
+        if (!reverseArgument.IsNil() && reverseArgument.Type != DataType.Boolean)
+            throw new ScriptRuntimeException("TweenInfo.new expects a boolean reverses argument.");
+        var reverses = !reverseArgument.IsNil() && reverseArgument.Boolean;
+        var delay = (float)Math.Clamp(Number(5, 0), 0, 86400);
         var info = new Table(script);
         runtimeTypeTags.Add(info, new LuaXTypeTag("TweenInfo"));
         info.MetaTable = tweenInfoMetatable;
@@ -8339,6 +8361,12 @@ public sealed partial class LuaXRuntime
             {
                 rig.LocalRigDescription.ReferenceIds[key]=string.Empty;
                 NotifyPropertyChanged(rig,key,DynValue.Nil);
+            }
+        foreach(var gui in KnownNodes().Where(item=>item.GuiDirectionLinks is not null).ToArray())
+            foreach(var member in gui.GuiDirectionLinks!.Where(pair=>removedIds.Contains(pair.Value)).Select(pair=>pair.Key).ToArray())
+            {
+                gui.GuiDirectionLinks![member]=string.Empty;
+                if(instances.ContainsKey(gui.Id))NotifyPropertyChanged(gui,member,DynValue.Nil);
             }
         foreach(var drag in KnownNodes().Where(item=>item.LocalDragDetector is not null&&removedIds.Contains(item.LocalDragDetector.ReferenceId)).ToArray())
         {

@@ -32,7 +32,7 @@ public sealed class GameBuildService
         var assemblyName = safeProjectName.Replace(' ', '-');
         if (IsWindowsDeviceName(assemblyName)) assemblyName = "_" + assemblyName;
         var template = Path.Combine(AppContext.BaseDirectory, "PlayerTemplate", "BullerStudioPlayer.exe");
-        if (!included && File.Exists(template))
+        if (!included && HasExternalPlayerTemplate(template))
         {
             report?.Invoke($"Packaging {project.Name} (external assets, no SDK required)…");
             var exported = await Task.Run(() => ExportWithTemplate(project.ProjectPath, output, assemblyName, template));
@@ -97,6 +97,17 @@ public sealed class GameBuildService
         {
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
         }
+    }
+
+    private static bool HasExternalPlayerTemplate(string template)
+    {
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(template); }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("The player template must be a regular file, not a directory or symbolic link. Re-extract the full Buller Studio ZIP and try again.");
+        return true;
     }
 
     private static string ExportWithTemplate(string projectFolder, string output, string assemblyName, string template)
@@ -258,7 +269,7 @@ public sealed class GameBuildService
 
     private static string FindProjectFile()
     {
-        foreach (var origin in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+        foreach (var origin in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
         {
             var directory = new DirectoryInfo(origin);
             while (directory is not null)

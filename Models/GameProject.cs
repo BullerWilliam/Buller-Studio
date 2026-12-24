@@ -639,6 +639,7 @@ public sealed class SceneNode
     public bool GuiInteractable { get; set; } = true;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? GuiSelectable { get; set; }
     public int GuiSelectionOrder { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string,string>? GuiDirectionLinks { get; set; }
     public string GuiDragStyle { get; set; } = "TranslatePlane";
     public float[] GuiDragAxis { get; set; } = [1,0];
     public string GuiDragResponseStyle { get; set; } = "Offset";

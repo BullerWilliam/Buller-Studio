@@ -12,11 +12,25 @@ public sealed partial class LuaXRuntime
     {
         localGuiSelectionHost=host;SetLocalSelectedGui(null,"None");
     }
-    private static bool IsLocalGuiSelectionMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node)&&node.Type!="ScreenGui"&&name.ToLowerInvariant() is ("selectable" or "selectionorder");
-    private DynValue GetLocalGuiSelectionProperty(SceneNode node,string name)=>name.Equals("Selectable",StringComparison.OrdinalIgnoreCase)?DynValue.NewBoolean(LocalGuiSelectionCandidate.Selectable(node)):DynValue.NewNumber(node.GuiSelectionOrder);
+    private static bool IsLocalGuiSelectionMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node)&&node.Type!="ScreenGui"&&(name.ToLowerInvariant() is ("selectable" or "selectionorder")||LocalGuiSelectionCandidate.DirectionMember(name) is not null);
+    private DynValue GetLocalGuiSelectionProperty(SceneNode node,string name)
+    {
+        if(LocalGuiSelectionCandidate.DirectionMember(name) is {} member)return GetObjectValueReference(node.GuiDirectionLinks?.GetValueOrDefault(member)??string.Empty);
+        return name.Equals("Selectable",StringComparison.OrdinalIgnoreCase)?DynValue.NewBoolean(LocalGuiSelectionCandidate.Selectable(node)):DynValue.NewNumber(node.GuiSelectionOrder);
+    }
     private DynValue SetLocalGuiSelectionProperty(SceneNode node,string name,DynValue value)
     {
         if(!instances.ContainsKey(node.Id))throw new ScriptRuntimeException("GUI object is no longer live.");
+        if(LocalGuiSelectionCandidate.DirectionMember(name) is {} member)
+        {
+            var target=value.IsNil()?null:ReadLiveInstance(value);
+            if(!value.IsNil()&&(target is null||!LocalGuiSelectionCandidate.ReferenceType(target)))throw new ScriptRuntimeException(member+" requires a GuiObject or nil.");
+            var links=node.GuiDirectionLinks??=new();var id=target?.Id??string.Empty;
+            var previous=links.GetValueOrDefault(member)??string.Empty;
+            links[member]=id;
+            if(previous!=id)NotifyPropertyChanged(node,member,value);
+            return DynValue.Nil;
+        }
         if(name.Equals("Selectable",StringComparison.OrdinalIgnoreCase))
         {
             if(value.Type!=DataType.Boolean)throw new ScriptRuntimeException("Selectable requires a boolean.");

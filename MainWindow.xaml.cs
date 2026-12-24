@@ -2725,6 +2725,16 @@ public partial class MainWindow : Window
                 AddTextField("LayoutOrder", node.LayoutOrder.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 AddCheckField("Selectable",LocalGuiSelectionCandidate.Selectable(node));
                 AddTextField("SelectionOrder",node.GuiSelectionOrder.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if(LocalGuiSelectionCandidate.ReferenceType(node))
+                    foreach(var direction in LocalGuiSelectionCandidate.DirectionMembers)
+                    {
+                        AddObjectReferenceField(direction,node,FindSceneNode(node.GuiDirectionLinks?.GetValueOrDefault(direction)??string.Empty));
+                        var clearDirection=new Button {Content="Block "+direction[13..],Margin=new Thickness(3,2,3,2)};
+                        clearDirection.Click+=(_,_)=>{(node.GuiDirectionLinks??=new())[direction]=string.Empty;RecordEdit();RenderProperties();};
+                        var autoDirection=new Button {Content="Auto "+direction[13..],Margin=new Thickness(3,2,3,2)};
+                        autoDirection.Click+=(_,_)=>{node.GuiDirectionLinks?.Remove(direction);RecordEdit();RenderProperties();};
+                        (propertyTarget??PropertyEditor).Children.Add(clearDirection);(propertyTarget??PropertyEditor).Children.Add(autoDirection);
+                    }
             }
             if (node.Type == "ScreenGui")
             {
@@ -5869,6 +5879,11 @@ public partial class MainWindow : Window
             if(value.Type!="TextChannel"){SetStatus("Choose a TextChannel.");return true;}
             (target.LocalChatWindow??=new()).TargetId=value.Id;RecordEdit();RefreshGuiPreview();
         }
+        else if(LocalGuiSelectionCandidate.ReferenceType(target)&&LocalGuiSelectionCandidate.DirectionMember(property) is {} direction)
+        {
+            if(!LocalGuiSelectionCandidate.ReferenceType(value)){SetStatus("Choose a GuiObject.");return true;}
+            (target.GuiDirectionLinks??=new())[direction]=value.Id;RecordEdit();
+        }
         else if(LocalDragDetectorData.IsDrag(target)&&property=="ReferenceInstance")
         {(target.LocalDragDetector??=new LocalDragDetectorData()).ReferenceId=value.Id;RecordEdit();}
         else if (target.Type == "ControllerManager" && LocalControllerData.ManagerReferences.Contains(property))
@@ -7644,7 +7659,7 @@ public partial class MainWindow : Window
         if (node.Type == "ScreenGui") members.AddRange(["Enabled", "DisplayOrder", "ResetOnSpawn"]);
         if (node.Type == "BillboardGui") members.AddRange(["Enabled", "Adornee", "Size", "MaxDistance", "StudsOffset", "StudsOffsetWorldSpace", "AlwaysOnTop", "ClipsDescendants"]);
         if (node.Type == "SurfaceGui") members.AddRange(["Enabled", "Adornee", "Face", "MaxDistance", "SizingMode", "CanvasSize", "PixelsPerStud", "ZOffset", "AlwaysOnTop", "ClipsDescendants"]);
-        if (node.Type is "GuiBase2d" or "GuiObject" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Visible", "Position", "Size", "ZIndex", "LayoutOrder", "Selectable", "SelectionOrder", "SelectionGained", "SelectionLost"]);
+        if (node.Type is "GuiBase2d" or "GuiObject" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Visible", "Position", "Size", "ZIndex", "LayoutOrder", "Selectable", "SelectionOrder", "NextSelectionUp", "NextSelectionDown", "NextSelectionLeft", "NextSelectionRight", "SelectionGained", "SelectionLost"]);
         if (node.Type is "GuiObject" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Color", "BackgroundColor3", "BorderColor3", "BorderSizePixel", "BorderMode", "Rotation", "BackgroundTransparency"]);
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["AnchorPoint", "SizeConstraint"]);
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("AutomaticSize");
@@ -9636,6 +9651,8 @@ public partial class MainWindow : Window
         foreach(var rig in GameProjectStore.Flatten(project).Where(node=>LocalRigDescriptionData.IsRig(node)&&node.LocalRigDescription is not null))
             foreach(var key in rig.LocalRigDescription!.ReferenceIds.Where(pair=>removedIds.Contains(pair.Value)).Select(pair=>pair.Key).ToArray())
                 rig.LocalRigDescription.ReferenceIds[key]=string.Empty;
+        foreach(var gui in GameProjectStore.Flatten(project).Where(node=>node.GuiDirectionLinks is not null))
+            foreach(var member in gui.GuiDirectionLinks!.Where(pair=>removedIds.Contains(pair.Value)).Select(pair=>pair.Key).ToArray())gui.GuiDirectionLinks![member]=string.Empty;
         foreach(var drag in GameProjectStore.Flatten(project).Where(node=>node.LocalDragDetector is not null&&removedIds.Contains(node.LocalDragDetector.ReferenceId)))drag.LocalDragDetector!.ReferenceId=string.Empty;
         foreach (var manager in GameProjectStore.Flatten(project).Where(node => node.Type == "ControllerManager" && node.LocalController is not null))
             foreach (var key in manager.LocalController!.ReferenceIds.Where(pair => removedIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())

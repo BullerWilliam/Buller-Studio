@@ -3084,6 +3084,42 @@
           "Actual typed selected keyboard/gamepad activation, matching press/release, cancellation and rapid count; native compile only."
         ]
       }
+    },
+    {
+      "id": "local-viewport-ray-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalViewportRaySmoke/LocalViewportRaySmoke.csproj",
+      "source": "SmokeTests/LocalViewportRaySmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual inverse rendered camera projection, DPI/roundtrip and local scene raycast; current camera only, native adapter compile."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-direction-links-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiDirectionLinksSmoke/LocalGuiDirectionLinksSmoke.csproj",
+      "source": "SmokeTests/LocalGuiDirectionLinksSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual typed directional overrides, blocking, reference clone and lifecycle; native geometry fixture compile only."
+        ],
+        "TextBox": [
+          "Actual typed directional overrides, blocking, reference clone and lifecycle; native geometry fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-velocity-at-position-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalVelocityAtPositionSmoke/LocalVelocityAtPositionSmoke.csproj",
+      "source": "SmokeTests/LocalVelocityAtPositionSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual live same-script world velocity query and welded center-of-mass motion, validated inputs and reload."
+        ]
+      }
     }
   ]
 }

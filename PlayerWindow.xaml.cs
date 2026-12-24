@@ -22,6 +22,7 @@ public partial class PlayerWindow : Window
     private readonly SceneNode localPlayer;
     private SceneNode backpack;
     private readonly SceneNode playerGui;
+    private readonly Dictionary<string,string> starterGuiDirectionCloneIds=new(StringComparer.Ordinal);
     private readonly List<SceneNode> toolHotbar = [];
     private readonly HashSet<Key> contextSunkKeys = [];
     private readonly HashSet<Key> promptKeysDown = [];
@@ -149,7 +150,9 @@ public partial class PlayerWindow : Window
             {
                 playerGui.Children.Add(screen);
                 CopyLocalScripts(screen, renewedIds);
+                foreach(var (source,clone) in renewedIds)starterGuiDirectionCloneIds[source]=clone;
             }
+        RemapStarterGuiDirectionLinks(playerGui.Children);
         localPlayer.Children.Add(playerGui);
         project.Players.Children.Add(localPlayer);
         var camera = project.Workspace.Children.First(node => node.Type == "Camera");
@@ -252,6 +255,7 @@ public partial class PlayerWindow : Window
         runtime = gameRuntime;
         gameRuntime.SetLocalRenderedCameraPose(node => Dispatcher.Invoke(() => renderer.GetRenderedCameraPose(node)));
         gameRuntime.SetLocalViewportProjection((node, point) => Dispatcher.Invoke(() => renderer.ProjectWorldToViewport(node, point)));
+        gameRuntime.SetLocalViewportRayFrame(node => Dispatcher.Invoke(() => renderer.CaptureViewportRayFrame(node)));
         gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
         gameRuntime.SetLocalGuiSelectionHost(()=>Dispatcher.Invoke(()=>
         {
@@ -447,6 +451,13 @@ public partial class PlayerWindow : Window
         toolHotbar.AddRange(backpack.Children.Where(n=>n.Type=="Tool"));
     }
 
+    private void RemapStarterGuiDirectionLinks(IEnumerable<SceneNode> screens)
+    {
+        foreach(var gui in GameProjectStore.Flatten(screens).Where(node=>node.GuiDirectionLinks is not null))
+            foreach(var key in gui.GuiDirectionLinks!.Keys.ToArray())
+                if(starterGuiDirectionCloneIds.TryGetValue(gui.GuiDirectionLinks[key],out var clone))gui.GuiDirectionLinks[key]=clone;
+    }
+
     private void ResetPlayerGui()
     {
         if (resettingPlayerGui || runtime is null) return;
@@ -456,15 +467,19 @@ public partial class PlayerWindow : Window
             foreach (var oldScreen in playerGui.Children.Where(node => (node.Type == "ScreenGui" || LegacyAnnouncementService.IsAnnouncement(node)) && node.ResetOnSpawn).ToArray())
                 runtime.RemoveExternalSubtree(oldScreen);
             var localScripts = new List<SceneNode>();
+            var newScreens=new List<SceneNode>();
             foreach (var template in project.Gui.Children.Where(node => (node.Type == "ScreenGui" || LegacyAnnouncementService.IsAnnouncement(node)) && node.ResetOnSpawn))
             {
                 if (GameProjectStore.CloneSubtree(template, out var renewedIds, respectArchivable: true) is not { } screen) continue;
                 playerGui.Children.Add(screen);
                 CopyLocalScripts(screen, renewedIds);
+                foreach(var (source,clone) in renewedIds)starterGuiDirectionCloneIds[source]=clone;
+                newScreens.Add(screen);
                 runtime.RegisterExternalSubtree(screen);
                 localScripts.AddRange(new[] { screen }.Concat(GameProjectStore.Flatten(screen.Children))
                     .Where(node => node.Type == "LocalScript" && node.Enabled));
             }
+            RemapStarterGuiDirectionLinks(newScreens);
             foreach (var localScript in localScripts) runtime.Run(localScript.Id);
             RefreshGameGui();
         }

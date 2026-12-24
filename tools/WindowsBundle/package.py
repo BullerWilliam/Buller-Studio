@@ -99,7 +99,13 @@ def check_output_space(root, names, directory):
             f"Not enough space in {directory} to stage the ZIP: {available} bytes free, at least {minimum} payload bytes required before ZIP overhead.")
 
 
+def verify_zip_member_names(archive):
+    for member in archive.infolist():
+        require("\x00" not in member.orig_filename, f"NUL in ZIP member name: {member.orig_filename!r}")
+
+
 def verify_regular_zip_members(archive):
+    verify_zip_member_names(archive)
     for member in archive.infolist():
         kind = stat.S_IFMT(member.external_attr >> 16)
         # Some ZIP writers omit Unix file type bits. Accept those regular-file
@@ -207,6 +213,7 @@ def main(root, output):
     for name in executables:
         verify_pe(root / name)
     with ZipFile(root / "Source.zip") as source:
+        verify_zip_member_names(source)
         require(source.testzip() is None, "Source archive failed CRC verification")
         require("Buller-Studio-source/BullerStudio.csproj" in source.namelist(), "Source project missing")
     verify_notices(root / "Third-Party-Notices.zip")

@@ -312,6 +312,39 @@ class ReceiptTest(unittest.TestCase):
         self.make_package(notices=True)
         self.assertTrue(self.write().is_file())
 
+    def test_receipt_rejects_embedded_nul_names_in_all_archive_layers(self):
+        def replace_name(raw, name):
+            placeholder = (name + "!hidden").encode()
+            self.assertEqual(raw.count(placeholder), 2)
+            return raw.replace(placeholder, (name + "\x00hidden").encode())
+
+        def rename_member(raw, name):
+            modified = io.BytesIO()
+            with ZipFile(io.BytesIO(raw)) as original, ZipFile(modified, "w") as archive:
+                archive.comment = original.comment
+                for item in original.infolist():
+                    data = original.read(item)
+                    if item.filename == name:
+                        item.filename += "!hidden"
+                    archive.writestr(item, data)
+            return replace_name(modified.getvalue(), name)
+
+        for layer in ("outer", "source", "notices"):
+            with self.subTest(layer=layer):
+                if layer == "outer":
+                    self.make_package()
+                    self.archive.write_bytes(rename_member(self.archive.read_bytes(), receipt.EXECUTABLES["player"]))
+                    self.sha = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+                elif layer == "source":
+                    self.make_package(source=rename_member(self.source, "Buller-Studio-source/fixture.txt"))
+                else:
+                    self.make_package(notices=rename_member(self.notice_zip(), "INDEX.txt"))
+                with self.assertRaisesRegex(ValueError, "NUL in ZIP member name"):
+                    receipt.verify(self.archive, self.root, self.commit, self.tree, self.sha)
+                self.assertFalse(self.archive.with_suffix(".zip.json").exists())
+        self.make_package(notices=True)
+        self.assertTrue(self.write().is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
