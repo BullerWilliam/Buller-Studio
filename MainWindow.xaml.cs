@@ -2736,6 +2736,11 @@ public partial class MainWindow : Window
                         (propertyTarget??PropertyEditor).Children.Add(clearDirection);(propertyTarget??PropertyEditor).Children.Add(autoDirection);
                     }
             }
+            if(LocalGuiSelectionCandidate.GroupType(node))
+            {
+                AddCheckField("SelectionGroup",node.GuiSelectionGroup);
+                foreach(var behavior in LocalGuiSelectionCandidate.GroupBehaviors)AddComboField(behavior,["Escape","Stop"],LocalGuiSelectionCandidate.GroupBehavior(node,behavior));
+            }
             if (node.Type == "ScreenGui")
             {
                 AddTextField("DisplayOrder", node.DisplayOrder.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -5438,6 +5443,7 @@ public partial class MainWindow : Window
         if (property == "TextWrapped" && target.Type is ("TextLabel" or "TextButton" or "TextBox")) target.TextWrapped = box.IsChecked == true;
         if (property == "MultiLine" && target.Type == "TextBox") target.MultiLine = box.IsChecked == true;
         if (property == "TextEditable" && target.Type == "TextBox") target.TextEditable = box.IsChecked == true;
+        if(property=="SelectionGroup"&&LocalGuiSelectionCandidate.GroupType(target))target.GuiSelectionGroup=box.IsChecked==true;
         if(property=="Selectable"&&IsGuiNode(target)&&target.Type!="ScreenGui")target.GuiSelectable=box.IsChecked==true;
         if (property == "AutoButtonColor" && target.Type is ("TextButton" or "ImageButton")) target.AutoButtonColor = box.IsChecked == true;
         if (property == "ClearTextOnFocus" && target.Type == "TextBox") target.ClearTextOnFocus = box.IsChecked == true;
@@ -5513,6 +5519,7 @@ public partial class MainWindow : Window
     private void PropertyCombo_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (project is null || sender is not ComboBox combo || combo.Tag is not string property || combo.DataContext is not string targetId || FindSceneNode(targetId) is not { } target || combo.SelectedItem is not string value) return;
+        if(LocalGuiSelectionCandidate.GroupType(target)&&LocalGuiSelectionCandidate.GroupBehaviorMember(property) is {} selectionBehavior&&value is ("Escape" or "Stop"))LocalGuiSelectionCandidate.SetGroupBehavior(target,selectionBehavior,value);
         if (property == "Mode" && target.Type == "Camera" && value == "Subject" && !SceneNodeTypes.IsBasePart(FindSceneNode(target.Subject)))
         {
             SetStatus("Select a BasePart for the camera subject first.");
@@ -7473,7 +7480,7 @@ public partial class MainWindow : Window
         if (node.Type == "Actor") members.AddRange(["BindToMessage", "SendMessage"]);
         if (SceneNodeTypes.IsModel(node)) members.AddRange(["Position", "Rotation", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "WorldPivot", "GetPivot", "PivotTo", "GetScale", "ScaleTo"]);
         if (SceneNodeTypes.IsModel(node)) members.Add("PrimaryPart");
-        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "GetPivot", "PivotTo", "PivotOffset", "Size", "ResizeIncrement", "ResizeableFaces", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyMass", "AssemblyCenterOfMass", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetClosestPointOnSurface", "CanCollideWith", "GetNoCollisionConstraints", "GetConnectedParts", "GetJoints", "IsGrounded", "Resize", "GetRootPart", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
+        if (node.Type == "BasePart" || SceneNodeTypes.IsBasePart(node)) members.AddRange(["Position", "Rotation", "GetPivot", "PivotTo", "PivotOffset", "Size", "ExtentsSize", "ExtentsCFrame", "ResizeIncrement", "ResizeableFaces", "Color", "AnimationId", "Material", "Transparency", "Reflectance", "Anchored", "Massless", "Mass", "CustomPhysicalProperties", "CurrentPhysicalProperties", "CanCollide", "CollisionGroup", "CanTouch", "CanQuery", "Velocity", "AssemblyLinearVelocity", "AssemblyMass", "AssemblyCenterOfMass", "AssemblyRootPart", "CastShadow", "Touched", "touched", "TouchEnded", "BreakJoints", "GetTouchingParts", "GetClosestPointOnSurface", "CanCollideWith", "GetNoCollisionConstraints", "GetConnectedParts", "GetJoints", "IsGrounded", "Resize", "GetRootPart", "GetMass", "GetVelocityAtPosition", "ApplyImpulse", "ApplyImpulseAtPosition", "ApplyAngularImpulse"]);
         if (node.Type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "CanvasGroup" or "UICanvasGroup") members.AddRange(["MouseEnter", "MouseLeave", "InputBegan", "InputChanged", "InputEnded"]);
         if (node.Type == "Part") members.AddRange(["Shape", "Texture"]);
         if (node.Type == "MeshPart") members.AddRange(["MeshId", "TextureId"]);
@@ -7634,7 +7641,7 @@ public partial class MainWindow : Window
         if (node.Type == "Keyframe") members.AddRange(["Time", "GetPoses", "AddPose"]);
         if (node.Type == "NumberPose") members.AddRange(["Value", "Weight", "EasingStyle", "EasingDirection"]);
         if (node.Type == "Pose") members.AddRange(["CFrame", "Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose", "RemoveSubPose"]);
-        if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation"]);
+        if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation", "ViewportSize"]);
         if(node.Type=="ViewportCamera")members.AddRange(["CFrame","FieldOfView","ViewportSize","GetRenderCFrame","WorldToViewportPoint","Position","Rotation"]);
         if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency","ImageColor3"]);
         if (node.Type == "Workspace") members.AddRange(["GetServerTimeNow", "Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
@@ -7659,6 +7666,7 @@ public partial class MainWindow : Window
         if (node.Type == "ScreenGui") members.AddRange(["Enabled", "DisplayOrder", "ResetOnSpawn"]);
         if (node.Type == "BillboardGui") members.AddRange(["Enabled", "Adornee", "Size", "MaxDistance", "StudsOffset", "StudsOffsetWorldSpace", "AlwaysOnTop", "ClipsDescendants"]);
         if (node.Type == "SurfaceGui") members.AddRange(["Enabled", "Adornee", "Face", "MaxDistance", "SizingMode", "CanvasSize", "PixelsPerStud", "ZOffset", "AlwaysOnTop", "ClipsDescendants"]);
+        if(LocalGuiSelectionCandidate.GroupType(node)||node.Type is "GuiBase2d" or "GuiObject" or "LayerCollector")members.AddRange(["SelectionGroup","SelectionBehaviorUp","SelectionBehaviorDown","SelectionBehaviorLeft","SelectionBehaviorRight"]);
         if (node.Type is "GuiBase2d" or "GuiObject" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Visible", "Position", "Size", "ZIndex", "LayoutOrder", "Selectable", "SelectionOrder", "NextSelectionUp", "NextSelectionDown", "NextSelectionLeft", "NextSelectionRight", "SelectionGained", "SelectionLost"]);
         if (node.Type is "GuiObject" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Color", "BackgroundColor3", "BorderColor3", "BorderSizePixel", "BorderMode", "Rotation", "BackgroundTransparency"]);
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.AddRange(["AnchorPoint", "SizeConstraint"]);
@@ -10386,6 +10394,8 @@ internal sealed class LuaXCompletionData : ICompletionData
         ["GetConnectedParts"] = "GetConnectedParts(recursive?: boolean): {BasePart} — Returns parts joined to this part by enabled WeldConstraint, Weld, or Motor6D joints; recursive=true includes the full connected assembly.",
         ["AssemblyMass"] = "number — Local physics assembly mass (infinite if anchored).",
         ["AssemblyCenterOfMass"] = "Vector3 — Local physics assembly center of mass in world space.",
+        ["ExtentsSize"] = "Vector3 — Read-only dimensions of the local collision bounds.",
+        ["ExtentsCFrame"] = "CFrame — Read-only physical collision body frame, independent of PivotOffset and visual meshes.",
         ["GetRootPart"] = "GetRootPart(): BasePart? — Legacy alias of AssemblyRootPart.",
         ["AssemblyRootPart"] = "BasePart? — Read-only root of this part's welded assembly; an anchored part is preferred, otherwise the heaviest part is used.",
         ["LoadAnimation"] = "LoadAnimation(animation: Animation): AnimationTrack — Loads a local JSON keyframe clip through Animator or Humanoid; call track:Play() to animate its Motor6D joints.",

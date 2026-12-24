@@ -662,7 +662,7 @@ gradientRuntime.Run(gradientScript.Id);
 var gradientNode = gradientFrame.Children.SingleOrDefault(node => node.Type == "UIGradient");
 if (gradientNode is null || gradientNode.StartColor != "#FF0000" || gradientNode.EndColor != "#0000FF" || gradientNode.GradientRotation != 90
     || gradientFrame.BackgroundTransparency != .5f
-    || !gradientOutput.Any(line => line.Contains("gradient-values\tFF0000\t0000FF\t90", StringComparison.Ordinal))
+    || !gradientOutput.Any(line => line.Contains("gradient-values\tff0000\t0000ff\t90", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("gui-alpha\t0.5\t0.25\t0.75", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("size-limit\ttrue\t20\t200", StringComparison.Ordinal))
     || !gradientOutput.Any(line => line.Contains("text-limit\ttrue\ttrue\t12\t60", StringComparison.Ordinal))

@@ -256,6 +256,7 @@ public partial class PlayerWindow : Window
         gameRuntime.SetLocalRenderedCameraPose(node => Dispatcher.Invoke(() => renderer.GetRenderedCameraPose(node)));
         gameRuntime.SetLocalViewportProjection((node, point) => Dispatcher.Invoke(() => renderer.ProjectWorldToViewport(node, point)));
         gameRuntime.SetLocalViewportRayFrame(node => Dispatcher.Invoke(() => renderer.CaptureViewportRayFrame(node)));
+        gameRuntime.SetLocalViewportSizeProvider(node => Dispatcher.Invoke(() => renderer.CaptureCameraViewportSize(node)));
         gameRuntime.SetLocalGuiViewport(GameGuiCanvas.ActualWidth, GameGuiCanvas.ActualHeight);
         gameRuntime.SetLocalGuiSelectionHost(()=>Dispatcher.Invoke(()=>
         {

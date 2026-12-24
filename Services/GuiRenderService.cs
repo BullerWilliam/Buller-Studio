@@ -1268,10 +1268,10 @@ public static class GuiRenderService
             {
                 if(value.Length==0)return;
                 var run=new Run(value);
-                if(segment.Style.Weight is {} weight)run.FontWeight=FontWeight.FromOpenTypeWeight(weight);
-                else if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
+                if(segment.Style.NativeFamily is {} family)run.FontFamily=new FontFamily(family);
+                if(segment.Style.EffectiveWeight is {} weight)run.FontWeight=FontWeight.FromOpenTypeWeight(weight);
                 if(segment.Style.Size is {} size)run.FontSize=LocalRichText.RenderSize(size,sizeScale);
-                if(segment.Style.Italic)run.FontStyle=FontStyles.Italic;
+                if(segment.Style.EffectiveItalic)run.FontStyle=FontStyles.Italic;
                 if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
                 if(hidden)run.Foreground=Brushes.Transparent;
                 else if(colors&&segment.Style.Color is { } color)run.Foreground=RichForeground(color,transparency);
@@ -1711,10 +1711,10 @@ public static class GuiRenderService
                         if(end>start)
                         {
                             var index=start-offset;var count=end-start;
-                            if(segment.Style.Weight is {} weight)formatted.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),index,count);
-                            else if(segment.Style.Bold)formatted.SetFontWeight(FontWeights.Bold,index,count);
+                            if(segment.Style.NativeFamily is {} family)formatted.SetFontFamily(new FontFamily(family),index,count);
+                            if(segment.Style.EffectiveWeight is {} weight)formatted.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),index,count);
                             if(segment.Style.Size is {} size)formatted.SetFontSize(LocalRichText.RenderSize(size,richSizeScale),index,count);
-                            if(segment.Style.Italic)formatted.SetFontStyle(FontStyles.Italic,index,count);
+                            if(segment.Style.EffectiveItalic)formatted.SetFontStyle(FontStyles.Italic,index,count);
                             if(segment.Style.Underline||segment.Style.Strike)formatted.SetTextDecorations(RichDecorations(segment.Style),index,count);
                             if(segment.Style.Color is { } color)formatted.SetForegroundBrush(RichForeground(color,textTransparency),index,count);
                         }
@@ -1842,10 +1842,10 @@ public static class GuiRenderService
                 var count=segment.Text.Length;
                 if(count>0)
                 {
-                    if(segment.Style.Weight is {} weight)text.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),offset,count);
-                    else if(segment.Style.Bold)text.SetFontWeight(FontWeights.Bold,offset,count);
+                    if(segment.Style.NativeFamily is {} family)text.SetFontFamily(new FontFamily(family),offset,count);
+                    if(segment.Style.EffectiveWeight is {} weight)text.SetFontWeight(FontWeight.FromOpenTypeWeight(weight),offset,count);
                     if(segment.Style.Size is {} size)text.SetFontSize(LocalRichText.RenderSize(size),offset,count);
-                    if(segment.Style.Italic)text.SetFontStyle(FontStyles.Italic,offset,count);
+                    if(segment.Style.EffectiveItalic)text.SetFontStyle(FontStyles.Italic,offset,count);
                     if(segment.Style.Underline||segment.Style.Strike)text.SetTextDecorations(RichDecorations(segment.Style),offset,count);
                 }
                 offset+=count;

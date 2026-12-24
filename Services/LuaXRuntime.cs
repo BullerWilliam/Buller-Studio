@@ -444,6 +444,8 @@ public sealed partial class LuaXRuntime
         queuedScriptIds.Clear();
         startedScriptIds.Clear();
         simulationTime = 0;
+        localMainCameraViewportSizes.Clear();
+        PollLocalCameraViewportSize(emit:false);
         ResetLocalSharedGlobal();
         localSmoothDampDelta = 1.0 / 60;
         localMemoryQueues.Clear();
@@ -1553,7 +1555,12 @@ public sealed partial class LuaXRuntime
         color3.Set("fromHSV", DynValue.NewCallback((_, args) => CreateColorFromHsv(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2))));
         color3.Set("fromHex", DynValue.NewCallback((_, args) =>
         {
-            var hex = args.Count > 0 ? args[0].CastToString() ?? string.Empty : string.Empty;
+            if (args.Count == 0 || args[0].Type != DataType.String)
+                throw new ScriptRuntimeException("Color3.fromHex expects a hexadecimal color string.");
+            var hex = args[0].String;
+            var digits = hex.StartsWith('#') ? hex[1..] : hex;
+            if (digits.Length is not (3 or 6) || !digits.All(Uri.IsHexDigit))
+                throw new ScriptRuntimeException("Color3.fromHex expects three or six hexadecimal digits, optionally prefixed with #.");
             return ColorValue(ColorContrastMath.ExpandHex(hex));
         }));
         color3.Set("toHSV", DynValue.NewCallback((_, args) =>
@@ -4526,6 +4533,7 @@ public sealed partial class LuaXRuntime
                     if (instances.TryGetValue(child.Id, out var animatorInstance)) return DynValue.NewTable(animatorInstance);
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out fallbackAnimator)) return DynValue.NewTable(fallbackAnimator);
             if(IsLocalAssemblyProperty(node,name))return GetLocalAssemblyProperty(node,name);
+            if(IsLocalPartExtentsProperty(node,name))return GetLocalPartExtentsProperty(node,name);
             if (node.Type == "RemoteFunction" && name is "OnServerInvoke" or "OnClientInvoke")
                 return remoteFunctionCallbacks.TryGetValue((node.Id, name), out var invokeCallback) ? invokeCallback.Function : DynValue.Nil;
             if(IsLocalTerrainAppearanceProperty(node,name))return GetLocalTerrainAppearanceProperty(node,name);
@@ -4552,7 +4560,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
+        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -4564,6 +4572,7 @@ public sealed partial class LuaXRuntime
                 if(IsLocalPartPivotOffset(node,args[1].String))return SetLocalPartPivotOffset(node,args[2]);
                 if(IsLocalResizeProperty(node,args[1].String))throw new ScriptRuntimeException("Resize capability properties are read-only.");
                 if(IsLocalAssemblyProperty(node,args[1].String))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
+                if(IsLocalPartExtentsProperty(node,args[1].String))throw new ScriptRuntimeException("Physical extents are read-only.");
                 if(IsLocalPartShape(node,args[1].String))return SetLocalPartShape(node,args[2]);
                 if(IsLocalWalkGoalProperty(node,args[1].String))return SetLocalWalkGoalProperty(node,args[1].String,args[2]);
                 if(IsLocalStarterGearProperty(node,args[1].String))throw new ScriptRuntimeException("StarterGear.Loaded is read-only.");
@@ -5036,7 +5045,7 @@ public sealed partial class LuaXRuntime
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
         || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name) || IsLocalPartPivotOffset(node,name)
-        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name)
+        || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name) || IsLocalPartExtentsProperty(node,name)
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
@@ -7112,6 +7121,7 @@ public sealed partial class LuaXRuntime
         FireFrameSignal("Heartbeat", delta);
         FlushLocalTestRegistryChanged();
         RunDeferredTasks();
+        PollLocalCameraViewportSize();
         FireFrameSignal("PreRender", delta);
         FireBoundToRenderStep(elapsed);
         FireFrameSignal("RenderStepped", delta);
@@ -8264,6 +8274,7 @@ public sealed partial class LuaXRuntime
             removed.LocalAnimationPlayback=null;
             removed.LocalTerrainRegion=null;
             localAudioAnalyzers.Remove(removed.Id);
+            localMainCameraViewportSizes.Remove(removed.Id);
             instances.Remove(removed.Id);
             fallbackAnimatorTables.Remove(removed.Id);
             createdNodes.Remove(removed.Id);
@@ -9431,6 +9442,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalResizeProperty(node,normalizedProperty))return;
         if(IsLocalWalkGoalProperty(node,normalizedProperty))return;
         if(IsLocalAssemblyProperty(node,normalizedProperty))return;
+        if(IsLocalPartExtentsProperty(node,normalizedProperty))return;
         if(IsLocalPartShape(node,normalizedProperty))return;
         if(IsLockedSurfaceFactoryMap(node,normalizedProperty)||IsLocalObjFactoryProperty(node,normalizedProperty))return;
         if(IsLocalTerrainAppearanceProperty(node,normalizedProperty))return;
@@ -9779,6 +9791,7 @@ public sealed partial class LuaXRuntime
             "width0" => "Width0",
             "width1" => "Width1",
             "fieldofview" => "FieldOfView",
+            "viewportsize" => "ViewportSize",
             "cornerradius" => "CornerRadius",
             "topleftradius" => "TopLeftRadius",
             "toprightradius" => "TopRightRadius",
@@ -9983,6 +9996,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalPartPivotOffset(node,property))return SetLocalPartPivotOffset(node,value);
         if(IsLocalResizeProperty(node,property))throw new ScriptRuntimeException("Resize capability properties are read-only.");
         if(IsLocalAssemblyProperty(node,property))throw new ScriptRuntimeException("Assembly mass and root properties are read-only.");
+        if(IsLocalPartExtentsProperty(node,property))throw new ScriptRuntimeException("Physical extents are read-only.");
         if(IsLocalPartShape(node,property))return SetLocalPartShape(node,value);
         if(IsLocalWalkGoalProperty(node,property))return SetLocalWalkGoalProperty(node,property,value);
         if (SceneNodeTypes.IsAttachment(node) && normalized is ("cframe" or "worldcframe"))
@@ -12543,6 +12557,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalResizeProperty(node,property))return GetLocalResizeProperty(node,property);
         if(IsLocalWalkGoalProperty(node,property))return GetLocalWalkGoalProperty(node,property);
         if(IsLocalAssemblyProperty(node,property))return GetLocalAssemblyProperty(node,property);
+        if(IsLocalPartExtentsProperty(node,property))return GetLocalPartExtentsProperty(node,property);
         if (SceneNodeTypes.IsAttachment(node) && (property.Equals("CFrame", StringComparison.OrdinalIgnoreCase) || property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase)))
             return GetAttachmentFrameValue(node, property.Equals("WorldCFrame", StringComparison.OrdinalIgnoreCase));
         if (node.Type == "Lighting" && property.Equals("ClockTime", StringComparison.OrdinalIgnoreCase))
@@ -16709,9 +16724,12 @@ public sealed partial class LuaXRuntime
         var lerp = DynValue.NewCallback((_, args) =>
         {
             var index = GetColorMethodArgumentIndex(color, args);
-            if (args.Count <= index + 1 || args[index + 1].Type != DataType.Number) return DynValue.Nil;
-            var other = ReadColorChannels(args[index]);
+            if (args.Count != index + 2 || !TryReadContrastColor(args[index], out var other) ||
+                args[index + 1].Type != DataType.Number || !channels.All(float.IsFinite)) return DynValue.Nil;
             var alpha = (float)args[index + 1].Number;
+            if (!float.IsFinite(alpha)) return DynValue.Nil;
+            if (alpha == 0) return DynValue.NewTable(color);
+            if (alpha == 1) return args[index];
             return CreateColor(channels[0] + (other[0] - channels[0]) * alpha, channels[1] + (other[1] - channels[1]) * alpha, channels[2] + (other[2] - channels[2]) * alpha);
         });
         color.Set("Lerp", lerp);
@@ -16743,7 +16761,7 @@ public sealed partial class LuaXRuntime
             }
             return best;
         }));
-        var hex = string.Concat(channels.Select(channel => ((byte)Math.Round(channel * 255, MidpointRounding.AwayFromZero)).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)));
+        var hex = string.Concat(channels.Select(channel => ((byte)Math.Round(channel * 255, MidpointRounding.AwayFromZero)).ToString("x2", System.Globalization.CultureInfo.InvariantCulture)));
         color.Set("ToHex", DynValue.NewCallback((_, _) => DynValue.NewString(hex)));
         color.Set("ToHSV", DynValue.NewCallback((_, _) =>
         {

@@ -6,7 +6,11 @@ namespace BullerStudio.Services;
 
 internal static class LocalRichText
 {
-    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null);
+    internal sealed record Style(bool Bold=false,bool Italic=false,bool Underline=false,bool Strike=false,string? Color=null,double? Size=null,int? Weight=null,string? NativeFamily=null,int? FaceWeight=null,bool FaceItalic=false)
+    {
+        internal int? EffectiveWeight=>Weight??(Bold?700:FaceWeight);
+        internal bool EffectiveItalic=>Italic||FaceItalic;
+    }
     internal sealed record Segment(string Text,Style Style);
     internal sealed record Document(string Text,IReadOnlyList<Segment> Segments);
 
@@ -39,6 +43,7 @@ internal static class LocalRichText
                         if(reader.Name=="font")
                         {
                             if(reader.AttributeCount==0)return Literal();
+                            var faceSpecified=false;
                             while(reader.MoveToNextAttribute())
                             {
                                 if(reader.NamespaceURI.Length!=0)return Literal();
@@ -50,6 +55,11 @@ internal static class LocalRichText
                                     case "size":
                                         if(!double.TryParse(reader.Value,NumberStyles.Float,CultureInfo.InvariantCulture,out var size)||!double.IsFinite(size)||size<1||size>1000)return Literal();
                                         style=style with {Size=size};break;
+                                    case "face":
+                                    case "family":
+                                        if(faceSpecified||!LocalTextFontMap.TryRichFamily(reader.Value,reader.Name=="face",out var family,out var faceWeight,out var faceItalic))return Literal();
+                                        faceSpecified=true;
+                                        style=style with {NativeFamily=family,FaceWeight=faceWeight,FaceItalic=faceItalic};break;
                                     case "weight":
                                         if(!TryWeight(reader.Value,out var weight))return Literal();
                                         style=style with {Weight=weight,Bold=false};break;

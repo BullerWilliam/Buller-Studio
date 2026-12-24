@@ -12,15 +12,32 @@ public sealed partial class LuaXRuntime
     {
         localGuiSelectionHost=host;SetLocalSelectedGui(null,"None");
     }
-    private static bool IsLocalGuiSelectionMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node)&&node.Type!="ScreenGui"&&(name.ToLowerInvariant() is ("selectable" or "selectionorder")||LocalGuiSelectionCandidate.DirectionMember(name) is not null);
+    private static bool IsLocalGuiSelectionMember(SceneNode node,string name)=>LocalGuiSelectionCandidate.GroupType(node)&&(name.Equals("SelectionGroup",StringComparison.OrdinalIgnoreCase)||LocalGuiSelectionCandidate.GroupBehaviorMember(name) is not null||node.Type!="ScreenGui"&&(name.ToLowerInvariant() is ("selectable" or "selectionorder")||LocalGuiSelectionCandidate.DirectionMember(name) is not null));
     private DynValue GetLocalGuiSelectionProperty(SceneNode node,string name)
     {
+        if(name.Equals("SelectionGroup",StringComparison.OrdinalIgnoreCase))return DynValue.NewBoolean(node.GuiSelectionGroup);
+        if(LocalGuiSelectionCandidate.GroupBehaviorMember(name) is {} behavior)return DynValue.NewString(LocalGuiSelectionCandidate.GroupBehavior(node,behavior));
         if(LocalGuiSelectionCandidate.DirectionMember(name) is {} member)return GetObjectValueReference(node.GuiDirectionLinks?.GetValueOrDefault(member)??string.Empty);
         return name.Equals("Selectable",StringComparison.OrdinalIgnoreCase)?DynValue.NewBoolean(LocalGuiSelectionCandidate.Selectable(node)):DynValue.NewNumber(node.GuiSelectionOrder);
     }
     private DynValue SetLocalGuiSelectionProperty(SceneNode node,string name,DynValue value)
     {
         if(!instances.ContainsKey(node.Id))throw new ScriptRuntimeException("GUI object is no longer live.");
+        if(name.Equals("SelectionGroup",StringComparison.OrdinalIgnoreCase))
+        {
+            if(value.Type!=DataType.Boolean)throw new ScriptRuntimeException("SelectionGroup requires a boolean.");
+            if(node.GuiSelectionGroup!=value.Boolean){node.GuiSelectionGroup=value.Boolean;NotifyPropertyChanged(node,"SelectionGroup",value);}
+            return DynValue.Nil;
+        }
+        if(LocalGuiSelectionCandidate.GroupBehaviorMember(name) is {} behavior)
+        {
+            if(value.Type!=DataType.String||value.String is not ("Escape" or "Stop"))throw new ScriptRuntimeException(behavior+" requires Escape or Stop.");
+            if(LocalGuiSelectionCandidate.GroupBehavior(node,behavior)!=value.String)
+            {
+                LocalGuiSelectionCandidate.SetGroupBehavior(node,behavior,value.String);NotifyPropertyChanged(node,behavior,value);
+            }
+            return DynValue.Nil;
+        }
         if(LocalGuiSelectionCandidate.DirectionMember(name) is {} member)
         {
             var target=value.IsNil()?null:ReadLiveInstance(value);
@@ -121,7 +138,7 @@ public sealed partial class LuaXRuntime
         var current=candidates.FirstOrDefault(candidate=>ReferenceEquals(candidate.Node,localSelectedGui));
         if(current is null){SetLocalSelectedGui(null,"None");return false;}
         var direction=key.StartsWith("DPad",StringComparison.Ordinal)?key[4..]:key;
-        if(LocalGuiSelectionCandidate.Directional(current,candidates,direction) is {} target)SetLocalSelectedGui(target.Node,direction);
+        if(LocalGuiSelectionCandidate.DirectionalWithinGroups(current,candidates,direction,FindParentNode) is {} target)SetLocalSelectedGui(target.Node,direction);
         return true;
     }
     private void ResetLocalGuiSelection(){CancelLocalSelectedActivations();localSelectedGui=null;localGuiNavigationEnabled=localAutoSelectGuiEnabled=true;}

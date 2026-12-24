@@ -6,15 +6,39 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
+    private readonly Dictionary<string,Vector2> localMainCameraViewportSizes = new(StringComparer.Ordinal);
+    private Func<SceneNode,(double Width,double Height,double Dpi)?>? localViewportSizeProvider;
+
+    public void SetLocalViewportSizeProvider(Func<SceneNode,(double Width,double Height,double Dpi)?>? provider) =>
+        localViewportSizeProvider=provider;
+
+    private Vector2 GetLocalCameraViewportSize(SceneNode node) =>
+        node.Type=="Camera" && localMainCameraViewportSizes.TryGetValue(node.Id,out var size) ? size : Vector2.One;
+
+    private void PollLocalCameraViewportSize(bool emit=true)
+    {
+        var camera=project.Workspace.Children.FirstOrDefault(child=>child.Type=="Camera");
+        if(camera is null || !instances.TryGetValue(camera.Id,out var instance) || !IsLiveInstance(camera,instance) ||
+            localViewportSizeProvider?.Invoke(camera) is not {} sample || !double.IsFinite(sample.Dpi) || sample.Dpi<=0 ||
+            !double.IsFinite(sample.Width) || !double.IsFinite(sample.Height) || sample.Width<=0 || sample.Height<=0) return;
+        var width=sample.Width/sample.Dpi; var height=sample.Height/sample.Dpi;
+        if(!double.IsFinite(width)||!double.IsFinite(height)||width>float.MaxValue||height>float.MaxValue) return;
+        var next=new Vector2((float)width,(float)height);
+        if(next.X<=0||next.Y<=0||GetLocalCameraViewportSize(camera)==next)return;
+        localMainCameraViewportSizes[camera.Id]=next;
+        if(emit)NotifyPropertyChanged(camera,"ViewportSize",Vector2Value([next.X,next.Y]));
+    }
+
     private static bool IsLocalViewportCameraProperty(SceneNode node,string name)=>node.Type=="ViewportCamera"
         &&name.ToLowerInvariant() is "cframe" or "fieldofview" or "viewportsize"
+        ||node.Type=="Camera"&&name.Equals("ViewportSize",StringComparison.OrdinalIgnoreCase)
         ||node.Type=="ViewportFrame"&&name.Equals("CurrentCamera",StringComparison.OrdinalIgnoreCase);
 
     private DynValue GetLocalViewportCameraProperty(SceneNode node,string name)=>name.ToLowerInvariant() switch
     {
         "cframe"=>TryReadLiveAttachmentFrame(node,out var frame)?MakeCFrame(frame):DynValue.Nil,
         "fieldofview"=>DynValue.NewNumber(node.FieldOfView),
-        "viewportsize"=>Vector2Value([1,1]),
+        "viewportsize"=>Vector2Value([GetLocalCameraViewportSize(node).X,GetLocalCameraViewportSize(node).Y]),
         "currentcamera"=>GetObjectValueReference(node.ViewportCurrentCameraId),
         _=>DynValue.Nil
     };

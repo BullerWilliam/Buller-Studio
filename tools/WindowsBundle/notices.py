@@ -1,5 +1,6 @@
+import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -46,11 +47,13 @@ def local_name(element):
 def collect(assets):
     data = json.loads(assets.read_text(encoding="utf-8-sig"))
     resolved = set()
-    for target, libraries in data["targets"].items():
-        if target.endswith("/win-x64"):
-            for key, entry in libraries.items():
-                if entry.get("type") == "package" and any(entry.get(k) for k in ("runtime", "native", "runtimeTargets")):
-                    resolved.add(key.lower())
+    windows_targets = [libraries for target, libraries in data["targets"].items() if target.endswith("/win-x64")]
+    if not windows_targets:
+        raise ValueError("Missing win-x64 restore target; restore the Windows x64 runtime before packaging.")
+    for libraries in windows_targets:
+        for key, entry in libraries.items():
+            if entry.get("type") == "package" and any(entry.get(k) for k in ("runtime", "native", "runtimeTargets")):
+                resolved.add(key.lower())
     selected_runtime = set()
     for framework in data["project"]["frameworks"].values():
         for dep in framework.get("downloadDependencies", []):
@@ -78,9 +81,16 @@ def notices(root, key):
     docs = {p for p in base.iterdir() if p.is_file() and re.match(r"^(licen[sc]e|copying|notice|third[ _-]*party|dotnet_library_license)", p.name, re.I)}
     license_field = fields.get("license")
     if license_field is not None and license_field.get("type") == "file":
-        path = (base / (license_field.text or "").replace("\\", "/")).resolve()
-        if path.is_file() and path.is_relative_to(base.resolve()):
-            docs.add(path)
+        declared = (license_field.text or "").replace("\\", "/")
+        if not declared:
+            raise FileNotFoundError(f"Declared package license is missing for {key}")
+        relative = Path(declared)
+        path = (base / relative).resolve()
+        if relative.is_absolute() or PureWindowsPath(declared).drive or not path.is_relative_to(base.resolve()):
+            raise ValueError(f"Declared package license must be inside {key}: {declared}")
+        if not path.is_file():
+            raise FileNotFoundError(f"Declared package license is missing for {key}: {declared}")
+        docs.add(path)
     if not RUNTIME_PACKS.get(package, set()) <= {d.name.lower() for d in docs}:
         raise FileNotFoundError(f"Expected runtime license/notice files not found in {key}")
     description = []
@@ -92,11 +102,28 @@ def notices(root, key):
     return base, sorted(docs), description
 
 
+
+def notice_manifest(base, docs, description):
+    files = {}
+    for doc in docs:
+        relative = doc.relative_to(base.resolve() if doc.is_absolute() else base)
+        with doc.open("rb") as stream:
+            files[relative.as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return files, description
+
+
 def main(editor, player, output):
     editor_folders, editor_packages = collect(editor)
     player_folders, player_packages = collect(player)
     if editor_packages != player_packages:
         raise ValueError("Editor and player dependency sets differ; inspect both before packaging.")
+    collected = {}
+    for key in sorted(editor_packages):
+        editor_notice = notices(editor_folders, key)
+        player_notice = notices(player_folders, key)
+        if notice_manifest(*editor_notice) != notice_manifest(*player_notice):
+            raise ValueError(f"Editor and player notices differ for {key}; inspect both restores before packaging.")
+        collected[key] = editor_notice
     index = [
         "Buller Studio dependency license and notice inventory",
         "",
@@ -108,7 +135,7 @@ def main(editor, player, output):
     ]
     with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
         for key in sorted(editor_packages):
-            base, docs, description = notices(editor_folders | player_folders, key)
+            base, docs, description = collected[key]
             if key == "wattlescript.interpreter.bullerstudio/1.0.0-buller.e3229a9.21bc8ef9":
                 index.extend((key, "  Private local package; not published on NuGet.org.",
                               "  Upstream source: https://github.com/WattleScript/wattlescript/tree/e3229a9fd05f91fe73c442b3f1c5796c6c5e4ac7"))

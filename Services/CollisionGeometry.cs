@@ -9,6 +9,13 @@ internal static class CollisionGeometry
 
     internal readonly record struct RayHit(Vector3 Position, Vector3 Normal, float Distance);
 
+    internal static Vector3 PhysicalExtentsSize(SceneNode part) =>
+        new(Math.Abs(part.Size[0]), Math.Abs(part.Size[1]), Math.Abs(part.Size[2]));
+
+    internal static bool TryPhysicalExtentsFrame(SceneNode part, out float[] frame) =>
+        InstancePivotMath.TryFrame(part.Position, part.Rotation, out frame);
+
+
     public static RayHit? Raycast(SceneNode part, Vector3 origin, Vector3 direction)
     {
         if (TryGetSphere(part, out var sphereCenter, out var sphereRadius))
@@ -1070,7 +1077,7 @@ internal static class CollisionGeometry
         public Box(SceneNode node)
         {
             Center = new Vector3(node.Position[0], node.Position[1], node.Position[2]);
-            HalfSize = new Vector3(Math.Abs(node.Size[0]), Math.Abs(node.Size[1]), Math.Abs(node.Size[2])) * .5f;
+            HalfSize = PhysicalExtentsSize(node) * .5f;
             var radians = new Vector3(node.Rotation[0], node.Rotation[1], node.Rotation[2]) * (MathF.PI / 180);
             // Match SceneRenderService.TransformFor: local Z, then X, then Y.
             var rotation = Matrix4x4.CreateRotationZ(radians.Z)

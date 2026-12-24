@@ -62,6 +62,34 @@ Require(!File.Exists(Path.Combine(secondDirectory, "assets", "textures", "sample
 Equal(Path.Combine(firstDirectory, "assets", "textures", "sample.bin"), asset);
 Equal(projectFile, GameProjectStore.FixtureBytes);
 
+var originalProjectFile = Path.Combine(projectDirectory, "original-project-fixture.json");
+var outsideProjectFile = Path.Combine(root, "unrelated-fixture.json");
+await File.WriteAllBytesAsync(outsideProjectFile, asset);
+File.Move(projectFile, originalProjectFile);
+try
+{
+    foreach (var target in new[] { outsideProjectFile, Path.Combine(root, "absent-project-file.json") })
+    {
+        foreach (var included in new[] { false, true })
+        {
+            File.CreateSymbolicLink(projectFile, target);
+            await Expect<InvalidDataException>(() => service.BuildAsync(project, included, null), "project file");
+            Require((File.GetAttributes(projectFile) & FileAttributes.ReparsePoint) != 0, "project file link preserved");
+            Equal(outsideProjectFile, asset);
+            Require(!File.Exists(Path.Combine(root, "absent-project-file.json")), "dangling target not created");
+            Require(Directory.GetDirectories(Path.Combine(root, "Downloads")).Length == 2, "linked project leaves no export");
+            File.Delete(projectFile);
+        }
+    }
+}
+finally
+{
+    if (File.Exists(projectFile) || new FileInfo(projectFile).LinkTarget != null) File.Delete(projectFile);
+    File.Move(originalProjectFile, projectFile);
+}
+Equal(projectFile, GameProjectStore.FixtureBytes);
+
+
 foreach (var invalidName in new[] { "CONIN$.txt", "CONOUT$", "NUL.txt", "COM¹.bin", "LPT9", "texture.", "texture ", "asset:stream" })
 {
     var invalidAsset = Path.Combine(assetDirectory, invalidName);
@@ -423,6 +451,6 @@ namespace BullerStudio.Services
         public static string SanitizeName(string name) => name;
 
         public static Task SaveAsync(GameProject project) =>
-            File.WriteAllBytesAsync(Path.Combine(project.ProjectPath, GameFileName), FixtureBytes);
+            ProjectFileWriter.WriteAsync(Path.Combine(project.ProjectPath, GameFileName), System.Text.Encoding.UTF8.GetString(FixtureBytes));
     }
 }

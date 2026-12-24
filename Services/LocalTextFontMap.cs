@@ -40,6 +40,17 @@ internal static class LocalTextFontMap
         return "Unknown";
     }
 
+    internal static bool TryRichFamily(string value,bool legacyFace,out string family,out int? weight,out bool italic)
+    {
+        if(legacyFace&&TryLegacyFont(value,out var face)&&TryNativeFont(face,out family,out var nativeWeight,out italic))
+        {
+            weight=nativeWeight;return true;
+        }
+        var uri=legacyFace?"rbxasset://fonts/families/"+value+".json":value;
+        weight=null;
+        return TryNativeFont(new LocalFontFaceData {Family=uri},out family,out _,out italic);
+    }
+
     internal static bool TryNativeFont(LocalFontFaceData face, out string family, out int weight, out bool italic)
     {
         family = face.Family switch

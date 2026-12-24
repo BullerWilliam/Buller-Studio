@@ -971,6 +971,8 @@ public static class GameProjectStore
             if(!AvatarDescriptionPartData.AccessoryTypes.Contains(data.AccessoryType))data.AccessoryType="Unknown";
         }
         var validObjectIds = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var gui in Flatten(project).Where(node=>node.GuiSelectionStops is not null))
+            gui.GuiSelectionStops!.RemoveWhere(member=>!LocalGuiSelectionCandidate.GroupType(gui)||!LocalGuiSelectionCandidate.GroupBehaviors.Contains(member));
         var guiDirectionTargets=Flatten(project).Where(LocalGuiSelectionCandidate.ReferenceType).Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
         foreach(var gui in Flatten(project).Where(node=>node.GuiDirectionLinks is not null))
         {

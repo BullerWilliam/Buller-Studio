@@ -3120,6 +3120,53 @@
           "Actual live same-script world velocity query and welded center-of-mass motion, validated inputs and reload."
         ]
       }
+    },
+    {
+      "id": "local-viewport-size-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalViewportSizeSmoke/LocalViewportSizeSmoke.csproj",
+      "source": "SmokeTests/LocalViewportSizeSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual sampled current rendered viewport dimensions divided by DPI, readonly, changed signals and inactive default; native compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-rich-text-family-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRichTextFamilySmoke/LocalRichTextFamilySmoke.csproj",
+      "source": "SmokeTests/LocalRichTextFamilySmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Actual parsed local rich font face/family tags and text content; renderer/measurement fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-part-extents-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartExtentsSmoke/LocalPartExtentsSmoke.csproj",
+      "source": "SmokeTests/LocalPartExtentsSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Actual physical collision bound geometry independent of pivot and visual mesh, raycast/resize/clone and reload."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-selection-group-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiSelectionGroupSmoke/LocalGuiSelectionGroupSmoke.csproj",
+      "source": "SmokeTests/LocalGuiSelectionGroupSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Actual nested directional group boundaries, Escape/Stop, explicit links and signals; native compile only."
+        ],
+        "ScreenGui": [
+          "Actual nested directional group boundaries, Escape/Stop, explicit links and signals; native compile only."
+        ]
+      }
     }
   ]
 }

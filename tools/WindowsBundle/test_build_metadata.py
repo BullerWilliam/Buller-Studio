@@ -39,6 +39,19 @@ class BuildMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different Windows package sets"):
             build_info(self.editor, self.player, "8.0.417", "4.11.0", "a"*40, "b"*40)
 
+    def test_requires_windows_runtime_target_even_with_downloaded_runtime_packs(self):
+        from notices import collect
+        windows = self.restore["targets"].pop("net8/win-x64")
+        for targets in ({}, {"net8": windows}, {"net8/win-arm64": windows}):
+            with self.subTest(targets=list(targets)):
+                self.restore["targets"] = targets
+                self.editor.write_text(json.dumps(self.restore))
+                self.player.write_text(json.dumps(self.restore))
+                with self.assertRaisesRegex(ValueError, "Missing win-x64 restore target"):
+                    collect(self.editor)
+                with self.assertRaisesRegex(ValueError, "Missing win-x64 restore target"):
+                    build_info(self.editor, self.player, "8.0.417", "4.11.0", "a"*40, "b"*40)
+
     def test_adjacent_publication_never_overwrites(self):
         staged, output = self.root / "input.json", self.root / "build.zip.build.json"
         staged.write_bytes(b"fixture")

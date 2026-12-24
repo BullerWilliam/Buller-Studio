@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Services/GameBuildService.cs" Link="GameBuildService.cs" />
+    <Compile Include="../../Services/ProjectFileWriter.cs" Link="ProjectFileWriter.cs" />
   </ItemGroup>
 </Project>

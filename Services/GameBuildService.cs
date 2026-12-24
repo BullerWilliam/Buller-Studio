@@ -20,6 +20,7 @@ public sealed class GameBuildService
 
     public async Task<string> BuildAsync(GameProject project, bool included, Action<string>? report)
     {
+        ValidateProjectSaveTarget(project.ProjectPath);
         await GameProjectStore.SaveAsync(project);
         var downloads = GetDownloadsFolder();
         Directory.CreateDirectory(downloads);
@@ -191,6 +192,16 @@ public sealed class GameBuildService
             previousEnd = range.End;
         }
         return false;
+    }
+
+    private static void ValidateProjectSaveTarget(string projectFolder)
+    {
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(Path.Combine(projectFolder, GameProjectStore.GameFileName)); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("The project file must be a regular file, not a directory or symbolic link.");
     }
 
     private static void CopyExternalProject(string projectFolder, string output)
