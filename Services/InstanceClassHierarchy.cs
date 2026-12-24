@@ -23,7 +23,7 @@ internal static class InstanceClassHierarchy
         "BaseRemoteEvent" => node.Type is "RemoteEvent" or "UnreliableRemoteEvent",
         "RemoteEvent" => node.Type == "RemoteEvent",
         "UnreliableRemoteEvent" => node.Type == "UnreliableRemoteEvent",
-        "Accoutrement" => node.Type == "Accessory",
+        "Accoutrement" => LocalAccoutrementData.IsAccoutrement(node),
         "Attachment" => SceneNodeTypes.IsAttachment(node),
         "Clothing" => node.Type is "Shirt" or "Pants",
         "CharacterAppearance" => node.Type is "CharacterMesh" or "BodyColors" or "Shirt" or "Pants" or "ShirtGraphic",

@@ -7,6 +7,9 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private const string LocalAnimationIdPrefix = "buller-animation://";
+    private const string LocalActiveAnimationIdPrefix = "active://";
+    private static bool IsLocalAnimationIdentifier(string id) => id.StartsWith(LocalAnimationIdPrefix, StringComparison.Ordinal)
+        || id.StartsWith(LocalActiveAnimationIdPrefix, StringComparison.Ordinal);
     private sealed record RegisteredLocalAnimation(SceneNode Snapshot, AnimationClip? Clip, int Nodes, int Bytes);
     private readonly Dictionary<string, RegisteredLocalAnimation> registeredLocalAnimations = new(StringComparer.Ordinal);
 
@@ -23,7 +26,7 @@ public sealed partial class LuaXRuntime
             return DynValue.NewBoolean(args.Count == i + 1 && args[i].Type == DataType.String
                 && (args[i].String == type || args[i].String is "Object" or "Instance"));
         }));
-        provider.Set(legacy ? "RegisterKeyframeSequence" : "RegisterAnimationClip", DynValue.NewCallback((_, args) =>
+        DynValue Register(CallbackArguments args, bool active)
         {
             var i = GetServiceMethodArgumentIndex(provider, args);
             if (args.Count != i + 1 || ReadLiveInstance(args[i]) is not { Type: "KeyframeSequence" } sequence)
@@ -39,10 +42,12 @@ public sealed partial class LuaXRuntime
             var snapshot = GameProjectStore.CloneSubtree(sequence, out var ignoredIds, respectArchivable: false)
                 ?? throw new ScriptRuntimeException("The animation could not be copied.");
             var clip = TryBuildAnimationClip(snapshot, out var built) ? built : null;
-            var id = LocalAnimationIdPrefix + Guid.NewGuid().ToString("N");
+            var id = (active ? LocalActiveAnimationIdPrefix + "buller-local-" : LocalAnimationIdPrefix) + Guid.NewGuid().ToString("N");
             registeredLocalAnimations.Add(id, new RegisteredLocalAnimation(snapshot, clip, nodes, bytes));
             return DynValue.NewString(id);
-        }));
+        }
+        provider.Set(legacy ? "RegisterKeyframeSequence" : "RegisterAnimationClip", DynValue.NewCallback((_, args) => Register(args, false)));
+        provider.Set(legacy ? "RegisterActiveKeyframeSequence" : "RegisterActiveAnimationClip", DynValue.NewCallback((_, args) => Register(args, true)));
         provider.Set(legacy ? "GetKeyframeSequenceAsync" : "GetAnimationClipAsync", DynValue.NewCallback((_, args) =>
         {
             var i = GetServiceMethodArgumentIndex(provider, args);
@@ -53,7 +58,7 @@ public sealed partial class LuaXRuntime
             if (registeredLocalAnimations.TryGetValue(id, out var entry)) source = entry.Snapshot;
             else
             {
-                if (id.StartsWith(LocalAnimationIdPrefix, StringComparison.Ordinal))
+                if (IsLocalAnimationIdentifier(id))
                     throw new ScriptRuntimeException("The temporary local animation was not found.");
                 SynchronizeInstances();
                 source = KnownNodes().FirstOrDefault(node => node.Type == "KeyframeSequence" && instances.ContainsKey(node.Id)

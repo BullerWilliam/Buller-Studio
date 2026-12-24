@@ -735,8 +735,17 @@ public static class GuiRenderService
                 BorderThickness = new Thickness(0)
             };
             var scrollBarStyle = new Style(typeof(ScrollBar));
-            scrollBarStyle.Setters.Add(new Setter(FrameworkElement.WidthProperty, (double)node.ScrollBarThickness));
-            scrollBarStyle.Setters.Add(new Setter(FrameworkElement.HeightProperty, (double)node.ScrollBarThickness));
+            var thickness=(double)Math.Clamp(node.ScrollBarThickness,0,100);
+            var transparency=float.IsFinite(node.ScrollBarImageTransparency)?Math.Clamp(node.ScrollBarImageTransparency,0,1):0;
+            scrollBarStyle.Setters.Add(new Setter(UIElement.OpacityProperty,1d-transparency));
+            var vertical=new Trigger {Property=ScrollBar.OrientationProperty,Value=Orientation.Vertical};
+            vertical.Setters.Add(new Setter(FrameworkElement.WidthProperty,thickness));
+            vertical.Setters.Add(new Setter(FrameworkElement.HeightProperty,double.NaN));
+            var horizontal=new Trigger {Property=ScrollBar.OrientationProperty,Value=Orientation.Horizontal};
+            horizontal.Setters.Add(new Setter(FrameworkElement.WidthProperty,double.NaN));
+            horizontal.Setters.Add(new Setter(FrameworkElement.HeightProperty,thickness));
+            scrollBarStyle.Triggers.Add(vertical);
+            scrollBarStyle.Triggers.Add(horizontal);
             scroll.Resources[typeof(ScrollBar)] = scrollBarStyle;
             scroll.PreviewMouseWheel += (_, args) =>
             {

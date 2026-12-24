@@ -2289,6 +2289,31 @@
           "Typed TextWrapped with runtime signal, clone and editor controls; WPF visual fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-accessory-attach-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAccessoryAttachSmoke/LocalAccessoryAttachSmoke.csproj",
+      "source": "SmokeTests/LocalAccessoryAttachSmoke/Program.cs",
+      "coverage": {
+        "Accoutrement": [
+          "Persistent typed attachment point and actual matching handle static placement and generated local weld; no ongoing mixed-angle simulation or assets"
+        ],
+        "Accessory": [
+          "Persistent typed attachment point and actual matching handle static placement and generated local weld; no ongoing mixed-angle simulation or assets"
+        ]
+      }
+    },
+    {
+      "id": "local-scrollbar-transparency-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScrollBarTransparencySmoke/LocalScrollBarTransparencySmoke.csproj",
+      "source": "SmokeTests/LocalScrollBarTransparencySmoke/Program.cs",
+      "coverage": {
+        "ScrollingFrame": [
+          "Persistent typed scroll bar transparency, corrected per-orientation bar thickness; native WPF visual fixture compile only"
+        ]
+      }
     }
   ]
 }

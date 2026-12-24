@@ -184,6 +184,8 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAccoutrementData? LocalAccoutrement {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool LocalAccessoryWeld {get;set;}
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarRuleData? AvatarRule { get; set; }
@@ -577,6 +579,7 @@ public sealed class SceneNode
     public float[] CanvasSizeScale { get; set; } = [0, 0];
     public string AutomaticCanvasSize { get; set; } = "None";
     public int ScrollBarThickness { get; set; } = 12;
+    public float ScrollBarImageTransparency { get; set; }
     public bool ScrollingEnabled { get; set; } = true;
     public string ScrollingDirection { get; set; } = "XY";
     public string FillDirection { get; set; } = "Horizontal";
