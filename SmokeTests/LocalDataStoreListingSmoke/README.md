@@ -1,0 +1,7 @@
+# Local DataStoreService listing
+
+`ListDataStoresAsync(prefix, pageSize, cursor)` reads actual standard store names already present in the existing project-local data store sidecar. It does not create stores, modify stored values, or contact Roblox. Scoped entries collapse to one name; a handle that has never been written is not listed. Existing retained deleted-key histories still identify a written store. Ordered storage uses a separate namespace and is excluded from this local standard-store listing. CreatedTime and UpdatedTime are milliseconds from the oldest and latest retained local key version metadata, not reconstructed historical store creation timestamps.
+
+The returned typed DataStoreListingPages and DataStoreInfo objects expose read-only fields, prefix filtering, deterministic ordinal-name ordering, default 32 entries and bounded 100 maximum per page, empty final cursor and exclusive local continuation. The next page rereads the local sidecar using the previous name; this is a project-local cursor, not a compatible Roblox service cursor. The fixture verifies persistence across runtime replacement, scoped deduplication, deletion history, UTF-8 name/prefix, cursor resume/advance, new entries found during advance, immutable fields, invalid arguments, empty project, client access rejection, and byte-identical persisted data after listing.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/DataStoreService#ListDataStoresAsync

@@ -11,6 +11,11 @@ public sealed class LocalHandleAdornmentData
     public float Radius { get; set; } = 1;
     public float[] ImageSize { get; set; } = [1,1];
     public string TargetSurface { get; set; } = "Front";
+    public int HandlesFaces { get; set; } = 63;
+    public int ArcAxes { get; set; } = 7;
+    public string HandlesStyle { get; set; } = "Resize";
+    public static readonly string[] HandlesStyles = ["Resize", "Movement"];
+    public static readonly string[] ArcAxisNames = ["X", "Y", "Z"];
     public static readonly string[] TargetSurfaces = ["Right", "Top", "Back", "Left", "Bottom", "Front"];
     public float PyramidSize { get; set; } = 1;
     public int Sides { get; set; } = 4;
@@ -34,10 +39,13 @@ public sealed class LocalHandleAdornmentData
     public string Shading { get; set; } = "Default";
 
     public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment" or "ImageHandleAdornment";
-    public static bool IsLocalAdornment(SceneNode? node) => IsHandle(node) || node?.Type == "SurfaceSelection";
+    public static bool IsPartHandles(SceneNode? node) => node?.Type is "Handles" or "ArcHandles";
+    public static bool IsLocalAdornment(SceneNode? node) => IsHandle(node) || IsPartHandles(node) || node?.Type == "SurfaceSelection";
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "SurfaceSelection" => ["Adornee", "Color3", "Color", "Transparency", "Visible", "TargetSurface"],
+        "Handles" => ["Adornee", "Color3", "Color", "Transparency", "Visible", "Faces", "Style"],
+        "ArcHandles" => ["Adornee", "Color3", "Color", "Transparency", "Visible", "Axes"],
         "ImageHandleAdornment" => [.. CommonProperties.Where(name => name != "Shading"), "Size", "Image", "ImageContent"],
         "BoxHandleAdornment" => [.. CommonProperties, "Size"],
         "CylinderHandleAdornment" => [.. CommonProperties, "Radius", "Height", "InnerRadius", "Angle"],

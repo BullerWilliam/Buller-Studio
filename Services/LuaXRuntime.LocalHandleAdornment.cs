@@ -7,12 +7,23 @@ public sealed partial class LuaXRuntime
 {
     private void InstallHandleAdornmentEnums(Table enums)
     {
-        foreach (var (name, values) in new[] { ("AdornShading", LocalHandleAdornmentData.Shadings), ("AdornCullingMode", LocalHandleAdornmentData.CullingModes) })
+        foreach (var (name, values) in new[] { ("AdornShading", LocalHandleAdornmentData.Shadings), ("AdornCullingMode", LocalHandleAdornmentData.CullingModes), ("HandlesStyle", LocalHandleAdornmentData.HandlesStyles) })
         {
             var items = new Table(script);
             foreach (var value in values) items.Set(value, DynValue.NewString(value));
             enums.Set(name, DynValue.NewTable(items));
         }
+    }
+
+    private DynValue MakePartHandleMask(int mask,bool axes)
+    {
+        var table=new Table(script) { MetaTable=axes?axesMetatable:facesMetatable };
+        runtimeTypeTags.Add(table,new LuaXTypeTag(axes?"Axes":"Faces"));
+        if(axes)
+            for(int i=0;i<AxisFaceGeometry.AxisNames.Length;i++)table.Set(AxisFaceGeometry.AxisNames[i],DynValue.NewBoolean((mask&(1<<i))!=0));
+        for(int i=0;i<AxisFaceGeometry.FaceNames.Length;i++)table.Set(AxisFaceGeometry.FaceNames[i],DynValue.NewBoolean((mask&(1<<(axes?i%3:i)))!=0));
+        table.ReadOnly=true;
+        return DynValue.NewTable(table);
     }
 
     private static string? LocalHandleProperty(SceneNode node, string name) =>
@@ -29,6 +40,9 @@ public sealed partial class LuaXRuntime
             "Transparency" => DynValue.NewNumber(data.Transparency),
             "Visible" => DynValue.NewBoolean(data.Visible),
             "TargetSurface" => DynValue.NewString(data.TargetSurface),
+            "Style" => DynValue.NewString(data.HandlesStyle),
+            "Faces" => MakePartHandleMask(data.HandlesFaces,false),
+            "Axes" => MakePartHandleMask(data.ArcAxes,true),
             "CFrame" => MakeCFrame([.. data.Frame]),
             "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
             "Image" => DynValue.NewString(LocalImageAdornmentAsset.UriValue(node.Asset)),
@@ -82,6 +96,24 @@ public sealed partial class LuaXRuntime
                 if(!TryReadVector2(value,out var dimensions)||dimensions.Any(component=>component<0))throw new ScriptRuntimeException("Expected nonnegative finite Vector2 image size.");
                 if(data.ImageSize.SequenceEqual(dimensions))return DynValue.Nil;
                 data.ImageSize=[.. dimensions];break;
+            case "Style":
+                if(value.Type!=DataType.String||!LocalHandleAdornmentData.HandlesStyles.Contains(value.String))
+                    throw new ScriptRuntimeException("Expected HandlesStyle.");
+                if(data.HandlesStyle==value.String)return DynValue.Nil;
+                data.HandlesStyle=value.String;break;
+            case "Faces" or "Axes":
+                bool axes=name=="Axes";
+                if(!IsTypedValue(value,name))throw new ScriptRuntimeException("Expected "+name+" value.");
+                var names=axes?AxisFaceGeometry.AxisNames:AxisFaceGeometry.FaceNames;
+                int mask=0;
+                for(int i=0;i<names.Length;i++)
+                {
+                    var member=value.Table.Get(names[i]);
+                    if(member.Type!=DataType.Boolean)throw new ScriptRuntimeException("Invalid "+name+" value.");
+                    if(member.Boolean)mask|=1<<i;
+                }
+                if((axes?data.ArcAxes:data.HandlesFaces)==mask)return DynValue.Nil;
+                if(axes)data.ArcAxes=mask;else data.HandlesFaces=mask;break;
             case "TargetSurface":
                 if (value.Type != DataType.String || !LocalHandleAdornmentData.TargetSurfaces.Contains(value.String))
                     throw new ScriptRuntimeException("Expected NormalId.");

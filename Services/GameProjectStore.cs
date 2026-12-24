@@ -525,6 +525,8 @@ public static class GameProjectStore
             node.SliceScale = float.IsFinite(node.SliceScale) ? Math.Clamp(node.SliceScale, .01f, 100) : 1;
             node.ImageRectOffset = NormalizeImageRectPair(node.ImageRectOffset);
             node.ImageRectSize = NormalizeImageRectPair(node.ImageRectSize);
+            if(node.TextXAlignment is not ("Left" or "Center" or "Right"))node.TextXAlignment="Center";
+            if(node.TextYAlignment is not ("Top" or "Center" or "Bottom"))node.TextYAlignment="Center";
             node.TextSize = float.IsFinite(node.TextSize) ? Math.Clamp(node.TextSize, 1, 200) : 18;
             node.StrokeThickness = float.IsFinite(node.StrokeThickness) ? Math.Clamp(node.StrokeThickness, 0, 100) : 1;
             if (node.StrokeApplyMode is not ("Contextual" or "Border")) node.StrokeApplyMode = "Contextual";
@@ -1648,7 +1650,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
         if (LocalHandleAdornmentData.IsLocalAdornment(node)) return LocalHandleAdornmentData.CanParent(node, parentType);
-        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment" or "ImageHandleAdornment" or "SurfaceSelection") return AdornmentMetadata.IsFolderTree(node);
+        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment" or "ImageHandleAdornment" or "SurfaceSelection" or "Handles" or "ArcHandles") return AdornmentMetadata.IsFolderTree(node);
         if (node.Type is "SelectionBox" or "SelectionSphere")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Highlight")

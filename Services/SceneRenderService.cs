@@ -1646,6 +1646,40 @@ public sealed class SceneRenderService
                 }
                 continue;
             }
+            if(LocalHandleAdornmentData.IsPartHandles(handle))
+            {
+                if(target is null||!LocalPartHandlesGeometry.TryCreate(handle,target,out var handles))continue;
+                Vector3 ConvertVector(System.Numerics.Vector3 v)=>new(v.X,v.Y,v.Z);
+                if(handles.Markers.Length>0)
+                {
+                    var markers=new MeshBuilder();
+                    foreach(var marker in handles.Markers)
+                    {
+                        if(marker.Arrow)markers.AddArrow(ConvertVector(marker.Center),ConvertVector(marker.Tip),marker.Radius,2,16);
+                        else markers.AddSphere(ConvertVector(marker.Center),marker.Radius,16,12);
+                    }
+                    var markerVisual=new MeshGeometryModel3D
+                    {
+                        Geometry=markers.ToMeshGeometry3D(),
+                        Material=new PhongMaterial { DiffuseColor=new Color4(handles.Color[0],handles.Color[1],handles.Color[2],handles.Opacity) },
+                        IsTransparent=handles.Opacity<1,IsHitTestVisible=false,IsThrowingShadow=false
+                    };
+                    handleAdornmentVisuals[handle.Id]=markerVisual;viewport.Items.Add(markerVisual);
+                }
+                if(handles.Arcs.Length>0)
+                {
+                    var rings=new LineBuilder();
+                    foreach(var arc in handles.Arcs)rings.AddLine(ConvertVector(arc.From),ConvertVector(arc.To));
+                    var ringVisual=new LineGeometryModel3D
+                    {
+                        Geometry=rings.ToLineGeometry3D(true),
+                        Color=System.Windows.Media.Color.FromScRgb(handles.Opacity,handles.Color[0],handles.Color[1],handles.Color[2]),
+                        Thickness=2,IsHitTestVisible=false
+                    };
+                    handleAdornmentVisuals[handle.Id+":arcs"]=ringVisual;viewport.Items.Add(ringVisual);
+                }
+                continue;
+            }
             if (target is null || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
             var frame = preview.WorldFrame;
             var transform = new MatrixTransform3D(new Matrix3D(

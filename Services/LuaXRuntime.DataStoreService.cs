@@ -36,6 +36,7 @@ public sealed partial class LuaXRuntime
             return DynValue.NewTable(store);
         }));
         InstallLocalOrderedDataStores(service);
+        InstallLocalDataStoreListing(service);
         service.ReadOnly=true;
         return service;
     }

@@ -526,6 +526,8 @@ public sealed class SceneNode
     public string Text { get; set; } = "Text";
     public string PlaceholderText { get; set; } = string.Empty;
     public string TextColor { get; set; } = "#FFFFFF";
+    public string TextXAlignment { get; set; } = "Center";
+    public string TextYAlignment { get; set; } = "Center";
     public bool MultiLine { get; set; }
     public bool TextWrapped { get; set; }
     public bool TextEditable { get; set; } = true;

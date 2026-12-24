@@ -120,13 +120,14 @@ public static class GuiRenderService
                 TextBlock? probe = null;
                 if (target.Type == "TextLabel")
                 {
-                    if (content.Children.OfType<TextBlock>().FirstOrDefault() is { } label)
+                    var labelElements=content.Children.OfType<Grid>().SelectMany(grid=>grid.Children.OfType<FrameworkElement>()).Concat(content.Children.OfType<FrameworkElement>());
+                    if (labelElements.OfType<TextBlock>().FirstOrDefault() is { } label)
                     {
                         probe = CopyTextMeasurement(label);
                         width -= label.Padding.Left + label.Padding.Right;
                         height -= label.Padding.Top + label.Padding.Bottom;
                     }
-                    else if (content.Children.OfType<StrokeTextVisual>().FirstOrDefault() is { } stroke)
+                    else if (labelElements.OfType<StrokeTextVisual>().FirstOrDefault() is { } stroke)
                         probe = stroke.CreateMeasurementProbe();
                 }
                 else if (target.Type == "TextButton" && content.Children.OfType<Button>().FirstOrDefault() is { } button)
@@ -909,6 +910,20 @@ public static class GuiRenderService
         return null;
     }
 
+    private static TextAlignment TextHorizontal(SceneNode node)=>node.TextXAlignment switch
+    {
+        "Left"=>TextAlignment.Left,
+        "Right"=>TextAlignment.Right,
+        _=>TextAlignment.Center
+    };
+
+    private static VerticalAlignment TextVertical(SceneNode node)=>node.TextYAlignment switch
+    {
+        "Top"=>VerticalAlignment.Top,
+        "Bottom"=>VerticalAlignment.Bottom,
+        _=>VerticalAlignment.Center
+    };
+
     private static bool parentSupportsTextShadow(SceneNode node) => node.Type is "TextLabel" or "TextButton" or "TextBox";
 
     private static FrameworkElement CreateShadowVisual(SceneNode parent, SceneNode shadow, double width, double height, SceneNode? rounded)
@@ -923,18 +938,19 @@ public static class GuiRenderService
         if (shadow.ShadowMode == "Text")
         {
             var fontSize = FontSizeFor(parent, width, height);
-            visual = new TextBlock
+            var textLayer=new Grid { Width=width,Height=height,IsHitTestVisible=false };
+            textLayer.Children.Add(new TextBlock
             {
-                Text = parent.Text,
-                Width = width,
-                Height = height,
-                Foreground = brush,
-                FontSize = fontSize,
-                Padding = new Thickness(0, Math.Max(0, (height - fontSize * 1.2) / 2), 0, 0),
-                TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.Wrap,
-                IsHitTestVisible = false
-            };
+                Text=parent.Text,
+                Foreground=brush,
+                FontSize=fontSize,
+                Margin=parent.Type=="TextBox"?new Thickness(5,4,5,4):parent.Type=="TextButton"?new Thickness(2):new Thickness(0),
+                TextAlignment=TextHorizontal(parent),
+                VerticalAlignment=TextVertical(parent),
+                TextWrapping=parent.TextWrapped||parent.TextScaled||parent.MultiLine?TextWrapping.Wrap:TextWrapping.NoWrap,
+                IsHitTestVisible=false
+            });
+            visual=textLayer;
         }
         else
         {
@@ -966,7 +982,7 @@ public static class GuiRenderService
         if (node.Type == "TextBox")
         {
             var textStroke = textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 10), Math.Max(1, height - 8), node.MultiLine || node.TextScaled, ForegroundFor(node), textStrokes, leftAligned: true, topAligned: node.MultiLine)
+                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 10), Math.Max(1, height - 8), node.MultiLine || node.TextScaled, ForegroundFor(node), textStrokes, TextHorizontal(node), TextVertical(node))
                 : null;
             var input = new TextBox
             {
@@ -978,16 +994,18 @@ public static class GuiRenderService
                 AcceptsReturn = node.MultiLine,
                 IsReadOnly = textChanged is null || !node.TextEditable,
                 TextWrapping = node.MultiLine || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
-                VerticalContentAlignment = node.MultiLine ? VerticalAlignment.Top : VerticalAlignment.Center
+                TextAlignment = TextHorizontal(node),
+                VerticalContentAlignment = TextVertical(node)
             };
             var placeholder = new TextBlock
             {
                 Text = node.PlaceholderText,
                 Foreground = ForegroundFor(node),
                 Opacity = .55,
-                Margin = new Thickness(6, node.MultiLine ? 4 : 0, 4, 0),
-                VerticalAlignment = node.MultiLine ? VerticalAlignment.Top : VerticalAlignment.Center,
-                TextWrapping = node.MultiLine ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                Margin = new Thickness(5,4,5,4),
+                TextAlignment = TextHorizontal(node),
+                VerticalAlignment = TextVertical(node),
+                TextWrapping = node.MultiLine || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 IsHitTestVisible = false
             };
             placeholder.Visibility = string.IsNullOrEmpty(node.Text) && !string.IsNullOrEmpty(node.PlaceholderText) ? Visibility.Visible : Visibility.Collapsed;
@@ -1021,6 +1039,15 @@ public static class GuiRenderService
             textBox.Children.Add(placeholder);
             return textBox;
         }
+        if(node.Type=="TextLabel")
+        {
+            var label=new Grid { Background=background };
+            label.Children.Add(textStrokes.Count>0
+                ?new StrokeTextVisual(node.Text,fontSize,width,height,node.TextWrapped||node.TextScaled,ForegroundFor(node),textStrokes,TextHorizontal(node),TextVertical(node))
+                :new TextBlock { Text=node.Text,Foreground=ForegroundFor(node),FontSize=fontSize,TextAlignment=TextHorizontal(node),
+                    VerticalAlignment=TextVertical(node),TextWrapping=node.TextWrapped||node.TextScaled?TextWrapping.Wrap:TextWrapping.NoWrap });
+            return label;
+        }
         FrameworkElement? visual = node.Type switch
         {
             "Frame" or "CanvasGroup" or "UICanvasGroup" => new Border { Background = background },
@@ -1029,12 +1056,11 @@ public static class GuiRenderService
             "VideoFrame" => CreateVideoFrame(node, project, background, propertyChanged),
             "ImageLabel" => CreateImageLabel(node, project, background),
             "ImageButton" => CreateImageButton(node, project, background),
-            "TextLabel" => textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, width, height, node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes)
-                : new TextBlock { Text = node.Text, Foreground = ForegroundFor(node), Background = background, FontSize = fontSize, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap },
             "TextButton" => new Button { Content = textStrokes.Count > 0
-                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes)
-                : node.TextScaled || node.TextWrapped ? new TextBlock { Text = node.Text, FontSize = fontSize, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap, TextAlignment = TextAlignment.Center } : node.Text, Foreground = ForegroundFor(node), Background = background, FontSize = fontSize, Padding = new Thickness(2) },
+                ? new StrokeTextVisual(node.Text, fontSize, Math.Max(1, width - 4), Math.Max(1, height - 4), node.TextWrapped || node.TextScaled, ForegroundFor(node), textStrokes,TextHorizontal(node),TextVertical(node))
+                : new TextBlock { Text = node.Text, FontSize = fontSize, TextWrapping = node.TextWrapped || node.TextScaled ? TextWrapping.Wrap : TextWrapping.NoWrap, TextAlignment = TextHorizontal(node) },
+                Foreground = ForegroundFor(node), Background = background, FontSize = fontSize, Padding = new Thickness(2),
+                HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=textStrokes.Count>0?VerticalAlignment.Center:TextVertical(node) },
             _ => null
         };
         if (visual is Button button)
@@ -1105,19 +1131,19 @@ public static class GuiRenderService
     {
         private readonly double fontSize;
         private readonly bool wraps;
-        private readonly bool leftAligned;
-        private readonly bool topAligned;
+        private readonly TextAlignment horizontal;
+        private readonly VerticalAlignment vertical;
         private readonly Brush foreground;
         private readonly IReadOnlyList<SceneNode> strokes;
         private string text;
 
-        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, bool leftAligned = false, bool topAligned = false)
+        public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical)
         {
             this.text = text;
             this.fontSize = fontSize;
             this.wraps = wraps;
-            this.leftAligned = leftAligned;
-            this.topAligned = topAligned;
+            this.horizontal = horizontal;
+            this.vertical = vertical;
             this.foreground = foreground;
             this.strokes = strokes;
             Width = width;
@@ -1148,9 +1174,11 @@ public static class GuiRenderService
                 MaxTextHeight = Math.Max(1, ActualHeight)
             };
             formatted.MaxTextWidth = wraps ? Math.Max(1, ActualWidth) : Math.Max(1, formatted.WidthIncludingTrailingWhitespace);
-            formatted.TextAlignment = wraps && !leftAligned ? TextAlignment.Center : TextAlignment.Left;
-            var left = leftAligned ? 5 : wraps ? 0 : Math.Max(0, (ActualWidth - formatted.WidthIncludingTrailingWhitespace) * .5);
-            var top = topAligned ? 4 : Math.Max(0, (ActualHeight - formatted.Height) * .5);
+            formatted.TextAlignment = wraps ? horizontal : TextAlignment.Left;
+            var spareWidth=Math.Max(0,ActualWidth-formatted.WidthIncludingTrailingWhitespace);
+            var left=wraps?0:horizontal==TextAlignment.Right?spareWidth:horizontal==TextAlignment.Center?spareWidth*.5:0;
+            var spareHeight=Math.Max(0,ActualHeight-formatted.Height);
+            var top=vertical==VerticalAlignment.Bottom?spareHeight:vertical==VerticalAlignment.Center?spareHeight*.5:0;
             var geometry = formatted.BuildGeometry(new Point(left, top));
             foreach (var stroke in strokes.OrderBy(child => child.ZIndex))
             {

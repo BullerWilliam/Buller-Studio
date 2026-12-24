@@ -2062,6 +2062,54 @@
           "Typed grid start corner/alignment/sort with persisted local placement geometry, native fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-part-handles-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPartHandlesSmoke/LocalPartHandlesSmoke.csproj",
+      "source": "SmokeTests/LocalPartHandlesSmoke/Program.cs",
+      "coverage": {
+        "Handles": [
+          "Typed face/axis mask, local BasePart target, color and visibility, persistence and rotated preview geometry; no native visual or drag behavior"
+        ],
+        "ArcHandles": [
+          "Typed face/axis mask, local BasePart target, color and visibility, persistence and rotated preview geometry; no native visual or drag behavior"
+        ]
+      }
+    },
+    {
+      "id": "tween-cframe-transform-headless",
+      "platform": "headless",
+      "project": "SmokeTests/TweenCFrameTransformSmoke/TweenCFrameTransformSmoke.csproj",
+      "source": "SmokeTests/TweenCFrameTransformSmoke/Program.cs",
+      "coverage": {
+        "MeshPart": [
+          "Physical CFrame interpolation with pause/resume/cancel/replacement"
+        ],
+        "CFrameValue": [
+          "Interpolated rigid frame values"
+        ],
+        "Attachment": [
+          "Local frame interpolation"
+        ]
+      }
+    },
+    {
+      "id": "local-text-alignment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextAlignmentSmoke/LocalTextAlignmentSmoke.csproj",
+      "source": "SmokeTests/LocalTextAlignmentSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent typed horizontal/vertical text alignment with signal validation, clone and editor fields; WPF rendered fixture compile only"
+        ],
+        "TextButton": [
+          "Persistent typed horizontal/vertical text alignment with signal validation, clone and editor fields; WPF rendered fixture compile only"
+        ],
+        "TextBox": [
+          "Persistent typed horizontal/vertical text alignment with signal validation, clone and editor fields; WPF rendered fixture compile only"
+        ]
+      }
     }
   ]
 }

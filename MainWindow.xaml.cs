@@ -1712,20 +1712,20 @@ public partial class MainWindow : Window
             AddObjectReferenceField("Adornee", selected, FindSceneNode(selected.Adornee));
             AddClearAdorneeButton(selected);
             AddCheckField("Visible", data.Visible);
-            if (selected.Type != "SurfaceSelection") AddCheckField("AlwaysOnTop", data.AlwaysOnTop);
-            if (selected.Type is not ("LineHandleAdornment" or "WireframeHandleAdornment" or "SurfaceSelection"))
+            if (selected.Type != "SurfaceSelection" && !LocalHandleAdornmentData.IsPartHandles(selected)) AddCheckField("AlwaysOnTop", data.AlwaysOnTop);
+            if (selected.Type is not ("LineHandleAdornment" or "WireframeHandleAdornment" or "SurfaceSelection") && !LocalHandleAdornmentData.IsPartHandles(selected))
             {
                 AddCheckField("DoubleSided", data.DoubleSided);
                 if(selected.Type!="ImageHandleAdornment")AddComboField("Shading", LocalHandleAdornmentData.Shadings, data.Shading);
             }
-            if (selected.Type != "SurfaceSelection")
+            if (selected.Type != "SurfaceSelection" && !LocalHandleAdornmentData.IsPartHandles(selected))
             {
                 AddComboField("AdornCullingMode", LocalHandleAdornmentData.CullingModes, data.AdornCullingMode);
                 AddTextField("ZIndex", data.ZIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             AddTextField("Color3", VectorText(data.Color));
             AddTextField("Transparency", data.Transparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if (selected.Type != "SurfaceSelection")
+            if (selected.Type != "SurfaceSelection" && !LocalHandleAdornmentData.IsPartHandles(selected))
             {
                 AddTextField("CFrame", VectorText(data.Frame));
                 AddTextField("SizeRelativeOffset", VectorText(data.SizeRelativeOffset));
@@ -1734,6 +1734,19 @@ public partial class MainWindow : Window
             {
                 AddComboField("TargetSurface", LocalHandleAdornmentData.TargetSurfaces, data.TargetSurface);
                 AddLabel("Basic oriented bounding-box face preview.");
+            }
+            else if (LocalHandleAdornmentData.IsPartHandles(selected))
+            {
+                if(selected.Type=="Handles")
+                {
+                    AddComboField("Style",LocalHandleAdornmentData.HandlesStyles,data.HandlesStyle);
+                    for(int i=0;i<LocalHandleAdornmentData.TargetSurfaces.Length;i++)
+                        AddCheckField("Handle face "+LocalHandleAdornmentData.TargetSurfaces[i],(data.HandlesFaces&(1<<i))!=0);
+                }
+                else
+                    for(int i=0;i<LocalHandleAdornmentData.ArcAxisNames.Length;i++)
+                        AddCheckField("Arc axis "+LocalHandleAdornmentData.ArcAxisNames[i],(data.ArcAxes&(1<<i))!=0);
+                AddLabel("Basic visual preview; drag and mouse interaction callbacks are not supported.");
             }
             else if (selected.Type == "ImageHandleAdornment")
             {
@@ -2603,6 +2616,8 @@ public partial class MainWindow : Window
             AddTextField("TextSize", node.TextSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("TextTransparency", node.TextTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddCheckField("TextScaled", node.TextScaled);
+            AddComboField("TextXAlignment", ["Left", "Center", "Right"], node.TextXAlignment);
+            AddComboField("TextYAlignment", ["Top", "Center", "Bottom"], node.TextYAlignment);
             if (node.Type is "TextLabel" or "TextButton") AddCheckField("TextWrapped", node.TextWrapped);
             if (node.Type == "TextBox")
             {
@@ -4815,6 +4830,24 @@ public partial class MainWindow : Window
         }
         if(LocalWrapData.IsWrap(target)&&property=="Enabled"&&target.Type=="WrapLayer")
         {(target.LocalWrap??=new LocalWrapData()).Enabled=box.IsChecked==true;RecordEdit();return;}
+        if(LocalHandleAdornmentData.IsPartHandles(target))
+        {
+            bool arc=target.Type=="ArcHandles";
+            string prefix=arc?"Arc axis ":"Handle face ";
+            if(property.StartsWith(prefix,StringComparison.Ordinal))
+            {
+                var names=arc?LocalHandleAdornmentData.ArcAxisNames:LocalHandleAdornmentData.TargetSurfaces;
+                int bit=Array.IndexOf(names,property[prefix.Length..]);
+                if(bit>=0)
+                {
+                    var data=target.LocalHandleAdornment??=new LocalHandleAdornmentData();
+                    int mask=arc?data.ArcAxes:data.HandlesFaces;
+                    mask=box.IsChecked==true?mask|(1<<bit):mask&~(1<<bit);
+                    if(arc)data.ArcAxes=mask;else data.HandlesFaces=mask;
+                    renderer?.UpdateNode(target,project);RecordEdit();return;
+                }
+            }
+        }
         if (LocalHandleAdornmentData.IsLocalAdornment(target) && property is ("Visible" or "AlwaysOnTop" or "DoubleSided" or "Hollow"))
         {
             var data = target.LocalHandleAdornment ??= new LocalHandleAdornmentData();
@@ -5023,6 +5056,7 @@ public partial class MainWindow : Window
             if (property == "Shading" && LocalHandleAdornmentData.Shadings.Contains(value)) data.Shading = value;
             if (property == "AdornCullingMode" && LocalHandleAdornmentData.CullingModes.Contains(value)) data.AdornCullingMode = value;
             if (target.Type == "SurfaceSelection" && property == "TargetSurface" && LocalHandleAdornmentData.TargetSurfaces.Contains(value)) data.TargetSurface = value;
+            if(target.Type=="Handles"&&property=="Style"&&LocalHandleAdornmentData.HandlesStyles.Contains(value))data.HandlesStyle=value;
             renderer?.UpdateNode(target, project);
         }
         if (target.Type == "ControllerPartSensor")
@@ -5085,6 +5119,8 @@ public partial class MainWindow : Window
         if (property == "RelativeTo" && target.Type == "Torque" && value is ("World" or "Attachment0" or "Attachment1")) target.RelativeTo = value;
         if (property == "VelocityConstraintMode" && target.Type == "LinearVelocity" && value is ("Vector" or "Line" or "Plane")) target.VelocityConstraintMode = value;
         if (property == "ForceLimitMode" && target.Type == "LinearVelocity" && value is ("Magnitude" or "PerAxis")) target.ForceLimitMode = value;
+        if (property == "TextXAlignment" && target.Type is ("TextLabel" or "TextButton" or "TextBox") && value is ("Left" or "Center" or "Right")) target.TextXAlignment=value;
+        if (property == "TextYAlignment" && target.Type is ("TextLabel" or "TextButton" or "TextBox") && value is ("Top" or "Center" or "Bottom")) target.TextYAlignment=value;
         if (property == "LayoutDirection") target.LayoutDirection = value;
         if (property == "FillDirection" && target.Type == "UIListLayout" && value is ("Horizontal" or "Vertical")) target.LayoutDirection = value;
         if (property == "HorizontalAlignment" && target.Type is ("UIListLayout" or "UIGridLayout") && value is ("Left" or "Center" or "Right")) target.HorizontalAlignment = value;
@@ -5521,7 +5557,7 @@ public partial class MainWindow : Window
             ? (parent.Type == "StarterGui"
                 ? new (string Type, string Name)[] { ("ScreenGui", "ScreenGui"), ("Folder", "Folder"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") }
                 : new (string Type, string Name)[] { ("Frame", "Frame"), ("Path2D", "Path2D"), ("InputActionLabel", "InputActionLabel"), ("CanvasGroup", "CanvasGroup"), ("ScrollingFrame", "ScrollingFrame"), ("ViewportFrame", "ViewportFrame"), ("VideoFrame", "VideoFrame"), ("ImageLabel", "ImageLabel"), ("TextLabel", "TextLabel"), ("ImageButton", "ImageButton"), ("TextButton", "TextButton"), ("TextBox", "TextBox"), ("UIDragDetector", "UIDragDetector"), ("UICorner", "UICorner"), ("UIOutline", "UIOutline"), ("UIStroke", "UIStroke"), ("UIGradient", "UIGradient"), ("UIShadow", "UIShadow"), ("UIPadding", "UIPadding"), ("UIScale", "UIScale"), ("UIListLayout", "UIListLayout"), ("UIGridLayout", "UIGridLayout"), ("UITableLayout", "UITableLayout"), ("UIPageLayout", "UIPageLayout"), ("UIAspectRatio", "UIAspectRatio"), ("UIAspectRatioConstraint", "UIAspectRatioConstraint"), ("UISizeConstraint", "UISizeConstraint"), ("UITextSizeConstraint", "UITextSizeConstraint"), ("UIFlexItem", "UIFlexItem"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Folder", "Folder"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") })
-            : new (string Type, string Name)[] { ("Part", "Part"), ("Ball", "Ball"), ("Cylinder", "Cylinder"), ("WedgePart", "WedgePart"), ("CornerWedgePart", "CornerWedgePart"), ("TrussPart", "TrussPart"), ("SpawnLocation", "SpawnLocation"), ("Seat", "Seat"), ("VehicleSeat", "VehicleSeat"), ("MeshPart", "MeshPart"), ("UnionOperation", "UnionOperation"), ("Camera", "Camera"), ("Attachment", "Attachment"), ("SpecialMesh", "SpecialMesh"), ("BlockMesh", "BlockMesh"), ("CylinderMesh", "CylinderMesh"), ("FileMesh", "FileMesh"), ("Beam", "Beam"), ("Trail", "Trail"), ("BodyForce", "BodyForce"), ("BodyThrust", "BodyThrust"), ("BodyVelocity", "BodyVelocity"), ("BodyPosition", "BodyPosition"), ("BodyGyro", "BodyGyro"), ("BodyAngularVelocity", "BodyAngularVelocity"), ("RocketPropulsion", "RocketPropulsion"), ("VectorForce", "VectorForce"), ("LineForce", "LineForce"), ("Torque", "Torque"), ("SpringConstraint", "SpringConstraint"), ("TorsionSpringConstraint", "TorsionSpringConstraint"), ("RopeConstraint", "RopeConstraint"), ("RodConstraint", "RodConstraint"), ("BallSocketConstraint", "BallSocketConstraint"), ("HingeConstraint", "HingeConstraint"), ("PrismaticConstraint", "PrismaticConstraint"), ("CylindricalConstraint", "CylindricalConstraint"), ("PlaneConstraint", "PlaneConstraint"), ("UniversalConstraint", "UniversalConstraint"), ("RigidConstraint", "RigidConstraint"), ("LinearVelocity", "LinearVelocity"), ("AlignPosition", "AlignPosition"), ("PointLight", "PointLight"), ("SpotLight", "SpotLight"), ("SurfaceLight", "SurfaceLight"), ("Decal", "Decal"), ("Texture", "Texture"), ("Sound", "Sound"), ("ProximityPrompt", "ProximityPrompt"), ("ClickDetector", "ClickDetector"), ("Highlight", "Highlight"), ("SelectionBox", "SelectionBox"), ("SelectionSphere", "SelectionSphere"), ("BoxHandleAdornment", "BoxHandleAdornment"), ("SphereHandleAdornment", "SphereHandleAdornment"), ("CylinderHandleAdornment", "CylinderHandleAdornment"), ("ConeHandleAdornment", "ConeHandleAdornment"), ("PyramidHandleAdornment", "PyramidHandleAdornment"), ("LineHandleAdornment", "LineHandleAdornment"), ("WireframeHandleAdornment", "WireframeHandleAdornment"), ("ImageHandleAdornment", "ImageHandleAdornment"), ("SurfaceSelection", "SurfaceSelection"), ("ForceField", "ForceField"), ("Explosion", "Explosion"), ("WeldConstraint", "WeldConstraint"), ("Weld", "Weld"), ("Motor6D", "Motor6D"), ("NoCollisionConstraint", "NoCollisionConstraint"), ("Humanoid", "Humanoid"), ("ImageLabel", "ImageLabel"), ("Model", "Model"), ("Folder", "Folder"), ("Tool", "Tool"), ("Accessory", "Accessory"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") };
+            : new (string Type, string Name)[] { ("Part", "Part"), ("Ball", "Ball"), ("Cylinder", "Cylinder"), ("WedgePart", "WedgePart"), ("CornerWedgePart", "CornerWedgePart"), ("TrussPart", "TrussPart"), ("SpawnLocation", "SpawnLocation"), ("Seat", "Seat"), ("VehicleSeat", "VehicleSeat"), ("MeshPart", "MeshPart"), ("UnionOperation", "UnionOperation"), ("Camera", "Camera"), ("Attachment", "Attachment"), ("SpecialMesh", "SpecialMesh"), ("BlockMesh", "BlockMesh"), ("CylinderMesh", "CylinderMesh"), ("FileMesh", "FileMesh"), ("Beam", "Beam"), ("Trail", "Trail"), ("BodyForce", "BodyForce"), ("BodyThrust", "BodyThrust"), ("BodyVelocity", "BodyVelocity"), ("BodyPosition", "BodyPosition"), ("BodyGyro", "BodyGyro"), ("BodyAngularVelocity", "BodyAngularVelocity"), ("RocketPropulsion", "RocketPropulsion"), ("VectorForce", "VectorForce"), ("LineForce", "LineForce"), ("Torque", "Torque"), ("SpringConstraint", "SpringConstraint"), ("TorsionSpringConstraint", "TorsionSpringConstraint"), ("RopeConstraint", "RopeConstraint"), ("RodConstraint", "RodConstraint"), ("BallSocketConstraint", "BallSocketConstraint"), ("HingeConstraint", "HingeConstraint"), ("PrismaticConstraint", "PrismaticConstraint"), ("CylindricalConstraint", "CylindricalConstraint"), ("PlaneConstraint", "PlaneConstraint"), ("UniversalConstraint", "UniversalConstraint"), ("RigidConstraint", "RigidConstraint"), ("LinearVelocity", "LinearVelocity"), ("AlignPosition", "AlignPosition"), ("PointLight", "PointLight"), ("SpotLight", "SpotLight"), ("SurfaceLight", "SurfaceLight"), ("Decal", "Decal"), ("Texture", "Texture"), ("Sound", "Sound"), ("ProximityPrompt", "ProximityPrompt"), ("ClickDetector", "ClickDetector"), ("Highlight", "Highlight"), ("SelectionBox", "SelectionBox"), ("SelectionSphere", "SelectionSphere"), ("BoxHandleAdornment", "BoxHandleAdornment"), ("SphereHandleAdornment", "SphereHandleAdornment"), ("CylinderHandleAdornment", "CylinderHandleAdornment"), ("ConeHandleAdornment", "ConeHandleAdornment"), ("PyramidHandleAdornment", "PyramidHandleAdornment"), ("LineHandleAdornment", "LineHandleAdornment"), ("WireframeHandleAdornment", "WireframeHandleAdornment"), ("ImageHandleAdornment", "ImageHandleAdornment"), ("SurfaceSelection", "SurfaceSelection"), ("Handles", "Handles"), ("ArcHandles", "ArcHandles"), ("ForceField", "ForceField"), ("Explosion", "Explosion"), ("WeldConstraint", "WeldConstraint"), ("Weld", "Weld"), ("Motor6D", "Motor6D"), ("NoCollisionConstraint", "NoCollisionConstraint"), ("Humanoid", "Humanoid"), ("ImageLabel", "ImageLabel"), ("Model", "Model"), ("Folder", "Folder"), ("Tool", "Tool"), ("Accessory", "Accessory"), ("BoolValue", "BoolValue"), ("IntValue", "IntValue"), ("NumberValue", "NumberValue"), ("StringValue", "StringValue"), ("Script", $"Script{project.Scripts.Count + 1}"), ("LocalScript", $"LocalScript{project.Scripts.Count + 1}") };
         choices = choices.Concat(new (string Type, string Name)[] { ("Team", "Team"), ("Animation", "Animation"), ("AnimationController", "AnimationController"), ("Animator", "Animator"), ("IKControl", "IKControl"), ("ControllerPartSensor", "ControllerPartSensor"), ("ControllerManager", "ControllerManager"), ("GroundController", "GroundController"), ("AirController", "AirController"), ("ClimbController", "ClimbController"), ("SwimController", "SwimController"), ("AnimationConstraint", "AnimationConstraint"), ("BodyColors", "BodyColors"), ("PathfindingModifier", "PathfindingModifier"), ("PathfindingLink", "PathfindingLink"), ("Configuration", "Configuration"), ("BindableEvent", "BindableEvent"), ("BindableFunction", "BindableFunction"), ("RemoteEvent", "RemoteEvent"), ("UnreliableRemoteEvent", "UnreliableRemoteEvent"), ("RemoteFunction", "RemoteFunction"), ("AlignOrientation", "AlignOrientation"), ("AngularVelocity", "AngularVelocity"), ("SoundGroup", "SoundGroup"), ("PitchShiftSoundEffect", "PitchShiftSoundEffect"), ("DistortionSoundEffect", "DistortionSoundEffect"), ("EqualizerSoundEffect", "EqualizerSoundEffect"), ("ChorusSoundEffect", "ChorusSoundEffect"), ("CompressorSoundEffect", "CompressorSoundEffect"), ("EchoSoundEffect", "EchoSoundEffect"), ("FlangeSoundEffect", "FlangeSoundEffect"), ("TremoloSoundEffect", "TremoloSoundEffect"), ("ReverbSoundEffect", "ReverbSoundEffect"), ("ModuleScript", $"ModuleScript{project.Scripts.Count + 1}"), ("Vector2Value", "Vector2Value"), ("Vector3Value", "Vector3Value"), ("CFrameValue", "CFrameValue"), ("RayValue", "RayValue"), ("BrickColorValue", "BrickColorValue"), ("Color3Value", "Color3Value"), ("ObjectValue", "ObjectValue"), ("IntConstrainedValue", "IntConstrainedValue"), ("DoubleConstrainedValue", "DoubleConstrainedValue"), ("Sky", "Sky"), ("Atmosphere", "Atmosphere"), ("Clouds", "Clouds"), ("BloomEffect", "BloomEffect"), ("BlurEffect", "BlurEffect"), ("ColorCorrectionEffect", "ColorCorrectionEffect"), ("SunRaysEffect", "SunRaysEffect"), ("DepthOfFieldEffect", "DepthOfFieldEffect"), ("ColorGradingEffect", "ColorGradingEffect"), ("SurfaceAppearance", "SurfaceAppearance"), ("Fire", "Fire"), ("Smoke", "Smoke"), ("Sparkles", "Sparkles"), ("ParticleEmitter", "ParticleEmitter"), ("BillboardGui", "BillboardGui"), ("SurfaceGui", "SurfaceGui") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type is "Ball" or "Cylinder" ? "Part" : choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("StyleDerive", "StyleDerive"), ("StyleLink", "StyleLink"), ("Actor", "Actor"), ("AvatarRules", "AvatarRules"), ("AvatarAccessoryRules", "AvatarAccessoryRules"), ("AvatarAnimationRules", "AvatarAnimationRules"), ("AvatarBodyRules", "AvatarBodyRules"), ("AvatarClothingRules", "AvatarClothingRules"), ("AvatarCollisionRules", "AvatarCollisionRules"), ("AudioFader", "AudioFader"), ("AudioDistortion", "AudioDistortion"), ("AudioGate", "AudioGate"), ("AudioLimiter", "AudioLimiter"), ("AudioCompressor", "AudioCompressor"), ("AudioEqualizer", "AudioEqualizer"), ("AudioChorus", "AudioChorus"), ("AudioEcho", "AudioEcho"), ("AudioChannelMixer", "AudioChannelMixer"), ("AudioChannelSplitter", "AudioChannelSplitter"), ("AudioEmitter", "AudioEmitter"), ("AudioListener", "AudioListener"), ("AudioFilter", "AudioFilter"), ("AudioDeviceOutput", "AudioDeviceOutput"), ("Wire", "Wire"), ("StyleSheet", "StyleSheet"), ("StyleRule", "StyleRule"), ("InputContext", "InputContext"), ("InputAction", "InputAction"), ("InputBinding", "InputBinding"), ("ExperienceInviteOptions", "ExperienceInviteOptions"), ("TeleportOptions", "TeleportOptions"), ("LocalizationTable", "LocalizationTable"), ("Shirt", "Shirt"), ("Pants", "Pants"), ("ShirtGraphic", "ShirtGraphic"), ("CharacterMesh", "CharacterMesh"), ("Bone", "Bone"), ("KeyframeSequence", "KeyframeSequence"), ("CurveAnimation", "CurveAnimation"), ("Keyframe", "Keyframe"), ("KeyframeMarker", "KeyframeMarker"), ("MarkerCurve", "MarkerCurve"), ("Pose", "Pose"), ("NumberPose", "NumberPose"), ("FloatCurve", "FloatCurve"), ("RotationCurve", "RotationCurve"), ("Vector3Curve", "Vector3Curve"), ("CompositeValueCurve", "CompositeValueCurve"), ("EulerRotationCurve", "EulerRotationCurve") })
@@ -5540,7 +5576,7 @@ public partial class MainWindow : Window
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         choices = choices.Concat(new (string Type, string Name)[] { ("MaterialVariant", "MaterialVariant"), ("TerrainDetail", "TerrainDetail") })
             .Where(choice => GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
-        choices = choices.Concat(new (string Type, string Name)[] { ("BoxHandleAdornment", "BoxHandleAdornment"), ("SphereHandleAdornment", "SphereHandleAdornment"), ("CylinderHandleAdornment", "CylinderHandleAdornment"), ("ConeHandleAdornment", "ConeHandleAdornment"), ("PyramidHandleAdornment", "PyramidHandleAdornment"), ("LineHandleAdornment", "LineHandleAdornment"), ("WireframeHandleAdornment", "WireframeHandleAdornment"), ("ImageHandleAdornment", "ImageHandleAdornment"), ("SurfaceSelection", "SurfaceSelection") })
+        choices = choices.Concat(new (string Type, string Name)[] { ("BoxHandleAdornment", "BoxHandleAdornment"), ("SphereHandleAdornment", "SphereHandleAdornment"), ("CylinderHandleAdornment", "CylinderHandleAdornment"), ("ConeHandleAdornment", "ConeHandleAdornment"), ("PyramidHandleAdornment", "PyramidHandleAdornment"), ("LineHandleAdornment", "LineHandleAdornment"), ("WireframeHandleAdornment", "WireframeHandleAdornment"), ("ImageHandleAdornment", "ImageHandleAdornment"), ("SurfaceSelection", "SurfaceSelection"), ("Handles", "Handles"), ("ArcHandles", "ArcHandles") })
             .Where(choice => !choices.Any(existing => existing.Type == choice.Type) && GameProjectStore.CanParentNode(project, new SceneNode { Type = choice.Type, Name = choice.Name }, parent)).ToArray();
         var menu = new ContextMenu { PlacementTarget = placementTarget, StaysOpen = true };
         var search = new TextBox { Width = 190, Margin = new Thickness(5), Padding = new Thickness(5, 3, 5, 3), ToolTip = "Search objects" };
@@ -6739,7 +6775,7 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "AutomaticSize", "SizeConstraint", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "AutomaticSize", "SizeConstraint", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
@@ -6762,6 +6798,8 @@ public partial class MainWindow : Window
         if (receiver == "Enum.HorizontalAlignment") return ["Left", "Center", "Right"];
         if (receiver == "Enum.VerticalAlignment") return ["Top", "Center", "Bottom"];
         if (receiver == "Enum.SortOrder") return ["Name", "LayoutOrder"];
+        if (receiver == "Enum.TextXAlignment") return ["Left", "Center", "Right"];
+        if (receiver == "Enum.TextYAlignment") return ["Top", "Center", "Bottom"];
         if (receiver == "Enum.SizeConstraint") return ["RelativeXY", "RelativeXX", "RelativeYY"];
         if (receiver == "Enum.AutomaticSize") return ["None", "X", "Y", "XY"];
         if (receiver == "Enum.PositionAlignmentMode") return ["OneAttachment", "TwoAttachment"];
@@ -7009,7 +7047,7 @@ public partial class MainWindow : Window
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("ClipsDescendants");
         if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollingEnabled", "ScrollingDirection"]);
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
-        if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextScaled"]);
+        if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextScaled", "TextXAlignment", "TextYAlignment"]);
         if (node.Type is "TextLabel" or "TextButton") members.Add("TextWrapped");
         if (node.Type is "TextButton" or "ImageButton") members.Add("AutoButtonColor");
         if (node.Type == "TextBox") members.AddRange(["MultiLine", "TextEditable", "ClearTextOnFocus", "PlaceholderText"]);
