@@ -166,6 +166,7 @@ public partial class PlayerWindow : Window
                 }
                 if (LegacyAnnouncementService.IsAnnouncement(node)) { RefreshLegacyAnnouncements(); return; }
                 if (node.Type == "Sound") return;
+                if (property == "GuiState") return;
                 var isGuiNode = node.Id == project.Gui.Id
                     || GameProjectStore.Flatten(project.Gui.Children).Any(guiNode => guiNode.Id == node.Id)
                     || node.Id == playerGui.Id
@@ -400,6 +401,7 @@ public partial class PlayerWindow : Window
 
     private void UpdateTimer_Tick(object? sender, EventArgs e)
     {
+        runtime?.UpdateLocalGuiStateSamples(GuiRenderService.ReadLocalGuiInteractionStates(GameGuiCanvas));
         runtime?.SetLocalReducedMotion(!SystemParameters.ClientAreaAnimation);
         var now = Stopwatch.GetTimestamp();
         var elapsed = Math.Clamp((float)Stopwatch.GetElapsedTime(lastUpdateTimestamp, now).TotalSeconds, .001f, .25f);

@@ -944,9 +944,9 @@ public static class GameProjectStore
             .Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var adornment in Flatten(project).Where(node => node.Type is ("SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui") && node.Adornee.Length > 0))
             if (!validAdorneeIds.Contains(adornment.Adornee)) adornment.Adornee = string.Empty;
-        var validHandleTargets = Flatten(project).Where(SceneNodeTypes.IsBasePart).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var validHandleTargets = Flatten(project).Where(node => SceneNodeTypes.IsBasePart(node) || node.Type == "Terrain").ToDictionary(node => node.Id, StringComparer.Ordinal);
         foreach (var handle in Flatten(project).Where(node => LocalHandleAdornmentData.IsHandle(node) && node.Adornee.Length > 0))
-            if (!validHandleTargets.Contains(handle.Adornee)) handle.Adornee = string.Empty;
+            if (!validHandleTargets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentData.CanTarget(handle, target)) handle.Adornee = string.Empty;
         var validCameraIds = Flatten(project).Where(node => node.Type == "Camera").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var viewport in Flatten(project).Where(node => node.Type == "ViewportFrame" && node.ViewportCurrentCameraId.Length > 0))
             if (!validCameraIds.Contains(viewport.ViewportCurrentCameraId)) viewport.ViewportCurrentCameraId = string.Empty;
@@ -1637,7 +1637,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
         if (LocalHandleAdornmentData.IsHandle(node)) return LocalHandleAdornmentData.CanParent(node, parentType);
-        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment") return AdornmentMetadata.IsFolderTree(node);
+        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment") return AdornmentMetadata.IsFolderTree(node);
         if (node.Type is "SelectionBox" or "SelectionSphere")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Highlight")

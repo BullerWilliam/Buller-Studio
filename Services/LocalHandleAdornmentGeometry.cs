@@ -10,7 +10,7 @@ public static class LocalHandleAdornmentGeometry
     public static bool TryCreate(SceneNode adornment, SceneNode target, out LocalHandlePreview preview)
     {
         preview = null!;
-        if (!LocalHandleAdornmentData.IsHandle(adornment) || !SceneNodeTypes.IsBasePart(target) || adornment.Adornee != target.Id) return false;
+        if (!LocalHandleAdornmentData.IsHandle(adornment) || adornment.Type == "WireframeHandleAdornment" || !SceneNodeTypes.IsBasePart(target) || adornment.Adornee != target.Id) return false;
         var data = adornment.LocalHandleAdornment ?? new LocalHandleAdornmentData();
         if (!data.Visible || !float.IsFinite(data.Transparency) || data.Transparency >= 1 || data.Transparency < 0
             || data.SizeRelativeOffset is not { Length: 3 } || !data.SizeRelativeOffset.All(float.IsFinite)

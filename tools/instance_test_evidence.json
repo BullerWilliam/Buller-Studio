@@ -1890,6 +1890,17 @@
           "Actual attached seat occupancy identity and transfers, false/nil exit, owner/detach lifecycle; no new seating simulation"
         ]
       }
+    },
+    {
+      "id": "local-wireframe-adornment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalWireframeAdornmentSmoke/LocalWireframeAdornmentSmoke.csproj",
+      "source": "SmokeTests/LocalWireframeAdornmentSmoke/Program.cs",
+      "coverage": {
+        "WireframeHandleAdornment": [
+          "Typed scale/thickness and local line/path authoring, atomic input and cap, transformed world line preview, target/ref/clone/persistence; AddText and native visual/interaction unsupported"
+        ]
+      }
     }
   ]
 }

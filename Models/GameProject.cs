@@ -582,6 +582,7 @@ public sealed class SceneNode
     public float ShrinkRatio { get; set; }
     public string ItemLineAlignment { get; set; } = "Automatic";
     public bool Visible { get; set; } = true;
+    public bool GuiInteractable { get; set; } = true;
     public string SkyboxFront { get; set; } = string.Empty;
     public string SkyboxBack { get; set; } = string.Empty;
     public string SkyboxLeft { get; set; } = string.Empty;

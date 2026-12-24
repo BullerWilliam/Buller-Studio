@@ -23,7 +23,7 @@ public sealed partial class LuaXRuntime
         var data = node.LocalHandleAdornment ?? new LocalHandleAdornmentData();
         return name switch
         {
-            "Adornee" => FindNode(node.Adornee) is { } target && IsBasePart(target) ? GetObjectValueReference(node.Adornee) : DynValue.Nil,
+            "Adornee" => FindNode(node.Adornee) is { } target && LocalHandleAdornmentData.CanTarget(node, target) ? GetObjectValueReference(node.Adornee) : DynValue.Nil,
             "Color3" => CreateColor(data.Color[0], data.Color[1], data.Color[2]),
             "Color" => MakeBrickColor(BrickColorPalette.Closest(data.Color[0], data.Color[1], data.Color[2])),
             "Transparency" => DynValue.NewNumber(data.Transparency),
@@ -35,6 +35,7 @@ public sealed partial class LuaXRuntime
             "Sides" => DynValue.NewNumber(data.Sides),
             "Length" => DynValue.NewNumber(data.Length),
             "Thickness" => DynValue.NewNumber(data.Thickness),
+            "Scale" => VectorValue([.. data.WireframeScale]),
             "Radius" => DynValue.NewNumber(data.Radius),
             "Height" => DynValue.NewNumber(data.Height),
             "InnerRadius" => DynValue.NewNumber(data.InnerRadius),
@@ -57,7 +58,7 @@ public sealed partial class LuaXRuntime
         {
             case "Adornee":
                 var reference = value.IsNil() ? null : ReadLiveInstance(value);
-                if (!value.IsNil() && !IsBasePart(reference)) throw new ScriptRuntimeException("Expected a live BasePart or nil.");
+                if (!value.IsNil() && !LocalHandleAdornmentData.CanTarget(node, reference)) throw new ScriptRuntimeException("Expected a supported live adornee or nil.");
                 var id = reference?.Id ?? string.Empty;
                 if (node.Adornee == id) return DynValue.Nil;
                 node.Adornee = id; break;
@@ -99,6 +100,11 @@ public sealed partial class LuaXRuntime
                 var d = (float)value.Number;
                 if ((name == "Size" ? data.PyramidSize : name == "Length" ? data.Length : data.Thickness) == d) return DynValue.Nil;
                 if (name == "Size") data.PyramidSize = d; else if (name == "Length") data.Length = d; else data.Thickness = d; break;
+            case "Scale":
+                if (!TryReadVector3(value, out var scale)) throw new ScriptRuntimeException("Expected finite Vector3.");
+                float[] nextScale = [scale.X, scale.Y, scale.Z];
+                if (data.WireframeScale.SequenceEqual(nextScale)) return DynValue.Nil;
+                data.WireframeScale = nextScale; break;
             case "Size" or "SizeRelativeOffset":
                 if (!TryReadVector3(value, out var vector)) throw new ScriptRuntimeException("Expected finite Vector3.");
                 if (name == "Size" && (vector.X < 0 || vector.Y < 0 || vector.Z < 0)) throw new ScriptRuntimeException("Handle size must be nonnegative.");

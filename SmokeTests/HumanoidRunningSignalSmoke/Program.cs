@@ -133,6 +133,7 @@ var observer = new GameScript { Id=observerNode.Id, Name=observerNode.Name, Sour
         assert(speed>0)
         state.count=state.count+1
         print("OWNER_RUN")
+        print("OWNER_SPEED",speed)
     end)
     """ };
 lifecycleScene.Scripts.Add(observer);
@@ -145,20 +146,28 @@ void Run(string source)
     lifecycleScene.Scripts.Add(step);
     lifecycleRuntime.Run(step.Id);
 }
-void LifeVelocity(float x)
+void LifeVelocity(float x,float z=0)
 {
-    lifecycleRoot.Velocity=[x,0,0];
+    lifecycleRoot.Velocity=[x,0,z];
     lifecycleRuntime.SynchronizeExternalProperty(lifecycleRoot,"Velocity");
     lifecycleRuntime.UpdateAfterPhysicsWithContacts(.02f);
 }
 LifeVelocity(3);
-Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==1);s.character.Parent=nil");
+LifeVelocity(3);
+LifeVelocity(0,3);
+Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==1,'unchanged speed must deduplicate');s.character.Parent=nil");
 LifeVelocity(4);
 Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==1);s.character.Parent=workspace");
-LifeVelocity(4);
-Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==2);game.ServerScriptService.RunningObserver:SetProperty('Enabled',false);assert(not s.connection.Connected)");
+LifeVelocity(3);
+LifeVelocity(3);
+LifeVelocity(0,3);
+Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==2,'same-speed reattach did not deliver a fresh observation');game.ServerScriptService.RunningObserver:SetProperty('Enabled',false);assert(not s.connection.Connected);print('RUNNING_OWNER_DISABLED')");
 LifeVelocity(7);
 Run("local s=require(game.ReplicatedStorage.RunningState);assert(s.count==2);print('RUNNING_OWNER_CLEANUP_OK')");
-if(lifecycleLogs.Count(x=>x=="OWNER_RUN")!=2 || !lifecycleLogs.Contains("RUNNING_OWNER_CLEANUP_OK") || lifecycleLogs.Any(x=>x.Contains("assertion failed",StringComparison.Ordinal)))
-    throw new Exception(string.Join(" | ",lifecycleLogs));
+var lifecycleSpeeds=lifecycleLogs.Where(x=>x.StartsWith("OWNER_SPEED",StringComparison.Ordinal)).ToArray();
+if (!lifecycleSpeeds.SequenceEqual(["OWNER_SPEED\t3","OWNER_SPEED\t3"])
+    || lifecycleLogs.Count(x=>x=="OWNER_RUN")!=2 || !lifecycleLogs.Contains("RUNNING_OWNER_DISABLED")
+    || !lifecycleLogs.Contains("RUNNING_OWNER_CLEANUP_OK")
+    || lifecycleLogs.Any(x=>x.Contains("assertion failed",StringComparison.Ordinal) || x.StartsWith("Script:",StringComparison.Ordinal)))
+    throw new Exception("Same-speed reattach or cleanup regression: " + string.Join(" | ",lifecycleLogs));
 Console.WriteLine("HUMANOID_RUNNING_SIGNAL_OK");

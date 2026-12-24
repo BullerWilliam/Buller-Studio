@@ -1623,7 +1623,30 @@ public sealed class SceneRenderService
         hasSelectionAdornments = workspaceNodes.Any(node => node.Type is "SelectionBox" or "SelectionSphere" || LocalHandleAdornmentData.IsHandle(node));
         foreach (var handle in workspaceNodes.Where(LocalHandleAdornmentData.IsHandle))
         {
-            if (!targets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
+            targets.TryGetValue(handle.Adornee, out var target);
+            if (handle.Type == "WireframeHandleAdornment")
+            {
+                var groups = LocalWireframeAdornmentGeometry.Create(handle,target)
+                    .GroupBy(line => (line.R,line.G,line.B,line.Opacity,line.Thickness));
+                int groupIndex = 0;
+                foreach (var group in groups)
+                {
+                    var lines = new LineBuilder();
+                    foreach (var segment in group)
+                        lines.AddLine(new Vector3(segment.From.X,segment.From.Y,segment.From.Z),new Vector3(segment.To.X,segment.To.Y,segment.To.Z));
+                    var visual = new LineGeometryModel3D
+                    {
+                        Geometry = lines.ToLineGeometry3D(true),
+                        Color = System.Windows.Media.Color.FromScRgb(group.Key.Opacity,group.Key.R,group.Key.G,group.Key.B),
+                        Thickness = group.Key.Thickness,
+                        IsHitTestVisible = false
+                    };
+                    handleAdornmentVisuals[$"{handle.Id}:{groupIndex++}"] = visual;
+                    viewport.Items.Add(visual);
+                }
+                continue;
+            }
+            if (target is null || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
             var frame = preview.WorldFrame;
             var transform = new MatrixTransform3D(new Matrix3D(
                 frame[3], frame[6], frame[9], 0,

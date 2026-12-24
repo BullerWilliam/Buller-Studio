@@ -23,6 +23,14 @@ public sealed partial class LuaXRuntime
         instance.Set("Running", DynValue.NewTable(signal));
     }
 
+    private void PruneHumanoidRunningSnapshots(HashSet<SceneNode> worldNodes)
+    {
+        if (humanoidRunningSpeeds.Count == 0) return;
+        var ids = worldNodes.Where(node => node.Type == "Humanoid").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in humanoidRunningSpeeds.Keys.Where(id => !ids.Contains(id)).ToArray())
+            humanoidRunningSpeeds.Remove(id);
+    }
+
     private float? ReadHumanoidRunningSpeed(SceneNode humanoid, string state, HashSet<SceneNode> worldNodes)
     {
         if (!worldNodes.Contains(humanoid)) return null;

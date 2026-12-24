@@ -34,6 +34,31 @@ public static class GuiRenderService
         if (input is { IsKeyboardFocusWithin: true }) input.Select(start, length);
     }
 
+    public static IReadOnlyList<(SceneNode Node, string State)> ReadLocalGuiInteractionStates(Canvas viewport)
+    {
+        var samples = new List<(SceneNode, string)>();
+        if (!viewport.IsMouseOver) return samples;
+        var leftPressed = Mouse.LeftButton == MouseButtonState.Pressed;
+        var seen = new HashSet<SceneNode>();
+        var pending = new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while (pending.TryPop(out var item))
+        {
+            if (item is UIElement element && (element.Visibility != Visibility.Visible || !element.IsMouseOver)) continue;
+            if (item is Border { Tag: SceneNode node } border && seen.Add(node)
+                && node.Type is ("Frame" or "TextLabel" or "TextButton" or "TextBox" or "ImageLabel" or "ImageButton"
+                    or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "InputActionLabel"))
+            {
+                var button = (border.Child as Grid)?.Children.OfType<Button>().FirstOrDefault();
+                if (node.GuiInteractable)
+                    samples.Add((node, (button is not null ? button.IsPressed : leftPressed) ? "Press" : "Hover"));
+            }
+            for (var i = VisualTreeHelper.GetChildrenCount(item) - 1; i >= 0; i--)
+                pending.Push(VisualTreeHelper.GetChild(item, i));
+        }
+        return samples;
+    }
+
     public static Canvas Render(GameProject project, bool isInteractive, double viewportWidth, double viewportHeight, string? selectedId = null, Action<SceneNode>? activated = null, Action<SceneNode, string>? textChanged = null, SceneNode? screenGuiRoot = null, Action<SceneNode, string>? propertyChanged = null, Action<SceneNode, string, double, double>? dragSignal = null, Action<SceneNode, string>? mouseButtonSignal = null, Action<SceneNode, string, bool>? textFocusSignal = null)
     {
         var canvas = new Canvas { Background = Brushes.Transparent, ClipToBounds = true, IsHitTestVisible = isInteractive };
@@ -943,6 +968,7 @@ public static class GuiRenderService
         };
         if (visual is Button button)
         {
+            button.IsEnabled = node.GuiInteractable;
             if (activated is not null) button.Click += (_, _) => activated(node);
             if (mouseButtonSignal is not null)
             {
