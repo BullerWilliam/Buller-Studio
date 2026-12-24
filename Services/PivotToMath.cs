@@ -25,7 +25,7 @@ internal static class PivotToMath
         {
             node.Position=position;
             node.Rotation=rotation;
-            if(node.Type=="Model")node.HasModelPivot=true;
+            if(SceneNodeTypes.IsModel(node))node.HasModelPivot=true;
         }
         return true;
     }
@@ -39,7 +39,7 @@ internal static class PivotToMath
         return [(float)(x*180/Math.PI),(float)(y*180/Math.PI),(float)(z*180/Math.PI)];
     }
 
-    internal static bool IsPhysical(SceneNode node)=>node.Type=="Model"||SceneNodeTypes.IsBasePart(node);
+    internal static bool IsPhysical(SceneNode node)=>SceneNodeTypes.IsModel(node)||SceneNodeTypes.IsBasePart(node);
     internal static IEnumerable<SceneNode> Walk(SceneNode node)
     {
         yield return node;

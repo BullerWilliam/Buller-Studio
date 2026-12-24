@@ -74,6 +74,8 @@ public static class SceneNodeTypes
 
     public static bool IsDataStoreMetadataOption(SceneNode? node) => node?.Type is "DataStoreSetOptions" or "DataStoreIncrementOptions";
 
+    public static bool IsModel(SceneNode? node) => node?.Type is "Model" or "Actor";
+
     public static bool IsBasePart(SceneNode? node) => IsBasePartType(node?.Type);
 
     public static bool IsDataStoreReadOption(SceneNode? node) => node?.Type is "DataStoreGetOptions" or "DataStoreOptions";

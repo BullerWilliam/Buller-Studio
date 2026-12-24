@@ -422,7 +422,7 @@ public static class GameProjectStore
             node.GradientScale = float.IsFinite(node.GradientScale) ? Math.Clamp(node.GradientScale, .001f, 1000) : 1;
             if (node.GradientTileMode is not ("Clamp" or "Repeat" or "Mirror")) node.GradientTileMode = "Clamp";
             if (node.GradientType is not ("Linear" or "Radial" or "Conical" or "Elliptical")) node.GradientType = "Linear";
-            if (node.Type == "Model") node.ModelScale = float.IsFinite(node.ModelScale) && node.ModelScale > 0 ? Math.Clamp(node.ModelScale, .01f, 1000) : 1;
+            if (SceneNodeTypes.IsModel(node)) node.ModelScale = float.IsFinite(node.ModelScale) && node.ModelScale > 0 ? Math.Clamp(node.ModelScale, .01f, 1000) : 1;
             node.Part0OffsetPosition = EnsureVector(node.Part0OffsetPosition, [0, 0, 0]);
             node.Part0OffsetRotation = EnsureVector(node.Part0OffsetRotation, [0, 0, 0]);
             node.Part1OffsetPosition = EnsureVector(node.Part1OffsetPosition, [0, 0, 0]);
@@ -915,7 +915,7 @@ public static class GameProjectStore
         foreach (var sound in Flatten(project).Where(node => node.Type == "Sound" && node.SoundGroupId.Length > 0))
             if (!validSoundGroupIds.Contains(sound.SoundGroupId)) sound.SoundGroupId = string.Empty;
         var validAdorneeIds = Flatten(project)
-            .Where(node => SceneNodeTypes.IsBasePart(node) || node.Type == "Model")
+            .Where(node => SceneNodeTypes.IsBasePart(node) || SceneNodeTypes.IsModel(node))
             .Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var adornment in Flatten(project).Where(node => node.Type is ("SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui") && node.Adornee.Length > 0))
             if (!validAdorneeIds.Contains(adornment.Adornee)) adornment.Adornee = string.Empty;
@@ -992,7 +992,7 @@ public static class GameProjectStore
 
     public static void NormalizeModelPrimaryParts(GameProject project)
     {
-        foreach (var model in Flatten(project).Where(node => node.Type == "Model" && node.PrimaryPart.Length > 0))
+        foreach (var model in Flatten(project).Where(node => SceneNodeTypes.IsModel(node) && node.PrimaryPart.Length > 0))
             if (!SceneModelService.ContainsPrimaryPart(model, model.PrimaryPart))
             {
                 model.PrimaryPart = string.Empty;
@@ -1065,6 +1065,8 @@ public static class GameProjectStore
         if (source.Type == "AvatarRules")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type) && (destinationParent.Type != "HumanoidDescription" || !destinationParent.Children.Any(child => child.Type == "AvatarRules" && child.Id != source.Id));
         if (AvatarRuleData.IsRuleNode(destinationParent)) return false;
+        if (destinationParent.Type == "Actor")
+            return IsWorkspaceSubtreeCompatible(source, "Model") && (source.Type is not ("Humanoid" or "AnimationController" or "BodyColors") || !destinationParent.Children.Any(child => child.Type == source.Type && child.Id != source.Id));
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1218,6 +1220,8 @@ public static class GameProjectStore
         if (source.Type == "AvatarRules")
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type) && (destinationParent.Type != "HumanoidDescription" || !destinationParent.Children.Any(child => child.Type == "AvatarRules" && child.Id != source.Id));
         if (AvatarRuleData.IsRuleNode(destinationParent)) return false;
+        if (destinationParent.Type == "Actor")
+            return IsWorkspaceSubtreeCompatible(source, "Model") && (source.Type is not ("Humanoid" or "AnimationController" or "BodyColors") || !destinationParent.Children.Any(child => child.Type == source.Type && child.Id != source.Id));
         if (source.Type == "HumanoidDescription" || destinationParent.Type == "HumanoidDescription") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type is "Dialog" or "DialogChoice" || destinationParent.Type is "Dialog" or "DialogChoice") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LegacyAnnouncementService.IsAnnouncement(source)) return LegacyAnnouncementService.CanParent(source, destinationParent.Type);
@@ -1442,8 +1446,9 @@ public static class GameProjectStore
 
     private static bool IsWorkspaceSubtreeCompatible(SceneNode node, string? parentType)
     {
+        if (parentType == "Actor") parentType = "Model";
         if (LegacyAnnouncementService.IsAnnouncement(node)) return LegacyAnnouncementService.CanParent(node, parentType);
-        if (node.Type == "Model" && (node.Children.Count(child => child.Type == "Humanoid") > 1
+        if (SceneNodeTypes.IsModel(node) && (node.Children.Count(child => child.Type == "Humanoid") > 1
             || node.Children.Count(child => child.Type == "AnimationController") > 1
             || node.Children.Count(child => child.Type == "BodyColors") > 1)) return false;
         if (node.Type == "HapticEffect") return CanParentHapticEffect(node, parentType);
@@ -1573,7 +1578,7 @@ public static class GameProjectStore
         if (SceneNodeTypes.IsLight(node))
             return SceneNodeTypes.IsBasePartType(parentType)
                 && node.Children.Count == 0;
-        if (!SceneNodeTypes.IsBasePart(node) && node.Type is not ("ImageLabel" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" or "Script" or "LocalScript")) return false;
+        if (!SceneNodeTypes.IsBasePart(node) && node.Type is not ("ImageLabel" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Actor" or "Tool" or "Script" or "LocalScript")) return false;
         if (node.Type is "Script" or "LocalScript" or "ImageLabel" && node.Children.Count > 0) return false;
         return node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
     }

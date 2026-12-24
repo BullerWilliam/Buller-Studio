@@ -5,12 +5,12 @@ namespace BullerStudio.Services;
 
 public static class SceneModelService
 {
-    public static bool ContainsPrimaryPart(SceneNode model, string partId) => model.Type == "Model"
+    public static bool ContainsPrimaryPart(SceneNode model, string partId) => SceneNodeTypes.IsModel(model)
         && GameProjectStore.Flatten(model.Children).Any(node => node.Id == partId && SceneNodeTypes.IsBasePart(node));
 
     public static bool SetPrimaryPart(SceneNode model, SceneNode? part)
     {
-        if (model.Type != "Model" || part is not null && (!SceneNodeTypes.IsBasePart(part) || !ContainsPrimaryPart(model, part.Id))) return false;
+        if (!SceneNodeTypes.IsModel(model) || part is not null && (!SceneNodeTypes.IsBasePart(part) || !ContainsPrimaryPart(model, part.Id))) return false;
         model.PrimaryPart = part?.Id ?? string.Empty;
         model.HasModelPivot = part is not null;
         if (part is not null)
@@ -23,7 +23,7 @@ public static class SceneModelService
 
     public static float[] GetPivot(SceneNode model)
     {
-        if (model.Type == "Model" && !string.IsNullOrEmpty(model.PrimaryPart)
+        if (SceneNodeTypes.IsModel(model) && !string.IsNullOrEmpty(model.PrimaryPart)
             && GameProjectStore.Flatten(model.Children).FirstOrDefault(node => node.Id == model.PrimaryPart && SceneNodeTypes.IsBasePart(node)) is { } primaryPart)
             return (float[])primaryPart.Position.Clone();
         if (model.HasModelPivot) return (float[])model.Position.Clone();
@@ -64,7 +64,7 @@ public static class SceneModelService
 
     public static bool TrySetWorldPivot(SceneNode model, float[] target)
     {
-        if (model.Type != "Model" || ContainsPrimaryPart(model, model.PrimaryPart) ||
+        if (!SceneNodeTypes.IsModel(model) || ContainsPrimaryPart(model, model.PrimaryPart) ||
             !CFrameDirection.IsRigid(target) || target.Take(3).Any(value => Math.Abs(value) > 1000000)) return false;
         var position = target[..3];
         var rotation = PivotToMath.Degrees(target);
@@ -81,7 +81,7 @@ public static class SceneModelService
         frame = [];
         if (SceneNodeTypes.IsBasePart(node))
             return InstancePivotMath.TryFrame(node.Position, node.Rotation, out frame);
-        if (node.Type != "Model") return false;
+        if (!SceneNodeTypes.IsModel(node)) return false;
         var primary = GameProjectStore.Flatten(node.Children)
             .FirstOrDefault(part => part.Id == node.PrimaryPart && SceneNodeTypes.IsBasePart(part));
         if (primary is not null)
@@ -95,7 +95,7 @@ public static class SceneModelService
     {
         frame = [];
         size = [];
-        if (model.Type != "Model") return false;
+        if (!SceneNodeTypes.IsModel(model)) return false;
         var parts = GameProjectStore.Flatten(model.Children).Where(SceneNodeTypes.IsBasePart).ToArray();
         if (model.Position is not { Length: 3 } || model.Rotation is not { Length: 3 } ||
             parts.Any(part => part.Position is not { Length: 3 } || part.Rotation is not { Length: 3 } || part.Size is not { Length: 3 })) return false;
@@ -142,13 +142,13 @@ public static class SceneModelService
 
     public static bool MoveTo(SceneNode model, float[] position)
     {
-        if (model.Type != "Model" || position.Length != 3 || position.Any(value => !float.IsFinite(value))) return false;
+        if (!SceneNodeTypes.IsModel(model) || position.Length != 3 || position.Any(value => !float.IsFinite(value))) return false;
         var current = GetPivot(model);
         var delta = new[] { position[0] - current[0], position[1] - current[1], position[2] - current[2] };
         if (delta.All(value => Math.Abs(value) < .000001f)) return false;
         foreach (var node in GameProjectStore.Flatten(model.Children))
         {
-            if (node.Type == "Model" || SceneNodeTypes.IsBasePart(node) || node.Type == "ImageLabel")
+            if (SceneNodeTypes.IsModel(node) || SceneNodeTypes.IsBasePart(node) || node.Type == "ImageLabel")
                 for (var axis = 0; axis < 3; axis++) node.Position[axis] += delta[axis];
         }
         model.Position = (float[])position.Clone();
@@ -158,7 +158,7 @@ public static class SceneModelService
 
     public static bool RotateTo(SceneNode model, float[] rotation)
     {
-        if (model.Type != "Model" || rotation.Length != 3 || rotation.Any(value => !float.IsFinite(value))) return false;
+        if (!SceneNodeTypes.IsModel(model) || rotation.Length != 3 || rotation.Any(value => !float.IsFinite(value))) return false;
         if (model.Rotation.SequenceEqual(rotation)) return false;
         var pivot = GetPivot(model);
         var oldMatrix = RotationMath.FromDegrees(model.Rotation);
@@ -166,7 +166,7 @@ public static class SceneModelService
         var pivotVector = new Vector3(pivot[0], pivot[1], pivot[2]);
         foreach (var node in GameProjectStore.Flatten(model.Children))
         {
-            if (node.Type != "Model" && !SceneNodeTypes.IsBasePart(node) && node.Type != "ImageLabel") continue;
+            if (!SceneNodeTypes.IsModel(node) && !SceneNodeTypes.IsBasePart(node) && node.Type != "ImageLabel") continue;
             var current = new Vector3(node.Position[0], node.Position[1], node.Position[2]);
             var next = pivotVector + Vector3.TransformNormal(current - pivotVector, delta);
             node.Position = [next.X, next.Y, next.Z];
@@ -180,7 +180,7 @@ public static class SceneModelService
 
     public static bool ScaleTo(SceneNode model, float scale)
     {
-        if (model.Type != "Model" || !float.IsFinite(scale)) return false;
+        if (!SceneNodeTypes.IsModel(model) || !float.IsFinite(scale)) return false;
         scale = Math.Clamp(scale, .01f, 1000);
         var currentScale = float.IsFinite(model.ModelScale) && model.ModelScale > 0 ? model.ModelScale : 1;
         if (Math.Abs(scale - currentScale) < .000001f) return false;
@@ -188,7 +188,7 @@ public static class SceneModelService
         var pivot = new Vector3(GetPivot(model)[0], GetPivot(model)[1], GetPivot(model)[2]);
         foreach (var node in GameProjectStore.Flatten(model.Children))
         {
-            if (node.Type == "Model")
+            if (SceneNodeTypes.IsModel(node))
             {
                 node.Position = ScalePosition(node.Position, pivot, factor);
                 node.ModelScale = Math.Clamp((float.IsFinite(node.ModelScale) && node.ModelScale > 0 ? node.ModelScale : 1) * factor, .01f, 1000);

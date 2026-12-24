@@ -1542,6 +1542,17 @@
           "Local typed documented rule settings, validation, category hierarchy, clone and persisted reload; no application to avatar or loading"
         ]
       }
+    },
+    {
+      "id": "local-actor-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalActorSmoke/LocalActorSmoke.csproj",
+      "source": "SmokeTests/LocalActorSmoke/Program.cs",
+      "coverage": {
+        "Actor": [
+          "Local serial descendant script messaging, copied payloads, asynchronous callbacks, identity/connection cleanup, Model/PVInstance hierarchy and geometry, clone and persisted reload; no parallel VM"
+        ]
+      }
     }
   ]
 }
