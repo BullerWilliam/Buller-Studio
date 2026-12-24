@@ -2228,6 +2228,42 @@
           "Persistent typed legacy text stroke color and transparency with signals, render style isolation; native visual geometry fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-digits-rig-description-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalDigitsRigDescriptionSmoke/LocalDigitsRigDescriptionSmoke.csproj",
+      "source": "SmokeTests/LocalDigitsRigDescriptionSmoke/Program.cs",
+      "coverage": {
+        "DigitsRigDescription": [
+          "41 documented typed fields and live joint references, T-pose, nested hierarchy, cloning and persistence; no finger solving"
+        ]
+      }
+    },
+    {
+      "id": "local-tool-icon-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalToolIconSmoke/LocalToolIconSmoke.csproj",
+      "source": "SmokeTests/LocalToolIconSmoke/Program.cs",
+      "coverage": {
+        "Tool": [
+          "Persistent typed TextureId and actual equipped local tool icon membership; no remote fetching or rendering"
+        ]
+      }
+    },
+    {
+      "id": "local-image-sampling-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalImageSamplingSmoke/LocalImageSamplingSmoke.csproj",
+      "source": "SmokeTests/LocalImageSamplingSmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Persistent typed sampling mode and TileSize UDim2, validated local tile geometry; WPF native visual fixture compile only"
+        ],
+        "ImageButton": [
+          "Persistent typed sampling mode and TileSize UDim2, validated local tile geometry; WPF native visual fixture compile only"
+        ]
+      }
     }
   ]
 }

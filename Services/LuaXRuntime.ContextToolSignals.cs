@@ -10,6 +10,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalContextToolSignals(Table service)
     {
+        service.Set("GetCurrentLocalToolIcon", DynValue.NewCallback((_, args) => ReadCurrentLocalToolIcon(service, args)));
         foreach (var eventName in new[] { "LocalToolEquipped", "LocalToolUnequipped" })
         {
             var signal = new Table(script);
@@ -38,6 +39,22 @@ public sealed partial class LuaXRuntime
             signal.ReadOnly = true;
             service.Set(eventName, DynValue.NewTable(signal));
         }
+    }
+
+    private DynValue ReadCurrentLocalToolIcon(Table service, CallbackArguments args)
+    {
+        if (args.Count != GetServiceMethodArgumentIndex(service, args))
+            throw new ScriptRuntimeException("GetCurrentLocalToolIcon expects no arguments.");
+        if (currentGameScript is not { } owner || !IsClientScriptContext(FindScriptNode(owner.Id)) || !IsTaskOwnerActive(owner)
+            || GetLocalPlayerNode() is not { } player || FindNode(player.Character) is not { } character
+            || !SceneNodeTypes.IsModel(character) || !IsAttached(character) || !instances.ContainsKey(character.Id))
+            return DynValue.Nil;
+        var tools = character.Children.Where(child => child.Type == "Tool" && instances.TryGetValue(child.Id, out var table)
+            && IsLiveInstance(child, table)).ToArray();
+        var tool = tools.FirstOrDefault(child => equippedToolIds.Contains(child.Id)) ?? tools.FirstOrDefault();
+        if (tool is null || !instances.TryGetValue(tool.Id, out var instance)) return DynValue.Nil;
+        var pending = instance.Get("TextureId");
+        return pending.Type == DataType.String ? pending : DynValue.NewString(tool.Texture);
     }
 
     private void RefreshLocalContextTools(bool emit = true)

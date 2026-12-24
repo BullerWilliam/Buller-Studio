@@ -269,6 +269,9 @@ public sealed class SceneNode
     public float GuiTextStrokeTransparency { get; set; } = 1;
     public float ImageTransparency { get; set; }
     public float[] ImageRectOffset { get; set; } = [0, 0];
+    public string ImageResampleMode { get; set; } = "Default";
+    public float[] ImageTileSizeScale { get; set; } = [1,1];
+    public float[] ImageTileSizeOffset { get; set; } = [0,0];
     public float[] ImageRectSize { get; set; } = [0, 0];
     public string ImageColor3 { get; set; } = "#FFFFFF";
     public string ScaleType { get; set; } = "Stretch";

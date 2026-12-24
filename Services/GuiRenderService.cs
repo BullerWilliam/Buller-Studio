@@ -1302,7 +1302,7 @@ public static class GuiRenderService
     private static Button CreateImageButton(SceneNode node, GameProject project, Brush background)
     {
         FrameworkElement Image(string? assetOverride = null) => CreateImageContent(node, project, assetOverride);
-        var button = new Button { Content = Image(), Background = background, BorderThickness = new Thickness(0), Padding = new Thickness(0), ClipToBounds = true };
+        var button = new Button { Content = Image(), Background = background, BorderThickness = new Thickness(0), Padding = new Thickness(0), ClipToBounds = true, HorizontalContentAlignment=HorizontalAlignment.Stretch, VerticalContentAlignment=VerticalAlignment.Stretch };
         var hover = string.IsNullOrWhiteSpace(node.HoverImage) ? null : Image(node.HoverImage);
         var pressed = string.IsNullOrWhiteSpace(node.PressedImage) ? null : Image(node.PressedImage);
         button.MouseEnter += (_, _) => { if (hover is not null) button.Content = hover; };
@@ -1316,17 +1316,25 @@ public static class GuiRenderService
     {
         var source = ImageRectFor(node, project, assetOverride);
         if (node.ScaleType == "Slice" && source is BitmapSource bitmap && node.SliceCenter is { Length: >= 4 } center)
-            return CreateSlicedImage(bitmap, center, node.SliceScale);
+            return ApplyImageResampling(CreateSlicedImage(bitmap, center, node.SliceScale),node.ImageResampleMode);
         if (node.ScaleType == "Tile" && source is not null)
         {
             var brush = new ImageBrush(source)
             {
                 TileMode = TileMode.Tile,
                 ViewportUnits = BrushMappingMode.Absolute,
-                Viewport = new Rect(0, 0, Math.Max(1, source.Width), Math.Max(1, source.Height)),
+                Viewport = new Rect(0,0,1,1),
                 Stretch = Stretch.Fill
             };
-            return new Border { Background = brush, ClipToBounds = true };
+            var tile=new Border { Background=brush,ClipToBounds=true };
+            void UpdateViewport()
+            {
+                var size=LocalImageSampling.ResolveTileSize(node.ImageTileSizeScale,node.ImageTileSizeOffset,tile.ActualWidth,tile.ActualHeight);
+                brush.Viewport=new Rect(0,0,size.Width,size.Height);
+            }
+            tile.SizeChanged+=(_,_)=>UpdateViewport();
+            UpdateViewport();
+            return ApplyImageResampling(tile,node.ImageResampleMode);
         }
         var stretch = node.ScaleType switch
         {
@@ -1334,7 +1342,20 @@ public static class GuiRenderService
             "Crop" => Stretch.UniformToFill,
             _ => Stretch.Fill
         };
-        return new Image { Source = source, Stretch = stretch, ClipToBounds = true };
+        return ApplyImageResampling(new Image { Source = source, Stretch = stretch, ClipToBounds = true },node.ImageResampleMode);
+    }
+
+    private static FrameworkElement ApplyImageResampling(FrameworkElement element,string mode)
+    {
+        var scaling=mode=="Pixelated"?BitmapScalingMode.NearestNeighbor:BitmapScalingMode.Linear;
+        void Apply(FrameworkElement visual)
+        {
+            RenderOptions.SetBitmapScalingMode(visual,scaling);
+            if(visual is Panel panel)
+                foreach(var child in panel.Children.OfType<FrameworkElement>())Apply(child);
+        }
+        Apply(element);
+        return element;
     }
 
     private static Grid CreateSlicedImage(BitmapSource source, float[] center, float sliceScale)

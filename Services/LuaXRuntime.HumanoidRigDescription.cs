@@ -6,11 +6,12 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private static string? LocalRigDescriptionProperty(SceneNode node,string name)=>LocalRigDescriptionData.IsRig(node)
-        ?LocalRigDescriptionData.Properties.FirstOrDefault(field=>field.Equals(name,StringComparison.OrdinalIgnoreCase)):null;
+        ?LocalRigDescriptionData.PropertiesFor(node).FirstOrDefault(field=>field.Equals(name,StringComparison.OrdinalIgnoreCase)):null;
     private DynValue GetLocalRigDescriptionProperty(SceneNode node,string name)
     {
         var data=node.LocalRigDescription??new LocalRigDescriptionData();
-        if(LocalRigDescriptionData.Joints.Contains(name))return GetObjectValueReference(data.Ref(name));
+        if(LocalRigDescriptionData.JointsFor(node).Contains(name))return GetObjectValueReference(data.Ref(name));
+        if(name=="Side")return DynValue.NewString(data.Side);
         if(LocalRigDescriptionData.IsFrame(name))return MakeCFrame(data.Frame(name));
         if(LocalRigDescriptionData.IsVector(name))return VectorValue(data.Vector(name));
         return DynValue.NewNumber(data.Size(name));
@@ -19,13 +20,18 @@ public sealed partial class LuaXRuntime
     {
         if(!instances.ContainsKey(node.Id))return DynValue.Nil;
         var data=node.LocalRigDescription??new LocalRigDescriptionData();
-        if(LocalRigDescriptionData.Joints.Contains(name))
+        if(LocalRigDescriptionData.JointsFor(node).Contains(name))
         {
             var joint=value.IsNil()?null:ReadLiveInstance(value);
             if(!value.IsNil()&&!LocalRigDescriptionData.ValidJoint(joint))throw new ScriptRuntimeException("Expected live Motor6D, AnimationConstraint, Bone, or nil.");
             var id=joint?.Id??string.Empty;
             if(data.Ref(name)==id)return DynValue.Nil;
             data.ReferenceIds[name]=id;
+        }
+        else if(name=="Side")
+        {
+            if(value.Type!=DataType.String||!LocalRigDescriptionData.Sides.Contains(value.String))throw new ScriptRuntimeException("Expected DigitsRigDescriptionSide.");
+            if(data.Side==value.String)return DynValue.Nil;data.Side=value.String;
         }
         else if(LocalRigDescriptionData.IsFrame(name))
         {
@@ -44,6 +50,12 @@ public sealed partial class LuaXRuntime
             if(before==data.Size(name))return DynValue.Nil;
         }
         node.LocalRigDescription=data;NotifyPropertyChanged(node,name,GetLocalRigDescriptionProperty(node,name));return DynValue.Nil;
+    }
+    private void InstallLocalDigitsEnums(Table enums)
+    {
+        var items=new Table(script);
+        foreach(var side in LocalRigDescriptionData.Sides)items.Set(side,DynValue.NewString(side));
+        enums.Set("DigitsRigDescriptionSide",DynValue.NewTable(items));
     }
     private void InstallLocalRigDescriptionMethods(SceneNode node,Table instance)
     {

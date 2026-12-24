@@ -525,6 +525,9 @@ public static class GameProjectStore
             if (node.ScaleType is not ("Stretch" or "Fit" or "Crop" or "Tile" or "Slice")) node.ScaleType = "Stretch";
             node.SliceCenter = NormalizeSliceCenter(node.SliceCenter);
             node.SliceScale = float.IsFinite(node.SliceScale) ? Math.Clamp(node.SliceScale, .01f, 100) : 1;
+            if(node.ImageResampleMode is not ("Default" or "Pixelated"))node.ImageResampleMode="Default";
+            if(!LocalImageSampling.ValidPair(node.ImageTileSizeScale))node.ImageTileSizeScale=[1,1];
+            if(!LocalImageSampling.ValidPair(node.ImageTileSizeOffset))node.ImageTileSizeOffset=[0,0];
             node.ImageRectOffset = NormalizeImageRectPair(node.ImageRectOffset);
             node.ImageRectSize = NormalizeImageRectPair(node.ImageRectSize);
             if(node.TextXAlignment is not ("Left" or "Center" or "Right"))node.TextXAlignment="Center";
@@ -930,9 +933,13 @@ public static class GameProjectStore
                 control.IKControl.ReferenceIds[key] = string.Empty;
         var validRigJoints=Flatten(project).Where(LocalRigDescriptionData.ValidJoint).Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
         foreach(var rig in Flatten(project).Where(node=>LocalRigDescriptionData.IsRig(node)&&node.LocalRigDescription is not null))
+        {
+            if(LocalRigDescriptionData.IsDigits(rig)&&!LocalRigDescriptionData.Sides.Contains(rig.LocalRigDescription!.Side))
+                rig.LocalRigDescription.Side="None";
             foreach(var key in rig.LocalRigDescription!.ReferenceIds.Keys.ToArray())
-                if(!LocalRigDescriptionData.Joints.Contains(key)||!validRigJoints.Contains(rig.LocalRigDescription.ReferenceIds[key]))
+                if(!LocalRigDescriptionData.JointsFor(rig).Contains(key)||!validRigJoints.Contains(rig.LocalRigDescription.ReferenceIds[key]))
                     rig.LocalRigDescription.ReferenceIds[key]=string.Empty;
+        }
         var controllerReferenceNodes = Flatten(project).GroupBy(node => node.Id).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         foreach (var manager in Flatten(project).Where(node => node.Type == "ControllerManager" && node.LocalController is not null))
             foreach (var key in manager.LocalController!.ReferenceIds.Keys.ToArray())
@@ -1567,7 +1574,7 @@ public static class GameProjectStore
         if (node.Type == "HapticEffect") return CanParentHapticEffect(node, parentType);
         if (parentType == "HapticEffect") return false;
         if(LocalRigDescriptionData.IsRig(node))return LocalRigDescriptionData.CanParent(node,parentType);
-        if(parentType=="HumanoidRigDescription")return false;
+        if(parentType is "HumanoidRigDescription" or "DigitsRigDescription")return false;
         if (LocalDragDetectorData.IsDrag(node)) return node.Children.Count==0&&(SceneNodeTypes.IsBasePartType(parentType)||parentType is "Model" or "Actor");
         if (parentType=="DragDetector") return false;
         if (LocalWrapData.IsWrap(node)) return LocalWrapData.CanParent(node,parentType);
