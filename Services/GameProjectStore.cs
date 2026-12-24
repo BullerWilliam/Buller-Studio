@@ -904,6 +904,11 @@ public static class GameProjectStore
         foreach (var control in Flatten(project).Where(node => node.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => !validObjectIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 control.IKControl.ReferenceIds[key] = string.Empty;
+        var controllerReferenceNodes = Flatten(project).GroupBy(node => node.Id).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        foreach (var manager in Flatten(project).Where(node => node.Type == "ControllerManager" && node.LocalController is not null))
+            foreach (var key in manager.LocalController!.ReferenceIds.Keys.ToArray())
+                if (!controllerReferenceNodes.TryGetValue(manager.LocalController.ReferenceIds[key], out var referenced) || !LocalControllerData.ValidReference(key, referenced))
+                    manager.LocalController.ReferenceIds[key] = string.Empty;
         var validAudioIds = Flatten(project).Where(LocalAudioGraphData.IsEffect).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var wire in Flatten(project).Where(node => node.Type == "Wire" && node.LocalAudioGraph is not null))
         {
@@ -1047,6 +1052,9 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
             if (idMap.TryGetValue(node.Occupant, out var occupant)) node.Occupant = occupant;
+            if (node.LocalController is { } controller)
+                foreach (var key in controller.ReferenceIds.Keys.ToArray())
+                    if (idMap.TryGetValue(controller.ReferenceIds[key], out var mappedControllerRef)) controller.ReferenceIds[key] = mappedControllerRef;
             if (node.IKControl is { } control)
                 foreach (var key in control.ReferenceIds.Keys.ToArray())
                     if (idMap.TryGetValue(control.ReferenceIds[key], out var mapped)) control.ReferenceIds[key] = mapped;
@@ -1094,6 +1102,7 @@ public static class GameProjectStore
             && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LocalControllerData.IsControllerNode(source) || LocalControllerData.IsControllerNode(destinationParent)) return LocalControllerData.CanParent(source, destinationParent.Type);
         if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1257,6 +1266,7 @@ public static class GameProjectStore
             && !destinationParent.Children.Any(child => child.Type == "StyleLink" && child.Id != source.Id);
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (LocalControllerData.IsControllerNode(source) || LocalControllerData.IsControllerNode(destinationParent)) return LocalControllerData.CanParent(source, destinationParent.Type);
         if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
@@ -1586,6 +1596,8 @@ public static class GameProjectStore
             && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "Humanoid"));
         if (node.Type == "AnimationController") return parentType == "Model" && node.Children.Count(child => child.Type == "Animator") <= 1
             && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
+        if (LocalControllerData.IsControllerNode(node)) return LocalControllerData.CanParent(node, parentType);
+        if (parentType == "ControllerManager" || parentType is not null && LocalControllerData.ControllerTypes.Contains(parentType)) return false;
         if (node.Type == "ControllerPartSensor") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (parentType == "ControllerPartSensor") return false;
         if (node.Type == "IKControl") return parentType is ("Humanoid" or "AnimationController") && node.Children.Count == 0;

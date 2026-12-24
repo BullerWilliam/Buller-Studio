@@ -1667,6 +1667,62 @@
           "Typed rig data and attachment queries, derived read-only aliases, validation, reference cleanup, clone and persisted reload; no solver or animation playback claim"
         ]
       }
+    },
+    {
+      "id": "local-legacy-gui-tween-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalLegacyGuiTweenSmoke/LocalLegacyGuiTweenSmoke.csproj",
+      "source": "SmokeTests/LocalLegacyGuiTweenSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Actual local UDim2 legacy tween interpolation, conflict/override, cancellation status and lifecycle"
+        ]
+      }
+    },
+    {
+      "id": "local-render-camera-cframe-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRenderCameraCFrameSmoke/LocalRenderCameraCFrameSmoke.csproj",
+      "source": "SmokeTests/LocalRenderCameraCFrameSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Actual rendered camera adapter pose, initial current camera identity, value and invalid/missing pose guards; native renderer unverified"
+        ]
+      }
+    },
+    {
+      "id": "local-controller-family-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalControllerFamilySmoke/LocalControllerFamilySmoke.csproj",
+      "source": "SmokeTests/LocalControllerFamilySmoke/Program.cs",
+      "coverage": {
+        "ControllerManager": [
+          "Typed local controller data, hierarchy/validation, reference lifecycle, clone and persisted reload; no solver/physical activation"
+        ],
+        "GroundController": [
+          "Typed local controller data, hierarchy/validation, reference lifecycle, clone and persisted reload; no solver/physical activation"
+        ],
+        "AirController": [
+          "Typed local controller data, hierarchy/validation, reference lifecycle, clone and persisted reload; no solver/physical activation"
+        ],
+        "ClimbController": [
+          "Typed local controller data, hierarchy/validation, reference lifecycle, clone and persisted reload; no solver/physical activation"
+        ],
+        "SwimController": [
+          "Typed local controller data, hierarchy/validation, reference lifecycle, clone and persisted reload; no solver/physical activation"
+        ]
+      }
+    },
+    {
+      "id": "local-scrollframe-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScrollGeometrySmoke/LocalScrollGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalScrollGeometrySmoke/Program.cs",
+      "coverage": {
+        "ScrollingFrame": [
+          "Actual local viewport extent bridge and read-only geometry, pending writes, hidden/stale, reserved child validation; native visual geometry unverified"
+        ]
+      }
     }
   ]
 }

@@ -7,6 +7,7 @@ internal static class InstanceClassHierarchy
     internal static bool IsA(SceneNode node, string className) => className switch
     {
         "Instance" or "Object" => true,
+        "ControllerBase" => LocalControllerData.IsController(node),
         "SensorBase" or "ControllerSensor" => node.Type == "ControllerPartSensor",
         "StyleBase" => StyleRuleData.IsStyleBase(node),
         "FaceControls" => FaceControlsData.IsFaceControls(node),

@@ -228,13 +228,14 @@ public sealed partial class LuaXRuntime
         public Dictionary<string, DynValue> Starts { get; set; } = new(StringComparer.Ordinal);
         public List<BindableConnection> CompletedCallbacks { get; } = [];
         public List<BindableConnection> PlaybackCallbacks { get; } = [];
+        public DynValue LegacyCompletion { get; set; } = DynValue.Nil;
         public float Elapsed { get; set; }
         public bool Playing { get; set; }
         public string PlaybackState { get; set; } = "Begin";
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -844,6 +845,7 @@ public sealed partial class LuaXRuntime
                     target.Set(child.Name, DynValue.NewTable(childTable));
             var parent = FindParentNode(node);
             target.Set("Parent", parent is not null && instances.TryGetValue(parent.Id, out var parentTable) ? DynValue.NewTable(parentTable) : DynValue.Nil);
+            if (node.Type == "Workspace") target.Set("CurrentCamera", GetCurrentCameraReference());
         }
         foreach (var node in GameProjectStore.Flatten(project).Where(node => node.Type is "SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui"))
             instances[node.Id].Set("Adornee", GetObjectValueReference(node.Adornee));
@@ -1126,6 +1128,7 @@ public sealed partial class LuaXRuntime
         var playbackStateEnum = new Table(script);
         foreach (var state in new[] { "Begin", "Delayed", "Playing", "Paused", "Completed", "Cancelled" }) playbackStateEnum.Set(state, DynValue.NewString(state));
         enumTable.Set("PlaybackState", DynValue.NewTable(playbackStateEnum));
+        InstallLegacyGuiTweenStatusEnum(enumTable);
         var renderPriorityEnum = new Table(script);
         foreach (var (name, value) in new[] { ("First", 0), ("Input", 100), ("Camera", 200), ("Character", 300), ("Last", 2000) })
         {
@@ -1388,6 +1391,7 @@ public sealed partial class LuaXRuntime
         }));
         script.Globals.Set("Region3", DynValue.NewTable(region3));
         InstallRobloxPathWaypoint();
+        InstallRobloxInstanceHandle();
         script.Globals.Set("LookAtRotation", DynValue.NewCallback((_, args) => CreateLookAtRotation(args)));
         var color3 = new Table(script);
         color3.Set("new", DynValue.NewCallback((_, args) => CreateColor(NumberArgument(args, 0), NumberArgument(args, 1), NumberArgument(args, 2))));
@@ -2926,6 +2930,7 @@ public sealed partial class LuaXRuntime
         instance.Set("Mode", DynValue.NewString(node.Type == "AlignPosition" ? node.AlignmentMode : node.CameraMode));
         instance.Set("Subject", DynValue.NewString(node.Subject));
         instance.Set("FieldOfView", DynValue.NewNumber(node.FieldOfView));
+        if (node.Type == "Camera") RegisterLocalRenderCameraCFrame(node, instance);
         if (node.Type == "ParticleEmitter")
         {
             instance.Set("Size", NumberSequenceValue(node.SizeSequence.Count > 0 ? node.SizeSequence : [new(0, node.EffectSize), new(1, node.EffectSize)]));
@@ -3750,6 +3755,7 @@ public sealed partial class LuaXRuntime
         }
         if (IsGuiObject(node))
         {
+            InstallLegacyGuiTweens(node, instance);
             instance.Set("MouseEnter", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseEnter", guiMouseEnterCallbacks)));
             instance.Set("MouseLeave", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseLeave", guiMouseLeaveCallbacks)));
         }
@@ -3903,6 +3909,7 @@ public sealed partial class LuaXRuntime
             if (StyleRuleProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (IKControlProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (ControllerSensorProperty(node, name) is not null) return GetPropertyValue(node, name);
+            if (LocalControllerProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AnimationConstraintProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (LocalAudioProperty(node, name) is not null) return GetPropertyValue(node, name);
             if (AvatarRuleData.Field(node, name) is not null) return GetPropertyValue(node, name);
@@ -3936,6 +3943,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "EulerRotationCurve" && name == "RotationOrder") return GetEulerCurveOrder(node);
             if (IsLocalPlayerIdentityProperty(node, name)) return GetLocalPlayerIdentityProperty(node, name);
             if (IsLocalGuiGeometryMember(node, name)) return GetLocalGuiGeometryProperty(node, name);
+            if (IsLocalGuiScrollMember(node, name)) return GetLocalGuiScrollGeometry(node, name);
             if (node.Type == "Player" && name == "Character") return GetCharacterValue(node);
             if (node.Type == "Players" && name == "LocalPlayer") return GetLocalPlayerValue();
             if (node.Type == "Humanoid" && name == "Animator" && fallbackAnimatorTables.TryGetValue(node.Id, out var fallbackAnimator))
@@ -3962,12 +3970,13 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (IsLocalGuiGeometryType(node) || node.Type is "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "ExperienceInviteOptions")
+        if (LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || node.Type is "InputActionLabel" or "ControllerPartSensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (IsLocalPlayerIdentityProperty(node, args[1].String)) throw new ScriptRuntimeException("Local player identity is read-only.");
                 if (IsLocalGuiGeometryMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
+                if (IsLocalGuiScrollMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
                 if (LegacyAnnouncementService.IsAnnouncement(node) && args[1].String.Equals("Text", StringComparison.OrdinalIgnoreCase)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (HapticEffectProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (HumanoidDescriptionProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
@@ -3985,6 +3994,7 @@ public sealed partial class LuaXRuntime
                 if (StyleRuleProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (IKControlProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (ControllerSensorProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
+                if (LocalControllerProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AnimationConstraintProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (LocalAudioProperty(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
                 if (AvatarRuleData.Field(node, args[1].String) is not null) return SetPropertyValue(node, args[1].String, args[2]);
@@ -4364,7 +4374,8 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalGuiGeometryMember(node, name) ||
+        IsLocalGuiGeometryMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLegacyGuiTweenMember(node, name) ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
@@ -4374,6 +4385,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
+        || node.Type == "Camera" && name == "GetRenderCFrame"
         || node.Type == "Player" && name is ("Character" or "CharacterAdded" or "CharacterRemoving" or "DistanceFromCharacter")
         || IsLocalPlayerIdentityProperty(node, name)
         || node.Type == "Players" && name is ("PlayerAdded" or "PlayerRemoving" or "GetPlayerByUserId" or "GetNameFromUserIdAsync" or "GetUserIdFromNameAsync")
@@ -4410,6 +4422,7 @@ public sealed partial class LuaXRuntime
         || InputLabelProperty(node, name) is not null
         || InputActionProperty(node, name) is not null || node.Type == "InputAction" && name is ("Pressed" or "Released" or "StateChanged" or "GetState" or "Fire") || node.Type == "InputBinding" && name == "Fire"
         || StyleRuleProperty(node, name) is not null || StyleRuleData.IsStyleBase(node) && StyleBaseMethods.Contains(name) || node.Type == "StyleRule" && StyleRuleMethods.Contains(name)
+        || LocalControllerProperty(node, name) is not null
         || ControllerSensorProperty(node, name) is not null || node.Type == "ControllerPartSensor" && name is ("Sense" or "OnSensorOutputChanged")
         || AnimationConstraintProperty(node, name) is not null
         || IKControlProperty(node, name) is not null || node.Type == "IKControl" && name is ("GetChainCount" or "GetChainLength")
@@ -6258,6 +6271,7 @@ public sealed partial class LuaXRuntime
     private void FireTweenCompleted(TweenState state, string playbackState)
     {
         QueueTweenSignal(state.CompletedCallbacks, DynValue.NewString(playbackState));
+        QueueLegacyGuiTweenCompletion(state, playbackState);
     }
 
     private static float ApplyTweenEasing(float value, string style, string direction)
@@ -7482,6 +7496,12 @@ public sealed partial class LuaXRuntime
         }
         foreach (var key in attributeSignals.Keys.Where(key => removedIds.Contains(key.NodeId)).ToArray()) attributeSignals.Remove(key);
         debrisItems.RemoveAll(item => removedIds.Contains(item.Node.Id));
+        foreach (var manager in KnownNodes().Where(item => item.Type == "ControllerManager" && item.LocalController is not null).ToArray())
+            foreach (var key in manager.LocalController!.ReferenceIds.Where(pair => removedIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+            {
+                manager.LocalController.ReferenceIds[key] = string.Empty;
+                if (instances.ContainsKey(manager.Id)) NotifyPropertyChanged(manager, key, DynValue.Nil);
+            }
         foreach (var control in KnownNodes().Where(item => item.Type == "IKControl" && item.IKControl is not null))
             foreach (var key in control.IKControl!.ReferenceIds.Where(pair => removedIds.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
             {
@@ -8938,6 +8958,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         if (IsLocalGuiGeometryMember(node, property)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
+        if (IsLocalGuiScrollMember(node, property)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
         if (IsLocalPlayerIdentityProperty(node, property)) throw new ScriptRuntimeException("Local player identity is read-only.");
         var normalized = property.ToLowerInvariant();
         if (IsPoseTransformMember(node, property)) return SetPoseTransformProperty(node, property, value);
@@ -8964,6 +8985,7 @@ public sealed partial class LuaXRuntime
         if (StyleRuleProperty(node, property) is { } styleRuleName) return SetStyleRuleProperty(node, styleRuleName, value);
         if (IKControlProperty(node, property) is { } ikName) return SetIKControlProperty(node, ikName, value);
         if (ControllerSensorProperty(node, property) is { } sensorName) return SetControllerSensorProperty(node, sensorName, value);
+        if (LocalControllerProperty(node, property) is { } controllerName) return SetLocalControllerProperty(node, controllerName, value);
         if (AnimationConstraintProperty(node, property) is { } animationConstraintName) return SetAnimationConstraintProperty(node, animationConstraintName, value);
         if (LocalAudioProperty(node, property) is { } audioGraphName) return SetLocalAudioProperty(node, audioGraphName, value);
         if (AvatarRuleData.Field(node, property) is { } ruleField) return SetAvatarRuleField(node, ruleField, value);
@@ -11465,6 +11487,7 @@ public sealed partial class LuaXRuntime
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
         if (IsLocalGuiGeometryMember(node, property)) return GetLocalGuiGeometryProperty(node, property);
+        if (IsLocalGuiScrollMember(node, property)) return GetLocalGuiScrollGeometry(node, property);
         if (IsLocalPlayerIdentityProperty(node, property)) return GetLocalPlayerIdentityProperty(node, property);
         if (IsPoseTransformMember(node, property)) return GetPoseTransformProperty(node, property);
         if (node.Type == "ValueCurve" && property.Equals("Length", StringComparison.OrdinalIgnoreCase)) return GetValueCurveProperty(node, "Length");
@@ -11482,6 +11505,7 @@ public sealed partial class LuaXRuntime
         if (StyleRuleProperty(node, property) is { } styleRuleName) return GetStyleRuleProperty(node, styleRuleName);
         if (IKControlProperty(node, property) is { } ikName) return GetIKControlProperty(node, ikName);
         if (ControllerSensorProperty(node, property) is { } sensorName) return GetControllerSensorProperty(node, sensorName);
+        if (LocalControllerProperty(node, property) is { } controllerName) return GetLocalControllerProperty(node, controllerName);
         if (AnimationConstraintProperty(node, property) is { } animationConstraintName) return GetAnimationConstraintProperty(node, animationConstraintName);
         if (LocalAudioProperty(node, property) is { } audioGraphName) return GetLocalAudioProperty(node, audioGraphName);
         if (AvatarRuleData.Field(node, property) is { } ruleField) return GetAvatarRuleField(node, ruleField);

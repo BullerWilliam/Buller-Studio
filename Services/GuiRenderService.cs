@@ -40,6 +40,29 @@ public static class GuiRenderService
         return canvas;
     }
 
+    public static double[] GetGuiScrollGeometry(Canvas viewport, SceneNode target)
+    {
+        if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0 || target.Type != "ScrollingFrame")
+            return [0, 0, 0, 0];
+        var pending = new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while (pending.TryPop(out var item))
+        {
+            if (item is UIElement { Visibility: not Visibility.Visible }) continue;
+            if (item is ScrollViewer scroll && ReferenceEquals(scroll.Tag, target))
+            {
+                var transform = scroll.TransformToAncestor(viewport);
+                var origin = transform.Transform(new Point(0, 0));
+                var scaleX = (transform.Transform(new Point(1, 0)) - origin).Length;
+                var scaleY = (transform.Transform(new Point(0, 1)) - origin).Length;
+                return [scroll.ExtentWidth * scaleX, scroll.ExtentHeight * scaleY, scroll.ViewportWidth * scaleX, scroll.ViewportHeight * scaleY];
+            }
+            for (var i = VisualTreeHelper.GetChildrenCount(item) - 1; i >= 0; i--)
+                pending.Push(VisualTreeHelper.GetChild(item, i));
+        }
+        return [0, 0, 0, 0];
+    }
+
     public static double[] GetGuiAbsoluteGeometry(Canvas viewport, SceneNode target)
     {
         if (viewport.ActualWidth <= 0 || viewport.ActualHeight <= 0) return [0, 0, 0, 0];
@@ -498,6 +521,8 @@ public static class GuiRenderService
             var canScrollVertically = node.ScrollingEnabled && node.ScrollingDirection is ("Y" or "XY");
             var scroll = new ScrollViewer
             {
+                Tag = node,
+                CanContentScroll = false,
                 Content = childCanvas,
                 HorizontalScrollBarVisibility = canScrollHorizontally ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
                 VerticalScrollBarVisibility = canScrollVertically ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,

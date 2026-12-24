@@ -723,6 +723,15 @@ public sealed class SceneRenderService
         UpdateCamera(project);
     }
 
+    public (System.Numerics.Vector3 Position, System.Numerics.Vector3 LookDirection, System.Numerics.Vector3 UpDirection)? GetRenderedCameraPose(SceneNode node)
+    {
+        if (!ReferenceEquals(node, cameraNode)
+            || viewport.Camera is not HelixToolkit.Wpf.SharpDX.PerspectiveCamera camera) return null;
+        return (new System.Numerics.Vector3((float)camera.Position.X, (float)camera.Position.Y, (float)camera.Position.Z),
+            new System.Numerics.Vector3((float)camera.LookDirection.X, (float)camera.LookDirection.Y, (float)camera.LookDirection.Z),
+            new System.Numerics.Vector3((float)camera.UpDirection.X, (float)camera.UpDirection.Y, (float)camera.UpDirection.Z));
+    }
+
     public void UpdateCamera(GameProject? project = null)
     {
         if (cameraNode.CameraMode != "Custom")
