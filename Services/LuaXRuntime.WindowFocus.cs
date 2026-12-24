@@ -38,7 +38,11 @@ public sealed partial class LuaXRuntime
                     && windowFocusCallbacks.TryGetValue(eventName, out var callbacks))
                     windowFocusNotifications.Enqueue(callbacks.ToArray());
             }
-            if (!focused) ReleaseAllPressedKeys();
+            if (!focused)
+            {
+                CancelLocalGuiMouseButtons();
+                ReleaseAllPressedKeys();
+            }
             if (!outer) return;
             for (var processed = 0; processed < MaxWindowFocusNotifications && windowFocusNotifications.TryDequeue(out var pending); processed++)
                 foreach (var callback in pending)

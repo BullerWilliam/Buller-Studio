@@ -246,6 +246,13 @@ public partial class PlayerWindow : Window
         gameRuntime.SetLocalTextBoxSelectionHost(
             id => Dispatcher.Invoke(() => GuiRenderService.ReadLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id))),
             (id, start, length) => Dispatcher.Invoke(() => GuiRenderService.ApplyLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id), start, length)));
+        AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler((_,args)=>
+        {
+            var type=LocalGuiMouseButtonType(args.ChangedButton);
+            if(type is null)return;
+            var point=args.GetPosition(GameGuiCanvas);
+            runtime?.EndLocalGuiMouseButton(type,point.X,point.Y);
+        }),true);
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();
@@ -449,8 +456,13 @@ public partial class PlayerWindow : Window
         if (seats is not null)
             foreach (var motor in seats.UpdateVehicleMotorTargets()) SyncSeatNode(motor);
         var scriptJumpRequested = character?.Humanoid.Jump == true;
-        if (seats?.IsSeated != true)
-            character?.ApplyInput(physics, renderer.CameraYaw, forward, strafe, canMove && jumpRequested, elapsed);
+        if (character is not null)
+        {
+            var moveInput = seats?.IsSeated != true
+                ? character.ApplyInput(physics, renderer.CameraYaw, forward, strafe, canMove && jumpRequested, elapsed)
+                : Vector3.Zero;
+            runtime?.SetLocalHumanoidMoveInput(character.Humanoid, character.Root, moveInput);
+        }
         if (scriptJumpRequested && character is not null && !character.Humanoid.Jump)
             runtime?.SynchronizeExternalProperty(character.Humanoid, "Jump");
         jumpRequested = false;
@@ -467,6 +479,7 @@ public partial class PlayerWindow : Window
                 foreach (var node in seats.BeforePhysics(true)) SyncSeatNode(node);
             if (activeTool is not null) EquipTool(null);
             foreach (var node in character.Respawn()) SyncCharacterNode(node);
+            runtime?.SetLocalHumanoidMoveInput(character.Humanoid, character.Root, Vector3.Zero);
             ResetSpawnProtection();
             runtime?.SynchronizeExternalProperty(character.Humanoid, "Health");
             ResetPlayerGui();
@@ -967,30 +980,52 @@ public partial class PlayerWindow : Window
         foreach (var border in FindVisualDescendants<Border>(GameGuiCanvas))
         {
             if (border.Tag is not SceneNode node || !IsInteractiveGuiObject(node)) continue;
+            Point? previousPointer=null;
+            border.AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler((_,args)=>
+            {
+                var type=LocalGuiMouseButtonType(args.ChangedButton);
+                if(type is null || !border.IsMouseOver)return;
+                var point=args.GetPosition(GameGuiCanvas);
+                runtime?.BeginLocalGuiMouseButton(node.Id,type,point.X,point.Y);
+            }),true);
             border.MouseEnter += (_, args) =>
             {
                 var point = args.GetPosition(GameGuiCanvas);
+                previousPointer=point;
                 runtime?.InvokeGuiHover(node.Id, true, point.X, point.Y);
             };
             border.MouseLeave += (_, args) =>
             {
                 var point = args.GetPosition(GameGuiCanvas);
+                previousPointer=null;
                 runtime?.InvokeGuiHover(node.Id, false, point.X, point.Y);
             };
             border.AddHandler(UIElement.MouseMoveEvent, new MouseEventHandler((_, args) =>
             {
                 if (!border.IsMouseOver) return;
                 var point = args.GetPosition(GameGuiCanvas);
+                var delta=previousPointer is { } previous?point-previous:new System.Windows.Vector();
+                previousPointer=point;
                 runtime?.InvokeGuiMouseMoved(node.Id, point.X, point.Y);
+                runtime?.MoveLocalGuiMouse(node.Id,point.X,point.Y,delta.X,delta.Y);
             }), true);
             border.AddHandler(UIElement.MouseWheelEvent, new MouseWheelEventHandler((_, args) =>
             {
                 if (!border.IsMouseOver) return;
                 var point = args.GetPosition(GameGuiCanvas);
                 runtime?.InvokeGuiMouseWheel(node.Id, args.Delta, point.X, point.Y);
+                runtime?.WheelLocalGuiMouse(node.Id,args.Delta,point.X,point.Y);
             }), true);
         }
     }
+
+    private static string? LocalGuiMouseButtonType(MouseButton button)=>button switch
+    {
+        MouseButton.Left=>"MouseButton1",
+        MouseButton.Right=>"MouseButton2",
+        MouseButton.Middle=>"MouseButton3",
+        _=>null
+    };
 
     private static bool IsInteractiveGuiObject(SceneNode node) => node.Type is
         "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton"

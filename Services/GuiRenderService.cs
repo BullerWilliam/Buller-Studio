@@ -7,6 +7,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Media3D;
 using System.Windows.Input;
+using System.Windows.Data;
+using System.Globalization;
 using System.Text.Json;
 using MeshBuilder = HelixToolkit.SharpDX.Core.MeshBuilder;
 using Vector3 = System.Numerics.Vector3;
@@ -969,6 +971,7 @@ public static class GuiRenderService
         if (visual is Button button)
         {
             button.IsEnabled = node.GuiInteractable;
+            button.Template = CreateLocalButtonTemplate(node);
             if (activated is not null) button.Click += (_, _) => activated(node);
             if (mouseButtonSignal is not null)
             {
@@ -977,6 +980,56 @@ public static class GuiRenderService
             }
         }
         return visual;
+    }
+
+    private static ControlTemplate CreateLocalButtonTemplate(SceneNode node)
+    {
+        Binding ParentBinding(string property)=>new(property) { RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent) };
+        var border=new FrameworkElementFactory(typeof(Border),"LocalButtonChrome");
+        border.SetBinding(Border.BorderBrushProperty,ParentBinding("BorderBrush"));
+        border.SetBinding(Border.BorderThicknessProperty,ParentBinding("BorderThickness"));
+        border.SetBinding(Border.PaddingProperty,ParentBinding("Padding"));
+        var imageButton=node.Type=="ImageButton";
+        var auto=node.AutoButtonColor && (!imageButton || string.IsNullOrWhiteSpace(node.Asset));
+        var background=new MultiBinding { Converter=new LocalButtonColorConverter(
+            auto && (!imageButton || string.IsNullOrWhiteSpace(node.HoverImage)),
+            auto && (!imageButton || string.IsNullOrWhiteSpace(node.PressedImage))) };
+        foreach(var property in new[]{"Background","IsMouseOver","IsPressed","IsEnabled"}) background.Bindings.Add(ParentBinding(property));
+        border.SetBinding(Border.BackgroundProperty,background);
+        var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetBinding(ContentPresenter.ContentProperty,ParentBinding("Content"));
+        presenter.SetBinding(ContentPresenter.ContentTemplateProperty,ParentBinding("ContentTemplate"));
+        presenter.SetBinding(ContentPresenter.HorizontalAlignmentProperty,ParentBinding("HorizontalContentAlignment"));
+        presenter.SetBinding(ContentPresenter.VerticalAlignmentProperty,ParentBinding("VerticalContentAlignment"));
+        border.AppendChild(presenter);
+        return new ControlTemplate(typeof(Button)) { VisualTree=border };
+    }
+
+    private sealed class LocalButtonColorConverter(bool hoverEnabled,bool pressEnabled):IMultiValueConverter
+    {
+        public object Convert(object[] values,Type targetType,object parameter,CultureInfo culture)
+        {
+            if(values.Length<4 || values[0] is not Brush brush) return Brushes.Transparent;
+            if(values[3] is not true) return brush;
+            var factor=values[2] is true ? (pressEnabled ? .72 : 1) : values[1] is true && hoverEnabled ? .88 : 1;
+            if(factor==1) return brush;
+            Color Shade(Color color)=>Color.FromArgb(color.A,(byte)Math.Round(color.R*factor),(byte)Math.Round(color.G*factor),(byte)Math.Round(color.B*factor));
+            if(brush is SolidColorBrush solid)
+            {
+                var copy=solid.CloneCurrentValue();
+                copy.Color=Shade(copy.Color);
+                return copy;
+            }
+            if(brush is GradientBrush gradient)
+            {
+                var copy=gradient.CloneCurrentValue();
+                foreach(var stop in copy.GradientStops) stop.Color=Shade(stop.Color);
+                return copy;
+            }
+            return brush;
+        }
+
+        public object[] ConvertBack(object value,Type[] targetTypes,object parameter,CultureInfo culture)=>throw new NotSupportedException();
     }
 
     private sealed class StrokeTextVisual : FrameworkElement

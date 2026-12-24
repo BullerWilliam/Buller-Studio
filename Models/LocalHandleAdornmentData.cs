@@ -9,6 +9,7 @@ public sealed class LocalHandleAdornmentData
     public float[] SizeRelativeOffset { get; set; } = [0, 0, 0];
     public float[] Size { get; set; } = [1, 1, 1];
     public float Radius { get; set; } = 1;
+    public float[] ImageSize { get; set; } = [1,1];
     public string TargetSurface { get; set; } = "Front";
     public static readonly string[] TargetSurfaces = ["Right", "Top", "Back", "Left", "Bottom", "Front"];
     public float PyramidSize { get; set; } = 1;
@@ -32,11 +33,12 @@ public sealed class LocalHandleAdornmentData
     public string AdornCullingMode { get; set; } = "Automatic";
     public string Shading { get; set; } = "Default";
 
-    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment";
+    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment" or "WireframeHandleAdornment" or "ImageHandleAdornment";
     public static bool IsLocalAdornment(SceneNode? node) => IsHandle(node) || node?.Type == "SurfaceSelection";
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "SurfaceSelection" => ["Adornee", "Color3", "Color", "Transparency", "Visible", "TargetSurface"],
+        "ImageHandleAdornment" => [.. CommonProperties.Where(name => name != "Shading"), "Size", "Image", "ImageContent"],
         "BoxHandleAdornment" => [.. CommonProperties, "Size"],
         "CylinderHandleAdornment" => [.. CommonProperties, "Radius", "Height", "InnerRadius", "Angle"],
         "ConeHandleAdornment" => [.. CommonProperties, "Radius", "Height", "Hollow"],

@@ -31,6 +31,9 @@ public sealed partial class LuaXRuntime
             "TargetSurface" => DynValue.NewString(data.TargetSurface),
             "CFrame" => MakeCFrame([.. data.Frame]),
             "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
+            "Image" => DynValue.NewString(LocalImageAdornmentAsset.UriValue(node.Asset)),
+            "ImageContent" => MakeUriContent(LocalImageAdornmentAsset.UriValue(node.Asset)),
+            "Size" when node.Type == "ImageHandleAdornment" => Vector2Value([.. data.ImageSize]),
             "Size" when node.Type == "PyramidHandleAdornment" => DynValue.NewNumber(data.PyramidSize),
             "Size" => VectorValue([.. data.Size]),
             "Sides" => DynValue.NewNumber(data.Sides),
@@ -57,6 +60,28 @@ public sealed partial class LuaXRuntime
         var data = node.LocalHandleAdornment ?? new LocalHandleAdornmentData();
         switch (name)
         {
+            case "Image" or "ImageContent":
+                string uri;
+                if(name=="ImageContent")
+                {
+                    if(value.Type!=DataType.Table || !uriContents.TryGetValue(value.Table,out var content)) throw new ScriptRuntimeException("Expected URI or empty Content.");
+                    uri=content.Uri;
+                }
+                else
+                {
+                    if(value.Type!=DataType.String)throw new ScriptRuntimeException("Expected image URI or project asset path.");
+                    uri=value.String;
+                }
+                if(!LocalImageAdornmentAsset.TryNormalize(uri,out var normalized))throw new ScriptRuntimeException("Invalid image URI or project asset path.");
+                if(node.Asset==normalized)return DynValue.Nil;
+                node.Asset=normalized;
+                NotifyPropertyChanged(node,"Image",GetLocalHandleProperty(node,"Image"));
+                NotifyPropertyChanged(node,"ImageContent",GetLocalHandleProperty(node,"ImageContent"));
+                return DynValue.Nil;
+            case "Size" when node.Type == "ImageHandleAdornment":
+                if(!TryReadVector2(value,out var dimensions)||dimensions.Any(component=>component<0))throw new ScriptRuntimeException("Expected nonnegative finite Vector2 image size.");
+                if(data.ImageSize.SequenceEqual(dimensions))return DynValue.Nil;
+                data.ImageSize=[.. dimensions];break;
             case "TargetSurface":
                 if (value.Type != DataType.String || !LocalHandleAdornmentData.TargetSurfaces.Contains(value.String))
                     throw new ScriptRuntimeException("Expected NormalId.");

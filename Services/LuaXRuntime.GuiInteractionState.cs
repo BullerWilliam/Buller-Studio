@@ -62,6 +62,18 @@ public sealed partial class LuaXRuntime
         }
     }
 
+    private static bool IsAutoButtonColorMember(SceneNode node,string name)=>node.Type is ("TextButton" or "ImageButton") && name.Equals("AutoButtonColor",StringComparison.OrdinalIgnoreCase);
+
+    private DynValue SetAutoButtonColor(SceneNode node,DynValue value)
+    {
+        if(!instances.ContainsKey(node.Id)) throw new ScriptRuntimeException("GUI button is no longer live.");
+        if(value.Type!=DataType.Boolean) throw new ScriptRuntimeException("AutoButtonColor requires a boolean.");
+        if(node.AutoButtonColor==value.Boolean) return DynValue.Nil;
+        node.AutoButtonColor=value.Boolean;
+        NotifyPropertyChanged(node,"AutoButtonColor",value);
+        return DynValue.Nil;
+    }
+
     private bool IsBlockedGuiButton(string id)=>FindNode(id) is { Type: "TextButton" or "ImageButton", GuiInteractable:false } node
         && node.Id==id;
 }

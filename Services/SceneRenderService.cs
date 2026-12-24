@@ -1669,6 +1669,21 @@ public sealed class SceneRenderService
                 viewport.Items.Add(line);
                 continue;
             }
+            if(preview.ImageSize is {} imageSize && preview.ImageAsset is {} imageAsset)
+            {
+                if(GetParticleTexture(project,imageAsset) is not {} texture)continue;
+                var quad=new MeshBuilder();
+                float x=imageSize[0]/2,y=imageSize[1]/2;
+                quad.AddQuad(new Vector3(-x,-y,0),new Vector3(-x,y,0),new Vector3(x,y,0),new Vector3(x,-y,0));
+                var visual=new MeshGeometryModel3D
+                {
+                    Geometry=quad.ToMeshGeometry3D(),
+                    Material=new PhongMaterial { DiffuseMap=texture,DiffuseColor=new Color4(preview.Color[0],preview.Color[1],preview.Color[2],preview.Opacity) },
+                    Transform=transform,IsTransparent=true,IsHitTestVisible=false,IsThrowingShadow=false,
+                    CullMode=preview.ImageDoubleSided?SharpDX.Direct3D11.CullMode.None:SharpDX.Direct3D11.CullMode.Back
+                };
+                handleAdornmentVisuals[handle.Id]=visual;viewport.Items.Add(visual);continue;
+            }
             var builder = new MeshBuilder();
             if (preview.RadialTriangles is { } triangles)
             {

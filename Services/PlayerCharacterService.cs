@@ -1,3 +1,4 @@
+using System.Numerics;
 using BullerStudio.Models;
 
 namespace BullerStudio.Services;
@@ -104,7 +105,7 @@ public sealed class PlayerCharacterService
 
     public void SetFacingYaw(float yaw) => facingYaw = yaw;
 
-    public void ApplyInput(PhysicsSimulationService physics, float cameraYaw, float forward, float strafe, bool jump, float elapsedSeconds = .02f)
+    public Vector3 ApplyInput(PhysicsSimulationService physics, float cameraYaw, float forward, float strafe, bool jump, float elapsedSeconds = .02f)
     {
         var elapsed = Math.Clamp(float.IsFinite(elapsedSeconds) ? elapsedSeconds : .02f, .001f, .25f);
         if (Humanoid.Health <= 0)
@@ -112,7 +113,7 @@ public sealed class PlayerCharacterService
             Root.Velocity[0] = 0;
             Root.Velocity[2] = 0;
             gaitStrength = Math.Max(0, gaitStrength - elapsed * 8);
-            return;
+            return Vector3.Zero;
         }
         var yaw = cameraYaw * MathF.PI / 180;
         var x = strafe * MathF.Cos(yaw) - forward * MathF.Sin(yaw);
@@ -131,6 +132,7 @@ public sealed class PlayerCharacterService
             Humanoid.Jump = false;
         }
         if (length > .001f && Humanoid.AutoRotate) facingYaw = MathF.Atan2(-x, -z) * 180 / MathF.PI;
+        return new Vector3(x, 0, z);
     }
 
     public static float GetJumpVelocity(SceneNode humanoid, float gravity) => humanoid.UseJumpPower

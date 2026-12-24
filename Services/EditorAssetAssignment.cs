@@ -24,7 +24,7 @@ public static class EditorAssetAssignment
             "MeshPart" or "SpecialMesh" or "FileMesh" when image => "TextureId",
             "UnionOperation" when IsMeshAssetType(assetType) => "Asset",
             "SurfaceAppearance" when image => "ColorMap",
-            "ImageLabel" or "ImageButton" when image => "Image",
+            "ImageLabel" or "ImageButton" or "ImageHandleAdornment" when image => "Image",
             "Decal" or "Texture" when image => "Asset",
             "Sound" when IsAudioAssetType(assetType) => "Asset",
             "VideoFrame" when IsVideoAssetType(assetType) => "Video",

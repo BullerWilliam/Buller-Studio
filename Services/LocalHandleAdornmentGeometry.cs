@@ -3,7 +3,7 @@ using BullerStudio.Models;
 
 namespace BullerStudio.Services;
 
-public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity, Vector3[]? RadialTriangles = null, Vector3? LineEnd = null, float LineThickness = 0);
+public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity, Vector3[]? RadialTriangles = null, Vector3? LineEnd = null, float LineThickness = 0, float[]? ImageSize = null, string? ImageAsset = null, bool ImageDoubleSided = false);
 
 public static class LocalHandleAdornmentGeometry
 {
@@ -28,6 +28,12 @@ public static class LocalHandleAdornmentGeometry
         for (int i = 0; i < 3; i++)
             local[i] = (float)((double)local[i] + (double)data.SizeRelativeOffset[i] * target.Size[i] / 2);
         if (!CFrameDirection.TryCompose(targetFrame, local, false, out var world)) return false;
+        if(adornment.Type=="ImageHandleAdornment")
+        {
+            if(data.ImageSize is not {Length:2}||!data.ImageSize.All(value=>float.IsFinite(value)&&value>0)||LocalImageAdornmentAsset.LocalPath(adornment.Asset) is not {} imagePath)return false;
+            preview=new(world,false,[],0,[..data.Color],1-data.Transparency,ImageSize:[..data.ImageSize],ImageAsset:imagePath,ImageDoubleSided:data.DoubleSided);
+            return true;
+        }
         bool sphere = adornment.Type == "SphereHandleAdornment";
         Vector3[]? radial = null;
         Vector3? lineEnd = null;

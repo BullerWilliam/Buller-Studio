@@ -1937,6 +1937,53 @@
           "Actual local grounded collision floor and linear root minus floor velocity, airborne cache, root replacement and detach lifecycle; no angular platform or native exact claim"
         ]
       }
+    },
+    {
+      "id": "local-auto-button-color-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAutoButtonColorSmoke/LocalAutoButtonColorSmoke.csproj",
+      "source": "SmokeTests/LocalAutoButtonColorSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Persistent AutoButtonColor defaults, typed writes, cloning, signal and activation; local WPF hover/pressed shading fixture compile only"
+        ],
+        "ImageButton": [
+          "Typed AutoButtonColor and corresponding explicit image behavior; native fixture compile only"
+        ]
+      }
+    },
+    {
+      "id": "local-gui-input-signals-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiInputSignalsSmoke/LocalGuiInputSignalsSmoke.csproj",
+      "source": "SmokeTests/LocalGuiInputSignalsSmoke/Program.cs",
+      "coverage": {
+        "Frame": [
+          "Actual routed local mouse input dispatch, typed InputObject identity/state, move/wheel and focus/cancel/lifecycle; no touch/gamepad/keyboard or native pointer claims"
+        ]
+      }
+    },
+    {
+      "id": "local-image-adornment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalImageAdornmentSmoke/LocalImageAdornmentSmoke.csproj",
+      "source": "SmokeTests/LocalImageAdornmentSmoke/Program.cs",
+      "coverage": {
+        "ImageHandleAdornment": [
+          "Typed size/double sided/URI alias, local project asset preview quad, asset assignment/move, clone/reference cleanup and reload; no remote fetching or object-backed image/native visual claim"
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-move-velocity-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidMoveVelocitySmoke/LocalHumanoidMoveVelocitySmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidMoveVelocitySmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual local input intent and current MoveTo target intent, analog/yaw/diagonal/WalkSpeed and seat/timeout/death/detach lifecycle, distinct from physical velocity; no locomotion rewrite"
+        ]
+      }
     }
   ]
 }
