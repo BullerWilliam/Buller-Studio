@@ -159,19 +159,22 @@ public sealed partial class LuaXRuntime
         script.Globals.Set("vector", DynValue.NewTable(library));
 
         var globalFactory = script.DoString("""
-            local originalType, originalRawset, originalError=type, rawset, error
+            local originalType, originalRawset, originalError, count=type, rawset, error, select
             local originalRawequal, originalRawget, originalRawlen=rawequal, rawget, rawlen
             local originalNext, originalPairs, originalIpairs=next, pairs, ipairs
-            return function(isLocalVector, vectorRawEqual)
+            return function(primitiveType, vectorRawEqual)
                 local function tableOnly(original)
                     return function(...)
-                        if isLocalVector(...) then originalError("expected a table, got vector") end
+                        local primitive=primitiveType(...)
+                        if primitive~=nil then originalError("expected a table, got "..primitive) end
                         return original(...)
                     end
                 end
                 return {
                     type=function(...)
-                        if isLocalVector(...) then return "vector" end
+                        if count("#",...)==0 then originalError("type expects an argument") end
+                        local primitive=primitiveType(...)
+                        if primitive~=nil then return primitive end
                         return originalType(...)
                     end,
                     rawset=tableOnly(originalRawset),
@@ -188,7 +191,9 @@ public sealed partial class LuaXRuntime
                 }
             end
             """);
-        var isVector = DynValue.NewCallback((_, args) => DynValue.NewBoolean(args.Count > 0 && TryGetLocalVector(args[0], out var ignored)));
+        var primitiveType = DynValue.NewCallback((_, args) => args.Count == 0 ? DynValue.Nil
+            : TryGetLocalVector(args[0], out var ignored) ? DynValue.NewString("vector")
+            : IsLocalBuffer(args[0]) ? DynValue.NewString("buffer") : DynValue.Nil);
         var rawEqual = DynValue.NewCallback((_, args) =>
         {
             var a = Vector3.Zero;
@@ -199,7 +204,7 @@ public sealed partial class LuaXRuntime
             if (args.Count < 2) throw new ScriptRuntimeException("rawequal expects two arguments.");
             return DynValue.NewBoolean(first && second && a.X == b.X && a.Y == b.Y && a.Z == b.Z);
         });
-        var globals = script.Call(globalFactory, isVector, rawEqual).Table;
+        var globals = script.Call(globalFactory, primitiveType, rawEqual).Table;
         foreach (var name in new[] { "type", "rawset", "rawget", "rawlen", "next", "pairs", "ipairs", "rawequal" })
             script.Globals.Set(name, globals.Get(name));
 

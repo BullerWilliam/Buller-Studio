@@ -322,6 +322,8 @@ public static class GameProjectStore
             terrain.Children.AddRange(duplicateTerrain.Children);
             project.Workspace.Children.Remove(duplicateTerrain);
         }
+        terrain.LocalTerrainAppearance?.Normalize();
+        var terrainCells=terrain.Children.Where(n=>LocalTerrainRegionData.TryCell(n,out _)).ToHashSet();
         project.Players ??= new SceneNode { Id = "players", Type = "Players", Name = "Players" };
         project.Players.Id = "players";
         project.Players.Type = "Players";
@@ -521,8 +523,10 @@ public static class GameProjectStore
             node.StudsPerTileV = float.IsFinite(node.StudsPerTileV) ? Math.Clamp(node.StudsPerTileV, .05f, 1000) : 2;
             node.OffsetStudsU = float.IsFinite(node.OffsetStudsU) ? Math.Clamp(node.OffsetStudsU, -10000, 10000) : 0;
             node.OffsetStudsV = float.IsFinite(node.OffsetStudsV) ? Math.Clamp(node.OffsetStudsV, -10000, 10000) : 0;
-            if (!SceneNodeTypes.IsMaterial(node.Material)) node.Material = "Plastic";
+            if (!SceneNodeTypes.IsMaterial(node.Material)&&!(node.Material=="Water"&&terrainCells.Contains(node))) node.Material = "Plastic";
             node.Transparency = float.IsFinite(node.Transparency) ? Math.Clamp(node.Transparency, 0, 1) : 0;
+            if(terrainCells.Contains(node)&&(node.Material=="Water"||terrain.LocalTerrainAppearance?.MaterialColors.ContainsKey(node.Material)==true))
+                LocalTerrainAppearanceData.ApplyCellMaterial(terrain,node,node.Material);
             node.BackgroundTransparency = float.IsFinite(node.BackgroundTransparency) ? Math.Clamp(node.BackgroundTransparency, 0, 1) : 0;
             node.GroupTransparency = float.IsFinite(node.GroupTransparency) ? Math.Clamp(node.GroupTransparency, 0, 1) : 0;
             node.GroupColor3 = NormalizeHexColor(node.GroupColor3, "#FFFFFF");
@@ -567,6 +571,7 @@ public static class GameProjectStore
             node.TextSize = float.IsFinite(node.TextSize) ? Math.Clamp(node.TextSize, 1, 200) : 18;
             node.StrokeThickness = float.IsFinite(node.StrokeThickness) ? Math.Clamp(node.StrokeThickness, 0, 100) : 1;
             if (node.StrokeApplyMode is not ("Contextual" or "Border")) node.StrokeApplyMode = "Contextual";
+            if(node.StrokeSizingMode is not ("FixedSize" or "ScaledSize"))node.StrokeSizingMode="FixedSize";
             if (node.StrokeLineJoinMode is not ("Round" or "Bevel" or "Miter")) node.StrokeLineJoinMode = "Round";
             node.LayoutSpacing = float.IsFinite(node.LayoutSpacing) ? Math.Clamp(node.LayoutSpacing, 0, 1000000) : 0;
             node.ListPaddingScale = float.IsFinite(node.ListPaddingScale) ? Math.Clamp(node.ListPaddingScale, 0, 100) : 0;

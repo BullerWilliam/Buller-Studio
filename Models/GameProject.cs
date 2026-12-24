@@ -185,6 +185,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalTerrainRegionData? LocalTerrainRegion { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalTerrainAppearanceData? LocalTerrainAppearance {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatWindowData? LocalChatWindow { get; set; }
     [JsonIgnore] public List<LocalChatRow>? LocalChatHistory { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAnimationPlayerData? LocalAnimationPlayer { get; set; }
@@ -584,6 +585,7 @@ public sealed class SceneNode
     public bool ShadowShowBehindParent { get; set; } = true;
     public string ShadowMode { get; set; } = "Shape";
     public float StrokeThickness { get; set; } = 1;
+    public string StrokeSizingMode { get; set; } = "FixedSize";
     public string StrokeApplyMode { get; set; } = "Contextual";
     public string StrokeLineJoinMode { get; set; } = "Round";
     public float LayoutSpacing { get; set; }

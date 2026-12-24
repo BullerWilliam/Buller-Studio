@@ -16,13 +16,13 @@ public static class SceneNodeTypes
         "Plastic", "SmoothPlastic", "Neon", "Wood", "WoodPlanks", "Marble", "Basalt", "Slate", "CrackedLava", "Concrete", "Limestone", "Granite", "Pavement", "Brick", "Pebble", "Cobblestone", "Rock", "Sandstone", "CorrodedMetal", "DiamondPlate", "Foil", "Metal", "Grass", "LeafyGrass", "Sand", "Fabric", "Snow", "Mud", "Ground", "Asphalt", "Salt", "Ice", "Glacier", "Glass", "ForceField", "Cardboard", "Carpet", "CeramicTiles", "ClayRoofTiles", "RoofShingles", "Leather", "Plaster", "Rubber"
     ];
 
-    public static IReadOnlyList<string> EnumMaterials { get; } = Materials.Append("Air").ToArray();
+    public static IReadOnlyList<string> EnumMaterials { get; } = Materials.Append("Air").Append("Water").ToArray();
     public static IReadOnlyList<string> RollOffModes { get; } = ["Inverse", "Linear", "LinearSquare", "InverseTapered"];
 
     private static readonly HashSet<string> TerrainMaterials = new(StringComparer.Ordinal)
     {
         "WoodPlanks", "Basalt", "Slate", "CrackedLava", "Concrete", "Limestone", "Pavement", "Brick", "Cobblestone", "Rock", "Sandstone",
-        "Grass", "LeafyGrass", "Sand", "Snow", "Mud", "Ground", "Asphalt", "Salt", "Ice", "Glacier"
+        "Grass", "LeafyGrass", "Sand", "Snow", "Mud", "Ground", "Asphalt", "Salt", "Ice", "Glacier", "Water"
     };
 
     public static bool IsMaterial(string? material) => material is not null && Materials.Contains(material, StringComparer.Ordinal);
@@ -69,6 +69,7 @@ public static class SceneNodeTypes
         "Slate" => "#585956",
         "Snow" => "#EBFDFF",
         "Wood" or "WoodPlanks" => "#AC946C",
+        "Water" => "#0D545C",
         _ => "#547A3F"
     };
 

@@ -6,7 +6,7 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private static bool IsLocalViewportAppearanceMember(SceneNode node,string name)=>node.Type=="ViewportFrame"&&
-        name.ToLowerInvariant() is ("ambient" or "lightcolor" or "lightdirection" or "imagetransparency");
+        name.ToLowerInvariant() is ("ambient" or "lightcolor" or "lightdirection" or "imagetransparency" or "imagecolor3");
 
     private DynValue GetLocalViewportAppearance(SceneNode node,string name)=>name.ToLowerInvariant() switch
     {
@@ -14,6 +14,7 @@ public sealed partial class LuaXRuntime
         "lightcolor"=>TextColorValue(node.ViewportLightColor),
         "lightdirection"=>VectorValue(node.ViewportLightDirection),
         "imagetransparency"=>DynValue.NewNumber(node.ImageTransparency),
+        "imagecolor3"=>TextColorValue(node.ImageColor3),
         _=>DynValue.Nil
     };
 
@@ -31,6 +32,13 @@ public sealed partial class LuaXRuntime
                 if(string.Equals(previous,color,StringComparison.OrdinalIgnoreCase))return DynValue.Nil;
                 if(ambient)node.ViewportAmbientColor=color;else node.ViewportLightColor=color;
                 NotifyPropertyChanged(node,ambient?"Ambient":"LightColor",TextColorValue(color));
+                break;
+            case "imagecolor3":
+                if(!TryReadContrastColor(value,out _))throw new ScriptRuntimeException("Viewport ImageColor3 requires a finite Color3.");
+                var tint=ReadColor(value,node.ImageColor3);
+                if(string.Equals(node.ImageColor3,tint,StringComparison.OrdinalIgnoreCase))return DynValue.Nil;
+                node.ImageColor3=tint;
+                NotifyPropertyChanged(node,"ImageColor3",TextColorValue(tint));
                 break;
             case "lightdirection":
                 if(!TryReadVector3(value,out var vector))throw new ScriptRuntimeException("LightDirection requires a finite Vector3.");

@@ -8,7 +8,7 @@ public sealed partial class LuaXRuntime
     {
         Table RequireTable(CallbackArguments args)
         {
-            if (args.Count == 0 || args[0].Type != DataType.Table || TryGetLocalVector(args[0], out var ignored))
+            if (args.Count == 0 || args[0].Type != DataType.Table || TryGetLocalVector(args[0], out var ignored) || IsLocalBuffer(args[0]))
                 throw new ScriptRuntimeException("iteration expects a table.");
             return args[0].Table;
         }

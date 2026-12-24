@@ -613,6 +613,15 @@ public partial class MainWindow : Window
         else AddTextField("Name", selected.Name);
         if (selected.Type is not ("Players" or "Teams" or "SoundService" or "StarterGui" or "Terrain")) AddObjectReferenceField("Parent", selected, FindParentNode(selected));
         if (selected.Type is not ("Workspace" or "Players" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Terrain" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService")) AddCheckField("Archivable", selected.Archivable);
+        if(selected.Type=="Terrain")
+        {
+            propertyTarget=AddPropertySection("Terrain Appearance");
+            AddTextField("WaterColor",VectorText(LocalTerrainAppearanceData.MaterialColor(selected,"Water")));
+            AddTextField("WaterTransparency",LocalTerrainAppearanceData.TransparencyFor(selected).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach(var material in SceneNodeTypes.EnumMaterials.Where(LocalTerrainAppearanceData.IsTintMaterial))
+                AddTextField("MaterialColor:"+material,VectorText(LocalTerrainAppearanceData.MaterialColor(selected,material)));
+            AddLabel("Local sparse terrain tint and water transparency.","Terrain Appearance");
+        }
         if (selected.Type == "Team")
         {
             propertyTarget = AddPropertySection("Team");
@@ -2768,6 +2777,7 @@ public partial class MainWindow : Window
             AddTextField("Ambient",node.ViewportAmbientColor);
             AddTextField("LightColor",node.ViewportLightColor);
             AddTextField("LightDirection",VectorText(node.ViewportLightDirection));
+            AddTextField("ImageColor3",node.ImageColor3);
             AddTextField("ImageTransparency",node.ImageTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         if (node.Type is "TextButton" or "ImageButton")
@@ -2859,6 +2869,7 @@ public partial class MainWindow : Window
             propertyTarget = AddPropertySection("Stroke");
             AddTextField("Color", node.StrokeColor);
             AddTextField("Thickness", node.StrokeThickness.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddComboField("StrokeSizingMode",["FixedSize","ScaledSize"],node.StrokeSizingMode);
             AddTextField("Transparency", node.Transparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("ApplyStrokeMode", ["Contextual", "Border"], node.StrokeApplyMode);
             AddComboField("LineJoinMode", ["Round", "Bevel", "Miter"], node.StrokeLineJoinMode);
@@ -3119,6 +3130,28 @@ public partial class MainWindow : Window
         {
             ApplyAttributeText(target, property[10..], box);
             return;
+        }
+        if(target.Type=="Terrain"&&(property is "WaterColor" or "WaterTransparency"||property.StartsWith("MaterialColor:",StringComparison.Ordinal)))
+        {
+            var data=target.LocalTerrainAppearance??new LocalTerrainAppearanceData();
+            string material=property.StartsWith("MaterialColor:",StringComparison.Ordinal)?property[14..]:"Water";
+            if(material!="Water"&&!LocalTerrainAppearanceData.IsTintMaterial(material))return;
+            if(property=="WaterTransparency")
+            {
+                if(!float.TryParse(box.Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var amount)||!float.IsFinite(amount))
+                {box.Text=data.WaterTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture);return;}
+                data.WaterTransparency=Math.Clamp(amount,0,1);
+                box.Text=data.WaterTransparency.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                if(ParseVector(box.Text) is not {} channels||channels.Any(v=>v<0||v>1))
+                {box.Text=VectorText(LocalTerrainAppearanceData.MaterialColor(target,material));return;}
+                if(material=="Water")data.WaterColor=channels;else data.MaterialColors[material]=channels;
+            }
+            target.LocalTerrainAppearance=data;
+            LocalTerrainAppearanceData.ApplyMaterialAppearance(target,material);
+            renderer?.Refresh(project);RecordEdit();return;
         }
         if (target.Type == "HumanoidDescription" && HumanoidDescriptionData.Properties.Contains(property) && !HumanoidDescriptionData.Booleans.Contains(property))
         {
@@ -4388,7 +4421,7 @@ public partial class MainWindow : Window
             if (!System.Text.RegularExpressions.Regex.IsMatch(text, "^#[0-9A-Fa-f]{6}$")) { SetStatus("Enter GroupColor3 as #RRGGBB."); box.Text = target.GroupColor3; return; }
             target.GroupColor3 = text.ToUpperInvariant();
         }
-        else if (property == "ImageColor3" && (target.Type is "ImageLabel" or "ImageButton"))
+        else if (property == "ImageColor3" && (target.Type is "ImageLabel" or "ImageButton" or "ViewportFrame"))
         {
             if (!System.Text.RegularExpressions.Regex.IsMatch(text, "^#[0-9A-Fa-f]{6}$"))
             {
@@ -5449,6 +5482,7 @@ public partial class MainWindow : Window
         if (property == "ActuatorType" && target.Type == "CylindricalConstraint" && value is ("None" or "Motor" or "Servo")) target.PrismaticActuatorType = value;
         if (property == "AngularActuatorType" && target.Type == "CylindricalConstraint" && value is ("None" or "Motor" or "Servo")) target.HingeActuatorType = value;
         if (property == "Mode" && target.Type == "UIShadow" && value is ("Shape" or "Text")) target.ShadowMode = value;
+        if(property=="StrokeSizingMode" && target.Type=="UIStroke" && value is ("FixedSize" or "ScaledSize"))target.StrokeSizingMode=value;
         if (property == "ApplyStrokeMode" && target.Type == "UIStroke" && value is ("Contextual" or "Border")) target.StrokeApplyMode = value;
         if (property == "LineJoinMode" && target.Type == "UIStroke" && value is ("Round" or "Bevel" or "Miter")) target.StrokeLineJoinMode = value;
         if (property == "TileMode" && target.Type == "UIGradient" && value is ("Clamp" or "Repeat" or "Mirror")) target.GradientTileMode = value;
@@ -7268,11 +7302,12 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
         if (receiver == "Enum.ApplyStrokeMode") return ["Contextual", "Border"];
+        if(receiver=="Enum.StrokeSizingMode")return ["FixedSize","ScaledSize"];
         if (receiver == "Enum.LineJoinMode") return ["Round", "Bevel", "Miter"];
         if (receiver == "Enum.ProximityPromptStyle") return ["Default", "Custom"];
         if (receiver == "Enum.ProximityPromptInputType") return ["Keyboard", "Gamepad", "Touch"];
@@ -7539,10 +7574,10 @@ public partial class MainWindow : Window
         if (node.Type == "Pose") members.AddRange(["CFrame", "Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose", "RemoveSubPose"]);
         if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation"]);
         if(node.Type=="ViewportCamera")members.AddRange(["CFrame","FieldOfView","ViewportSize","GetRenderCFrame","WorldToViewportPoint","Position","Rotation"]);
-        if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency"]);
+        if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency","ImageColor3"]);
         if (node.Type == "Workspace") members.AddRange(["GetServerTimeNow", "Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
         if (node.Type == "WorldModel") members.AddRange(["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius"]);
-        if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "ClearBlock", "Clear", "CopyRegion", "PasteRegion", "CountCells"]);
+        if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "FillRegion", "ClearBlock", "Clear", "CopyRegion", "PasteRegion", "CountCells", "GetMaterialColor", "SetMaterialColor", "WaterColor", "WaterTransparency"]);
         if(node.Type=="TerrainRegion")members.AddRange(["SizeInCells","IsSmooth"]);
         if (node.Type == "Lighting") members.AddRange(["Ambient", "FogColor", "FogStart", "FogEnd", "Brightness", "ClockTime", "TimeOfDay", "GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GetSunDirection", "GlobalShadows"]);
         if (node.Type == "Atmosphere") members.AddRange(["Color", "Decay", "Density", "Haze", "Glare", "Offset", "Enabled"]);
@@ -7583,7 +7618,7 @@ public partial class MainWindow : Window
         if (node.Type == "ImageButton") members.AddRange(["HoverImage", "PressedImage"]);
         if (node.Type == "UICorner") members.AddRange(["CornerRadius", "TopLeftRadius", "TopRightRadius", "BottomRightRadius", "BottomLeftRadius"]);
         if (node.Type == "UIOutline") members.AddRange(["StrokeColor", "StrokeThickness"]);
-        if (node.Type == "UIStroke") members.AddRange(["Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "Enabled"]);
+        if (node.Type == "UIStroke") members.AddRange(["Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "Enabled"]);
         if (node.Type == "UIGradient") members.AddRange(["Enabled", "Color", "Transparency", "Offset", "StartColor", "EndColor", "Rotation"]);
         if (node.Type == "UIShadow") members.AddRange(["BlurRadius", "Color", "Enabled", "Inset", "Mode", "Offset", "ShowBehindParent", "Spread", "Transparency", "ZIndex"]);
         if (node.Type == "UIPadding") members.AddRange(["PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom"]);
@@ -8036,6 +8071,7 @@ public partial class MainWindow : Window
                 "style" when node.Type == "ProximityPrompt" => "Enum.ProximityPromptStyle",
                 "applystrokemode" when node.Type == "UIStroke" => "Enum.ApplyStrokeMode",
                 "linejoinmode" when node.Type == "UIStroke" => "Enum.LineJoinMode",
+                "strokesizingmode" when node.Type=="UIStroke"=>"Enum.StrokeSizingMode",
                 "keyboardkeycode" when node.Type == "ProximityPrompt" => "Enum.KeyCode",
                 "gamepadkeycode" when node.Type == "ProximityPrompt" => "Enum.KeyCode",
                 "runcontext" when node.Type == "Script" => "Enum.RunContext",

@@ -2784,6 +2784,28 @@
           "Typed persistent local light and opacity controls with actual WPF lights; native fixture compile only."
         ]
       }
+    },
+    {
+      "id": "local-stroke-sizing-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalStrokeSizingSmoke/LocalStrokeSizingSmoke.csproj",
+      "source": "SmokeTests/LocalStrokeSizingSmoke/Program.cs",
+      "coverage": {
+        "UIStroke": [
+          "Typed fixed/scaled sizing and actual local border/font dimension calculation; WPF fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-viewport-tint-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalViewportTintSmoke/LocalViewportTintSmoke.csproj",
+      "source": "SmokeTests/LocalViewportTintSmoke/Program.cs",
+      "coverage": {
+        "ViewportFrame": [
+          "Typed persistent ImageColor3 and isolated alpha-preserving WPF tint effect; native pixel fixture compile only."
+        ]
+      }
     }
   ]
 }

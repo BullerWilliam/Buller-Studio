@@ -817,7 +817,7 @@ public static class GuiRenderService
             Height = height,
             Background = Brushes.Transparent,
             BorderBrush = strokeBrush,
-            BorderThickness = outline is null ? new Thickness(0) : new Thickness(Math.Max(0, outline.StrokeThickness)),
+            BorderThickness = outline is null ? new Thickness(0) : new Thickness(LocalStrokeSizing.BorderThickness(outline,width,height)),
             CornerRadius = rounded is null ? new CornerRadius(0) : UICornerRadiusService.Render(rounded, width, height),
             ClipToBounds = rounded is not null || node.Type == "CanvasGroup",
             RenderTransform = transform
@@ -1630,7 +1630,7 @@ public static class GuiRenderService
                     "Miter" => PenLineJoin.Miter,
                     _ => PenLineJoin.Round
                 };
-                drawingContext.DrawGeometry(null, new Pen(brush, Math.Max(0, stroke.StrokeThickness)) { LineJoin = join }, shape);
+                drawingContext.DrawGeometry(null, new Pen(brush, LocalStrokeSizing.TextThickness(stroke,fontSize)) { LineJoin = join }, shape);
             }
             }
             if(limited)
@@ -1874,6 +1874,9 @@ public static class GuiRenderService
     {
         var container = new Grid { Background = BackgroundFor(node), ClipToBounds = true };
         var viewport = new Viewport3D { ClipToBounds = true,Opacity=1-Math.Clamp(node.ImageTransparency,0,1) };
+        var tint=ColorFrom(node.ImageColor3,Colors.White);
+        if(tint.R!=255||tint.G!=255||tint.B!=255)
+            viewport.Effect=new LocalCanvasGroupTintEffect { Tint=Color.FromRgb(tint.R,tint.G,tint.B) };
         var allNodes = GameProjectStore.Flatten(project).ToArray();
         var camera = allNodes.FirstOrDefault(item => item.Id == node.ViewportCurrentCameraId && item.Type is ("Camera" or "ViewportCamera"));
         if (camera is null) return container;

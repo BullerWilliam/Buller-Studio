@@ -91,8 +91,7 @@ public static class TerrainEditorService
                 terrain.Children.Add(cell);
                 existing.Add(name, cell);
             }
-            cell.Material = material;
-            cell.Color = SceneNodeTypes.TerrainColor(material);
+            LocalTerrainAppearanceData.ApplyCellMaterial(terrain,cell,material);
             changed.Add(cell);
         }
         return changed;

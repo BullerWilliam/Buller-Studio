@@ -21,6 +21,9 @@ public sealed partial class LuaXRuntime
         return DynValue.NewTable(handle);
     }
 
+    private bool IsLocalBuffer(DynValue value) =>
+        value.Type == DataType.Table && bufferStorage.TryGetValue(value.Table, out _);
+
     private byte[] ReadBuffer(DynValue value)
     {
         if (value.Type != DataType.Table || !bufferStorage.TryGetValue(value.Table, out var bytes))

@@ -177,7 +177,7 @@ public partial class PlayerWindow : Window
                     || GameProjectStore.Flatten(playerGui.Children).Any(guiNode => guiNode.Id == node.Id)
                     || GameProjectStore.Flatten(project.Workspace.Children).Any(guiNode => guiNode.Type is "BillboardGui" or "SurfaceGui"
                         && (guiNode.Id == node.Id || GameProjectStore.Flatten(guiNode.Children).Any(child => child.Id == node.Id)));
-                if (property == "Parent" || node.Type == "Workspace" && property.StartsWith("Skybox", StringComparison.Ordinal)) renderer.Refresh(project);
+                if (property == "Parent" || node.Type=="Terrain"&&property=="LocalTerrainAppearance" || node.Type == "Workspace" && property.StartsWith("Skybox", StringComparison.Ordinal)) renderer.Refresh(project);
                 else renderer.UpdateNode(node, project);
                 renderer.UpdateCamera(project);
                 if (node.Type == "TextBox" && property == "Text") UpdateGameTextBox(node);
@@ -484,6 +484,8 @@ public partial class PlayerWindow : Window
                 && ProximityPromptService.FindNearest(project, gamepadInteractionRoot, runtime?.ProximityPromptsEnabled ?? true) is { IsIndicatorOnly: false } gamepadPrompt
                 && PromptKeyMatches(change.KeyCode, gamepadPrompt.Prompt.GamepadKeyCode))
                 promptGamepadKeysDown.Add(change.KeyCode);
+            else if(!consumed&&Keyboard.FocusedElement is not TextBox and not Button)
+                runtime?.NotifyAcceptedBoundToolActivation(change.KeyCode,"Gamepad1");
         }
         var leftStick = IsActive ? gamepadInput.LeftStick : Vector2.Zero;
         var rightStick = IsActive ? gamepadInput.RightStick : Vector2.Zero;
@@ -787,6 +789,11 @@ public partial class PlayerWindow : Window
                 renderer.Refresh(project);
             }
             e.Handled = true;
+            return;
+        }
+        if(!e.Handled&&runtime?.NotifyAcceptedBoundToolActivation(GetKeyCodeName(e.Key),"Keyboard")==true)
+        {
+            e.Handled=true;
             return;
         }
         if (e.Key == Key.Space && !e.IsRepeat)

@@ -93,16 +93,16 @@ public sealed partial class LuaXRuntime
                 cell=new SceneNode{Type="Part",Name=LocalTerrainRegionData.CellName(position.X,position.Y,position.Z),
                     Position=[position.X*TerrainCellSize,position.Y*TerrainCellSize,position.Z*TerrainCellSize],
                     Size=[TerrainCellSize,TerrainCellSize,TerrainCellSize], Anchored=true,CanCollide=true,IsExplorerVisible=false,
-                    Material=material,Color=SceneNodeTypes.TerrainColor(material)};
+                    };
+                LocalTerrainAppearanceData.ApplyCellMaterial(terrain,cell,material);
                 terrain.Children.Add(cell);createdNodes[cell.Id]=cell;instances[cell.Id]=CreateInstance(cell);
                 instances[cell.Id].Set("Parent",DynValue.NewTable(instances[terrain.Id]));
             }
             else
             {
-                if(cell.Material==material&&cell.Color==SceneNodeTypes.TerrainColor(material))continue;
-                cell.Material=material;cell.Color=SceneNodeTypes.TerrainColor(material);
-                if(instances.TryGetValue(cell.Id,out var table))
-                {table.Set("Material",DynValue.NewString(material));table.Set("Color",ColorValue(cell.Color));}
+                if(LocalTerrainAppearanceData.CellMatches(terrain,cell,material))continue;
+                LocalTerrainAppearanceData.ApplyCellMaterial(terrain,cell,material);
+                PublishTerrainCellAppearance(cell);
             }
             lastChange=cell;
         }
