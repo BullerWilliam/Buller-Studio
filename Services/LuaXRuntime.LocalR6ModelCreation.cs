@@ -36,12 +36,7 @@ public sealed partial class LuaXRuntime
             SynchronizeInstances();
             if(!IsLiveInstance(description,args[i].Table))
                 throw new ScriptRuntimeException("The HumanoidDescription is no longer live.");
-            var data=description.HumanoidDescription??new HumanoidDescriptionData();
-            if(HumanoidDescriptionData.Assets.Any(name=>data.GetNumber(name)!=0)||
-               HumanoidDescriptionData.Accessories.Any(name=>data.GetAccessory(name).Length!=0)||
-               HumanoidDescriptionData.Scales.Any(name=>data.GetNumber(name)!=(name is "BodyTypeScale" or "ProportionScale"?0:1))||
-               HumanoidDescriptionData.Booleans.Any(data.GetBoolean)||description.Children.Count!=0)
-                throw new ScriptRuntimeException("Local R6 model creation supports body colors and default scales only; appearance assets, avatar settings and description children are unsupported.");
+            var data=CaptureLocalR6Description(description);
             generatedLocalR6Models.RemoveWhere(id=>!instances.ContainsKey(id));
             if(generatedLocalR6Models.Count>=128)throw new ScriptRuntimeException("Local generated rig limit reached.");
             var model=MakeLocalR6Model(data);
@@ -92,7 +87,7 @@ public sealed partial class LuaXRuntime
             Transparency=1,CastShadow=false,CanCollide=false,CanTouch=false,CanQuery=false,Massless=false};
         model.Children.Add(root);
         model.PrimaryPart=root.Id;
-        var humanoid=new SceneNode{Type="Humanoid",Name="Humanoid"};
+        var humanoid=new SceneNode{Type="Humanoid",Name="Humanoid",LocalAppliedR6Description=CopyLocalR6Description(description)};
         humanoid.Children.Add(new SceneNode{Type="Animator",Name="Animator"});
         model.Children.Add(humanoid);
         model.Children.Add(colors);

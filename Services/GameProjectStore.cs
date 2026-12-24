@@ -572,6 +572,8 @@ public static class GameProjectStore
             node.StrokeThickness = float.IsFinite(node.StrokeThickness) ? Math.Clamp(node.StrokeThickness, 0, 100) : 1;
             if (node.StrokeApplyMode is not ("Contextual" or "Border")) node.StrokeApplyMode = "Contextual";
             if(node.StrokeSizingMode is not ("FixedSize" or "ScaledSize"))node.StrokeSizingMode="FixedSize";
+            if(!LocalStrokeBorderGeometry.ValidPosition(node.StrokeBorderPosition))node.StrokeBorderPosition="Outer";
+            node.StrokeBorderOffset=LocalStrokeBorderGeometry.NormalizeOffset(node.StrokeBorderOffset);
             if (node.StrokeLineJoinMode is not ("Round" or "Bevel" or "Miter")) node.StrokeLineJoinMode = "Round";
             node.LayoutSpacing = float.IsFinite(node.LayoutSpacing) ? Math.Clamp(node.LayoutSpacing, 0, 1000000) : 0;
             node.ListPaddingScale = float.IsFinite(node.ListPaddingScale) ? Math.Clamp(node.ListPaddingScale, 0, 100) : 0;

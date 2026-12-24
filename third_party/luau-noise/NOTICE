@@ -52,9 +52,11 @@ Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
 
 LuaX string.gsub string replacement escape checking and implicit first capture
-were checked against the Luau VM's add_s replacement rules. Matching itself
-continues using the underlying local interpreter, not a port of the Luau
-pattern engine.
+were checked against the Luau VM's add_s replacement rules. The bounded
+nonempty literal callback/table path also follows add_value and the literal
+substitution progression, using ordinal matching in the local string model.
+Nonliteral matching continues using the underlying local interpreter, not a
+port of the Luau pattern engine; native callback yield parity is not claimed.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
 
@@ -93,6 +95,8 @@ LuaX string.pack/unpack integer formats wider than eight bytes now enforce
 signed/unsigned 64-bit bounds and sign/zero extension consistent with the
 Luau VM's unpackint rules. Managed conversion to double uses the appropriate
 64-bit integer type after validation. The local strict pack input validation
-and one-byte string representation are preserved.
+and one-byte string representation are preserved. Unpack starting positions
+also follow str_unpack/posrelat: bounded signed integer conversion, relative
+negative indexing, and clamping before the first byte.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
 Consulted 2026-12-24; the same MIT license applies.

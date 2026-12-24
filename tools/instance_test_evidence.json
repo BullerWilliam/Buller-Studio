@@ -2828,6 +2828,28 @@
           "Validated registered bounded local OBJ triangle geometry, normalized local mesh and actual box collision, immutable factory maps, clone/reload/asset move; no native visual/convex parity."
         ]
       }
+    },
+    {
+      "id": "local-stroke-border-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalStrokeBorderSmoke/LocalStrokeBorderSmoke.csproj",
+      "source": "SmokeTests/LocalStrokeBorderSmoke/Program.cs",
+      "coverage": {
+        "UIStroke": [
+          "Typed border position/offset/ZIndex, real bounded overlay geometry and no layout consumption; native pixel fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-r6-appearance-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalR6DescriptionModelSmoke/LocalR6DescriptionModelSmoke.csproj",
+      "source": "SmokeTests/LocalR6DescriptionModelSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual local R6 appearance application, cached independent description, reset repair and committed completion event; no remote assets/R15/native parity."
+        ]
+      }
     }
   ]
 }

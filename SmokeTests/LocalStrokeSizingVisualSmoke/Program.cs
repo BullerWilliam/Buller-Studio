@@ -24,14 +24,15 @@ internal static class Program
             viewport.Measure(new Size(360,320));viewport.Arrange(new Rect(0,0,360,320));viewport.UpdateLayout();
             new RenderTargetBitmap(360,320,96,96,PixelFormats.Pbgra32).Render(viewport);
             var pending=new Stack<DependencyObject>();pending.Push(viewport);
-            Border? border=null;Visual? strokeVisual=null;
+            Border? border=null;Border? overlay=null;Visual? strokeVisual=null;
             while(pending.TryPop(out var visual))
             {
                 if(visual is Border item&&ReferenceEquals(item.Tag,frame))border=item;
+                if(visual is Border {Tag:"LocalUIStrokeBorder"} strokeBorder)overlay=strokeBorder;
                 if(visual is Visual stroke&&visual.GetType().Name=="StrokeTextVisual")strokeVisual=stroke;
                 for(int i=0;i<VisualTreeHelper.GetChildrenCount(visual);i++)pending.Push(VisualTreeHelper.GetChild(visual,i));
             }
-            if(border is null||Math.Abs(border.BorderThickness.Left-borderExpected)>.001||strokeVisual is null)
+            if(border is null||border.BorderThickness.Left!=0||overlay is null||Math.Abs(overlay.BorderThickness.Left-borderExpected)>.001||strokeVisual is null)
                 throw new Exception("Native border sizing mismatch.");
             var pens=new List<Pen>();
             void Read(Drawing? drawing)

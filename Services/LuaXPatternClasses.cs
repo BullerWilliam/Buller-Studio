@@ -17,8 +17,9 @@ public sealed partial class LuaXRuntime
         });
         var factory = script.DoString("""
             local type, tonumber, tostring, error = type, tonumber, tostring, error
-            local pack, unpack, len = table.pack, table.unpack, string.len
-            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate)
+            local pack, unpack = table.pack, table.unpack
+            local sub, len, concat, trunc = string.sub, string.len, table.concat, math.modf
+            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate, literalCallback)
                 if find then
                     return function(s, p, init, plain)
                         if plain or isLiteral(p) then return plainFind(s, p, init) end
@@ -57,6 +58,44 @@ public sealed partial class LuaXRuntime
                 end
                 if substitute then
                     return function(s, p, replacement, limit)
+                        if literalCallback(p,replacement) then
+                            local st,rt=type(s),type(replacement)
+                            if st~='string' and st~='number' then error('string.gsub expects a string') end
+                            s,p=tostring(s),tostring(p)
+                            local length=len(s)
+                            if length>16777216 then error('string.gsub source exceeds local limit') end
+                            if limit==nil then limit=length+1 else
+                                limit=tonumber(limit)
+                                if limit==nil then error('string.gsub expects a numeric limit') end
+                                limit=trunc(limit)
+                                if limit~=limit or limit< -2147483648 or limit>2147483647 then error('string.gsub limit outside local range') end
+                            end
+                            if limit<=0 then return s,0 end
+                            local parts,total,cursor,count={},0,1,0
+                            local function append(text)
+                                if text=='' then return end
+                                total=total+len(text)
+                                if total>16777216 or #parts>=1000000 then error('string.gsub result exceeds local limit') end
+                                parts[#parts+1]=text
+                            end
+                            while count<limit do
+                                local first,last=plainFind(s,p,cursor)
+                                if first==nil then break end
+                                if count>=1000000 then error('string.gsub substitution count exceeds local limit') end
+                                append(sub(s,cursor,first-1))
+                                local value
+                                if rt=='function' then value=replacement(p)
+                                else value=replacement[p] end
+                                if value==nil or value==false then value=p end
+                                local vt=type(value)
+                                if vt~='string' and vt~='number' then error('invalid replacement value') end
+                                append(tostring(value))
+                                cursor=last+1
+                                count=count+1
+                            end
+                            append(sub(s,cursor))
+                            return concat(parts),count
+                        end
                         if limit ~= nil and tonumber(limit) and tonumber(limit) <= 0 then
                             local st, rt = type(s), type(replacement)
                             if st ~= 'string' and st ~= 'number' then error('string.gsub expects a string') end
@@ -85,12 +124,17 @@ public sealed partial class LuaXRuntime
         var isLiteral = DynValue.NewCallback((_, args) => DynValue.NewBoolean(
             args.Count > 0 && args[0].Type is DataType.String or DataType.Number &&
             args[0].CastToString() is { } pattern && pattern.IndexOfAny("^$*+?.([%-".ToCharArray()) < 0));
+        var literalCallback = DynValue.NewCallback((_, args) => DynValue.NewBoolean(
+            args.Count >= 2 && args[0].Type is DataType.String or DataType.Number &&
+            args[0].CastToString() is { Length: > 0 } pattern && pattern.IndexOfAny("^$*+?.([%-)".ToCharArray()) < 0 &&
+            (args[1].Type is DataType.Function or DataType.ClrFunction ||
+             args[1].Type == DataType.Table && !runtimeTypeTags.TryGetValue(args[1].Table, out var ignored))));
         var replacementText = DynValue.NewCallback((_, args) => NormalizeGsubReplacement(args[0].String, args[1].String));
         foreach (var member in new[] { "find", "match", "gmatch", "gsub" })
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch")));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch"), literalCallback));
         }
     }
 

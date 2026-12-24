@@ -29,7 +29,8 @@ var lua = new GameScript { Source = """
     assert(not pcall(string.pack,"i2",1.5) and not pcall(string.pack,"B",0/0),"invalid number")
     assert(not pcall(string.pack,"z","a"..string.char(0)) and not pcall(string.pack,"c1","ab"),"bad strings")
     assert(not pcall(string.packsize,"z") and not pcall(string.packsize,"s"),"variable size")
-    assert(not pcall(string.unpack,"z","abc") and not pcall(string.unpack,"I4","ab") and not pcall(string.unpack,"B","a",0),"bounds")
+    assert(not pcall(string.unpack,"z","abc") and not pcall(string.unpack,"I4","ab") and not pcall(string.unpack,"B","a",3),"bounds")
+    assert(string.unpack("B","a",0)==97,"zero start clamps to first byte")
     assert(not pcall(string.pack,"?") and not pcall(string.packsize,"!3 I4") and not pcall(string.packsize,"c"),"invalid format")
     for i=0,255 do
         local packed=string.pack("B",i)

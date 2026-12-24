@@ -107,10 +107,12 @@ public sealed partial class LuaXRuntime
         int pos = 0, arg = 1;
         if (mode == 'u' && args.Count > 2 && !args[2].IsNil())
         {
-            var offset = PackNumberArgument(args, 2);
-            if (!double.IsFinite(offset) || offset != Math.Truncate(offset)) throw StringPackError("invalid starting position");
-            if (offset < 0) offset += input.Length + 1;
-            if (offset < 1 || offset > input.Length + 1) throw StringPackError("starting position out of range");
+            var offset = Math.Truncate(PackNumberArgument(args, 2));
+            if (!double.IsFinite(offset) || offset < int.MinValue || offset > int.MaxValue)
+                throw StringPackError("invalid starting position");
+            if (offset < 0) offset += input.Length + 1L;
+            offset = Math.Max(1, offset);
+            if (offset > input.Length + 1L) throw StringPackError("starting position out of range");
             pos = (int)offset - 1;
         }
         void Advance(int count)

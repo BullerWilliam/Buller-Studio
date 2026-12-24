@@ -2870,6 +2870,9 @@ public partial class MainWindow : Window
             AddTextField("Color", node.StrokeColor);
             AddTextField("Thickness", node.StrokeThickness.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("StrokeSizingMode",["FixedSize","ScaledSize"],node.StrokeSizingMode);
+            AddComboField("BorderStrokePosition",["Outer","Center","Inner"],node.StrokeBorderPosition);
+            AddTextField("BorderOffset",GuiUDimText(node.StrokeBorderOffset));
+            AddTextField("ZIndex",node.ZIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("Transparency", node.Transparency.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("ApplyStrokeMode", ["Contextual", "Border"], node.StrokeApplyMode);
             AddComboField("LineJoinMode", ["Round", "Bevel", "Miter"], node.StrokeLineJoinMode);
@@ -4158,6 +4161,13 @@ public partial class MainWindow : Window
             UICornerRadiusService.Set(target, property, value[0], value[1]);
             box.Text = GuiUDimText(UICornerRadiusService.Get(target, property));
         }
+        else if(target.Type=="UIStroke"&&property=="BorderOffset")
+        {
+            var value=ParseGuiUDim(text);
+            if(value is null){SetStatus("Enter a pixel offset or a scale, offset pair.");box.Text=GuiUDimText(target.StrokeBorderOffset);return;}
+            target.StrokeBorderOffset=LocalStrokeBorderGeometry.NormalizeOffset(value);
+            box.Text=GuiUDimText(target.StrokeBorderOffset);
+        }
         else if (target.Type == "UIShadow" && property == "BlurRadius")
         {
             var value = ParseGuiUDim(text);
@@ -5007,7 +5017,7 @@ public partial class MainWindow : Window
         else if (property == "TableColumns" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var tableColumns)) target.TableColumns = Math.Clamp(tableColumns, 1, 24);
         else if (property == "FillDirectionMaxCells" && target.Type == "UIGridLayout" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var maxCells)) target.FillDirectionMaxCells = Math.Clamp(maxCells, 0, 1000);
         else if (property == "CurrentPageIndex" && target.Type == "UIPageLayout" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var pageIndex)) target.CurrentPageIndex = Math.Max(1, pageIndex);
-        else if (property == "ZIndex" && IsGuiNode(target) && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var zIndex)) target.ZIndex = target.Type == "UIShadow" ? Math.Min(0, zIndex) : zIndex;
+        else if (property == "ZIndex" && (IsGuiNode(target)||target.Type=="UIStroke") && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var zIndex)) target.ZIndex = target.Type == "UIShadow" ? Math.Min(0, zIndex) : zIndex;
         else if (property == "DisplayOrder" && target.Type == "ScreenGui" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var displayOrder)) target.DisplayOrder = displayOrder;
         else if (property == "LayoutOrder" && IsGuiNode(target) && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var layoutOrder)) target.LayoutOrder = layoutOrder;
         else if (property == "AspectRatio" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var aspect) && float.IsFinite(aspect)) target.AspectRatio = Math.Clamp(aspect, .001f, 1000);
@@ -5482,6 +5492,7 @@ public partial class MainWindow : Window
         if (property == "ActuatorType" && target.Type == "CylindricalConstraint" && value is ("None" or "Motor" or "Servo")) target.PrismaticActuatorType = value;
         if (property == "AngularActuatorType" && target.Type == "CylindricalConstraint" && value is ("None" or "Motor" or "Servo")) target.HingeActuatorType = value;
         if (property == "Mode" && target.Type == "UIShadow" && value is ("Shape" or "Text")) target.ShadowMode = value;
+        if(property=="BorderStrokePosition"&&target.Type=="UIStroke"&&LocalStrokeBorderGeometry.ValidPosition(value))target.StrokeBorderPosition=value;
         if(property=="StrokeSizingMode" && target.Type=="UIStroke" && value is ("FixedSize" or "ScaledSize"))target.StrokeSizingMode=value;
         if (property == "ApplyStrokeMode" && target.Type == "UIStroke" && value is ("Contextual" or "Border")) target.StrokeApplyMode = value;
         if (property == "LineJoinMode" && target.Type == "UIStroke" && value is ("Round" or "Bevel" or "Miter")) target.StrokeLineJoinMode = value;
@@ -7302,11 +7313,12 @@ public partial class MainWindow : Window
         if (receiver == "Enum.AnimationPriority") return ["Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4"];
         if (receiver == "Enum.RunContext") return ["Legacy", "Server", "Client", "Plugin"];
         if (receiver == "Instance") return ["new"];
-        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
+        if (receiver == "Enum") return ["CameraMode", "KeyCode", "UserInputType", "UserInputState", "ContextActionResult", "LayoutDirection", "FillDirection", "ScrollingDirection", "VerticalScrollBarPosition", "AutomaticSize", "SizeConstraint", "BorderMode", "ResamplerMode", "UIDragDetectorDragStyle", "UIDragDetectorResponseStyle", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Font", "FontWeight", "FontStyle", "UIFlexAlignment", "ItemLineAlignment", "TextTruncate", "TextDirection", "TextXAlignment", "TextYAlignment", "PositionAlignmentMode", "OrientationAlignmentMode", "ActuatorRelativeTo", "RaycastFilterType", "NormalId", "Material", "MeshType", "SurfaceGuiSizingMode", "GradientTileMode", "GradientType", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "BorderStrokePosition", "ProximityPromptStyle", "ProximityPromptInputType", "RollOffMode", "EasingStyle", "EasingDirection", "PlaybackState", "RenderPriority", "AnimationPriority", "RunContext", "PathStatus", "PathWaypointAction"];
         if (receiver == "Enum.SurfaceGuiSizingMode") return ["FixedSize", "PixelsPerStud"];
         if (receiver == "Enum.GradientTileMode") return ["Clamp", "Repeat", "Mirror"];
         if (receiver == "Enum.GradientType") return ["Linear", "Radial", "Conical", "Elliptical"];
         if (receiver == "Enum.ApplyStrokeMode") return ["Contextual", "Border"];
+        if(receiver=="Enum.BorderStrokePosition")return ["Outer","Center","Inner"];
         if(receiver=="Enum.StrokeSizingMode")return ["FixedSize","ScaledSize"];
         if (receiver == "Enum.LineJoinMode") return ["Round", "Bevel", "Miter"];
         if (receiver == "Enum.ProximityPromptStyle") return ["Default", "Custom"];
@@ -7577,7 +7589,7 @@ public partial class MainWindow : Window
         if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency","ImageColor3"]);
         if (node.Type == "Workspace") members.AddRange(["GetServerTimeNow", "Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
         if (node.Type == "WorldModel") members.AddRange(["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius"]);
-        if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "FillRegion", "ClearBlock", "Clear", "CopyRegion", "PasteRegion", "CountCells", "GetMaterialColor", "SetMaterialColor", "WaterColor", "WaterTransparency"]);
+        if (node.Type == "Terrain") members.AddRange(["FillBlock", "FillBall", "FillCylinder", "FillWedge", "FillRegion", "ClearBlock", "Clear", "CopyRegion", "PasteRegion", "CountCells", "GetMaterialColor", "SetMaterialColor", "WaterColor", "WaterTransparency", "ReadVoxels", "WriteVoxels", "ReplaceMaterial"]);
         if(node.Type=="TerrainRegion")members.AddRange(["SizeInCells","IsSmooth"]);
         if (node.Type == "Lighting") members.AddRange(["Ambient", "FogColor", "FogStart", "FogEnd", "Brightness", "ClockTime", "TimeOfDay", "GetMinutesAfterMidnight", "SetMinutesAfterMidnight", "GetSunDirection", "GlobalShadows"]);
         if (node.Type == "Atmosphere") members.AddRange(["Color", "Decay", "Density", "Haze", "Glare", "Offset", "Enabled"]);
@@ -7618,7 +7630,7 @@ public partial class MainWindow : Window
         if (node.Type == "ImageButton") members.AddRange(["HoverImage", "PressedImage"]);
         if (node.Type == "UICorner") members.AddRange(["CornerRadius", "TopLeftRadius", "TopRightRadius", "BottomRightRadius", "BottomLeftRadius"]);
         if (node.Type == "UIOutline") members.AddRange(["StrokeColor", "StrokeThickness"]);
-        if (node.Type == "UIStroke") members.AddRange(["Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "Enabled"]);
+        if (node.Type == "UIStroke") members.AddRange(["Color", "Thickness", "Transparency", "ApplyStrokeMode", "LineJoinMode", "StrokeSizingMode", "BorderStrokePosition", "BorderOffset", "ZIndex", "Enabled"]);
         if (node.Type == "UIGradient") members.AddRange(["Enabled", "Color", "Transparency", "Offset", "StartColor", "EndColor", "Rotation"]);
         if (node.Type == "UIShadow") members.AddRange(["BlurRadius", "Color", "Enabled", "Inset", "Mode", "Offset", "ShowBehindParent", "Spread", "Transparency", "ZIndex"]);
         if (node.Type == "UIPadding") members.AddRange(["PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom"]);
@@ -8071,6 +8083,7 @@ public partial class MainWindow : Window
                 "style" when node.Type == "ProximityPrompt" => "Enum.ProximityPromptStyle",
                 "applystrokemode" when node.Type == "UIStroke" => "Enum.ApplyStrokeMode",
                 "linejoinmode" when node.Type == "UIStroke" => "Enum.LineJoinMode",
+                "borderstrokeposition" when node.Type=="UIStroke"=>"Enum.BorderStrokePosition",
                 "strokesizingmode" when node.Type=="UIStroke"=>"Enum.StrokeSizingMode",
                 "keyboardkeycode" when node.Type == "ProximityPrompt" => "Enum.KeyCode",
                 "gamepadkeycode" when node.Type == "ProximityPrompt" => "Enum.KeyCode",

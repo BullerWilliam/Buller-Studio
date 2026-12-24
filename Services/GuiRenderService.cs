@@ -793,8 +793,9 @@ public static class GuiRenderService
     {
         var rounded = node.Children.FirstOrDefault(child => child.Type == "UICorner");
         var textNode = node.Type is "TextLabel" or "TextButton" or "TextBox";
-        var outline = node.Children.FirstOrDefault(child => child.Enabled
-            && (child.Type == "UIOutline" || child.Type == "UIStroke" && (!textNode || child.StrokeApplyMode == "Border")));
+        var outline = node.Children.FirstOrDefault(child => child.Enabled && child.Type=="UIOutline");
+        var borderStrokes=node.Children.Where(child=>child.Enabled&&child.Type=="UIStroke"&&(!textNode||child.StrokeApplyMode=="Border"))
+            .OrderBy(child=>child.ZIndex).ToArray();
         var textStrokes = node.Type is "TextLabel" or "TextButton" or "TextBox"
             ? node.Children.Where(child => child.Enabled && child.Type == "UIStroke" && child.StrokeApplyMode == "Contextual").ToArray()
             : [];
@@ -802,11 +803,8 @@ public static class GuiRenderService
         var visualScale = GetScale(node);
         var strokeBaseColor = outline is null
             ? ColorFrom(node.BorderColor3, Colors.Black)
-            : WithTransparency(ColorFrom(outline.StrokeColor, Colors.White), outline.Type == "UIStroke" ? outline.Transparency : 0);
-        var strokeGradient = outline?.Type == "UIStroke" ? outline.Children.FirstOrDefault(child => child.Type == "UIGradient" && child.Enabled) : null;
-        Brush strokeBrush = outline is null
-            ? BrushFrom(node.BorderColor3, Brushes.Black)
-            : strokeGradient is null ? new SolidColorBrush(strokeBaseColor) : GradientBrush(strokeGradient, strokeBaseColor);
+            : ColorFrom(outline.StrokeColor, Colors.White);
+        Brush strokeBrush = outline is null ? BrushFrom(node.BorderColor3, Brushes.Black) : new SolidColorBrush(strokeBaseColor);
         var transform = new TransformGroup();
         transform.Children.Add(new ScaleTransform(visualScale, visualScale));
         transform.Children.Add(new RotateTransform(node.Rotation[2], width * visualScale * .5, height * visualScale * .5));
@@ -847,7 +845,7 @@ public static class GuiRenderService
             else if (element is Grid textBoxGrid) textBoxGrid.Background = Brushes.Transparent;
         }
         if (element is not null) content.Children.Add(element);
-        if(outline is null && node.BackgroundTransparency<1 && node.BorderSizePixel>0)
+        if(outline is null && borderStrokes.Length==0 && node.BackgroundTransparency<1 && node.BorderSizePixel>0)
         {
             var borderThickness=Math.Clamp(node.BorderSizePixel,0,64);
             var borderBox=LocalGuiBorderGeometry.Resolve(width,height,borderThickness,node.GuiBorderMode);
@@ -964,7 +962,7 @@ public static class GuiRenderService
             content.Children.Add(new Border { BorderBrush = new SolidColorBrush(Color.FromRgb(74, 163, 255)), BorderThickness = new Thickness(2), IsHitTestVisible = false });
         var outerShadows = node.Children.Where(child => child.Type == "UIShadow" && child.Enabled && child.ShadowMode == "Shape" && !child.ShadowInset)
             .OrderBy(child => child.ZIndex).ToArray();
-        if (outerShadows.Length == 0)
+        if (outerShadows.Length == 0 && borderStrokes.Length==0)
         {
             AttachDragBehavior(root, node, parentWidth, parentHeight, propertyChanged, dragSignal);
             return root;
@@ -973,7 +971,33 @@ public static class GuiRenderService
         root.RenderTransform = null;
         foreach (var shadow in outerShadows)
             layer.Children.Add(CreateShadowVisual(node, shadow, width, height, rounded));
-        layer.Children.Add(root);
+        if(borderStrokes.Length==0)layer.Children.Add(root);
+        else
+        {
+            var body=new Canvas {Width=width,Height=height,ClipToBounds=false,Opacity=root.Opacity,Effect=root.Effect};
+            root.Opacity=1;root.Effect=null;
+            body.Children.Add(root);
+            var strokeLayer=new Canvas {Width=width,Height=height,ClipToBounds=false,IsHitTestVisible=false};
+            foreach(var stroke in borderStrokes)
+            {
+                if(LocalStrokeBorderGeometry.Resolve(stroke,width,height) is not {} bounds)continue;
+                var expansion=-bounds.X;
+                var shortest=Math.Min(bounds.Width,bounds.Height)/2;
+                double Radius(double value)=>rounded is null?0:Math.Clamp(value+expansion,0,shortest);
+                var color=WithTransparency(ColorFrom(stroke.StrokeColor,Colors.White),stroke.Transparency);
+                var gradient=stroke.Children.FirstOrDefault(child=>child.Type=="UIGradient"&&child.Enabled);
+                var overlay=new Border
+                {
+                    Tag="LocalUIStrokeBorder",Width=bounds.Width,Height=bounds.Height,
+                    BorderThickness=new Thickness(bounds.Thickness),BorderBrush=gradient is null?new SolidColorBrush(color):GradientBrush(gradient,color),
+                    CornerRadius=new CornerRadius(Radius(root.CornerRadius.TopLeft),Radius(root.CornerRadius.TopRight),Radius(root.CornerRadius.BottomRight),Radius(root.CornerRadius.BottomLeft)),
+                    IsHitTestVisible=false
+                };
+                Canvas.SetLeft(overlay,bounds.X);Canvas.SetTop(overlay,bounds.Y);
+                strokeLayer.Children.Add(overlay);
+            }
+            body.Children.Add(strokeLayer);layer.Children.Add(body);
+        }
         AttachDragBehavior(layer, node, parentWidth, parentHeight, propertyChanged, dragSignal);
         return layer;
     }

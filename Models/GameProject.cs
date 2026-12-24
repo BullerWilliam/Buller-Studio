@@ -169,6 +169,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TextBoundsParametersData? TextBoundsParameters { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HapticEffectData? HapticEffect { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HumanoidDescriptionData? HumanoidDescription { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HumanoidDescriptionData? LocalAppliedR6Description { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CharacterMeshData? CharacterMesh { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MaterialAuthoringData? MaterialAuthoring { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? MaterialOverrides { get; set; }
@@ -586,6 +587,8 @@ public sealed class SceneNode
     public string ShadowMode { get; set; } = "Shape";
     public float StrokeThickness { get; set; } = 1;
     public string StrokeSizingMode { get; set; } = "FixedSize";
+    public string StrokeBorderPosition { get; set; } = "Outer";
+    public float[] StrokeBorderOffset { get; set; } = [0,0];
     public string StrokeApplyMode { get; set; } = "Contextual";
     public string StrokeLineJoinMode { get; set; } = "Round";
     public float LayoutSpacing { get; set; }
