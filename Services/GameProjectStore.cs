@@ -934,6 +934,10 @@ public static class GameProjectStore
             if(!AvatarDescriptionPartData.AccessoryTypes.Contains(data.AccessoryType))data.AccessoryType="Unknown";
         }
         var validObjectIds = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var localChannelIds=Flatten(project.TextChatService.Children).Where(n=>n.Type=="TextChannel").Select(n=>n.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var window in Flatten(project).Where(n=>n.Type=="TextChannelWindow"&&n.LocalChatWindow is not null))
+            if(!localChannelIds.Contains(window.LocalChatWindow!.TargetId))window.LocalChatWindow.TargetId=string.Empty;
+
         foreach(var drag in Flatten(project).Where(node=>node.LocalDragDetector is not null))
         {
             var data=drag.LocalDragDetector!;
@@ -1111,6 +1115,8 @@ public static class GameProjectStore
                 foreach(var key in rig.ReferenceIds.Keys.ToArray())
                     if(idMap.TryGetValue(rig.ReferenceIds[key],out var mappedRigJoint))rig.ReferenceIds[key]=mappedRigJoint;
             if(node.LocalDragDetector is {} dragData&&idMap.TryGetValue(dragData.ReferenceId,out var mappedDragReference))dragData.ReferenceId=mappedDragReference;
+            if(node.LocalChatWindow is {} windowData&&idMap.TryGetValue(windowData.TargetId,out var mappedChannel))windowData.TargetId=mappedChannel;
+
             if (node.LocalController is { } controller)
                 foreach (var key in controller.ReferenceIds.Keys.ToArray())
                     if (idMap.TryGetValue(controller.ReferenceIds[key], out var mappedControllerRef)) controller.ReferenceIds[key] = mappedControllerRef;
@@ -1139,6 +1145,7 @@ public static class GameProjectStore
         if (Flatten(source.Children).Any(node => node.Id == destinationParent.Id)) return false;
         if (destinationParent.Id == project.LocalizationService.Id) return source.Type == "LocalizationTable" && source.Children.Count == 0;
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
+        if(destinationParent.Type=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(source);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1323,6 +1330,7 @@ public static class GameProjectStore
     {
         if (source.Id == destinationParent.Id || Flatten(source.Children).Any(child => child.Id == destinationParent.Id)) return false;
         if (source.Type is "Workspace" or "Players" or "PlayerGui" or "Teams" or "Lighting" or "SoundService" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "StarterPlayer" or "Gui" or "StarterGui" or "LocalizationService" or "MaterialService" or "TextChatService" or "Terrain") return false;
+        if(destinationParent.Type=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(source);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1536,9 +1544,9 @@ public static class GameProjectStore
         _ => false
     };
 
-    private static bool IsGuiContainer(string type) => type is "Gui" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup" or "UIShadow";
+    private static bool IsGuiContainer(string type) => type is "Gui" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup" or "UIShadow";
 
-    private static bool IsGuiObject(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup";
+    private static bool IsGuiObject(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup";
 
     private static bool IsGuiComponent(string type) => type is "UICorner" or "UIOutline" or "UIStroke" or "UIGradient" or "UIShadow" or "UIPadding" or "UIScale" or "UIListLayout" or "UIGridLayout" or "UITableLayout" or "UIPageLayout" or "UIAspectRatio" or "UIAspectRatioConstraint" or "UISizeConstraint" or "UITextSizeConstraint" or "UIFlexItem";
 
@@ -1548,6 +1556,9 @@ public static class GameProjectStore
 
     private static bool IsGuiSubtreeCompatible(SceneNode node, bool isGuiServiceChild, string? destinationType = null)
     {
+        if(destinationType=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(node);
+        if(node.Type=="TextChannelWindow")return !isGuiServiceChild&&destinationType is not null&&
+            (IsGuiObject(destinationType)||destinationType is "ScreenGui" or "SurfaceGui" or "BillboardGui")&&node.Children.All(LocalChatWindowData.AcceptedChild);
         if (LocalHandleAdornmentData.IsLocalAdornment(node)) return LocalHandleAdornmentData.CanParent(node, isGuiServiceChild ? "StarterGui" : destinationType);
         if (node.Type == "HapticEffect") return isGuiServiceChild ? node.Children.Count == 0 : CanParentHapticEffect(node, destinationType);
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))

@@ -7,7 +7,7 @@ public sealed partial class LuaXRuntime
 {
     private static bool IsLegacyGuiTweenMember(SceneNode target,string name)=>
         (target.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame"
-            or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "InputActionLabel")
+            or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel")
         && name is "TweenPosition" or "TweenSize" or "TweenSizeAndPosition";
 
     private void InstallLegacyGuiTweenStatusEnum(Table enums)

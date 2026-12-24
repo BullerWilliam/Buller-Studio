@@ -15,7 +15,7 @@ public sealed partial class LuaXRuntime
         var factory = script.DoString("""
             local find, sub, concat = string.find, string.sub, table.concat
             local type, tostring, select, error = type, tostring, select, error
-            return function(original, integerFormat, byteFormat)
+            return function(original, integerFormat, byteFormat, floatFormat)
                 return function(format, ...)
                     if type(format) ~= 'string' or not find(format, '%', 1, true) then
                         return original(format, ...)
@@ -58,6 +58,8 @@ public sealed partial class LuaXRuntime
                                     append(integerFormat(item, value))
                                 elseif find('qsc', sub(format, stop, stop), 1, true) then
                                     append(byteFormat(item, value))
+                                elseif find('eEfgG', sub(format, stop, stop), 1, true) then
+                                    append(floatFormat(item, value))
                                 else
                                     append(original(item, value))
                                 end
@@ -70,7 +72,8 @@ public sealed partial class LuaXRuntime
             end
             """);
         library.Set("format", script.Call(factory, original, DynValue.NewCallback((_, args) => FormatLuauInteger(args)),
-            DynValue.NewCallback((_, args) => FormatLuauByteString(args))));
+            DynValue.NewCallback((_, args) => FormatLuauByteString(args)),
+            DynValue.NewCallback((_, args) => FormatLuauFloat(args))));
     }
 
     private static DynValue FormatLuauInteger(CallbackArguments args)
@@ -193,6 +196,90 @@ public sealed partial class LuaXRuntime
             text = text[..end];
         }
         return DynValue.NewString(left ? text.PadRight(width, ' ') : text.PadLeft(width, ' '));
+    }
+
+
+    private static DynValue FormatLuauFloat(CallbackArguments args)
+    {
+        if (args.Count < 2 || args[0].Type != DataType.String || args[1].CastToNumber() is not { } numeric)
+            throw new ScriptRuntimeException("string.format expects a number for floating-point formatting.");
+        string format = args[0].String;
+        char code = format[^1];
+        bool upper = code is 'E' or 'G', negative = BitConverter.DoubleToInt64Bits(numeric) < 0;
+        bool left = false, plus = false, space = false, alternate = false, zero = false;
+        int cursor = 1, flags = 0;
+        while (cursor < format.Length - 1 && "-+ #0".Contains(format[cursor]))
+        {
+            if (++flags > 5) throw new ScriptRuntimeException("string.format has too many flags.");
+            switch (format[cursor++])
+            {
+                case '-': left = true; break;
+                case '+': plus = true; break;
+                case ' ': space = true; break;
+                case '#': alternate = true; break;
+                case '0': zero = true; break;
+            }
+        }
+        int ReadDigits()
+        {
+            int digits = 0, value = 0;
+            while (cursor < format.Length - 1 && format[cursor] is >= '0' and <= '9')
+            {
+                if (++digits > 2) throw new ScriptRuntimeException("string.format width or precision exceeds two digits.");
+                value = value * 10 + format[cursor++] - '0';
+            }
+            return value;
+        }
+        int width = ReadDigits(), precision = 6;
+        if (cursor < format.Length - 1 && format[cursor] == '.') { cursor++; precision = ReadDigits(); }
+        if (cursor != format.Length - 1) throw new ScriptRuntimeException("string.format invalid floating-point format.");
+        double magnitude = Math.Abs(numeric);
+        var culture = CultureInfo.InvariantCulture;
+        string Fixed(int decimals) => magnitude.ToString("F" + decimals.ToString(culture), culture);
+        (string Mantissa, int Exponent) ScientificParts(int decimals)
+        {
+            string scientific = magnitude.ToString("E" + decimals.ToString(culture), culture);
+            int e = scientific.IndexOf('E');
+            return (scientific[..e], int.Parse(scientific[(e + 1)..], NumberStyles.Integer, culture));
+        }
+        string Scientific(string mantissa, int exponent) => mantissa + (upper ? 'E' : 'e') + (exponent < 0 ? '-' : '+') + Math.Abs(exponent).ToString("D2", culture);
+        static string TrimFraction(string text) => text.Contains('.') ? text.TrimEnd('0').TrimEnd('.') : text;
+        string digits;
+        if (!double.IsFinite(numeric)) digits = double.IsNaN(numeric) ? upper ? "NAN" : "nan" : upper ? "INF" : "inf";
+        else if (code == 'f')
+        {
+            digits = Fixed(precision);
+            if (alternate && precision == 0) digits += ".";
+        }
+        else if (code is 'e' or 'E')
+        {
+            var (mantissa, exponent) = ScientificParts(precision);
+            if (alternate && precision == 0) mantissa += ".";
+            digits = Scientific(mantissa, exponent);
+        }
+        else
+        {
+            precision = Math.Max(1, precision);
+            var (mantissa, exponent) = ScientificParts(precision - 1);
+            if (exponent < -4 || exponent >= precision)
+            {
+                if (!alternate) mantissa = TrimFraction(mantissa);
+                else if (precision == 1) mantissa += ".";
+                digits = Scientific(mantissa, exponent);
+            }
+            else
+            {
+                int decimals = Math.Max(0, precision - exponent - 1);
+                digits = Fixed(decimals);
+                if (!alternate) digits = TrimFraction(digits);
+                else if (decimals == 0) digits += ".";
+            }
+        }
+        string prefix = negative ? "-" : plus ? "+" : space ? " " : "";
+        int padding = Math.Max(0, width - prefix.Length - digits.Length);
+        if (left) return DynValue.NewString(prefix + digits + new string(' ', padding));
+        if (zero && double.IsFinite(numeric)) return DynValue.NewString(prefix + new string('0', padding) + digits);
+        return DynValue.NewString(new string(' ', padding) + prefix + digits);
     }
 
 }

@@ -2468,6 +2468,17 @@
           "Typed persistent border placement modes and actual geometry calculation without child displacement; native WPF fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-text-channel-window-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextChannelWindowSmoke/LocalTextChannelWindowSmoke.csproj",
+      "source": "SmokeTests/LocalTextChannelWindowSmoke/Program.cs",
+      "coverage": {
+        "TextChannelWindow": [
+          "Typed local channel target/configuration, bounded transient history and plain-text local window rendering data; no online filtering or native visuals"
+        ]
+      }
     }
   ]
 }

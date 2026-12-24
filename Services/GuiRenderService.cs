@@ -1068,6 +1068,22 @@ public static class GuiRenderService
     {
         var background = BackgroundFor(node);
         var fontSize = FontSizeFor(node, width, height);
+        if(node.Type=="TextChannelWindow")
+        {
+            var data=node.LocalChatWindow??new LocalChatWindowData();
+            var messages=new StackPanel{Margin=new Thickness(5)};
+            var face=LocalChatWindowData.EffectiveFont(node);
+            if(!LocalTextFontMap.TryNativeFont(face,out var family,out var weight,out var italic))
+                LocalTextFontMap.TryNativeFont(new(),out family,out weight,out italic);
+            foreach(var row in LocalChatWindowHistory.Rows(project,node))
+                messages.Children.Add(new TextBlock{Text=LocalChatWindowData.DisplayText(row,data.ShowAvatars),Foreground=Brushes.White,
+                    Background=new SolidColorBrush(Color.FromArgb(110,25,25,25)),Padding=new Thickness(4),Margin=new Thickness(0,2,0,2),
+                    TextWrapping=TextWrapping.Wrap,FontSize=14,FontFamily=new FontFamily(family),FontWeight=FontWeight.FromOpenTypeWeight(weight),
+                    FontStyle=italic?FontStyles.Italic:FontStyles.Normal});
+            var scroll=new ScrollViewer{Content=messages,Background=background,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            scroll.Loaded+=(_,_)=>scroll.ScrollToEnd();
+            return scroll;
+        }
         if (node.Type == "TextBox")
         {
             var textStroke = textStrokes.Count > 0
@@ -1825,7 +1841,7 @@ public static class GuiRenderService
         mesh.TriangleIndices.Add(start); mesh.TriangleIndices.Add(start + 1); mesh.TriangleIndices.Add(start + 2);
     }
 
-    private static bool IsRenderable(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup";
+    private static bool IsRenderable(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "CanvasGroup" or "UICanvasGroup";
 
     private static IEnumerable<SceneNode> GetRenderableChildren(SceneNode parent)
     {

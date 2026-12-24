@@ -11,7 +11,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsLocalGuiGeometryType(SceneNode node)=>node.Type is "ScreenGui" or "Frame" or "CanvasGroup" or "UICanvasGroup"
         or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel"
-        or "TextButton" or "TextBox" or "InputActionLabel";
+        or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel";
 
     private static bool IsLocalGuiGeometryMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node)
         && (name.Equals("AbsolutePosition",StringComparison.OrdinalIgnoreCase) || name.Equals("AbsoluteSize",StringComparison.OrdinalIgnoreCase) || name.Equals("AbsoluteRotation",StringComparison.OrdinalIgnoreCase));

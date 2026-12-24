@@ -171,6 +171,8 @@ public sealed partial class LuaXRuntime
             }
             var message=MakeLocalChatMessage(channel,source,text,metadata,"Success");
             if(!system)FireLocalChatSignal(project.TextChatService,"SendingMessage",message);
+            if(instances.ContainsKey(channel.Id)&&LocalChatInService(channel))
+                RecordLocalChatWindowMessage(channel,source?.Name??string.Empty,text);
             FireLocalChatSignal(channel,"MessageReceived",message);
             FireLocalChatSignal(project.TextChatService,"MessageReceived",message);
             return message;

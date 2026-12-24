@@ -41,20 +41,27 @@ public sealed partial class LuaXRuntime
                 var size = options.Get("Size");
                 if (!size.IsNil()) (width, height) = EditableIntegerVector(size, 1, 512);
             }
-            editableImageBudget.RemoveAll(reference => !reference.TryGetTarget(out var state) || state.Pixels is null);
-            long allocated = 0;
-            foreach (var reference in editableImageBudget)
-                if (reference.TryGetTarget(out var state) && state.Pixels is { } pixels) allocated += pixels.LongLength;
-            if (editableImageBudget.Count >= 128 || allocated + (long)width * height * 4 > 8L * LocalBufferLimit) return DynValue.Nil;
-            return DynValue.NewTable(CreateEditableImageHandle(width, height));
+            return AllocateLocalEditableImage(width, height);
         }));
+        InstallLocalOpaqueImageMethods(service);
         service.ReadOnly = true;
         return service;
     }
 
-    private Table CreateEditableImageHandle(int width, int height)
+    private DynValue AllocateLocalEditableImage(int width, int height, byte[]? source = null)
+    {
+        editableImageBudget.RemoveAll(reference => !reference.TryGetTarget(out var state) || state.Pixels is null);
+        long allocated = 0;
+        foreach (var reference in editableImageBudget)
+            if (reference.TryGetTarget(out var state) && state.Pixels is { } pixels) allocated += pixels.LongLength;
+        if (editableImageBudget.Count >= 128 || allocated + (long)width * height * 4 > 8L * LocalBufferLimit) return DynValue.Nil;
+        return DynValue.NewTable(CreateEditableImageHandle(width, height, source));
+    }
+
+    private Table CreateEditableImageHandle(int width, int height, byte[]? source)
     {
         var state = new LocalEditableImage(width, height);
+        if (source is not null) source.CopyTo(state.Pixels!, 0);
         var image = new Table(script);
         runtimeTypeTags.Add(image, new LuaXTypeTag("EditableImage"));
         editableImages.Add(image, state);

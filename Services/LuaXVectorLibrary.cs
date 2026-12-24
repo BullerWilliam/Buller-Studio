@@ -60,6 +60,14 @@ public sealed partial class LuaXRuntime
                 };
             throw new ScriptRuntimeException("Invalid local vector component.");
         }));
+        localVectorMetatable.Set("__tostring", DynValue.NewCallback((_, args) =>
+        {
+            var vector = LocalVectorArgument(args, 0, "tostring");
+            static string Format(float value) => float.IsNaN(value) ? "nan"
+                : float.IsPositiveInfinity(value) ? "inf" : float.IsNegativeInfinity(value) ? "-inf"
+                : ((double)value).ToString("R", System.Globalization.CultureInfo.InvariantCulture).Replace('E', 'e');
+            return DynValue.NewString(Format(vector.X) + ", " + Format(vector.Y) + ", " + Format(vector.Z));
+        }));
         localVectorMetatable.Set("__eq", DynValue.NewCallback((_, args) =>
             DynValue.NewBoolean(args.Count >= 2 && TryGetLocalVector(args[0], out var a) && TryGetLocalVector(args[1], out var b)
                 && a.X == b.X && a.Y == b.Y && a.Z == b.Z)));
@@ -67,18 +75,18 @@ public sealed partial class LuaXRuntime
         localVectorMetatable.Set("__sub", DynValue.NewCallback((_, args) => LocalVectorValue(LocalVectorArgument(args, 0, "subtract") - LocalVectorArgument(args, 1, "subtract"))));
         localVectorMetatable.Set("__mul", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count == 2 && TryGetLocalVector(args[0], out var left) && args[1].Type == DataType.Number)
-                return LocalVectorValue(left * (float)args[1].Number);
-            if (args.Count == 2 && args[0].Type == DataType.Number && TryGetLocalVector(args[1], out var right))
-                return LocalVectorValue((float)args[0].Number * right);
+            if (args.Count == 2 && TryGetLocalVector(args[0], out var left) && args[1].Type is DataType.Number or DataType.String && args[1].CastToNumber() is { } scalarRight)
+                return LocalVectorValue(left * (float)scalarRight);
+            if (args.Count == 2 && args[0].Type is DataType.Number or DataType.String && args[0].CastToNumber() is { } scalarLeft && TryGetLocalVector(args[1], out var right))
+                return LocalVectorValue((float)scalarLeft * right);
             return LocalVectorValue(LocalVectorArgument(args, 0, "multiply") * LocalVectorArgument(args, 1, "multiply"));
         }));
         localVectorMetatable.Set("__div", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count == 2 && TryGetLocalVector(args[0], out var left) && args[1].Type == DataType.Number)
-                return LocalVectorValue(left / (float)args[1].Number);
-            if (args.Count == 2 && args[0].Type == DataType.Number && TryGetLocalVector(args[1], out var right))
-                return LocalVectorValue(new Vector3((float)args[0].Number) / right);
+            if (args.Count == 2 && TryGetLocalVector(args[0], out var left) && args[1].Type is DataType.Number or DataType.String && args[1].CastToNumber() is { } scalarRight)
+                return LocalVectorValue(left / (float)scalarRight);
+            if (args.Count == 2 && args[0].Type is DataType.Number or DataType.String && args[0].CastToNumber() is { } scalarLeft && TryGetLocalVector(args[1], out var right))
+                return LocalVectorValue(new Vector3((float)scalarLeft) / right);
             return LocalVectorValue(LocalVectorArgument(args, 0, "divide") / LocalVectorArgument(args, 1, "divide"));
         }));
         localVectorMetatable.Set("__unm", DynValue.NewCallback((_, args) => LocalVectorValue(-LocalVectorArgument(args, 0, "negate"))));

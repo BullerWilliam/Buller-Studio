@@ -184,6 +184,9 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatWindowData? LocalChatWindow { get; set; }
+    [JsonIgnore] public List<LocalChatRow>? LocalChatHistory { get; set; }
+
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAccoutrementData? LocalAccoutrement {get;set;}
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool LocalAccessoryWeld {get;set;}
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }

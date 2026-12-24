@@ -69,6 +69,8 @@ public sealed partial class LuaXRuntime
                         "Object" => DynValue.NewTable(obj),
                         _ => DynValue.Nil
                     };
+                if (opaqueImageContents.TryGetValue(args[0].Table, out var opaqueImage))
+                    return args[1].String == "SourceType" ? DynValue.NewString("Opaque") : DynValue.Nil;
                 if (!uriContents.TryGetValue(args[0].Table, out var value)) return DynValue.Nil;
                 return args[1].String switch
                 {
@@ -81,6 +83,7 @@ public sealed partial class LuaXRuntime
             uriContentMetatable.Set("__eq", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count != 2 || args[0].Type != DataType.Table || args[1].Type != DataType.Table) return DynValue.False;
+                if (ReferenceEquals(args[0].Table,args[1].Table)) return DynValue.True;
                 if (uriContents.TryGetValue(args[0].Table, out var left) && uriContents.TryGetValue(args[1].Table, out var right))
                     return DynValue.NewBoolean(left == right);
                 return DynValue.NewBoolean(objectContents.TryGetValue(args[0].Table, out var first) &&
