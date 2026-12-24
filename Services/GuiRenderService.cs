@@ -19,6 +19,13 @@ namespace BullerStudio.Services;
 
 public static class GuiRenderService
 {
+    private static readonly ConditionalWeakTable<System.Windows.Threading.Dispatcher,ControlTemplate> localTintedScrollBarTemplates=new();
+    private static ControlTemplate LocalTintedScrollBarTemplate()=>localTintedScrollBarTemplates.GetValue(System.Windows.Threading.Dispatcher.CurrentDispatcher,_=>
+    {
+        var resources=(ResourceDictionary)Application.LoadComponent(new Uri("/BullerStudio;component/Controls/LocalScrollBarResources.xaml",UriKind.Relative));
+        return (ControlTemplate)resources["LocalTintedScrollBar"];
+    });
+
     private static readonly HashSet<string> Components = ["UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"];
 
     public static void SetLocalMouseIconVisibility(FrameworkElement surface, bool enabled, Cursor? originalCursor, bool originalForceCursor)
@@ -186,6 +193,35 @@ public static class GuiRenderService
         FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
         TextWrapping = wrapping, TextTrimming = TextTrimming.None
     };
+
+    private sealed record LocalRenderedPage(SceneNode Layout,SceneNode Parent,SceneNode Page);
+    private static readonly ConditionalWeakTable<Canvas,LocalRenderedPage> localRenderedPages=new();
+
+    public static SceneNode? GetVisibleLocalPage(Canvas viewport,SceneNode layout,SceneNode parent)
+    {
+        if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return null;
+        var pending=new Stack<DependencyObject>();
+        pending.Push(viewport);
+        while(pending.TryPop(out var visual))
+        {
+            if(visual is UIElement {Visibility:not Visibility.Visible})continue;
+            if(visual is Canvas local && localRenderedPages.TryGetValue(local,out var selected) && ReferenceEquals(selected.Layout,layout) && ReferenceEquals(selected.Parent,parent))
+            {
+                Rect Bounds(SceneNode node)
+                {
+                    var g=GetGuiAbsoluteGeometry(viewport,node);
+                    return g.Length>=4&&g[2]>0&&g[3]>0?new Rect(g[0],g[1],g[2],g[3]):Rect.Empty;
+                }
+                var pageBounds=Bounds(selected.Page);
+                var parentBounds=Bounds(parent);
+                pageBounds.Intersect(parentBounds);
+                pageBounds.Intersect(new Rect(0,0,viewport.ActualWidth,viewport.ActualHeight));
+                return !pageBounds.IsEmpty&&pageBounds.Width>0&&pageBounds.Height>0?selected.Page:null;
+            }
+            for(var i=VisualTreeHelper.GetChildrenCount(visual)-1;i>=0;i--)pending.Push(VisualTreeHelper.GetChild(visual,i));
+        }
+        return null;
+    }
 
     private sealed record LocalLayoutGeometry(SceneNode Layout,double Width,double Height,double CellWidth,double CellHeight,int Columns,int Rows);
     private static readonly ConditionalWeakTable<Canvas,LocalLayoutGeometry> localLayoutGeometry=new();
@@ -649,6 +685,8 @@ public static class GuiRenderService
             Panel.SetZIndex(visual, node.ZIndex);
             canvas.Children.Add(visual);
         }
+        if(pageLayout is not null && children.Length==1)
+            localRenderedPages.Add(canvas,new(pageLayout,parent,children[0]));
         if(gridLayout is not null)
         {
             var width=Math.Max(occupiedGridWidth,nominalGridWidth);
@@ -763,6 +801,12 @@ public static class GuiRenderService
             var thickness=(double)Math.Clamp(node.ScrollBarThickness,0,100);
             var transparency=float.IsFinite(node.ScrollBarImageTransparency)?Math.Clamp(node.ScrollBarImageTransparency,0,1):0;
             scrollBarStyle.Setters.Add(new Setter(UIElement.OpacityProperty,1d-transparency));
+            var tint=ColorFrom(node.ScrollBarImageColor3,Colors.White);
+            if(tint!=Colors.White)
+            {
+                scrollBarStyle.Setters.Add(new Setter(Control.TemplateProperty,LocalTintedScrollBarTemplate()));
+                scrollBarStyle.Setters.Add(new Setter(FrameworkElement.TagProperty,new SolidColorBrush(tint)));
+            }
             var vertical=new Trigger {Property=ScrollBar.OrientationProperty,Value=Orientation.Vertical};
             vertical.Setters.Add(new Setter(FrameworkElement.WidthProperty,thickness));
             vertical.Setters.Add(new Setter(FrameworkElement.HeightProperty,double.NaN));

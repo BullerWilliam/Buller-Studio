@@ -81,19 +81,20 @@ public sealed partial class LuaXRuntime
     {
         if(!isStudio)return;
         foreach(var id in localAudioStreamBuffers.Keys.Where(id=>!instances.ContainsKey(id)).ToArray())localAudioStreamBuffers.Remove(id);
-        if(localAudioStreamBuffers.Count==0)return;
+        if(localAudioStreamBuffers.Count==0){localAudioAnalyzers.Clear();return;}
         double requested=elapsed*LocalStreamSampleRate+localAudioStreamFraction;
         int frames=(int)Math.Floor(requested);localAudioStreamFraction=requested-frames;
         if(frames<=0)return;
         RefreshLocalAudioEdges();
-        var routes=localAudioEdges.Values.Where(edge=>edge.Target.Type=="AudioStreamReader")
+        var routes=localAudioEdges.Values.Where(edge=>edge.Target.Type is "AudioStreamReader" or "AudioAnalyzer")
             .GroupBy(edge=>edge.Target.Id).Where(group=>group.Select(edge=>edge.Source.Id).Distinct().Count()==1&&group.First().Source.Type=="AudioStreamWriter")
             .Select(group=>group.First()).ToLookup(edge=>edge.Source.Id);
+        var reachedAnalyzers=new HashSet<string>(StringComparer.Ordinal);
         foreach(var (id,state) in localAudioStreamBuffers.ToArray())
         {
-            if(FindNode(id) is not {Type:"AudioStreamWriter"}||state.Ring.Count==0)continue;
+            if(FindNode(id) is not {Type:"AudioStreamWriter"} writer||state.Ring.Count==0)continue;
             int count=Math.Min(frames,state.Ring.Count);
-            var targets=routes[id].Select(edge=>edge.Target).Where(target=>(target.LocalAudioGraph??new LocalAudioGraphData()).Layout==state.Layout).ToArray();
+            var targets=routes[id].Select(edge=>edge.Target).Where(target=>target.Type=="AudioAnalyzer"||(target.LocalAudioGraph??new LocalAudioGraphData()).Layout==state.Layout).ToArray();
             if(targets.Length==0)
             {
                 state.Ring.Discard(count);continue;
@@ -101,8 +102,11 @@ public sealed partial class LuaXRuntime
             var buffers=Enumerable.Range(0,state.Ring.Channels).Select(_=>new byte[count*4]).ToArray();
             state.Ring.Read(buffers,count,true);
             foreach(var target in targets)
-                if(GetLocalAudioStream(target,false) is {} reader&&reader.Ring.Channels==state.Ring.Channels)
+                if(target.Type=="AudioAnalyzer")
+                {if(FeedLocalAudioAnalyzer(target,writer,buffers,count))reachedAnalyzers.Add(target.Id);}
+                else if(GetLocalAudioStream(target,false) is {} reader&&reader.Ring.Channels==state.Ring.Channels)
                     reader.Ring.Write(buffers,count,dropOldest:true);
         }
+        foreach(var id in localAudioAnalyzers.Keys.Where(id=>!reachedAnalyzers.Contains(id)).ToArray())localAudioAnalyzers.Remove(id);
     }
 }

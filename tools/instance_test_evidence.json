@@ -2529,6 +2529,39 @@
           "Persistent typed TextDirection and bounded first-strong local direction resolution; WPF bidi rendering fixture compiled but not natively executed."
         ]
       }
+    },
+    {
+      "id": "local-page-visibility-signals-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageVisibilitySignalsSmoke/LocalPageVisibilitySignalsSmoke.csproj",
+      "source": "SmokeTests/LocalPageVisibilitySignalsSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "PageEnter/PageLeave signals from actual sampled visible page state; native WPF fixture compile only, no animation/Stopped parity."
+        ]
+      }
+    },
+    {
+      "id": "local-audio-analyzer-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioAnalyzerSmoke/LocalAudioAnalyzerSmoke.csproj",
+      "source": "SmokeTests/LocalAudioAnalyzerSmoke/Program.cs",
+      "coverage": {
+        "AudioAnalyzer": [
+          "Real peak/RMS and bounded FFT from existing local direct numerical stream buffers, lifecycle and defensive copies; no audio generation/playback, native DSP or unsupported graph routes."
+        ]
+      }
+    },
+    {
+      "id": "local-scrollbar-color-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScrollBarColorSmoke/LocalScrollBarColorSmoke.csproj",
+      "source": "SmokeTests/LocalScrollBarColorSmoke/Program.cs",
+      "coverage": {
+        "ScrollingFrame": [
+          "Typed persistent ScrollBarImageColor3, property/signals and custom local WPF thumb tint template; native visual fixture compile only."
+        ]
+      }
     }
   ]
 }

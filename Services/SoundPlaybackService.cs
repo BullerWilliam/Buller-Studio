@@ -53,27 +53,31 @@ public sealed class SoundPlaybackService : IDisposable
             if (!playback.Node.SoundPaused) playback.Output.Play();
     }
 
-    public void Update(float[]? listenerPosition)
+    public void Update(float[]? listenerPosition,IReadOnlyList<LocalSoundCopyRequest>? localCopies=null)
     {
         if (disposed) return;
         var allNodes = GameProjectStore.Flatten(project).ToArray();
         var nodesById = allNodes.ToDictionary(node => node.Id, StringComparer.Ordinal);
         var nodes = GameProjectStore.Flatten(project.Workspace.Children).Concat(GameProjectStore.Flatten(project.SoundService.Children)).ToArray();
-        var sounds = nodes.Where(node => node.Type == "Sound").ToArray();
+        var copiesById=(localCopies??[]).ToDictionary(copy=>copy.Sound.Id,StringComparer.Ordinal);
+        var playbackNodes = nodes.Concat(copiesById.Values.Select(copy=>copy.Sound)).ToArray();
+        var sounds = playbackNodes.Where(node => node.Type == "Sound").ToArray();
         var soundIds = sounds.Select(sound => sound.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var id in active.Keys.Where(id => !soundIds.Contains(id)).ToArray()) Stop(id);
 
         foreach (var sound in sounds)
         {
+            var copy=copiesById.GetValueOrDefault(sound.Id);
             var path = sound.Playing ? ResolveAssetPath(sound.Asset) : null;
             if (path is null)
             {
                 Stop(sound.Id);
+                if(copy is not null) sound.Playing=false;
                 continue;
             }
 
-            var sourcePosition = GetSpatialSoundPosition(sound, nodes);
-            var soundGroup = nodesById.GetValueOrDefault(sound.SoundGroupId);
+            var sourcePosition = copy is null ? GetSpatialSoundPosition(sound, nodes) : copy.Position;
+            var soundGroup = copy is null ? nodesById.GetValueOrDefault(sound.SoundGroupId) : copy.SoundGroup;
             if (soundGroup?.Type != "SoundGroup") soundGroup = null;
             var soundGroupVolume = soundGroup?.SoundGroupVolume ?? 1;
             var pitchOctaves = GetPitchOctaves(sound, soundGroup);
@@ -85,7 +89,7 @@ public sealed class SoundPlaybackService : IDisposable
             var tremoloParameters = GetTremoloParameters(sound, soundGroup);
             var reverbParameters = GetReverbParameters(sound, soundGroup);
             var volume = LocalSoundAttenuation.CalculateVolumeAtPosition(sound, sourcePosition, listenerPosition, soundGroupVolume, project.SoundService.SoundServiceVolume);
-            var compressorParameters = GetCompressorParameters(sound, nodes, nodesById);
+            var compressorParameters = GetCompressorParameters(sound, playbackNodes, nodesById, soundGroup);
             if (active.TryGetValue(sound.Id, out var playback) && string.Equals(playback.Path, path, StringComparison.OrdinalIgnoreCase))
             {
                 if (sound.SoundSeekTarget is { } seekTarget)
@@ -242,12 +246,10 @@ public sealed class SoundPlaybackService : IDisposable
                 Math.Clamp(float.IsFinite(effect.ChorusRate) ? effect.ChorusRate : .5f, 0, 20));
     }
 
-    private CompressorParameters GetCompressorParameters(SceneNode sound, SceneNode[] sounds, IReadOnlyDictionary<string, SceneNode> nodesById)
+    private CompressorParameters GetCompressorParameters(SceneNode sound, SceneNode[] sounds, IReadOnlyDictionary<string, SceneNode> nodesById, SceneNode? soundGroup)
     {
         var effect = sound.Children.FirstOrDefault(child => child.Type == "CompressorSoundEffect" && child.Enabled)
-            ?? (nodesById.GetValueOrDefault(sound.SoundGroupId) is { Type: "SoundGroup" } soundGroup
-                ? soundGroup.Children.FirstOrDefault(child => child.Type == "CompressorSoundEffect" && child.Enabled)
-                : null);
+            ?? soundGroup?.Children.FirstOrDefault(child => child.Type == "CompressorSoundEffect" && child.Enabled);
         Func<float>? sideChainLevel = null;
         if (effect is not null && nodesById.TryGetValue(effect.CompressorSideChainId, out var sideChain))
         {

@@ -597,6 +597,7 @@ public sealed class SceneNode
     public string AutomaticCanvasSize { get; set; } = "None";
     public int ScrollBarThickness { get; set; } = 12;
     public float ScrollBarImageTransparency { get; set; }
+    public string ScrollBarImageColor3 { get; set; } = "#FFFFFF";
     public bool ScrollingEnabled { get; set; } = true;
     public string ScrollingDirection { get; set; } = "XY";
     public string FillDirection { get; set; } = "Horizontal";

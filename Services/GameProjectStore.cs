@@ -553,6 +553,7 @@ public static class GameProjectStore
                 animated.Speed=float.IsFinite(animated.Speed)?Math.Clamp(animated.Speed,-16,16):1;
             }
             if(node.Type=="TerrainRegion"&&node.LocalTerrainRegion is {Valid:false})node.LocalTerrainRegion=null;
+            if(node.Type=="AudioAnalyzer"&&node.LocalAudioGraph is {} analyzer&&!LocalAudioGraphData.WindowSizes.Contains(analyzer.WindowSize))analyzer.WindowSize="Medium";
             if(node.GuiFontFace is { } guiFont)
             {
                 if(!LocalTextFontMap.TryNativeFont(guiFont,out _,out _,out _))

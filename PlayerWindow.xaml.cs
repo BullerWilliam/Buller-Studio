@@ -240,6 +240,11 @@ public partial class PlayerWindow : Window
             GameGuiCanvas.UpdateLayout();
             return GuiRenderService.GetGuiLayoutGeometry(GameGuiCanvas,node);
         }));
+        gameRuntime.SetLocalPageVisibilityProvider((layout,parent)=>Dispatcher.Invoke(()=>
+        {
+            GameGuiCanvas.UpdateLayout();
+            return GuiRenderService.GetVisibleLocalPage(GameGuiCanvas,layout,parent);
+        }));
         gameRuntime.SetLocalGuiTextMetricsProvider(node => Dispatcher.Invoke(() =>
         {
             GameGuiCanvas.UpdateLayout();
@@ -290,7 +295,7 @@ public partial class PlayerWindow : Window
             runtime?.SynchronizeExternalProperty(node, "Playing");
             runtime?.SynchronizeExternalProperty(node, "TimePosition");
         }, (node, signal) => runtime?.FireSoundSignal(node, signal));
-        soundPlayback.Update(runtime is null ? camera.Position : runtime.GetLocalSoundListenerPosition());
+        soundPlayback.Update(runtime is null ? camera.Position : runtime.GetLocalSoundListenerPosition(),runtime?.GetLocalSoundCopies());
         RefreshLocalGameNotification();
         RefreshGameGui();
         updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
@@ -572,7 +577,7 @@ public partial class PlayerWindow : Window
             VehicleHudText.Text = $"Throttle  {vehicle.VehicleSeatThrottleFloat:+0.0;-0.0;0.0}\nSteer  {vehicle.VehicleSeatSteerFloat:+0.0;-0.0;0.0}\nMotor hinges  {vehicle.VehicleSeatAreHingesDetected}";
         }
         else VehicleHud.Visibility = Visibility.Collapsed;
-        soundPlayback.Update(runtime is null ? project.Workspace.Children.First(node => node.Type == "Camera").Position : runtime.GetLocalSoundListenerPosition());
+        soundPlayback.Update(runtime is null ? project.Workspace.Children.First(node => node.Type == "Camera").Position : runtime.GetLocalSoundListenerPosition(),runtime?.GetLocalSoundCopies());
         UpdateBillboardGuiPositions();
         RefreshLocalGameNotification();
     }

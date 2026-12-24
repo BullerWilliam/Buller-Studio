@@ -160,21 +160,48 @@ public sealed partial class LuaXRuntime
 
         var globalFactory = script.DoString("""
             local originalType, originalRawset, originalError=type, rawset, error
-            return function(isLocalVector)
+            local originalRawequal, originalRawget, originalRawlen=rawequal, rawget, rawlen
+            local originalNext, originalPairs, originalIpairs=next, pairs, ipairs
+            return function(isLocalVector, vectorRawEqual)
+                local function tableOnly(original)
+                    return function(...)
+                        if isLocalVector(...) then originalError("expected a table, got vector") end
+                        return original(...)
+                    end
+                end
                 return {
                     type=function(...)
                         if isLocalVector(...) then return "vector" end
                         return originalType(...)
                     end,
-                    rawset=function(...)
-                        if isLocalVector(...) then originalError("cannot modify a vector") end
-                        return originalRawset(...)
+                    rawset=tableOnly(originalRawset),
+                    rawget=tableOnly(originalRawget),
+                    rawlen=tableOnly(originalRawlen),
+                    next=tableOnly(originalNext),
+                    pairs=tableOnly(originalPairs),
+                    ipairs=tableOnly(originalIpairs),
+                    rawequal=function(...)
+                        local answer=vectorRawEqual(...)
+                        if answer~=nil then return answer end
+                        return originalRawequal(...)
                     end
                 }
             end
             """);
-        var globals = script.Call(globalFactory, DynValue.NewCallback((_, args) => DynValue.NewBoolean(args.Count > 0 && TryGetLocalVector(args[0], out var ignored)))).Table;
-        script.Globals.Set("type", globals.Get("type"));
-        script.Globals.Set("rawset", globals.Get("rawset"));
+        var isVector = DynValue.NewCallback((_, args) => DynValue.NewBoolean(args.Count > 0 && TryGetLocalVector(args[0], out var ignored)));
+        var rawEqual = DynValue.NewCallback((_, args) =>
+        {
+            var a = Vector3.Zero;
+            var b = Vector3.Zero;
+            bool first = args.Count > 0 && TryGetLocalVector(args[0], out a);
+            bool second = args.Count > 1 && TryGetLocalVector(args[1], out b);
+            if (!first && !second) return DynValue.Nil;
+            if (args.Count < 2) throw new ScriptRuntimeException("rawequal expects two arguments.");
+            return DynValue.NewBoolean(first && second && a.X == b.X && a.Y == b.Y && a.Z == b.Z);
+        });
+        var globals = script.Call(globalFactory, isVector, rawEqual).Table;
+        foreach (var name in new[] { "type", "rawset", "rawget", "rawlen", "next", "pairs", "ipairs", "rawequal" })
+            script.Globals.Set(name, globals.Get(name));
+
     }
 }
