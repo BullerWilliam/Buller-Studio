@@ -33,10 +33,12 @@ public sealed partial class LuaXRuntime
     }
 
     private static bool IsLocalPlayerIdentityProperty(SceneNode node,string name)=>
-        node.Type=="Player" && name.ToLowerInvariant() is "userid" or "displayname";
+        node.Type=="Player" && name.ToLowerInvariant() is "userid" or "displayname" or "localeid";
 
     private DynValue GetLocalPlayerIdentityProperty(SceneNode node,string name)
     {
+        if(name.Equals("LocaleId",StringComparison.OrdinalIgnoreCase))
+            return IsKnownLocalePlayer(node)?DynValue.NewString(localSystemLocaleId):DynValue.Nil;
         var identity=EnsureLocalPlayerIdentity(node);
         return name.Equals("UserId",StringComparison.OrdinalIgnoreCase)
             ?DynValue.NewNumber(identity.UserId):DynValue.NewString(identity.DisplayName);

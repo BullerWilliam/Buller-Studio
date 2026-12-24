@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 using BullerStudio.Models;
 using BullerStudio.Services;
 
@@ -62,7 +63,13 @@ static void Run(GameProject scene,string source,string sentinel)
     var script=new GameScript {Source=source};
     scene.Scripts.Add(script);
     var logs=new List<string>();
-    new LuaXRuntime(scene,output:logs.Add).Run(script.Id);
+    var culture=CultureInfo.CurrentUICulture;
+    try
+    {
+        CultureInfo.CurrentUICulture=CultureInfo.GetCultureInfo("en-US");
+        new LuaXRuntime(scene,output:logs.Add).Run(script.Id);
+    }
+    finally {CultureInfo.CurrentUICulture=culture;}
     if (!logs.SequenceEqual([sentinel,$"{script.Name} finished."])) throw new Exception(string.Join(Environment.NewLine,logs));
     Console.WriteLine(sentinel);
 }

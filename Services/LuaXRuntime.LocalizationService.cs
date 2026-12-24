@@ -7,9 +7,31 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
+    private readonly string localSystemLocaleId = CaptureLocalSystemLocale();
+
+    private static string CaptureLocalSystemLocale() =>
+        TryLocalizationLocale(DynValue.NewString(CultureInfo.CurrentUICulture.Name), out var locale) ? locale : "en-us";
+
+    private static bool IsLocalServiceLocaleProperty(SceneNode node,string name) =>
+        node.Type=="LocalizationService" && name.ToLowerInvariant() is "robloxlocaleid" or "systemlocaleid";
+
+    private DynValue GetLocalServiceLocaleProperty(string name) =>
+        DynValue.NewString(name.Equals("SystemLocaleId",StringComparison.OrdinalIgnoreCase) ? localSystemLocaleId : "en-us");
+
+    private bool IsKnownLocalePlayer(SceneNode node) =>
+        node.Type=="Player" && ReferenceEquals(GetLocalPlayerNode(),node) && instances.ContainsKey(node.Id);
+
     private void InstallLocalLocalizationService(SceneNode node, Table instance)
     {
         instance.Set("GetTranslatorForLocaleAsync", DynValue.NewCallback((_, args) => CreateLocalTranslatorFromArguments(node, instance, args)));
+        instance.Set("GetTranslatorForPlayerAsync", DynValue.NewCallback((_,args)=>
+        {
+            var index=SearchArgumentIndex(instance,args);
+            if(!IsLiveInstance(node,instance) || args.Count!=index+1 || ReadLiveInstance(args[index]) is not { } player ||
+                !IsKnownLocalePlayer(player))
+                throw new ScriptRuntimeException("GetTranslatorForPlayerAsync requires the connected local player with a known local locale.");
+            return CreateLocalTranslator(node,instance,localSystemLocaleId);
+        }));
         instance.Set("GetTableEntries", DynValue.NewCallback((_, args) =>
         {
             var index = SearchArgumentIndex(instance, args);
@@ -56,6 +78,11 @@ public sealed partial class LuaXRuntime
         var index = SearchArgumentIndex(instance, args);
         if (!IsLiveInstance(node, instance) || args.Count != index + 1 || !TryLocalizationLocale(args[index], out var locale))
             throw new ScriptRuntimeException("Expected a live localization source and valid locale ID.");
+        return CreateLocalTranslator(node,instance,locale);
+    }
+
+    private DynValue CreateLocalTranslator(SceneNode node,Table instance,string locale)
+    {
         var translator = new Table(script);
         runtimeTypeTags.Add(translator, new LuaXTypeTag("Translator"));
         translator.Set("Name", DynValue.NewString("Translator"));

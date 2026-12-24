@@ -184,6 +184,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalWrapData? LocalWrap { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalDragDetectorData? LocalDragDetector { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatData? LocalChat { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalTerrainRegionData? LocalTerrainRegion { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalChatWindowData? LocalChatWindow { get; set; }
     [JsonIgnore] public List<LocalChatRow>? LocalChatHistory { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public LocalAnimationPlayerData? LocalAnimationPlayer { get; set; }
@@ -548,6 +549,7 @@ public sealed class SceneNode
     public string PlaceholderColor3 { get; set; } = "#B3B3B3";
     public string TextColor { get; set; } = "#FFFFFF";
     public string TextTruncate { get; set; } = "None";
+    public string GuiTextDirection { get; set; } = "Auto";
     public float TextLineHeight { get; set; } = 1;
     public string TextXAlignment { get; set; } = "Center";
     public string TextYAlignment { get; set; } = "Center";

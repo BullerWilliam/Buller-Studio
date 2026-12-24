@@ -552,6 +552,7 @@ public static class GameProjectStore
                 animated.Uri??=string.Empty;
                 animated.Speed=float.IsFinite(animated.Speed)?Math.Clamp(animated.Speed,-16,16):1;
             }
+            if(node.Type=="TerrainRegion"&&node.LocalTerrainRegion is {Valid:false})node.LocalTerrainRegion=null;
             if(node.GuiFontFace is { } guiFont)
             {
                 if(!LocalTextFontMap.TryNativeFont(guiFont,out _,out _,out _))
@@ -1162,6 +1163,8 @@ public static class GameProjectStore
         if(source.Type=="AnimationPlayer")return destinationParent.Type=="ImageLabel"&&source.Children.Count==0
             &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
         if(destinationParent.Type=="AnimationPlayer")return false;
+        if(destinationParent.Type=="TerrainRegion")return false;
+        if(source.Type=="TerrainRegion")return IsWorkspaceSubtreeCompatible(source,destinationParent.Type);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1350,6 +1353,8 @@ public static class GameProjectStore
         if(source.Type=="AnimationPlayer")return destinationParent.Type=="ImageLabel"&&source.Children.Count==0
             &&!destinationParent.Children.Any(n=>n.Type=="AnimationPlayer"&&n.Id!=source.Id);
         if(destinationParent.Type=="AnimationPlayer")return false;
+        if(destinationParent.Type=="TerrainRegion")return false;
+        if(source.Type=="TerrainRegion")return IsWorkspaceSubtreeCompatible(source,destinationParent.Type);
         if(LocalChatData.IsChatNode(source)||LocalChatData.IsChatNode(destinationParent))return LocalChatData.CanParent(source,destinationParent.Type);
         if (MaterialAuthoringData.IsMaterialNode(source) || MaterialAuthoringData.IsMaterialNode(destinationParent) || destinationParent.Type == "MaterialService")
             return MaterialAuthoringData.CanParent(source, destinationParent);
@@ -1661,6 +1666,8 @@ public static class GameProjectStore
                 && node.Children.Count(child => child.Type == "AvatarRules") <= 1
                 && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0 || child.Type == "AvatarRules" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType == "HumanoidDescription") return AvatarDescriptionPartData.IsDescription(node) && node.Children.Count == 0;
+        if(node.Type=="TerrainRegion")return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService"&&node.Children.Count==0;
+        if(parentType=="TerrainRegion")return false;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;

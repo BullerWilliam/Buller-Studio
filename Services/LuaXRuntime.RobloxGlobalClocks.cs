@@ -19,10 +19,12 @@ public sealed partial class LuaXRuntime
         return (Stopwatch.GetTimestamp(), elapsed);
     }
 
+    private static double ReadLocalHostElapsed() => localHostClock.Seconds + Stopwatch.GetElapsedTime(localHostClock.Timestamp).TotalSeconds;
+
     private void InstallRobloxGlobalClocks()
     {
         script.Globals.Set("time", DynValue.NewCallback((_, _) => DynValue.NewNumber(simulationTime), "time"));
         script.Globals.Set("tick", DynValue.NewCallback((_, _) => DynValue.NewNumber((DateTimeOffset.UtcNow - DateTimeOffset.UnixEpoch).TotalSeconds), "tick"));
-        script.Globals.Set("elapsedTime", DynValue.NewCallback((_, _) => DynValue.NewNumber(localHostClock.Seconds + Stopwatch.GetElapsedTime(localHostClock.Timestamp).TotalSeconds), "elapsedTime"));
+        script.Globals.Set("elapsedTime", DynValue.NewCallback((_, _) => DynValue.NewNumber(ReadLocalHostElapsed()), "elapsedTime"));
     }
 }

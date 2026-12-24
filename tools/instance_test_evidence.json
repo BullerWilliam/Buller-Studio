@@ -2501,6 +2501,34 @@
           "Typed HorizontalFlex/VerticalFlex, real local distribution and fill, wrapped line extents; WPF native visual fixture compile only"
         ]
       }
+    },
+    {
+      "id": "local-terrain-region-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTerrainRegionSmoke/LocalTerrainRegionSmoke.csproj",
+      "source": "SmokeTests/LocalTerrainRegionSmoke/Program.cs",
+      "coverage": {
+        "TerrainRegion": [
+          "Bounded sparse 4-stud local terrain snapshots with typed coordinates, exact material preservation, clone/reload, merge/erase and atomic capacity checks; no smooth voxel/native parity."
+        ]
+      }
+    },
+    {
+      "id": "local-text-direction-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextDirectionSmoke/LocalTextDirectionSmoke.csproj",
+      "source": "SmokeTests/LocalTextDirectionSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent typed TextDirection and bounded first-strong local direction resolution; WPF bidi rendering fixture compiled but not natively executed."
+        ],
+        "TextButton": [
+          "Persistent typed TextDirection and bounded first-strong local direction resolution; WPF bidi rendering fixture compiled but not natively executed."
+        ],
+        "TextBox": [
+          "Persistent typed TextDirection and bounded first-strong local direction resolution; WPF bidi rendering fixture compiled but not natively executed."
+        ]
+      }
     }
   ]
 }

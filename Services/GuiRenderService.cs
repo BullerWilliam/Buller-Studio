@@ -971,6 +971,9 @@ public static class GuiRenderService
         "Bottom"=>VerticalAlignment.Bottom,
         _=>VerticalAlignment.Center
     };
+    private static FlowDirection NativeTextFlow(string direction,string text)=>LocalGuiTextDirection.IsRightToLeft(direction,text)
+        ?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
+
     private static void ApplyGuiTypeface(FrameworkElement element,SceneNode node)
     {
         var face=node.GuiFontFace??new();
@@ -985,6 +988,7 @@ public static class GuiRenderService
                     text.FontFamily=typeface.FontFamily;
                     text.FontWeight=typeface.Weight;
                     text.FontStyle=typeface.Style;
+                    text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
                     if(LocalLineHeightMultiplier(node)>1)
                     {
                         text.LineHeight=typeface.FontFamily.LineSpacing*text.FontSize*LocalLineHeightMultiplier(node);
@@ -995,10 +999,12 @@ public static class GuiRenderService
                     control.FontFamily=typeface.FontFamily;
                     control.FontWeight=typeface.Weight;
                     control.FontStyle=typeface.Style;
+                    if(control is TextBox input)input.FlowDirection=NativeTextFlow(node.GuiTextDirection,string.IsNullOrEmpty(input.Text)?node.PlaceholderText:input.Text);
                     if(control is ContentControl {Content:FrameworkElement contentChild})Apply(contentChild);
                     break;
                 case StrokeTextVisual stroke:
                     stroke.SetTypeface(typeface);
+                    stroke.SetTextDirection(node.GuiTextDirection);
                     break;
                 case Panel panel:
                     foreach(var panelChild in panel.Children.OfType<FrameworkElement>())Apply(panelChild);
@@ -1117,6 +1123,7 @@ public static class GuiRenderService
             input.TextChanged += (_, _) =>
             {
                 textStroke?.SetText(input.Text);
+                input.FlowDirection=NativeTextFlow(node.GuiTextDirection,string.IsNullOrEmpty(input.Text)?node.PlaceholderText:input.Text);
                 placeholder.Visibility = string.IsNullOrEmpty(input.Text) && !string.IsNullOrEmpty(node.PlaceholderText) ? Visibility.Visible : Visibility.Collapsed;
                 textChanged?.Invoke(node, input.Text);
             };
@@ -1250,6 +1257,7 @@ public static class GuiRenderService
         private readonly Brush foreground;
         private readonly IReadOnlyList<SceneNode> strokes;
         private string text;
+        private string textDirection="Auto";
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
         public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None,double lineHeightMultiplier=1)
@@ -1272,6 +1280,7 @@ public static class GuiRenderService
         {
             Text = text, FontFamily = typeface.FontFamily, FontWeight=typeface.Weight, FontStyle=typeface.Style, FontSize = fontSize,
             TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None,
+            FlowDirection=NativeTextFlow(textDirection,text),
             LineHeight=lineHeightMultiplier>1?typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier:double.NaN,
             LineStackingStrategy=lineHeightMultiplier>1?LineStackingStrategy.BlockLineHeight:LineStackingStrategy.MaxHeight
         };
@@ -1279,6 +1288,12 @@ public static class GuiRenderService
         public void SetTypeface(Typeface value)
         {
             typeface=value;
+            InvalidateVisual();
+        }
+
+        public void SetTextDirection(string value)
+        {
+            textDirection=value;
             InvalidateVisual();
         }
 
@@ -1294,7 +1309,7 @@ public static class GuiRenderService
             base.OnRender(drawingContext);
             FormattedText Format(string value,double height)
             {
-                var formatted=new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
+                var formatted=new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,NativeTextFlow(textDirection,value),
                     typeface,fontSize,foreground,VisualTreeHelper.GetDpi(this).PixelsPerDip)
                     {MaxTextHeight=Math.Max(1,height)};
                 if(lineHeightMultiplier>1)formatted.LineHeight=typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier;
