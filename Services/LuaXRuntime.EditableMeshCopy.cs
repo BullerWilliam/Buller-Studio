@@ -25,12 +25,13 @@ public sealed partial class LuaXRuntime
             var content=args[i].Table;
             if(objectContents.TryGetValue(content,out var mesh)&&localEditableMeshes.TryGetValue(mesh,out var source))
             {
-                if(source.Destroyed)throw new ScriptRuntimeException("EditableMesh source has been destroyed.");
-                var ids=source.Vertices.Keys.Order().ToArray();
-                var indices=ids.Select((id,index)=>(id,index)).ToDictionary(pair=>pair.id,pair=>pair.index);
-                var points=ids.Select(id=>source.Vertices[id]).ToArray();
-                var triangles=source.Faces.OrderBy(pair=>pair.Key).Select(pair=>new LocalObjMeshFactory.IndexedTriangle(indices[pair.Value.A],indices[pair.Value.B],indices[pair.Value.C])).ToArray();
-                return AllocateLocalEditableMeshSnapshot(points,triangles,fixedSize);
+                var snapshot=CaptureLocalMeshGeometry(source);
+                return AllocateLocalEditableMeshSnapshot(snapshot.Points,snapshot.Triangles,fixedSize);
+            }
+            if(opaqueMeshContents.TryGetValue(content,out var opaque))
+            {
+                var snapshot=opaque.Geometry??throw new ScriptRuntimeException("Opaque mesh Content has expired with its local session.");
+                return AllocateLocalEditableMeshSnapshot(snapshot.Points,snapshot.Triangles,fixedSize);
             }
             if(uriContents.TryGetValue(content,out var uri)&&uri.Uri.StartsWith("rbxasset://assets/",StringComparison.OrdinalIgnoreCase))
             {
@@ -40,7 +41,7 @@ public sealed partial class LuaXRuntime
                 { throw new ScriptRuntimeException("Unable to load the registered local OBJ mesh asset."); }
                 return AllocateLocalEditableMeshSnapshot(parsed.SourceVertices,parsed.SourceTriangles,fixedSize);
             }
-            throw new ScriptRuntimeException("CreateEditableMeshAsync supports a live local EditableMesh or registered OBJ Content.");
+            throw new ScriptRuntimeException("CreateEditableMeshAsync supports a live local EditableMesh, opaque mesh, or registered OBJ Content.");
         }));
     }
 

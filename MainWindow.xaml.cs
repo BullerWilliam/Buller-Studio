@@ -7450,7 +7450,7 @@ public partial class MainWindow : Window
         if (node.Type == "SpawnLocation") members.Add("Enabled");
         if (node.Type == "Seat") members.AddRange(["Occupant", "Disabled", "Sit"]);
         if (node.Type == "VehicleSeat") members.AddRange(["Occupant", "Disabled", "HeadsUpDisplay", "MaxSpeed", "Torque", "TurnSpeed", "ThrottleFloat", "SteerFloat", "AreHingesDetected"]);
-        if (node.Type == "Humanoid") members.AddRange(["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "Animator", "LoadAnimation", "TakeDamage", "GetLimb", "GetBodyPartR15"]);
+        if (node.Type == "Humanoid") members.AddRange(["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "Move", "MoveToFinished", "GetState", "ChangeState", "Animator", "LoadAnimation", "TakeDamage", "GetLimb", "GetBodyPartR15"]);
         if (node.Type == "Animator") members.AddRange(["LoadAnimation", "GetPlayingAnimationTracks"]);
         if (node.Type == "ForceField") members.Add("Visible");
         if (node.Type == "Explosion") members.AddRange(["Position", "BlastRadius", "BlastPressure", "DestroyJointRadiusPercent", "Visible", "Hit"]);
@@ -7642,7 +7642,7 @@ public partial class MainWindow : Window
         if (node.Type == "Tool") members.AddRange(["Equipped", "Unequipped"]);
         if (node.Type is "TextButton" or "ImageButton") members.AddRange(["MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseButton2Down", "MouseButton2Up", "SecondaryActivated"]);
         if (node.Type == "TextBox") members.AddRange(["TextChanged", "Focused", "FocusLost", "IsFocused", "CaptureFocus", "ReleaseFocus"]);
-        if (node.Type is "ImageLabel" or "ImageButton") members.AddRange(["Image", "ImageColor3", "ImageTransparency", "ScaleType", "ImageRectOffset", "ImageRectSize", "SliceCenter", "SliceScale", "ResampleMode", "TileSize", "IsLoaded"]);
+        if (node.Type is "ImageLabel" or "ImageButton") members.AddRange(["Image", "ImageContent", "ImageColor3", "ImageTransparency", "ScaleType", "ImageRectOffset", "ImageRectSize", "SliceCenter", "SliceScale", "ResampleMode", "TileSize", "IsLoaded"]);
         if (node.Type == "ImageButton") members.AddRange(["HoverImage", "PressedImage"]);
         if (node.Type == "UICorner") members.AddRange(["CornerRadius", "TopLeftRadius", "TopRightRadius", "BottomRightRadius", "BottomLeftRadius"]);
         if (node.Type == "UIOutline") members.AddRange(["StrokeColor", "StrokeThickness"]);
@@ -7716,7 +7716,7 @@ public partial class MainWindow : Window
         if (inferredType == "Model" || receiverNode?.Type == "Model") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "FindFirstChildWhichIsA", "FindFirstChildOfClass", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "GetChildren", "GetDescendants", "GetFullName", "IsDescendantOf", "IsAncestorOf", "IsA", "Clone", "Destroy", "ClearAllChildren", "MoveTo", "TranslateBy", "RotateTo", "GetExtentsSize", "GetBoundingBox", "WorldPivot", "GetPivot", "PivotTo", "GetScale", "ScaleTo"];
         if (inferredType is "number" or "string" or "boolean" or "table") return [];
         if (inferredType is "Seat" or "VehicleSeat" || receiverNode?.Type is "Seat" or "VehicleSeat") return ["Sit"];
-        if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy"];
+        if (inferredType == "Humanoid" || receiverNode?.Type == "Humanoid") return ["RootPart", "SeatPart", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "Jump", "UseJumpPower", "AutoRotate", "Sit", "MoveDirection", "FloorMaterial", "StateChanged", "HealthChanged", "Died", "MoveTo", "Move", "MoveToFinished", "GetState", "ChangeState", "TakeDamage", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy"];
         if (inferredType == "Player" || receiverNode?.Type == "Player") return ["DistanceFromCharacter", "GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "GetChildren", "IsA"];
         if (inferredType == "Sound" || receiverNode?.Type == "Sound") return ["GetProperty", "SetProperty", "WaitForChild", "waitforchild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy", "Play", "Pause", "Resume", "Stop"];
         if (inferredType == "ParticleEmitter" || receiverNode?.Type == "ParticleEmitter") return ["GetProperty", "SetProperty", "WaitForChild", "FindFirstChild", "FindFirstDescendant", "GetChildren", "IsA", "Clone", "Destroy", "Emit", "Clear"];

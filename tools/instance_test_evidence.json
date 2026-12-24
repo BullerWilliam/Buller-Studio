@@ -2953,6 +2953,31 @@
           "Actual registered local joint/constraint query and rigid assembly anchoring, live lifecycle and solver physical regression."
         ]
       }
+    },
+    {
+      "id": "local-humanoid-directional-move-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidDirectionalMoveSmoke/LocalHumanoidDirectionalMoveSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidDirectionalMoveSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual bounded local directional motion and camera-relative heading, MoveTo cancellation, host takeover and death/detach cleanup; no native controller parity."
+        ]
+      }
+    },
+    {
+      "id": "local-gui-image-content-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiImageContentSmoke/LocalGuiImageContentSmoke.csproj",
+      "source": "SmokeTests/LocalGuiImageContentSmoke/Program.cs",
+      "coverage": {
+        "ImageLabel": [
+          "Typed local ImageContent URI/none/live EditableImage/opaque snapshot, actual pixel state and coalesced renderer refresh, native visual fixture compile only."
+        ],
+        "ImageButton": [
+          "Typed local ImageContent URI/none/live EditableImage/opaque snapshot, actual pixel state and coalesced renderer refresh, native visual fixture compile only."
+        ]
+      }
     }
   ]
 }

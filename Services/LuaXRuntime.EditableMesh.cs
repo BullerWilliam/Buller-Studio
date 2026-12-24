@@ -166,6 +166,7 @@ public sealed partial class LuaXRuntime
         }));
         mesh.Set("GetSize",DynValue.NewCallback((_,args)=>{Args(args,0);var (min,max)=LocalMeshBounds(state);return VectorValue(VectorArray(max-min));}));
         mesh.Set("GetCenter",DynValue.NewCallback((_,args)=>{Args(args,0);var (min,max)=LocalMeshBounds(state);return VectorValue(VectorArray((min+max)*.5f));}));
+        InstallLocalEditableMeshQueries(mesh,state);
         mesh.ReadOnly=true;return mesh;
     }
 }

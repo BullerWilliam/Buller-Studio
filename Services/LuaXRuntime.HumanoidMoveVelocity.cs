@@ -10,6 +10,7 @@ public sealed partial class LuaXRuntime
 
     public void SetLocalHumanoidMoveInput(SceneNode humanoid, SceneNode root, Vector3 input)
     {
+        humanoidScriptMoveIntent.Remove(humanoid);
         if (humanoid.Type != "Humanoid" || !TryGetHumanoidRoot(humanoid, out var currentRoot)
             || !ReferenceEquals(root, currentRoot) || !IsHumanoidInWorkspace(humanoid) || !IsHumanoidInWorkspace(root)
             || humanoid.Health <= 0 || !IsFinite(input))
@@ -42,6 +43,7 @@ public sealed partial class LuaXRuntime
             || humanoid.Health <= 0 || IsHumanoidSeated(humanoid))
         {
             humanoidInputIntent.Remove(humanoid);
+            humanoidScriptMoveIntent.Remove(humanoid);
             return Vector3.Zero;
         }
         Vector3 input;
@@ -54,6 +56,7 @@ public sealed partial class LuaXRuntime
                 return Vector3.Zero;
             input = Vector3.Normalize(horizontal);
         }
+        else if(TryGetLocalScriptMove(humanoid,root,out var scriptInput))input=scriptInput;
         else if (humanoidInputIntent.TryGetValue(humanoid, out var sample) && ReferenceEquals(sample.Root, root))
             input = sample.Input;
         else
@@ -67,6 +70,8 @@ public sealed partial class LuaXRuntime
 
     private void PruneHumanoidMoveInput(HashSet<SceneNode> worldNodes)
     {
+        foreach(var (humanoid,sample) in humanoidScriptMoveIntent.ToArray())
+            if(!worldNodes.Contains(humanoid)||!worldNodes.Contains(sample.Root)||!TryGetLocalScriptMove(humanoid,sample.Root,out _))humanoidScriptMoveIntent.Remove(humanoid);
         foreach (var (humanoid, sample) in humanoidInputIntent.ToArray())
             if (!worldNodes.Contains(humanoid) || !worldNodes.Contains(sample.Root) || humanoid.Health <= 0
                 || !TryGetHumanoidRoot(humanoid, out var root) || !ReferenceEquals(sample.Root, root) || IsHumanoidSeated(humanoid))

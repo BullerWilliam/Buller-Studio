@@ -70,7 +70,7 @@ public sealed partial class LuaXRuntime
                         "Object" => DynValue.NewTable(obj),
                         _ => DynValue.Nil
                     };
-                if (opaqueImageContents.TryGetValue(args[0].Table, out var opaqueImage))
+                if (opaqueImageContents.TryGetValue(args[0].Table, out var opaqueImage) || opaqueMeshContents.TryGetValue(args[0].Table, out var opaqueMesh))
                     return args[1].String == "SourceType" ? DynValue.NewString("Opaque") : DynValue.Nil;
                 if (!uriContents.TryGetValue(args[0].Table, out var value)) return DynValue.Nil;
                 return args[1].String switch

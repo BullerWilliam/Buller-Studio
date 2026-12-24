@@ -34,16 +34,16 @@ public sealed partial class LuaXRuntime
         enums.Set("CreateContentResult",DynValue.NewTable(items));
     }
 
-    private Table ReadLocalImageContentArgument(Table service,CallbackArguments args)
+    private Table ReadLocalEditableContentArgument(Table service,CallbackArguments args)
     {
         var index=GetServiceMethodArgumentIndex(service,args);
         if(args.Count<index+1 || args.Count>index+2 || args[index].Type!=DataType.Table)
-            throw new ScriptRuntimeException("Expected local image Content and optional empty options.");
+            throw new ScriptRuntimeException("Expected local editable Content and optional empty options.");
         if(args.Count==index+2 && !args[index+1].IsNil())
         {
             var options=args[index+1];
             if(options.Type!=DataType.Table || runtimeTypeTags.TryGetValue(options.Table,out _) || options.Table.Pairs.Any())
-                throw new ScriptRuntimeException("Local image Content creation does not support options.");
+                throw new ScriptRuntimeException("Local editable Content creation does not support options.");
         }
         return args[index].Table;
     }
@@ -52,9 +52,12 @@ public sealed partial class LuaXRuntime
     {
         service.Set("CreateDataModelContentAsync",DynValue.NewCallback((_,args)=>
         {
-            var content=ReadLocalImageContentArgument(service,args);
-            if(!objectContents.TryGetValue(content,out var image) || !editableImages.TryGetValue(image,out var source))
-                throw new ScriptRuntimeException("CreateDataModelContentAsync requires Content containing a local EditableImage.");
+            var content=ReadLocalEditableContentArgument(service,args);
+            if(!objectContents.TryGetValue(content,out var sourceObject))
+                throw new ScriptRuntimeException("CreateDataModelContentAsync requires Content containing a local EditableImage or EditableMesh.");
+            if(localEditableMeshes.TryGetValue(sourceObject,out var mesh))return CreateLocalOpaqueMesh(mesh);
+            if(!editableImages.TryGetValue(sourceObject,out var source))
+                throw new ScriptRuntimeException("CreateDataModelContentAsync requires Content containing a local EditableImage or EditableMesh.");
             var pixels=LiveEditablePixels(source);
             if(opaqueImageStorage.Count>=LocalOpaqueImageLimit || localOpaqueImageBytes+pixels.LongLength>LocalOpaqueByteLimit)
                 return DynValue.NewTuple(DynValue.NewString("StorageLimitExceeded"),MakeUriContent(string.Empty));
@@ -67,7 +70,7 @@ public sealed partial class LuaXRuntime
         }));
         service.Set("CreateEditableImageAsync",DynValue.NewCallback((_,args)=>
         {
-            var content=ReadLocalImageContentArgument(service,args);
+            var content=ReadLocalEditableContentArgument(service,args);
             if(objectContents.TryGetValue(content,out var image) && editableImages.TryGetValue(image,out var source))
                 return AllocateLocalEditableImage(source.Width,source.Height,LiveEditablePixels(source));
             if(opaqueImageContents.TryGetValue(content,out var opaque))

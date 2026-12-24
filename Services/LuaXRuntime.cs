@@ -268,11 +268,13 @@ public sealed partial class LuaXRuntime
 
     public void RunAll()
     {
+        ClearLocalGuiImageBindings();
         DestroyLocalEditableImages();
         DestroyLocalEditableMeshes();
         ClearLocalSoundCopies();
         ClearLocalAnimatedImageClips();
         ClearLocalOpaqueImageContents();
+        ClearLocalOpaqueMeshContents();
         localAudioEdges.Clear();
         foreach(var channel in GameProjectStore.Flatten(project.TextChatService.Children).Where(n=>n.Type=="TextChannel"))
             channel.LocalChatHistory=null;
@@ -394,6 +396,7 @@ public sealed partial class LuaXRuntime
         applyingLocalR6Description.Clear();
         humanoidFloorVelocityCache.Clear();
         humanoidInputIntent.Clear();
+        humanoidScriptMoveIntent.Clear();
         humanoidStates.Clear();
         humanoidHealthChangedCallbacks.Clear();
         humanoidMoveToFinishedCallbacks.Clear();
@@ -510,6 +513,7 @@ public sealed partial class LuaXRuntime
             UpdateContacts();
         }
         if (advanceTweensAndPaths) UpdatePathStates(elapsed);
+        PollLocalGuiImageContentChanges();
         PollLocalImageLoadedChanges();
         FlushLocalGuiLayoutGeometryChanges();
         PollLocalTextBoxSelectionChanges();
@@ -851,6 +855,7 @@ public sealed partial class LuaXRuntime
         InstallRobloxGlobalClocks();
         InstallLuauRandom();
         InstallLuauSelect();
+        InstallLuauToString();
         InstallLuauRawArguments();
         InstallLuauRawIteration();
         InstallLuauTable();
@@ -862,6 +867,7 @@ public sealed partial class LuaXRuntime
         InstallLuauStringPack();
         InstallLuauUtf8();
         InstallLuauDebug();
+        RegisterLocalDebugBuiltin("tostring", script.Globals.Get("tostring"));
         InstallLuauBuffer();
         InstallLuauVector();
         InstallLuauTableFreeze();
@@ -3318,6 +3324,7 @@ public sealed partial class LuaXRuntime
             instance.Set("FloorMaterial", DynValue.NewString(GetFloorPartMaterial(floor)));
             RegisterHumanoidRelativeFloorVelocity(node, instance, floor);
             RegisterHumanoidMoveVelocity(node, instance);
+            InstallLocalHumanoidDirectionalMove(node,instance);
             instance.Set("GetState", DynValue.NewCallback((_, _) => DynValue.NewString(GetHumanoidStateName(node))));
             instance.Set("ChangeState", DynValue.NewCallback((_, args) =>
             {
@@ -4049,6 +4056,7 @@ public sealed partial class LuaXRuntime
                 var index = GetInstanceMethodArgumentIndex(node, args);
                 if (args.Count > index && TryReadVector3(args[index], out var destination))
                 {
+                    humanoidScriptMoveIntent.Remove(node);
                     humanoidMoveTargets[node.Id] = new HumanoidMoveTarget(destination);
                     if (TryGetHumanoidRoot(node, out var root)) SetHumanoidHorizontalVelocity(root, Vector3.Zero);
                 }
@@ -4463,6 +4471,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalGuiFontMember(node,name)) return GetLocalGuiFont(node,name);
             if (IsLocalImageSamplingMember(node,name)) return GetLocalImageSampling(node,name);
             if (IsLocalImageLoadedMember(node,name)) return GetLocalImageLoaded(node);
+            if (IsLocalGuiImageContentMember(node,name)) return GetLocalGuiImageContent(node);
             if (IsLocalImageUriMember(node,name)) return DynValue.NewString(node.Asset);
             if (IsScrollBarTransparencyMember(node,name)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
             if (IsScrollBarPositionMember(node,name)) return DynValue.NewString(node.VerticalScrollBarPosition);
@@ -4544,6 +4553,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalGuiFontMember(node,args[1].String)) return SetLocalGuiFont(node,args[1].String,args[2]);
                 if (IsLocalImageSamplingMember(node,args[1].String)) return SetLocalImageSampling(node,args[1].String,args[2]);
                 if (IsLocalImageLoadedMember(node,args[1].String)) throw new ScriptRuntimeException("IsLoaded is read-only.");
+                if (IsLocalGuiImageContentMember(node,args[1].String)) return SetLocalGuiImageContent(node,args[2]);
                 if (IsLocalImageUriMember(node,args[1].String)) return SetLocalImageUri(node,args[2]);
                 if (IsScrollBarTransparencyMember(node,args[1].String)) return SetScrollBarTransparency(node,args[2]);
                 if (IsScrollBarPositionMember(node,args[1].String)) return SetScrollBarPosition(node,args[2]);
@@ -4985,7 +4995,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
-        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4994,7 +5004,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15" or "GetAppliedDescription" or "ApplyDescriptionAsync" or "ApplyDescriptionResetAsync" or "ApplyDescriptionFinished")
+        || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15" or "Move" or "GetAppliedDescription" or "ApplyDescriptionAsync" or "ApplyDescriptionResetAsync" or "ApplyDescriptionFinished")
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
         || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
         || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name)
@@ -7451,7 +7461,7 @@ public sealed partial class LuaXRuntime
             var alive = humanoid.Health > 0;
             var wasAlive = humanoidWasAlive.GetValueOrDefault(humanoid.Id, alive);
             humanoidWasAlive[humanoid.Id] = alive;
-            if (!alive) humanoidInputIntent.Remove(humanoid);
+            if (!alive){humanoidInputIntent.Remove(humanoid);humanoidScriptMoveIntent.Remove(humanoid);}
             if (alive || !wasAlive) continue;
             FinishHumanoidMoveTo(humanoid.Id, false);
             if (humanoidDiedCallbacks.TryGetValue(humanoid.Id, out var callbacks))
@@ -7557,6 +7567,7 @@ public sealed partial class LuaXRuntime
             var speed = Math.Clamp(humanoid.WalkSpeed, 0, 1000);
             SetHumanoidHorizontalVelocity(root, new Vector3(direction.X * speed, 0, direction.Y * speed));
         }
+        UpdateLocalHumanoidDirectionalMoves();
     }
 
     private void FinishHumanoidMoveTo(string humanoidId, bool reached, SceneNode? root = null)
@@ -8100,6 +8111,7 @@ public sealed partial class LuaXRuntime
         if (clone is null) return DynValue.Nil;
         var clonedNodes = new[] { clone }.Concat(GameProjectStore.Flatten(clone.Children)).ToArray();
         foreach (var node in clonedNodes) createdNodes[node.Id] = node;
+        CloneLocalGuiImageBindings(renewedIds,clonedNodes);
         foreach (var node in clonedNodes)
         {
             instances[node.Id] = CreateInstance(node);
@@ -8219,6 +8231,7 @@ public sealed partial class LuaXRuntime
             if(localGuiSecondaryPressedId==removed.Id)CancelLocalGuiSecondaryPress();
             if(localGuiPrimaryPressedId==removed.Id)CancelLocalGuiPrimaryPress();
             localGuiInteractionStates.Remove(removed.Id);
+            ClearLocalGuiImageBinding(removed);
             RemoveLocalGuiLayoutGeometryReads(removed.Id);
             DisconnectCallbacksForNode(uiDragCallbacks, removed.Id);
             localActiveGuiDragIds.Remove(removed.Id);
@@ -8248,6 +8261,7 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(localR6DescriptionCallbacks, removed.Id);
             humanoidFloorVelocityCache.Remove(removed.Id);
             humanoidInputIntent.Remove(removed);
+            humanoidScriptMoveIntent.Remove(removed);
             DisconnectCallbacksForNode(humanoidHealthChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidMoveToFinishedCallbacks, removed.Id);
             humanoidMoveTargets.Remove(removed.Id);
@@ -9363,7 +9377,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainRegionProperty(node,normalizedProperty))return;
         if(LocalChatWindowData.Property(node,normalizedProperty) is not null)return;
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalViewportAppearanceMember(node,normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalStrokeBorderMember(node,normalizedProperty) || IsLocalStrokeSizingMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageTouchMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragResponseMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalViewportAppearanceMember(node,normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalStrokeBorderMember(node,normalizedProperty) || IsLocalStrokeSizingMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageTouchMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalGuiImageContentMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragResponseMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9775,6 +9789,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiFontMember(node,property)) return SetLocalGuiFont(node,property,value);
         if (IsLocalImageSamplingMember(node,property)) return SetLocalImageSampling(node,property,value);
         if (IsLocalImageLoadedMember(node,property)) throw new ScriptRuntimeException("IsLoaded is read-only.");
+        if (IsLocalGuiImageContentMember(node,property)) return SetLocalGuiImageContent(node,value);
         if (IsLocalImageUriMember(node,property)) return SetLocalImageUri(node,value);
         if (IsScrollBarTransparencyMember(node,property)) return SetScrollBarTransparency(node,value);
         if (IsScrollBarPositionMember(node,property)) return SetScrollBarPosition(node,value);
@@ -12091,6 +12106,7 @@ public sealed partial class LuaXRuntime
             var destination = target.Position;
             direction = new Vector3(destination.X - root.Position[0], 0, destination.Z - root.Position[2]);
         }
+        else if(TryGetLocalScriptMove(humanoid,root,out var input))direction=input;
         else direction = new Vector3(root.Velocity[0], 0, root.Velocity[2]);
         return direction.LengthSquared() > .0001f ? Vector3.Normalize(direction) : Vector3.Zero;
     }
@@ -12368,6 +12384,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalGuiFontMember(node,property)) return GetLocalGuiFont(node,property);
         if (IsLocalImageSamplingMember(node,property)) return GetLocalImageSampling(node,property);
         if (IsLocalImageLoadedMember(node,property)) return GetLocalImageLoaded(node);
+        if (IsLocalGuiImageContentMember(node,property)) return GetLocalGuiImageContent(node);
         if (IsLocalImageUriMember(node,property)) return DynValue.NewString(node.Asset);
         if (IsScrollBarTransparencyMember(node,property)) return DynValue.NewNumber(node.ScrollBarImageTransparency);
         if (IsScrollBarPositionMember(node,property)) return DynValue.NewString(node.VerticalScrollBarPosition);

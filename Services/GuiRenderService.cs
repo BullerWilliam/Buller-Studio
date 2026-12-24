@@ -2674,14 +2674,14 @@ public static class GuiRenderService
     }
 
     public static bool IsLocalImageLoaded(GameProject project,SceneNode image)=>
-        image.Type is ("ImageLabel" or "ImageButton") && LoadImage(project,image.Asset) is BitmapSource {PixelWidth:>0,PixelHeight:>0};
+        image.Type is ("ImageLabel" or "ImageButton") && (image.LocalGuiImageFrame is {Valid:true}||LoadImage(project,image.Asset) is BitmapSource {PixelWidth:>0,PixelHeight:>0});
 
     private static ImageSource? LoadImage(GameProject project, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return null;
         try
         {
-            var path = GameProjectStore.GetSafeAssetFilePathInAssets(project, relativePath);
+            var path = GameProjectStore.GetSafeAssetFilePathInAssets(project, LocalImageAdornmentAsset.LocalPath(relativePath)??relativePath);
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
@@ -2787,7 +2787,12 @@ public static class GuiRenderService
     private static ImageSource? ImageFor(SceneNode node, GameProject project, string? assetOverride = null)
     {
         ImageSource? source=null;
-        if(assetOverride is null&&node.Type=="ImageLabel"&&node.Children.FirstOrDefault(n=>n.Type=="AnimationPlayer"&&n.Enabled) is {} player)
+        if(assetOverride is null&&node.LocalGuiImageFrame is {Valid:true} dynamicImage)
+        {
+            var frame=BitmapSource.Create(dynamicImage.Width,dynamicImage.Height,96,96,PixelFormats.Bgra32,null,dynamicImage.ToBgra(),dynamicImage.Width*4);
+            frame.Freeze();source=frame;
+        }
+        if(source is null&&assetOverride is null&&node.Type=="ImageLabel"&&node.Children.FirstOrDefault(n=>n.Type=="AnimationPlayer"&&n.Enabled) is {} player)
         {
             var state=player.LocalAnimationPlayback;
             var clip=state?.Clip??(state is null?LocalGifAnimation.Load(project,player.LocalAnimationPlayer?.Uri??string.Empty):null);

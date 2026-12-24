@@ -10,6 +10,7 @@ public sealed partial class LuaXRuntime
         public int Width { get; } = width;
         public int Height { get; } = height;
         public byte[]? Pixels { get; set; } = new byte[width * height * 4];
+        public long Revision { get; set; }
     }
 
     private readonly ConditionalWeakTable<Table, LocalEditableImage> editableImages = new();
@@ -79,7 +80,7 @@ public sealed partial class LuaXRuntime
         image.Set("Destroy", DynValue.NewCallback((_, args) =>
         {
             if (args.Count != GetServiceMethodArgumentIndex(image, args)) throw new ScriptRuntimeException("Destroy expects no arguments.");
-            state.Pixels = null;
+            if(state.Pixels is not null){state.Pixels=null;state.Revision++;}
             return DynValue.Nil;
         }));
         image.Set("ReadPixelsBuffer", DynValue.NewCallback((_, args) =>
@@ -103,6 +104,7 @@ public sealed partial class LuaXRuntime
             if (source.Length != w * h * 4) throw new ScriptRuntimeException("EditableImage RGBA buffer length does not match the region.");
             for (int row = 0; row < h; row++)
                 Buffer.BlockCopy(source, row * w * 4, pixels, ((y + row) * width + x) * 4, w * 4);
+            state.Revision++;
             return DynValue.Nil;
         }));
         image.Set("DrawRectangle", DynValue.NewCallback((_, args) =>
@@ -129,6 +131,7 @@ public sealed partial class LuaXRuntime
             for (int row = Math.Max(0, y); row < Math.Min(height, y + h); row++)
             for (int column = Math.Max(0, x); column < Math.Min(width, x + w); column++)
                 CompositeEditablePixel(pixels, (row * width + column) * 4, r, g, b, a, blend);
+            state.Revision++;
             return DynValue.Nil;
         }));
         image.Set("DrawImage", DynValue.NewCallback((_, args) =>
@@ -149,6 +152,7 @@ public sealed partial class LuaXRuntime
                 CompositeEditablePixel(pixels, (row * width + column) * 4, sourcePixels[offset], sourcePixels[offset + 1],
                     sourcePixels[offset + 2], sourcePixels[offset + 3], blend);
             }
+            state.Revision++;
             return DynValue.Nil;
         }));
         image.ReadOnly = true;

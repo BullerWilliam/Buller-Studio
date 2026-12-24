@@ -284,6 +284,7 @@ public sealed class SceneNode
     public string GuiTextStrokeColor3 { get; set; } = "#000000";
     public float GuiTextStrokeTransparency { get; set; } = 1;
     public float ImageTransparency { get; set; }
+    [JsonIgnore] public LocalGuiImageFrame? LocalGuiImageFrame { get; set; }
     public float[] ImageRectOffset { get; set; } = [0, 0];
     public string ImageResampleMode { get; set; } = "Default";
     public float[] ImageTileSizeScale { get; set; } = [1,1];
