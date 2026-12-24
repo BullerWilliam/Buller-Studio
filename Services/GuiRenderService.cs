@@ -670,6 +670,7 @@ public static class GuiRenderService
         var textStrokes = node.Type is "TextLabel" or "TextButton" or "TextBox"
             ? node.Children.Where(child => child.Enabled && child.Type == "UIStroke" && child.StrokeApplyMode == "Contextual").ToArray()
             : [];
+        if(LocalTextStrokeStyle.CreateRenderStroke(node) is { } legacyTextStroke)textStrokes=[legacyTextStroke,..textStrokes];
         var visualScale = GetScale(node);
         var strokeBaseColor = outline is null
             ? ColorFrom(node.BorderColor3, Colors.Black)

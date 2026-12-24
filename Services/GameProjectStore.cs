@@ -512,6 +512,8 @@ public static class GameProjectStore
             node.GroupTransparency = float.IsFinite(node.GroupTransparency) ? Math.Clamp(node.GroupTransparency, 0, 1) : 0;
             node.GroupColor3 = NormalizeHexColor(node.GroupColor3, "#FFFFFF");
             node.TextTransparency = float.IsFinite(node.TextTransparency) ? Math.Clamp(node.TextTransparency, 0, 1) : 0;
+            node.GuiTextStrokeColor3=NormalizeHexColor(node.GuiTextStrokeColor3,"#000000");
+            node.GuiTextStrokeTransparency=float.IsFinite(node.GuiTextStrokeTransparency)?Math.Clamp(node.GuiTextStrokeTransparency,0,1):1;
             node.ImageTransparency = float.IsFinite(node.ImageTransparency) ? Math.Clamp(node.ImageTransparency, 0, 1) : 0;
             if (node.ImageColor3 is null || !System.Text.RegularExpressions.Regex.IsMatch(node.ImageColor3, "^#[0-9A-Fa-f]{6}$")) node.ImageColor3 = "#FFFFFF";
             node.HeadColor3 = NormalizeHexColor(node.HeadColor3, "#E3B98A");

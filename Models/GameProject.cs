@@ -265,6 +265,8 @@ public sealed class SceneNode
     public float GroupTransparency { get; set; }
     public string GroupColor3 { get; set; } = "#FFFFFF";
     public float TextTransparency { get; set; }
+    public string GuiTextStrokeColor3 { get; set; } = "#000000";
+    public float GuiTextStrokeTransparency { get; set; } = 1;
     public float ImageTransparency { get; set; }
     public float[] ImageRectOffset { get; set; } = [0, 0];
     public float[] ImageRectSize { get; set; } = [0, 0];

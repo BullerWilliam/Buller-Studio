@@ -166,6 +166,25 @@ public sealed partial class LuaXRuntime
             var id=LocalDataStoreName(args[i+1]);
             return LocalStoreTuple(LocalDataAccess(state=>(state.TryGetValue(key,out var versions)?versions.FirstOrDefault(version=>version.Id==id):null,false)));
         }));
+        store.Set("GetVersionAtTimeAsync",DynValue.NewCallback((_,args)=>
+        {
+            var i=Args(args,2,2);
+            var key=Key(args[i]);
+            var timestamp=args[i+1];
+            var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if(timestamp.Type!=DataType.Number || !double.IsFinite(timestamp.Number) || timestamp.Number<=0
+                || timestamp.Number!=Math.Truncate(timestamp.Number) || timestamp.Number>now+600000L)
+                throw new ScriptRuntimeException("GetVersionAtTimeAsync requires positive integer Unix milliseconds, at most ten minutes in the future.");
+            return LocalStoreTuple(LocalDataAccess(state=>
+            {
+                LocalDataStoreVersion? selected=null;
+                if(state.TryGetValue(key,out var versions))
+                    foreach(var version in versions)
+                        if(version.Updated<=timestamp.Number && (selected is null || version.Updated>=selected.Updated))
+                            selected=version;
+                return(selected,false);
+            }));
+        }));
         store.Set("SetAsync",DynValue.NewCallback((_,args)=>
         {
             var i=Args(args,2,4);

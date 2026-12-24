@@ -236,7 +236,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "WrapLayer", "WrapTarget", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "HumanoidRigDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioDeviceOutput", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "WrapLayer", "WrapTarget", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "HumanoidRigDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "AudioEmitter", "AudioListener", "AudioFilter", "AudioDeviceOutput", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "SurfaceSelection", "Handles", "ArcHandles", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -1517,8 +1517,8 @@ public sealed partial class LuaXRuntime
         script.Globals.Set("NumberRange", DynValue.NewTable(numberRange));
         var numberSequenceKeypoint = new Table(script);
         numberSequenceKeypoint.Set("new", DynValue.NewCallback((_, args) =>
-            args.Count >= 2 && args[0].Type == DataType.Number && args[1].Type == DataType.Number
-            && float.IsFinite((float)args[0].Number) && float.IsFinite((float)args[1].Number)
+            args.Count is 2 or 3 && args[0].Type == DataType.Number && args[1].Type == DataType.Number
+            && args[0].Number >= 0 && args[0].Number <= 1 && float.IsFinite((float)args[1].Number)
             && (args.Count < 3 || args[2].Type == DataType.Number && float.IsFinite((float)args[2].Number) && args[2].Number >= 0)
                 ? NumberSequenceKeypointValue(new ParticleNumberKeypoint((float)args[0].Number, (float)args[1].Number,
                     args.Count > 2 ? (float)args[2].Number : 0)) : DynValue.Nil));
@@ -1528,9 +1528,9 @@ public sealed partial class LuaXRuntime
         script.Globals.Set("NumberSequence", DynValue.NewTable(numberSequence));
         var colorSequenceKeypoint = new Table(script);
         colorSequenceKeypoint.Set("new", DynValue.NewCallback((_, args) =>
-            args.Count >= 2 && args[0].Type == DataType.Number && float.IsFinite((float)args[0].Number)
-            && IsTypedValue(args[1], "Color3")
-                ? ColorSequenceKeypointValue(new ParticleColorKeypoint((float)args[0].Number, ReadColor(args[1], "#FFFFFF")))
+            args.Count == 2 && args[0].Type == DataType.Number && args[0].Number >= 0 && args[0].Number <= 1
+            && TryReadRepresentedColor((float)args[0].Number, args[1], out var point)
+                ? RepresentedColorKeypointValue(point)
                 : DynValue.Nil));
         script.Globals.Set("ColorSequenceKeypoint", DynValue.NewTable(colorSequenceKeypoint));
         var colorSequence = new Table(script);
@@ -4026,6 +4026,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalTextAlignmentMember(node,name)) return GetLocalTextAlignment(node,name);
             if (IsLocalGuiFontMember(node,name)) return GetLocalGuiFont(node,name);
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
+            if (IsLocalTextStrokeMember(node,name)) return GetLocalTextStroke(node,name);
             if (IsLocalGuiScrollMember(node, name)) return GetLocalGuiScrollGeometry(node, name);
             if (IsLocalGuiLayoutGeometryMember(node,name)) return GetLocalGuiLayoutGeometry(node,name);
             if (GridPlacementMember(node,name) is { } gridProperty) return GetGridPlacement(node,gridProperty);
@@ -4072,6 +4073,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalTextAlignmentMember(node,args[1].String)) return SetLocalTextAlignment(node,args[1].String,args[2]);
                 if (IsLocalGuiFontMember(node,args[1].String)) return SetLocalGuiFont(node,args[1].String,args[2]);
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
+                if (IsLocalTextStrokeMember(node,args[1].String)) return SetLocalTextStroke(node,args[1].String,args[2]);
                 if (IsLocalGuiScrollMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
                 if (IsLocalGuiLayoutGeometryMember(node,args[1].String)) throw new ScriptRuntimeException("Absolute layout geometry is read-only.");
                 if (GridPlacementMember(node,args[1].String) is { } gridProperty) return SetGridPlacement(node,gridProperty,args[2]);
@@ -4473,7 +4475,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -8819,7 +8821,7 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -8948,6 +8950,8 @@ public sealed partial class LuaXRuntime
             "grouptransparency" => "GroupTransparency",
             "groupcolor3" => "GroupColor3",
             "texttransparency" => "TextTransparency",
+            "textstrokecolor3" => "TextStrokeColor3",
+            "textstroketransparency" => "TextStrokeTransparency",
             "imagetransparency" => "ImageTransparency",
             "imagecolor3" => "ImageColor3",
             "scaletype" => "ScaleType",
@@ -9224,6 +9228,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalTextAlignmentMember(node,property)) return SetLocalTextAlignment(node,property,value);
         if (IsLocalGuiFontMember(node,property)) return SetLocalGuiFont(node,property,value);
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
+        if (IsLocalTextStrokeMember(node,property)) return SetLocalTextStroke(node,property,value);
         if (IsLocalGuiScrollMember(node, property)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
         if (IsLocalGuiLayoutGeometryMember(node,property)) throw new ScriptRuntimeException("Absolute layout geometry is read-only.");
         if (GridPlacementMember(node,property) is { } gridProperty) return SetGridPlacement(node,gridProperty,value);
@@ -11782,6 +11787,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalTextAlignmentMember(node,property)) return GetLocalTextAlignment(node,property);
         if (IsLocalGuiFontMember(node,property)) return GetLocalGuiFont(node,property);
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
+        if (IsLocalTextStrokeMember(node,property)) return GetLocalTextStroke(node,property);
         if (IsLocalGuiScrollMember(node, property)) return GetLocalGuiScrollGeometry(node, property);
         if (IsLocalGuiLayoutGeometryMember(node,property)) return GetLocalGuiLayoutGeometry(node,property);
         if (GridPlacementMember(node,property) is { } gridProperty) return GetGridPlacement(node,gridProperty);
@@ -15561,7 +15567,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue CreateNumberSequence(CallbackArguments args)
     {
-        if (args.Count == 0) return DynValue.Nil;
+        if (args.Count is < 1 or > 2) return DynValue.Nil;
         if (args[0].Type == DataType.Number && float.IsFinite((float)args[0].Number))
         {
             if (args.Count > 1 && (args[1].Type != DataType.Number || !float.IsFinite((float)args[1].Number))) return DynValue.Nil;
@@ -15569,20 +15575,45 @@ public sealed partial class LuaXRuntime
             var last = args.Count > 1 ? (float)args[1].Number : first;
             return NumberSequenceValue([new(0, first), new(1, last)]);
         }
-        return TryReadNumberKeypoints(args[0], out var points) ? NumberSequenceValue(points) : DynValue.Nil;
+        return args.Count == 1 && TryReadSequenceConstructor(args[0], "NumberSequenceKeypoint", numberSequenceValues, point => point.Time, out var points) ? NumberSequenceValue(points) : DynValue.Nil;
     }
 
     private DynValue CreateColorSequence(CallbackArguments args)
     {
-        if (args.Count == 0) return DynValue.Nil;
-        if (IsTypedValue(args[0], "Color3"))
+        if (args.Count is < 1 or > 2) return DynValue.Nil;
+        if (TryReadRepresentedColor(0, args[0], out var first))
         {
-            if (args.Count > 1 && !IsTypedValue(args[1], "Color3")) return DynValue.Nil;
-            var first = ReadColor(args[0], "#FFFFFF");
-            var last = args.Count > 1 ? ReadColor(args[1], first) : first;
-            return ColorSequenceValue([new(0, first), new(1, last)]);
+            var last = first with { Time = 1 };
+            if (args.Count == 2 && !TryReadRepresentedColor(1, args[1], out last)) return DynValue.Nil;
+            return RepresentedColorSequenceValue([first, last]);
         }
-        return TryReadColorKeypoints(args[0], out var points) ? ColorSequenceValue(points) : DynValue.Nil;
+        return args.Count == 1 && TryReadSequenceConstructor(args[0], "ColorSequenceKeypoint", colorSequenceValues, point => point.Time, out var points)
+            ? RepresentedColorSequenceValue(points) : DynValue.Nil;
+    }
+
+    private bool TryReadRepresentedColor(float time, DynValue value, out RepresentedColorKeypoint point)
+    {
+        point = default;
+        if (!TryReadContrastColor(value, out var channels)) return false;
+        point = new(time, channels[0], channels[1], channels[2]);
+        return true;
+    }
+
+    private bool TryReadSequenceConstructor<T>(DynValue value, string type, System.Runtime.CompilerServices.ConditionalWeakTable<Table, T[]> source, Func<T, float> time, out List<T> points)
+    {
+        points = [];
+        if (value.Type != DataType.Table) return false;
+        var count = value.Table.Pairs.Take(21).Count();
+        if (count is < 2 or > 20) return false;
+        for (var index = 1; index <= count; index++)
+        {
+            var item = value.Table.Get(index);
+            if (!IsTypedValue(item, type) || !source.TryGetValue(item.Table, out var entry) || entry.Length != 1) return false;
+            var point = entry[0];
+            if (index > 1 && time(point) < time(points[^1])) return false;
+            points.Add(point);
+        }
+        return time(points[0]) == 0 && time(points[^1]) == 1;
     }
 
     private Table CreateNumberSequenceEqualityMetatable(string type)
@@ -15622,19 +15653,20 @@ public sealed partial class LuaXRuntime
         return meta;
     }
 
-    private DynValue ColorSequenceKeypointValue(ParticleColorKeypoint point) => ColorSequenceKeypointValue(point, out _);
+    private RepresentedColorKeypoint RepresentColorKeypoint(ParticleColorKeypoint point)
+    {
+        var color = ColorValue(point.Value);
+        return new(point.Time, (float)color.Table.Get("R").Number, (float)color.Table.Get("G").Number, (float)color.Table.Get("B").Number);
+    }
 
-    private DynValue ColorSequenceKeypointValue(ParticleColorKeypoint point, out RepresentedColorKeypoint represented)
+    private DynValue RepresentedColorKeypointValue(RepresentedColorKeypoint point)
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("ColorSequenceKeypoint"));
-        var color = ColorValue(point.Value);
-        represented = new RepresentedColorKeypoint(point.Time, (float)color.Table.Get("R").Number,
-            (float)color.Table.Get("G").Number, (float)color.Table.Get("B").Number);
-        colorSequenceValues.Add(table, [represented]);
+        colorSequenceValues.Add(table, [point]);
         table.MetaTable = colorSequenceKeypointMetatable;
         table.Set("Time", DynValue.NewNumber(point.Time));
-        table.Set("Value", color);
+        table.Set("Value", CreateColor(point.R, point.G, point.B));
         table.ReadOnly = true;
         return DynValue.NewTable(table);
     }
@@ -15658,19 +15690,21 @@ public sealed partial class LuaXRuntime
 
     private DynValue ColorSequenceValue(string color) => ColorSequenceValue([new(0, color), new(1, color)]);
 
-    private DynValue ColorSequenceValue(IReadOnlyList<ParticleColorKeypoint> points)
+    private DynValue ColorSequenceValue(IReadOnlyList<ParticleColorKeypoint> points) =>
+        RepresentedColorSequenceValue(points.Select(RepresentColorKeypoint).ToArray());
+
+    private DynValue RepresentedColorSequenceValue(IReadOnlyList<RepresentedColorKeypoint> points)
     {
         var table = new Table(script);
         runtimeTypeTags.Add(table, new LuaXTypeTag("ColorSequence"));
         var keypoints = new Table(script);
-        var represented = new RepresentedColorKeypoint[points.Count];
         for (var index = 0; index < points.Count; index++)
-            keypoints.Set(index + 1, ColorSequenceKeypointValue(points[index], out represented[index]));
-        colorSequenceValues.Add(table, represented);
+            keypoints.Set(index + 1, RepresentedColorKeypointValue(points[index]));
+        colorSequenceValues.Add(table, points.ToArray());
         table.MetaTable = colorSequenceMetatable;
         keypoints.ReadOnly = true;
         table.Set("Keypoints", DynValue.NewTable(keypoints));
-        table.Set("Value", ColorValue(points[0].Value));
+        table.Set("Value", CreateColor(points[0].R, points[0].G, points[0].B));
         table.ReadOnly = true;
         return DynValue.NewTable(table);
     }

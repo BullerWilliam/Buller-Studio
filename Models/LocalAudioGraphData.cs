@@ -10,6 +10,8 @@ public sealed class LocalAudioGraphData
     public string TargetName { get; set; } = "Input";
     public bool Bypass { get; set; }
     public string FilterType { get; set; } = "Peak";
+    public string WindowSize { get; set; } = "Medium";
+    public static readonly string[] WindowSizes = ["Small", "Medium", "Large"];
     public static readonly string[] FilterTypes = ["Peak","LowShelf","HighShelf","Lowpass12dB","Lowpass24dB","Lowpass48dB","Highpass12dB","Highpass24dB","Highpass48dB","Bandpass","Notch","Lowpass6dB"];
     public LocalSpatialAudioData? Spatial { get; set; }
     public string Layout { get; set; } = "Stereo";
@@ -30,7 +32,7 @@ public sealed class LocalAudioGraphData
     public float Volume { get; set; } = 1;
     public float Level { get; set; } = .5f;
 
-    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioFilter"];
+    public static readonly string[] DynamicsTypes = ["AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioFilter", "AudioFlanger", "AudioPitchShifter", "AudioReverb", "AudioTremolo"];
     public static readonly IReadOnlyDictionary<string, string[]> DynamicProperties = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["AudioGate"] = ["Attack", "Release", "Threshold"],
@@ -39,13 +41,17 @@ public sealed class LocalAudioGraphData
         ["AudioEqualizer"] = ["LowGain", "MidGain", "HighGain", "MidRange"],
         ["AudioChorus"] = ["Depth", "Mix", "Rate"],
         ["AudioEcho"] = ["DelayTime", "DryLevel", "WetLevel", "Feedback", "RampTime"],
-        ["AudioFilter"] = ["Frequency", "Gain", "Q"]
+        ["AudioFilter"] = ["Frequency", "Gain", "Q"],
+        ["AudioFlanger"] = ["Depth", "Mix", "Rate"],
+        ["AudioPitchShifter"] = ["Pitch"],
+        ["AudioReverb"] = ["DecayRatio", "DecayTime", "Density", "Diffusion", "DryLevel", "EarlyDelayTime", "HighCutFrequency", "LateDelayTime", "LowShelfFrequency", "LowShelfGain", "ReferenceFrequency", "WetLevel"],
+        ["AudioTremolo"] = ["Depth", "Duty", "Frequency", "Shape", "Skew", "Square"]
     };
     public Dictionary<string, float> DynamicsValues { get; set; } = new(StringComparer.Ordinal);
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type switch
@@ -62,6 +68,7 @@ public sealed class LocalAudioGraphData
         "AudioChannelMixer" or "AudioChannelSplitter" => ["Layout"],
         "AudioEmitter" or "AudioListener" => LocalSpatialAudioData.Properties(node),
         "AudioFilter" => ["Bypass", "FilterType", .. DynamicProperties["AudioFilter"]],
+        "AudioPitchShifter" => ["Bypass", "WindowSize", .. DynamicProperties["AudioPitchShifter"]],
         "AudioDeviceOutput" => ["Player"],
         "AudioFader" => ["Bypass", "Volume"],
         "AudioDistortion" => ["Bypass", "Level"],
@@ -89,6 +96,25 @@ public sealed class LocalAudioGraphData
         ("AudioFilter", "Frequency") => (20, 22000, 1000),
         ("AudioFilter", "Gain") => (-30, 30, 0),
         ("AudioFilter", "Q") => (.1f, 10, .70710678f),
+        ("AudioFlanger", "Depth") => (.01f, 1, .5f),
+        ("AudioFlanger", "Mix") => (0, 1, .5f),
+        ("AudioFlanger", "Rate") => (0, 20, .5f),
+        ("AudioPitchShifter", "Pitch") => (.5f, 2, 1),
+        ("AudioReverb", "DecayRatio") => (.1f, 1, .5f),
+        ("AudioReverb", "DecayTime") => (.1f, 20, 1.5f),
+        ("AudioReverb", "Density" or "Diffusion") => (.1f, 1, 1),
+        ("AudioReverb", "DryLevel" or "WetLevel") => (-80, 20, 0),
+        ("AudioReverb", "EarlyDelayTime") => (0, .3f, 0),
+        ("AudioReverb", "LateDelayTime") => (0, .1f, .01f),
+        ("AudioReverb", "HighCutFrequency") => (20, 20000, 20000),
+        ("AudioReverb", "LowShelfFrequency") => (20, 20000, 250),
+        ("AudioReverb", "LowShelfGain") => (-36, 12, 0),
+        ("AudioReverb", "ReferenceFrequency") => (20, 20000, 5000),
+        ("AudioTremolo", "Depth") => (0, 1, 1),
+        ("AudioTremolo", "Duty") => (0, 1, .5f),
+        ("AudioTremolo", "Frequency") => (.1f, 20, 5),
+        ("AudioTremolo", "Shape" or "Square") => (0, 1, 0),
+        ("AudioTremolo", "Skew") => (-1, 1, 0),
         _ => null
     };
 

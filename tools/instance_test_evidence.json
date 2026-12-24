@@ -2191,6 +2191,43 @@
           "Persistent typed plane/line translation mode and finite nonzero axis, rotated local projection; native visual fixture crosscompile only"
         ]
       }
+    },
+    {
+      "id": "local-audio-modulation-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioModulationSmoke/LocalAudioModulationSmoke.csproj",
+      "source": "SmokeTests/LocalAudioModulationSmoke/Program.cs",
+      "coverage": {
+        "AudioFlanger": [
+          "Typed documented local graph authoring fields, wire pins, clone and persisted reload; no DSP or playback"
+        ],
+        "AudioPitchShifter": [
+          "Typed documented local graph authoring fields, wire pins, clone and persisted reload; no DSP or playback"
+        ],
+        "AudioReverb": [
+          "Typed documented local graph authoring fields, wire pins, clone and persisted reload; no DSP or playback"
+        ],
+        "AudioTremolo": [
+          "Typed documented local graph authoring fields, wire pins, clone and persisted reload; no DSP or playback"
+        ]
+      }
+    },
+    {
+      "id": "local-text-stroke-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextStrokeSmoke/LocalTextStrokeSmoke.csproj",
+      "source": "SmokeTests/LocalTextStrokeSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent typed legacy text stroke color and transparency with signals, render style isolation; native visual geometry fixture compile only"
+        ],
+        "TextButton": [
+          "Persistent typed legacy text stroke color and transparency with signals, render style isolation; native visual geometry fixture compile only"
+        ],
+        "TextBox": [
+          "Persistent typed legacy text stroke color and transparency with signals, render style isolation; native visual geometry fixture compile only"
+        ]
+      }
     }
   ]
 }
