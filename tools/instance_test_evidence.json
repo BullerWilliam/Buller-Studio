@@ -1854,6 +1854,42 @@
           "Actual sampled local Jumping/FreeFalling transitions, accepted jump velocity, descent/landing and listener lifecycle; no physical displacement or alternate locomotion claim"
         ]
       }
+    },
+    {
+      "id": "local-polygon-adornment-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPolygonAdornmentSmoke/LocalPolygonAdornmentSmoke.csproj",
+      "source": "SmokeTests/LocalPolygonAdornmentSmoke/Program.cs",
+      "coverage": {
+        "PyramidHandleAdornment": [
+          "Typed common and shape fields, clone/reference cleanup, persisted reload, approximate local pyramid and line geometry; no native renderer or interaction claims"
+        ],
+        "LineHandleAdornment": [
+          "Typed common and shape fields, clone/reference cleanup, persisted reload, approximate local pyramid and line geometry; no native renderer or interaction claims"
+        ]
+      }
+    },
+    {
+      "id": "local-makeup-description-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalMakeupDescriptionSmoke/LocalMakeupDescriptionSmoke.csproj",
+      "source": "SmokeTests/LocalMakeupDescriptionSmoke/Program.cs",
+      "coverage": {
+        "MakeupDescription": [
+          "Typed documented properties, safe numeric asset identifiers, typed instance refs, validation, clone/remap/cleanup and persisted reload; no actual avatar application"
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-seated-signal-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidSeatedSignalSmoke/LocalHumanoidSeatedSignalSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidSeatedSignalSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual attached seat occupancy identity and transfers, false/nil exit, owner/detach lifecycle; no new seating simulation"
+        ]
+      }
     }
   ]
 }

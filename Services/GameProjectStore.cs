@@ -1537,9 +1537,9 @@ public static class GameProjectStore
         if (node.Type == "StyleRule") return (parentType is "StyleSheet" or "StyleRule") && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "StyleDerive") return parentType == "StyleSheet" && node.Children.Count == 0;
         if (parentType is "StyleSheet" or "StyleRule") return false;
-        if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "Wire" or "Attachment" or "Bone" || SceneNodeTypes.IsBasePartType(parentType))
+        if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "Wire" or "Attachment" or "Bone" || LocalAudioGraphData.IsEffectType(parentType) || SceneNodeTypes.IsBasePartType(parentType))
             && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));
-        if (parentType is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "Wire") return false;
+        if (LocalAudioGraphData.IsEffectType(parentType) || parentType == "Wire") return false;
         if (node.Type == "AvatarRules") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "HumanoidDescription")
             && AvatarRuleData.ValidRuleChildren(node);
         if (AvatarRuleData.IsCategory(node)) return parentType == "AvatarRules" && node.Children.Count == 0;
@@ -1637,7 +1637,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsAttachmentType(parentType) || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, node.Type));
         if (LocalHandleAdornmentData.IsHandle(node)) return LocalHandleAdornmentData.CanParent(node, parentType);
-        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment") return AdornmentMetadata.IsFolderTree(node);
+        if (parentType is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment") return AdornmentMetadata.IsFolderTree(node);
         if (node.Type is "SelectionBox" or "SelectionSphere")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Highlight")

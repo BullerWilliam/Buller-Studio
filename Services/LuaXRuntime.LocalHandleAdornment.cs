@@ -30,7 +30,11 @@ public sealed partial class LuaXRuntime
             "Visible" => DynValue.NewBoolean(data.Visible),
             "CFrame" => MakeCFrame([.. data.Frame]),
             "SizeRelativeOffset" => VectorValue([.. data.SizeRelativeOffset]),
+            "Size" when node.Type == "PyramidHandleAdornment" => DynValue.NewNumber(data.PyramidSize),
             "Size" => VectorValue([.. data.Size]),
+            "Sides" => DynValue.NewNumber(data.Sides),
+            "Length" => DynValue.NewNumber(data.Length),
+            "Thickness" => DynValue.NewNumber(data.Thickness),
             "Radius" => DynValue.NewNumber(data.Radius),
             "Height" => DynValue.NewNumber(data.Height),
             "InnerRadius" => DynValue.NewNumber(data.InnerRadius),
@@ -82,6 +86,19 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("Expected a finite rigid CFrame.");
                 if (data.Frame.SequenceEqual(frame)) return DynValue.Nil;
                 data.Frame = [.. frame]; break;
+            case "Sides":
+                if (value.Type != DataType.Number || !double.IsFinite(value.Number) || Math.Truncate(value.Number) != value.Number)
+                    throw new ScriptRuntimeException("Expected integer side count.");
+                var sides = (int)Math.Clamp(value.Number, 3, 32);
+                if (data.Sides == sides) return DynValue.Nil;
+                data.Sides = sides; break;
+            case "Size" when node.Type == "PyramidHandleAdornment":
+            case "Length" or "Thickness":
+                if (value.Type != DataType.Number || !double.IsFinite(value.Number) || value.Number < 0 || value.Number > float.MaxValue)
+                    throw new ScriptRuntimeException("Expected finite nonnegative dimension.");
+                var d = (float)value.Number;
+                if ((name == "Size" ? data.PyramidSize : name == "Length" ? data.Length : data.Thickness) == d) return DynValue.Nil;
+                if (name == "Size") data.PyramidSize = d; else if (name == "Length") data.Length = d; else data.Thickness = d; break;
             case "Size" or "SizeRelativeOffset":
                 if (!TryReadVector3(value, out var vector)) throw new ScriptRuntimeException("Expected finite Vector3.");
                 if (name == "Size" && (vector.X < 0 || vector.Y < 0 || vector.Z < 0)) throw new ScriptRuntimeException("Handle size must be nonnegative.");

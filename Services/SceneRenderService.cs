@@ -23,7 +23,7 @@ public sealed class SceneRenderService
     private readonly Dictionary<string, MeshGeometryModel3D> highlightFills = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D? Surface, MeshGeometryModel3D? Outline)> selectionBoxVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D? Surface, MeshGeometryModel3D? Outline)> selectionSphereVisuals = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, MeshGeometryModel3D> handleAdornmentVisuals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Element3D> handleAdornmentVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MeshGeometryModel3D> forceFieldVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (MeshGeometryModel3D Outer, MeshGeometryModel3D? Inner)> particleEffectVisuals = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> particleEffectTimes = new(StringComparer.Ordinal);
@@ -1624,6 +1624,28 @@ public sealed class SceneRenderService
         foreach (var handle in workspaceNodes.Where(LocalHandleAdornmentData.IsHandle))
         {
             if (!targets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentGeometry.TryCreate(handle, target, out var preview)) continue;
+            var frame = preview.WorldFrame;
+            var transform = new MatrixTransform3D(new Matrix3D(
+                frame[3], frame[6], frame[9], 0,
+                frame[4], frame[7], frame[10], 0,
+                frame[5], frame[8], frame[11], 0,
+                frame[0], frame[1], frame[2], 1));
+            if (preview.LineEnd is { } end)
+            {
+                var lineBuilder = new LineBuilder();
+                lineBuilder.AddLine(Vector3.Zero, new Vector3(end.X,end.Y,end.Z));
+                var line = new LineGeometryModel3D
+                {
+                    Geometry = lineBuilder.ToLineGeometry3D(true),
+                    Color = System.Windows.Media.Color.FromScRgb(preview.Opacity, preview.Color[0], preview.Color[1], preview.Color[2]),
+                    Thickness = preview.LineThickness,
+                    Transform = transform,
+                    IsHitTestVisible = false
+                };
+                handleAdornmentVisuals[handle.Id] = line;
+                viewport.Items.Add(line);
+                continue;
+            }
             var builder = new MeshBuilder();
             if (preview.RadialTriangles is { } triangles)
             {
@@ -1634,12 +1656,6 @@ public sealed class SceneRenderService
             }
             else if (preview.Sphere) builder.AddSphere(Vector3.Zero, preview.Radius, 32, 24);
             else builder.AddBox(Vector3.Zero, preview.Size[0], preview.Size[1], preview.Size[2]);
-            var frame = preview.WorldFrame;
-            var transform = new MatrixTransform3D(new Matrix3D(
-                frame[3], frame[6], frame[9], 0,
-                frame[4], frame[7], frame[10], 0,
-                frame[5], frame[8], frame[11], 0,
-                frame[0], frame[1], frame[2], 1));
             var mesh = new MeshGeometryModel3D
             {
                 Geometry = builder.ToMeshGeometry3D(),

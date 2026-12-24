@@ -3,7 +3,7 @@ using BullerStudio.Models;
 
 namespace BullerStudio.Services;
 
-public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity, Vector3[]? RadialTriangles = null);
+public sealed record LocalHandlePreview(float[] WorldFrame, bool Sphere, float[] Size, float Radius, float[] Color, float Opacity, Vector3[]? RadialTriangles = null, Vector3? LineEnd = null, float LineThickness = 0);
 
 public static class LocalHandleAdornmentGeometry
 {
@@ -24,12 +24,45 @@ public static class LocalHandleAdornmentGeometry
         if (!CFrameDirection.TryCompose(targetFrame, local, false, out var world)) return false;
         bool sphere = adornment.Type == "SphereHandleAdornment";
         Vector3[]? radial = null;
-        if (adornment.Type is "CylinderHandleAdornment" or "ConeHandleAdornment")
+        Vector3? lineEnd = null;
+        if (adornment.Type == "LineHandleAdornment")
+        {
+            if (!float.IsFinite(data.Length) || data.Length <= 0 || !float.IsFinite(data.Thickness) || data.Thickness <= 0) return false;
+            lineEnd = new Vector3(0,0,-data.Length);
+        }
+        else if (adornment.Type == "PyramidHandleAdornment")
+        {
+            if (!TryPyramidTriangles(data, out radial)) return false;
+        }
+        else if (adornment.Type is "CylinderHandleAdornment" or "ConeHandleAdornment")
         {
             if (!TryRadialTriangles(adornment.Type, data, out radial)) return false;
         }
         else if (sphere ? !float.IsFinite(data.Radius) || data.Radius <= 0 : data.Size is not { Length: 3 } || !data.Size.All(value => float.IsFinite(value) && value > 0)) return false;
-        preview = new(world, sphere, [.. data.Size], data.Radius, [.. data.Color], 1 - data.Transparency, radial);
+        preview = new(world, sphere, [.. data.Size], data.Radius, [.. data.Color], 1 - data.Transparency, radial, lineEnd, data.Thickness);
+        return true;
+    }
+
+    private static bool TryPyramidTriangles(LocalHandleAdornmentData data, out Vector3[] triangles)
+    {
+        triangles = [];
+        if (!float.IsFinite(data.PyramidSize) || data.PyramidSize <= 0 || !float.IsFinite(data.Height) || data.Height <= 0 || data.Sides is < 3 or > 32) return false;
+        double radius = data.PyramidSize / (2 * Math.Sin(Math.PI / data.Sides));
+        if (radius > float.MaxValue) return false;
+        var points = new List<Vector3>();
+        var tip = new Vector3(0,0,-data.Height/2);
+        var center = new Vector3(0,0,data.Height/2);
+        Vector3 Corner(int i)
+        {
+            double angle = 2 * Math.PI * i / data.Sides + Math.PI / data.Sides;
+            return new((float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)), center.Z);
+        }
+        for (int i=0;i<data.Sides;i++)
+        {
+            var a=Corner(i); var b=Corner(i+1);
+            points.AddRange([tip,b,a,center,a,b]);
+        }
+        triangles=points.ToArray();
         return true;
     }
 

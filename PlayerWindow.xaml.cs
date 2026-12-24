@@ -965,14 +965,34 @@ public partial class PlayerWindow : Window
         foreach (var border in FindVisualDescendants<Border>(GameGuiCanvas))
         {
             if (border.Tag is not SceneNode node || !IsInteractiveGuiObject(node)) continue;
-            border.MouseEnter += (_, _) => runtime?.InvokeGuiHover(node.Id, entered: true);
-            border.MouseLeave += (_, _) => runtime?.InvokeGuiHover(node.Id, entered: false);
+            border.MouseEnter += (_, args) =>
+            {
+                var point = args.GetPosition(GameGuiCanvas);
+                runtime?.InvokeGuiHover(node.Id, true, point.X, point.Y);
+            };
+            border.MouseLeave += (_, args) =>
+            {
+                var point = args.GetPosition(GameGuiCanvas);
+                runtime?.InvokeGuiHover(node.Id, false, point.X, point.Y);
+            };
+            border.AddHandler(UIElement.MouseMoveEvent, new MouseEventHandler((_, args) =>
+            {
+                if (!border.IsMouseOver) return;
+                var point = args.GetPosition(GameGuiCanvas);
+                runtime?.InvokeGuiMouseMoved(node.Id, point.X, point.Y);
+            }), true);
+            border.AddHandler(UIElement.MouseWheelEvent, new MouseWheelEventHandler((_, args) =>
+            {
+                if (!border.IsMouseOver) return;
+                var point = args.GetPosition(GameGuiCanvas);
+                runtime?.InvokeGuiMouseWheel(node.Id, args.Delta, point.X, point.Y);
+            }), true);
         }
     }
 
     private static bool IsInteractiveGuiObject(SceneNode node) => node.Type is
         "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton"
-        or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup";
+        or "TextLabel" or "TextButton" or "TextBox" or "CanvasGroup" or "UICanvasGroup" or "InputActionLabel";
 
     private void AddBillboardGuis()
     {

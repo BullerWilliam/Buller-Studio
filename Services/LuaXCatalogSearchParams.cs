@@ -123,7 +123,7 @@ public sealed partial class LuaXRuntime
             var group = new Table(script);
             catalogEnumHandles.Add(group, new object());
             runtimeTypeTags.Add(group, new LuaXTypeTag("Enum"));
-            var items = new List<DynValue>();
+            var items = new List<(string Name, int Value, Table Item)>();
             foreach (var definition in definitions)
             {
                 var item = new Table(script);
@@ -133,18 +133,11 @@ public sealed partial class LuaXRuntime
                 item.Set("Name", DynValue.NewString(definition.Name));
                 item.Set("Value", DynValue.NewNumber(definition.Value));
                 item.Set("EnumType", DynValue.NewTable(group));
-                item.ReadOnly = true;
                 var dyn = DynValue.NewTable(item);
                 group.Set(definition.Name, dyn);
-                items.Add(dyn);
+                items.Add((definition.Name, definition.Value, item));
             }
-            group.Set("GetEnumItems", DynValue.NewCallback((_, args) =>
-            {
-                var result = new Table(script);
-                for (int i = 0; i < items.Count; i++) result.Set(i + 1, items[i]);
-                return DynValue.NewTable(result);
-            }));
-            group.ReadOnly = true;
+            InstallLocalEnumIntrospection(name, group, items);
             enumTable.Set(name, DynValue.NewTable(group));
             groups.Add(name, group);
         }

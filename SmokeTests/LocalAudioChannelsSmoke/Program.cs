@@ -61,6 +61,17 @@ if (!LocalAudioGraphData.LayoutChannels("Quad").SequenceEqual(new[]{"Left","Righ
     LocalAudioGraphData.LayoutChannels("Surround_5_1").Contains("SurroundLeft"))
     throw new Exception("Incorrect channel mapping.");
 Console.WriteLine("LOCAL_AUDIO_LAYOUT_MAP_OK");
+var hierarchy = new GameProject();
+GameProjectStore.EnsureProject(hierarchy);
+foreach (var type in new[] { "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter" })
+{
+    var parent = new SceneNode { Id = Guid.NewGuid().ToString(), Type = type, Name = type };
+    hierarchy.Workspace.Children.Add(parent);
+    if (!GameProjectStore.CanParentNode(hierarchy, new SceneNode { Id = Guid.NewGuid().ToString(), Type = "Wire", Name = "Wire" }, parent)
+        || GameProjectStore.CanParentNode(hierarchy, new SceneNode { Id = Guid.NewGuid().ToString(), Type = "Part", Name = "Part" }, parent))
+        throw new Exception("Audio graph parenting mismatch: " + type);
+}
+Console.WriteLine("LOCAL_AUDIO_GRAPH_PARENTING_OK");
 static void Run(GameProject scene,string source,string sentinel)
 {
     scene.Scripts.Clear();

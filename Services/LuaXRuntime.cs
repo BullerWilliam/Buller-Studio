@@ -33,6 +33,7 @@ public sealed partial class LuaXRuntime
     private readonly Dictionary<string, List<ScriptCallback>> guiMouseButtonCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> guiMouseEnterCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> guiMouseLeaveCallbacks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<ScriptCallback>> guiMousePointerCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> uiDragCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> toolEquippedCallbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ScriptCallback>> toolUnequippedCallbacks = new(StringComparer.Ordinal);
@@ -235,9 +236,9 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "MakeupDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
-        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
+        "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
         "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector"
     };
@@ -306,6 +307,8 @@ public sealed partial class LuaXRuntime
         guiMouseEnterCallbacks.Clear();
         DisconnectCallbacksInRegistry(guiMouseLeaveCallbacks);
         guiMouseLeaveCallbacks.Clear();
+        DisconnectCallbacksInRegistry(guiMousePointerCallbacks);
+        guiMousePointerCallbacks.Clear();
         DisconnectCallbacksInRegistry(uiDragCallbacks);
         uiDragCallbacks.Clear();
         DisconnectCallbacksInRegistry(toolEquippedCallbacks);
@@ -356,6 +359,7 @@ public sealed partial class LuaXRuntime
         humanoidRunningCallbacks.Clear();
         humanoidRunningSpeeds.Clear();
         ResetHumanoidAirStateSignals();
+        ResetHumanoidSeatedSignals();
         humanoidStates.Clear();
         humanoidHealthChangedCallbacks.Clear();
         humanoidMoveToFinishedCallbacks.Clear();
@@ -1139,14 +1143,18 @@ public sealed partial class LuaXRuntime
         enumTable.Set("PlaybackState", DynValue.NewTable(playbackStateEnum));
         InstallLegacyGuiTweenStatusEnum(enumTable);
         var renderPriorityEnum = new Table(script);
+        var renderPriorityItems = new List<(string Name, int Value, Table Item)>();
         foreach (var (name, value) in new[] { ("First", 0), ("Input", 100), ("Camera", 200), ("Character", 300), ("Last", 2000) })
         {
             var item = new Table(script);
             runtimeTypeTags.Add(item, new LuaXTypeTag("EnumItem"));
             item.Set("Name", DynValue.NewString(name));
             item.Set("Value", DynValue.NewNumber(value));
+            item.Set("EnumType", DynValue.NewTable(renderPriorityEnum));
             renderPriorityEnum.Set(name, DynValue.NewTable(item));
+            renderPriorityItems.Add((name, value, item));
         }
+        InstallLocalEnumIntrospection("RenderPriority", renderPriorityEnum, renderPriorityItems);
         enumTable.Set("RenderPriority", DynValue.NewTable(renderPriorityEnum));
         var animationPriorityEnum = new Table(script);
         foreach (var priority in new[] { "Core", "Idle", "Movement", "Action", "Action2", "Action3", "Action4" }) animationPriorityEnum.Set(priority, DynValue.NewString(priority));
@@ -2910,6 +2918,7 @@ public sealed partial class LuaXRuntime
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
             RegisterHumanoidRunningSignal(node, instance);
             RegisterHumanoidAirStateSignals(node, instance);
+            RegisterHumanoidSeatedSignal(node, instance);
         }
         if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node)) instance.Set("Value", GetValueObjectValue(node));
         if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture")
@@ -3774,6 +3783,9 @@ public sealed partial class LuaXRuntime
             InstallLegacyGuiTweens(node, instance);
             instance.Set("MouseEnter", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseEnter", guiMouseEnterCallbacks)));
             instance.Set("MouseLeave", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseLeave", guiMouseLeaveCallbacks)));
+            instance.Set("MouseMoved", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseMoved", guiMousePointerCallbacks)));
+            instance.Set("MouseWheelForward", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseWheelForward", guiMousePointerCallbacks)));
+            instance.Set("MouseWheelBackward", DynValue.NewTable(CreateGuiHoverSignal(node.Id, "MouseWheelBackward", guiMousePointerCallbacks)));
         }
         if (node.Type == "UIDragDetector")
         {
@@ -3893,7 +3905,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "TeleportOptions") InstallTeleportOptions(node, instance);
         if (node.Type == "DataStoreOptions") InstallDataStoreReadOptions(node, instance);
         if (node.Type == "HapticEffect") InstallHapticEffect(node, instance);
-        if (node.Type == "AccessoryDescription") InstallAccessoryDescriptionMethods(node, instance);
+        if (node.Type is "AccessoryDescription" or "MakeupDescription") InstallAccessoryDescriptionMethods(node, instance);
         if (node.Type == "ValueCurve") InstallValueCurve(node, instance);
         if (node.Type == "IKControl") InstallIKControl(node, instance);
         if (node.Type == "ControllerPartSensor") InstallControllerPartSensor(node, instance);
@@ -4400,13 +4412,14 @@ public sealed partial class LuaXRuntime
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLocalGuiGeometryMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
+        IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
         || node.Type == "BindableEvent" && name is ("Event" or "Fire")
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling")
+        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "Seated")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
         || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint")
@@ -4455,7 +4468,7 @@ public sealed partial class LuaXRuntime
         || AvatarRuleData.Field(node, name) is not null
         || StyleReferenceProperty(node, name) is not null || node.Type == "StyleSheet" && name is ("GetDerives" or "SetDerives")
         || AvatarPartProperty(node, name) is not null
-        || node.Type == "AccessoryDescription" && name == "GetAppliedInstance"
+        || node.Type is ("AccessoryDescription" or "MakeupDescription") && name == "GetAppliedInstance"
         || FaceControlProperty(node, name) is not null
         || AudioSearchProperty(node, name) is not null
         || TextBoundsProperty(node, name) is not null
@@ -6658,11 +6671,23 @@ public sealed partial class LuaXRuntime
         foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray()) StartConnectedInteractionCallback(callback);
     }
 
-    public void InvokeGuiHover(string nodeId, bool entered)
+    public void InvokeGuiHover(string nodeId, bool entered, double x = 0, double y = 0) =>
+        InvokeGuiPointerSignal(entered ? guiMouseEnterCallbacks : guiMouseLeaveCallbacks, nodeId, entered ? "MouseEnter" : "MouseLeave", x, y);
+
+    public void InvokeGuiMouseMoved(string nodeId, double x, double y) =>
+        InvokeGuiPointerSignal(guiMousePointerCallbacks, nodeId, "MouseMoved", x, y);
+
+    public void InvokeGuiMouseWheel(string nodeId, int delta, double x, double y)
     {
-        var registry = entered ? guiMouseEnterCallbacks : guiMouseLeaveCallbacks;
-        if (!registry.TryGetValue(nodeId, out var callbacks)) return;
-        foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback);
+        if (delta == 0) return;
+        InvokeGuiPointerSignal(guiMousePointerCallbacks, nodeId, delta > 0 ? "MouseWheelForward" : "MouseWheelBackward", x, y);
+    }
+
+    private void InvokeGuiPointerSignal(Dictionary<string, List<ScriptCallback>> registry, string nodeId, string eventName, double x, double y)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !instances.ContainsKey(nodeId) || !registry.TryGetValue(nodeId, out var callbacks)) return;
+        foreach (var callback in callbacks.Where(callback => callback.Name == eventName).ToArray())
+            StartConnectedInteractionCallback(callback, DynValue.NewNumber(x), DynValue.NewNumber(y));
     }
 
     public void InvokeUIDragDetectorSignal(string nodeId, string eventName, double x, double y)
@@ -7476,6 +7501,7 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(guiMouseButtonCallbacks, removed.Id);
             DisconnectCallbacksForNode(guiMouseEnterCallbacks, removed.Id);
             DisconnectCallbacksForNode(guiMouseLeaveCallbacks, removed.Id);
+            DisconnectCallbacksForNode(guiMousePointerCallbacks, removed.Id);
             DisconnectCallbacksForNode(uiDragCallbacks, removed.Id);
             DisconnectCallbacksForNode(toolEquippedCallbacks, removed.Id);
             DisconnectCallbacksForNode(toolUnequippedCallbacks, removed.Id);
@@ -7497,6 +7523,7 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(humanoidRunningCallbacks, removed.Id);
             humanoidRunningSpeeds.Remove(removed.Id);
             DisconnectHumanoidAirStateSignals(removed.Id);
+            DisconnectHumanoidSeatedSignals(removed.Id);
             DisconnectCallbacksForNode(humanoidHealthChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidMoveToFinishedCallbacks, removed.Id);
             humanoidMoveTargets.Remove(removed.Id);
@@ -7687,6 +7714,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, guiMouseButtonCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, guiMouseEnterCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, guiMouseLeaveCallbacks);
+        RemoveCallbacksOwnedBy(scriptIds, guiMousePointerCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, uiDragCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, toolEquippedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, toolUnequippedCallbacks);
@@ -7710,6 +7738,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, humanoidStateChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, humanoidRunningCallbacks);
         RemoveHumanoidAirStateCallbacksOwnedBy(scriptIds);
+        RemoveCallbacksOwnedBy(scriptIds, humanoidSeatedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, humanoidHealthChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, valueChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, propertyChangedSignalCallbacks);
@@ -11311,8 +11340,10 @@ public sealed partial class LuaXRuntime
 
     private void UpdateHumanoidStates()
     {
-        var worldNodes = new HashSet<SceneNode>(GameProjectStore.Flatten(project.Workspace.Children), ReferenceEqualityComparer.Instance);
+        var workspaceNodes = GameProjectStore.Flatten(project.Workspace.Children).ToArray();
+        var worldNodes = new HashSet<SceneNode>(workspaceNodes, ReferenceEqualityComparer.Instance);
         PruneHumanoidAirStateSnapshots(worldNodes);
+        var occupiedSeats = CaptureLocalHumanoidSeats(workspaceNodes);
         foreach (var humanoid in KnownNodes().Where(node => node.Type == "Humanoid"))
         {
             var state = GetHumanoidStateName(humanoid);
@@ -11333,6 +11364,7 @@ public sealed partial class LuaXRuntime
             }
             ObserveHumanoidRunningSpeed(humanoid, worldNodes.Contains(humanoid), runningSpeed);
             ObserveHumanoidAirState(humanoid, worldNodes.Contains(humanoid), state);
+            ObserveHumanoidSeat(humanoid, worldNodes.Contains(humanoid), occupiedSeats.GetValueOrDefault(humanoid.Id));
         }
     }
 

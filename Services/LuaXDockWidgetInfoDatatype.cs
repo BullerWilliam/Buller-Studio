@@ -33,16 +33,17 @@ public sealed partial class LuaXRuntime
         stateMeta.Set("__metatable", DynValue.False);
         stateMeta.ReadOnly = true;
         runtimeTypeTags.Add(states, new LuaXTypeTag("Enum"));
+        var entries = new List<(string Name, int Value, Table Item)>();
         for (int i = 0; i < names.Length; i++)
         {
             var state = new Table(script);
             stateIdentity.Add(state, i);
             runtimeTypeTags.Add(state, new LuaXTypeTag("EnumItem"));
             state.MetaTable = stateMeta;
-            state.ReadOnly = true;
             states.Set(names[i], DynValue.NewTable(state));
+            entries.Add((names[i], i, state));
         }
-        states.ReadOnly = true;
+        InstallLocalEnumIntrospection("InitialDockState", states, entries);
         enumTable.Set("InitialDockState", DynValue.NewTable(states));
 
         var values = new ConditionalWeakTable<Table, LocalDockWidgetInfo>();

@@ -6,11 +6,12 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private static readonly string[] AccessoryDescriptionProperties = ["AssetId", "Instance", "AccessoryType", "IsLayered", "Order", "Puffiness", "Position", "Rotation", "Scale"];
+    private static readonly string[] MakeupDescriptionProperties = ["AssetId", "Instance", "MakeupType", "Order"];
     private static readonly string[] BodyPartDescriptionProperties = ["AssetId", "Instance", "BodyPart", "Color", "HeadShape"];
 
     private void InstallAvatarDescriptionEnums(Table enums)
     {
-        foreach (var (name, values) in new[] { ("AccessoryType", AvatarDescriptionPartData.AccessoryTypes), ("BodyPart", AvatarDescriptionPartData.BodyParts) })
+        foreach (var (name, values) in new[] { ("AccessoryType", AvatarDescriptionPartData.AccessoryTypes), ("BodyPart", AvatarDescriptionPartData.BodyParts), ("MakeupType", AvatarDescriptionPartData.MakeupTypes) })
         {
             var table = new Table(script);
             foreach (var value in values) table.Set(value, DynValue.NewString(value));
@@ -19,7 +20,7 @@ public sealed partial class LuaXRuntime
     }
 
     private static string? AvatarPartProperty(SceneNode node, string name) =>
-        (node.Type == "AccessoryDescription" ? AccessoryDescriptionProperties : node.Type == "BodyPartDescription" ? BodyPartDescriptionProperties : [])
+        (node.Type == "AccessoryDescription" ? AccessoryDescriptionProperties : node.Type == "BodyPartDescription" ? BodyPartDescriptionProperties : node.Type == "MakeupDescription" ? MakeupDescriptionProperties : [])
         .FirstOrDefault(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private DynValue GetAvatarPartProperty(SceneNode node, string name)
@@ -31,6 +32,7 @@ public sealed partial class LuaXRuntime
             "Instance" => GetObjectValueReference(node.ObjectValueId),
             "AccessoryType" => DynValue.NewString(data.AccessoryType),
             "BodyPart" => DynValue.NewString(data.BodyPart),
+            "MakeupType" => DynValue.NewString(data.MakeupType),
             "HeadShape" => DynValue.NewString(data.HeadShape),
             "IsLayered" => DynValue.NewBoolean(data.IsLayered),
             "Order" => DynValue.NewNumber(data.Order),
@@ -88,11 +90,13 @@ public sealed partial class LuaXRuntime
         else
         {
             if (name == "AccessoryType" && !AvatarDescriptionPartData.AccessoryTypes.Contains(value.String) ||
-                name == "BodyPart" && !AvatarDescriptionPartData.BodyParts.Contains(value.String))
+                name == "BodyPart" && !AvatarDescriptionPartData.BodyParts.Contains(value.String) ||
+                name == "MakeupType" && !AvatarDescriptionPartData.MakeupTypes.Contains(value.String))
                 throw new ScriptRuntimeException("Invalid avatar description enum.");
             if (before.String == value.String) return DynValue.Nil;
             if (name == "AccessoryType") data.AccessoryType = value.String;
             else if (name == "BodyPart") data.BodyPart = value.String;
+            else if (name == "MakeupType") data.MakeupType = value.String;
             else data.HeadShape = value.String;
         }
         node.AvatarDescriptionPart = data;
@@ -105,7 +109,7 @@ public sealed partial class LuaXRuntime
         instance.Set("GetAppliedInstance", DynValue.NewCallback((_, args) =>
         {
             if (!IsLiveInstance(node, instance)) return DynValue.Nil;
-            throw new ScriptRuntimeException("AccessoryDescription is not part of an applied HumanoidDescription.");
+            throw new ScriptRuntimeException($"{node.Type} is not part of an applied HumanoidDescription.");
         }));
     }
 }

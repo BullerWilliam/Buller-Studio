@@ -9,6 +9,10 @@ public sealed class LocalHandleAdornmentData
     public float[] SizeRelativeOffset { get; set; } = [0, 0, 0];
     public float[] Size { get; set; } = [1, 1, 1];
     public float Radius { get; set; } = 1;
+    public float PyramidSize { get; set; } = 1;
+    public int Sides { get; set; } = 4;
+    public float Length { get; set; } = 1;
+    public float Thickness { get; set; } = 1;
     public float Height { get; set; } = 1;
     public float InnerRadius { get; set; }
     public float Angle { get; set; } = 360;
@@ -22,12 +26,14 @@ public sealed class LocalHandleAdornmentData
     public string AdornCullingMode { get; set; } = "Automatic";
     public string Shading { get; set; } = "Default";
 
-    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment";
+    public static bool IsHandle(SceneNode? node) => node?.Type is "BoxHandleAdornment" or "SphereHandleAdornment" or "CylinderHandleAdornment" or "ConeHandleAdornment" or "PyramidHandleAdornment" or "LineHandleAdornment";
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "BoxHandleAdornment" => [.. CommonProperties, "Size"],
         "CylinderHandleAdornment" => [.. CommonProperties, "Radius", "Height", "InnerRadius", "Angle"],
         "ConeHandleAdornment" => [.. CommonProperties, "Radius", "Height", "Hollow"],
+        "PyramidHandleAdornment" => [.. CommonProperties, "Size", "Height", "Sides"],
+        "LineHandleAdornment" => [.. CommonProperties.Where(name => name is not ("DoubleSided" or "Shading")), "Length", "Thickness"],
         _ => [.. CommonProperties, "Radius"]
     };
     public static bool CanParent(SceneNode source, string? parentType) => IsHandle(source)
