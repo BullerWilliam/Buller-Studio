@@ -33,8 +33,7 @@ public sealed partial class LuaXRuntime
         foreach (var id in before.Keys.Concat(nodes.Keys).Distinct())
         {
             if (!nodes.TryGetValue(id, out var wire) || wire.Type != "Wire" || wire.LocalAudioGraph is not { } config
-                || config.SourceName != "Output"
-                || !nodes.TryGetValue(config.SourceId, out var source) || !LocalAudioGraphData.IsEffect(source)
+                || !nodes.TryGetValue(config.SourceId, out var source) || !LocalAudioGraphData.IsEffect(source) || !LocalAudioGraphData.OutputPins(source).Contains(config.SourceName)
                 || !nodes.TryGetValue(config.TargetId, out var target) || !LocalAudioGraphData.IsEffect(target) || !LocalAudioGraphData.InputPins(target).Contains(config.TargetName)
                 || WouldCycle(source.Id, target.Id)) continue;
             next[id] = new LocalAudioEdge(wire, source, target, config.SourceName, config.TargetName, instances[id], instances[source.Id], instances[target.Id]);
@@ -80,6 +79,7 @@ public sealed partial class LuaXRuntime
             "SourceName" => DynValue.NewString(data.SourceName),
             "TargetName" => DynValue.NewString(data.TargetName),
             "Bypass" => DynValue.NewBoolean(data.Bypass),
+            "Layout" => DynValue.NewString(data.Layout),
             "Volume" => DynValue.NewNumber(data.Volume),
             "Level" => DynValue.NewNumber(data.Level),
             "Threshold" when node.Type == "AudioGate" => NumberRangeValue([.. data.GateThreshold]),
@@ -111,6 +111,11 @@ public sealed partial class LuaXRuntime
                 else
                 { if (data.TargetName == value.String) return DynValue.Nil; data.TargetName = value.String; }
                 break;
+            case "Layout" when LocalAudioGraphData.IsChannelNode(node):
+                if (value.Type != DataType.String || !LocalAudioGraphData.Layouts.Contains(value.String))
+                    throw new ScriptRuntimeException("Expected AudioChannelLayout.");
+                if (data.Layout == value.String) return DynValue.Nil;
+                data.Layout = value.String; break;
             case "Bypass" when value.Type == DataType.Boolean:
                 if (data.Bypass == value.Boolean) return DynValue.Nil;
                 data.Bypass = value.Boolean; break;
@@ -151,6 +156,13 @@ public sealed partial class LuaXRuntime
         return DynValue.Nil;
     }
 
+    private void InstallLocalAudioLayoutEnum(Table enums)
+    {
+        var items = new Table(script);
+        foreach (var layout in LocalAudioGraphData.Layouts) items.Set(layout, DynValue.NewString(layout));
+        enums.Set("AudioChannelLayout", DynValue.NewTable(items));
+    }
+
     private void InstallLocalAudioGraph(SceneNode node, Table instance)
     {
         if (!LocalAudioGraphData.IsEffect(node)) return;
@@ -159,7 +171,7 @@ public sealed partial class LuaXRuntime
             {
                 if (!IsLiveInstance(node, instance)) return DynValue.Nil;
                 var pins = new Table(script);
-                var names = method == "GetInputPins" ? LocalAudioGraphData.InputPins(node) : ["Output"];
+                var names = method == "GetInputPins" ? LocalAudioGraphData.InputPins(node) : LocalAudioGraphData.OutputPins(node);
                 for (int i = 0; i < names.Length; i++) pins.Set(i + 1, DynValue.NewString(names[i]));
                 return DynValue.NewTable(pins);
             }));

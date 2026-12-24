@@ -242,6 +242,9 @@ public partial class PlayerWindow : Window
         var originalGameForceCursor = GameSurface.ForceCursor;
         gameRuntime.SetLocalMouseIconHost(enabled => Dispatcher.Invoke(() =>
             GuiRenderService.SetLocalMouseIconVisibility(GameSurface, enabled, originalGameCursor, originalGameForceCursor)));
+        gameRuntime.SetLocalTextBoxSelectionHost(
+            id => Dispatcher.Invoke(() => GuiRenderService.ReadLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id))),
+            (id, start, length) => Dispatcher.Invoke(() => GuiRenderService.ApplyLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id), start, length)));
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
         if (startupScriptId is null) gameRuntime.RunAll();

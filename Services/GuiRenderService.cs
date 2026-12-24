@@ -25,6 +25,15 @@ public static class GuiRenderService
         if (surface.IsMouseOver) Mouse.UpdateCursor();
     }
 
+    public static (string Text, int Start, int Length, bool Focused) ReadLocalTextBoxSelection(TextBox? input) => input is null
+        ? (string.Empty, 0, 0, false)
+        : (input.Text, input.SelectionStart, input.SelectionLength, input.IsKeyboardFocusWithin);
+
+    public static void ApplyLocalTextBoxSelection(TextBox? input, int start, int length)
+    {
+        if (input is { IsKeyboardFocusWithin: true }) input.Select(start, length);
+    }
+
     public static Canvas Render(GameProject project, bool isInteractive, double viewportWidth, double viewportHeight, string? selectedId = null, Action<SceneNode>? activated = null, Action<SceneNode, string>? textChanged = null, SceneNode? screenGuiRoot = null, Action<SceneNode, string>? propertyChanged = null, Action<SceneNode, string, double, double>? dragSignal = null, Action<SceneNode, string>? mouseButtonSignal = null, Action<SceneNode, string, bool>? textFocusSignal = null)
     {
         var canvas = new Canvas { Background = Brushes.Transparent, ClipToBounds = true, IsHitTestVisible = isInteractive };

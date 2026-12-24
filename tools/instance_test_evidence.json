@@ -1818,6 +1818,42 @@
           "Typed local audio graph configuration, pin and wire lifecycle, clone/remap/persistence; no DSP or playback claims"
         ]
       }
+    },
+    {
+      "id": "local-audio-channel-layout-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAudioChannelsSmoke/LocalAudioChannelsSmoke.csproj",
+      "source": "SmokeTests/LocalAudioChannelsSmoke/Program.cs",
+      "coverage": {
+        "AudioChannelMixer": [
+          "Typed documented audio channel layouts, named pin connections and graph lifecycle, clone and persisted reload; no DSP or playback claims"
+        ],
+        "AudioChannelSplitter": [
+          "Typed documented audio channel layouts, named pin connections and graph lifecycle, clone and persisted reload; no DSP or playback claims"
+        ]
+      }
+    },
+    {
+      "id": "local-textbox-selection-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextBoxSelectionSmoke/LocalTextBoxSelectionSmoke.csproj",
+      "source": "SmokeTests/LocalTextBoxSelectionSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Focused local text cursor and normalized range, UTF-8/UTF-16 mapping, strict invalid and unfocused handling; actual WPF selection bridge, native fixture unverified"
+        ]
+      }
+    },
+    {
+      "id": "local-humanoid-air-state-signals-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHumanoidAirStateSignalsSmoke/LocalHumanoidAirStateSignalsSmoke.csproj",
+      "source": "SmokeTests/LocalHumanoidAirStateSignalsSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Actual sampled local Jumping/FreeFalling transitions, accepted jump velocity, descent/landing and listener lifecycle; no physical displacement or alternate locomotion claim"
+        ]
+      }
     }
   ]
 }

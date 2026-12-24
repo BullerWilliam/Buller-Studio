@@ -235,7 +235,7 @@ public sealed partial class LuaXRuntime
     }
     private static readonly HashSet<string> CreatableClasses = new(StringComparer.Ordinal)
     {
-        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
+        "Part", "MeshPart", "UnionOperation", "WedgePart", "CornerWedgePart", "TrussPart", "SpawnLocation", "Seat", "VehicleSeat", "Camera", "Model", "Actor", "WorldModel", "Folder", "Tool", "Accessory", "Shirt", "Pants", "ShirtGraphic", "Configuration", "LocalizationTable", "TeleportOptions", "ExperienceInviteOptions", "DataStoreSetOptions", "DataStoreIncrementOptions", "DataStoreGetOptions", "DataStoreOptions", "Dialog", "DialogChoice", "AudioSearchParams", "GetTextBoundsParams", "TextChatMessageProperties", "BubbleChatMessageProperties", "Message", "Hint", "BindableEvent", "BindableFunction", "RemoteEvent", "UnreliableRemoteEvent", "RemoteFunction", "Script", "ModuleScript", "LocalScript", "Humanoid", "AnimationController", "Animator", "BodyColors", "FaceControls", "CustomFaceControls", "HapticEffect", "AccessoryDescription", "BodyPartDescription", "HumanoidDescription", "CharacterMesh", "MaterialVariant", "TerrainDetail", "Path2D", "InputContext", "InputAction", "InputBinding", "InputActionLabel", "ControllerPartSensor", "ControllerManager", "GroundController", "AirController", "ClimbController", "SwimController", "AnimationConstraint", "StyleSheet", "StyleRule", "StyleDerive", "StyleLink", "IKControl", "AudioFader", "AudioDistortion", "AudioGate", "AudioLimiter", "AudioCompressor", "AudioEqualizer", "AudioChorus", "AudioEcho", "AudioChannelMixer", "AudioChannelSplitter", "Wire", "AvatarRules", "AvatarAccessoryRules", "AvatarAnimationRules", "AvatarBodyRules", "AvatarClothingRules", "AvatarCollisionRules", "PathfindingModifier", "PathfindingLink", "Animation", "KeyframeSequence", "CurveAnimation", "Keyframe", "KeyframeMarker", "MarkerCurve", "Pose", "NumberPose", "FloatCurve", "ValueCurve", "Vector3Curve", "EulerRotationCurve", "CompositeValueCurve", "RotationCurve", "BlockMesh", "CylinderMesh", "FileMesh", "Bone",
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
@@ -355,6 +355,7 @@ public sealed partial class LuaXRuntime
         DisconnectCallbacksInRegistry(humanoidRunningCallbacks);
         humanoidRunningCallbacks.Clear();
         humanoidRunningSpeeds.Clear();
+        ResetHumanoidAirStateSignals();
         humanoidStates.Clear();
         humanoidHealthChangedCallbacks.Clear();
         humanoidMoveToFinishedCallbacks.Clear();
@@ -1094,6 +1095,7 @@ public sealed partial class LuaXRuntime
         InstallInputActionEnums(enumTable);
         InstallInputLabelEnums(enumTable);
         InstallAudioSearchEnums(enumTable);
+        InstallLocalAudioLayoutEnum(enumTable);
         InstallChatFontEnums(enumTable);
         InstallLocalTestEnums(enumTable);
         InstallLocalTextFontEnum(enumTable);
@@ -2907,6 +2909,7 @@ public sealed partial class LuaXRuntime
             }));
             instance.Set("StateChanged", DynValue.NewTable(stateChanged));
             RegisterHumanoidRunningSignal(node, instance);
+            RegisterHumanoidAirStateSignals(node, instance);
         }
         if (SceneNodeTypes.IsValueObject(node) && !UsesVirtualValue(node)) instance.Set("Value", GetValueObjectValue(node));
         if (node.Type is "MeshPart" or "UnionOperation" or "Decal" or "Texture")
@@ -3957,6 +3960,7 @@ public sealed partial class LuaXRuntime
             if (node.Type == "EulerRotationCurve" && name == "RotationOrder") return GetEulerCurveOrder(node);
             if (IsLocalPlayerIdentityProperty(node, name)) return GetLocalPlayerIdentityProperty(node, name);
             if (IsLocalGuiGeometryMember(node, name)) return GetLocalGuiGeometryProperty(node, name);
+            if (IsLocalTextBoxSelectionMember(node, name)) return GetLocalTextBoxSelectionProperty(node, name);
             if (IsLocalGuiRotationMember(node, name)) return GetLocalGuiRotation(node);
             if (IsLocalGuiTextMetricsMember(node, name)) return GetLocalGuiTextMetrics(node, name);
             if (IsLocalGuiScrollMember(node, name)) return GetLocalGuiScrollGeometry(node, name);
@@ -3992,6 +3996,7 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (IsLocalPlayerIdentityProperty(node, args[1].String)) throw new ScriptRuntimeException("Local player identity is read-only.");
                 if (IsLocalGuiGeometryMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
+                if (IsLocalTextBoxSelectionMember(node, args[1].String)) return SetLocalTextBoxSelectionProperty(node, args[1].String, args[2]);
                 if (IsLocalGuiRotationMember(node, args[1].String)) return SetLocalGuiRotation(node, args[2], false);
                 if (IsLocalGuiTextMetricsMember(node, args[1].String)) throw new ScriptRuntimeException("Rendered text metrics are read-only.");
                 if (IsLocalGuiScrollMember(node, args[1].String)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
@@ -4393,7 +4398,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        IsLocalGuiGeometryMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        IsLocalGuiGeometryMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
         node.Type == "BindableFunction" && name is ("OnInvoke" or "Invoke")
@@ -4401,7 +4406,7 @@ public sealed partial class LuaXRuntime
         || (node.Type is "RemoteEvent" or "UnreliableRemoteEvent") && name is ("OnServerEvent" or "OnClientEvent" or "FireServer" or "FireClient" or "FireAllClients")
         || node.Type == "RemoteFunction" && name is ("OnServerInvoke" or "OnClientInvoke" or "InvokeServer" or "InvokeClient")
         || AnimationHierarchyMethods.IsReserved(node, name)
-        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running")
+        || node.Type == "Humanoid" && name is ("GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
         || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint")
@@ -7491,6 +7496,7 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(humanoidStateChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidRunningCallbacks, removed.Id);
             humanoidRunningSpeeds.Remove(removed.Id);
+            DisconnectHumanoidAirStateSignals(removed.Id);
             DisconnectCallbacksForNode(humanoidHealthChangedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidMoveToFinishedCallbacks, removed.Id);
             humanoidMoveTargets.Remove(removed.Id);
@@ -7703,6 +7709,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, humanoidDiedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, humanoidStateChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, humanoidRunningCallbacks);
+        RemoveHumanoidAirStateCallbacksOwnedBy(scriptIds);
         RemoveCallbacksOwnedBy(scriptIds, humanoidHealthChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, valueChangedCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, propertyChangedSignalCallbacks);
@@ -8998,6 +9005,7 @@ public sealed partial class LuaXRuntime
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
         if (IsLocalGuiGeometryMember(node, property)) throw new ScriptRuntimeException("Absolute GUI geometry is read-only.");
+        if (IsLocalTextBoxSelectionMember(node, property)) return SetLocalTextBoxSelectionProperty(node, property, value);
         if (IsLocalGuiRotationMember(node, property)) return SetLocalGuiRotation(node, value, true);
         if (IsLocalGuiTextMetricsMember(node, property)) throw new ScriptRuntimeException("Rendered text metrics are read-only.");
         if (IsLocalGuiScrollMember(node, property)) throw new ScriptRuntimeException("Absolute scroll geometry is read-only.");
@@ -11304,6 +11312,7 @@ public sealed partial class LuaXRuntime
     private void UpdateHumanoidStates()
     {
         var worldNodes = new HashSet<SceneNode>(GameProjectStore.Flatten(project.Workspace.Children), ReferenceEqualityComparer.Instance);
+        PruneHumanoidAirStateSnapshots(worldNodes);
         foreach (var humanoid in KnownNodes().Where(node => node.Type == "Humanoid"))
         {
             var state = GetHumanoidStateName(humanoid);
@@ -11323,6 +11332,7 @@ public sealed partial class LuaXRuntime
                     foreach (var callback in callbacks.ToArray()) StartConnectedInteractionCallback(callback, DynValue.NewString(previous), DynValue.NewString(state));
             }
             ObserveHumanoidRunningSpeed(humanoid, worldNodes.Contains(humanoid), runningSpeed);
+            ObserveHumanoidAirState(humanoid, worldNodes.Contains(humanoid), state);
         }
     }
 
@@ -11532,6 +11542,7 @@ public sealed partial class LuaXRuntime
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
         if (IsLocalGuiGeometryMember(node, property)) return GetLocalGuiGeometryProperty(node, property);
+        if (IsLocalTextBoxSelectionMember(node, property)) return GetLocalTextBoxSelectionProperty(node, property);
         if (IsLocalGuiRotationMember(node, property)) return GetLocalGuiRotation(node);
         if (IsLocalGuiTextMetricsMember(node, property)) return GetLocalGuiTextMetrics(node, property);
         if (IsLocalGuiScrollMember(node, property)) return GetLocalGuiScrollGeometry(node, property);

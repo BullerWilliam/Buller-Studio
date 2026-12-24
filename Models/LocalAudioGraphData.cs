@@ -9,6 +9,21 @@ public sealed class LocalAudioGraphData
     public string SourceName { get; set; } = "Output";
     public string TargetName { get; set; } = "Input";
     public bool Bypass { get; set; }
+    public string Layout { get; set; } = "Stereo";
+    public static readonly string[] Layouts = ["Mono", "Stereo", "Quad", "Surround_5", "Surround_5_1", "Surround_7_1", "Surround_7_1_4"];
+    private static readonly string[] ChannelPins = ["Left", "Right", "Center", "SurroundLeft", "SurroundRight", "BackLeft", "BackRight", "Sub", "TopLeft", "TopRight", "TopBackLeft", "TopBackRight"];
+    public static bool IsChannelNode(SceneNode? node) => node?.Type is "AudioChannelMixer" or "AudioChannelSplitter";
+    public static string[] LayoutChannels(string layout) => layout switch
+    {
+        "Mono" => ["Center"],
+        "Stereo" => ["Left", "Right"],
+        "Quad" => ["Left", "Right", "BackLeft", "BackRight"],
+        "Surround_5" => ["Left", "Right", "BackLeft", "BackRight", "Center"],
+        "Surround_5_1" => ["Left", "Right", "BackLeft", "BackRight", "Center", "Sub"],
+        "Surround_7_1" => ["Left", "Right", "BackLeft", "BackRight", "Center", "Sub", "SurroundLeft", "SurroundRight"],
+        "Surround_7_1_4" => [.. ChannelPins],
+        _ => []
+    };
     public float Volume { get; set; } = 1;
     public float Level { get; set; } = .5f;
 
@@ -26,13 +41,20 @@ public sealed class LocalAudioGraphData
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
-    public static string[] InputPins(SceneNode node) => node.Type == "AudioCompressor" ? ["Input", "Sidechain"] : ["Input"];
+    public static string[] InputPins(SceneNode node) => node.Type switch
+    {
+        "AudioCompressor" => ["Input", "Sidechain"],
+        "AudioChannelMixer" => ["Input", .. ChannelPins],
+        _ => ["Input"]
+    };
+    public static string[] OutputPins(SceneNode node) => node.Type == "AudioChannelSplitter" ? ["Output", .. ChannelPins] : ["Output"];
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "Wire" => WireProperties,
+        "AudioChannelMixer" or "AudioChannelSplitter" => ["Layout"],
         "AudioFader" => ["Bypass", "Volume"],
         "AudioDistortion" => ["Bypass", "Level"],
         _ => DynamicProperties.TryGetValue(node.Type, out var fields) ? ["Bypass", .. fields] : []

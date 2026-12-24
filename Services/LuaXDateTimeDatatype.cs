@@ -131,7 +131,7 @@ public sealed partial class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
-    private static string FormatDateTimeTokens(DateTimeOffset date, string format, bool english)
+    private static string FormatDateTimeTokens(DateTimeOffset date, string format, string locale)
     {
         if (format.Length > 4096) throw DateTimeError("format exceeds the local 4096-character limit.");
         var result = new StringBuilder();
@@ -156,7 +156,43 @@ public sealed partial class LuaXRuntime
                 _ => null
             };
             if (numeric is not null) return numeric;
-            if (!english) throw DateTimeError($"token {token} is not implemented for this locale.");
+            if (locale == "zh-cn")
+            {
+                string weekday = "日一二三四五六"[(int)date.DayOfWeek].ToString();
+                string[] monthNames = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+                string period = (date.Hour * 60 + date.Minute) switch
+                {
+                    < 360 => "凌晨",
+                    < 540 => "早上",
+                    < 690 => "上午",
+                    < 750 => "中午",
+                    < 1080 => "下午",
+                    _ => "晚上"
+                };
+                string? composite = token switch
+                {
+                    "LT" => "HH:mm", "LTS" => "HH:mm:ss",
+                    "L" => "YYYY/MM/DD", "l" => "YYYY/M/D",
+                    "LL" or "ll" => "YYYY年M月D日",
+                    "LLL" => "YYYY年M月D日Ah点mm分",
+                    "lll" => "YYYY年M月D日 HH:mm",
+                    "LLLL" => "YYYY年M月D日ddddAh点mm分",
+                    "llll" => "YYYY年M月D日dddd HH:mm",
+                    _ => null
+                };
+                if (composite is not null) return FormatDateTimeTokens(date, composite, locale);
+                return token switch
+                {
+                    "MMM" => Number(date.Month) + "月",
+                    "MMMM" => monthNames[date.Month - 1] + "月",
+                    "dd" => weekday,
+                    "ddd" => "周" + weekday,
+                    "dddd" => "星期" + weekday,
+                    "A" or "a" => period,
+                    _ => throw DateTimeError($"unsupported format token {token}.")
+                };
+            }
+            if (locale != "en-us") throw DateTimeError($"token {token} is not implemented for this locale.");
             return token switch
             {
                 "MMM" => date.ToString("MMM", culture),
@@ -166,16 +202,16 @@ public sealed partial class LuaXRuntime
                 "dddd" => date.ToString("dddd", culture),
                 "A" => date.Hour < 12 ? "AM" : "PM",
                 "a" => date.Hour < 12 ? "am" : "pm",
-                "LT" => FormatDateTimeTokens(date, "h:mm A", true),
-                "LTS" => FormatDateTimeTokens(date, "h:mm:ss A", true),
-                "L" => FormatDateTimeTokens(date, "MM/DD/YYYY", true),
-                "l" => FormatDateTimeTokens(date, "M/D/YYYY", true),
-                "LL" => FormatDateTimeTokens(date, "MMMM D, YYYY", true),
-                "ll" => FormatDateTimeTokens(date, "MMM D, YYYY", true),
-                "LLL" => FormatDateTimeTokens(date, "MMMM D, YYYY h:mm A", true),
-                "lll" => FormatDateTimeTokens(date, "MMM D, YYYY h:mm A", true),
-                "LLLL" => FormatDateTimeTokens(date, "dddd, MMMM D, YYYY h:mm A", true),
-                "llll" => FormatDateTimeTokens(date, "ddd, MMM D, YYYY h:mm A", true),
+                "LT" => FormatDateTimeTokens(date, "h:mm A", locale),
+                "LTS" => FormatDateTimeTokens(date, "h:mm:ss A", locale),
+                "L" => FormatDateTimeTokens(date, "MM/DD/YYYY", locale),
+                "l" => FormatDateTimeTokens(date, "M/D/YYYY", locale),
+                "LL" => FormatDateTimeTokens(date, "MMMM D, YYYY", locale),
+                "ll" => FormatDateTimeTokens(date, "MMM D, YYYY", locale),
+                "LLL" => FormatDateTimeTokens(date, "MMMM D, YYYY h:mm A", locale),
+                "lll" => FormatDateTimeTokens(date, "MMM D, YYYY h:mm A", locale),
+                "LLLL" => FormatDateTimeTokens(date, "dddd, MMMM D, YYYY h:mm A", locale),
+                "llll" => FormatDateTimeTokens(date, "ddd, MMM D, YYYY h:mm A", locale),
                 _ => throw DateTimeError($"unsupported format token {token}.")
             };
         }
@@ -214,11 +250,10 @@ public sealed partial class LuaXRuntime
     {
         if (args.Count != 3 || args[1].Type != DataType.String || args[2].Type != DataType.String)
             throw DateTimeError("expected format and locale strings.");
-        bool english = args[2].String.Equals("en-us", StringComparison.OrdinalIgnoreCase);
-        if (!english && !args[2].String.Equals("da-dk", StringComparison.OrdinalIgnoreCase) &&
-            !args[2].String.Equals("zh-cn", StringComparison.OrdinalIgnoreCase))
-            throw DateTimeError("unsupported locale; en-US supported, da-DK and zh-CN numeric tokens only.");
-        return DynValue.NewString(FormatDateTimeTokens(LocalDateTimeOffset(DateTimeReceiver(args), local), args[1].String, english));
+        string locale = args[2].String.ToLowerInvariant();
+        if (locale is not ("en-us" or "da-dk" or "zh-cn"))
+            throw DateTimeError("unsupported locale; en-US and zh-CN supported, da-DK numeric tokens only.");
+        return DynValue.NewString(FormatDateTimeTokens(LocalDateTimeOffset(DateTimeReceiver(args), local), args[1].String, locale));
     }
 
     private void InstallRobloxDateTime()

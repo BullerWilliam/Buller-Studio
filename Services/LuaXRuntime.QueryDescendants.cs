@@ -8,7 +8,8 @@ namespace BullerStudio.Services;
 public sealed partial class LuaXRuntime
 {
     private enum QueryFilterKind { Class, Name, Tag, Property, Attribute, Not, Has }
-    private sealed record QueryFilter(QueryFilterKind Kind, string Name, DynValue? Expected = null, List<List<QueryStep>>? Nested = null);
+    private enum QueryComparison { Equal, Less, LessEqual, Greater, GreaterEqual }
+    private sealed record QueryFilter(QueryFilterKind Kind, string Name, DynValue? Expected = null, List<List<QueryStep>>? Nested = null, QueryComparison Comparison = QueryComparison.Equal);
     private sealed record QueryStep(bool Direct, List<QueryFilter> Filters);
 
     private sealed class LocalDescendantQueryParser(string text)
@@ -77,11 +78,16 @@ public sealed partial class LuaXRuntime
             string name = Identifier();
             Spaces();
             if (attribute && Take(']')) return new QueryFilter(QueryFilterKind.Attribute, name);
-            if (!Take('=')) throw Error();
+            QueryComparison comparison;
+            if (Take('=')) comparison = QueryComparison.Equal;
+            else if (Take('<')) comparison = Take('=') ? QueryComparison.LessEqual : QueryComparison.Less;
+            else if (Take('>')) comparison = Take('=') ? QueryComparison.GreaterEqual : QueryComparison.Greater;
+            else throw Error();
             DynValue value = Value();
+            if (comparison != QueryComparison.Equal && value.Type != DataType.Number) throw Error();
             Spaces();
             if (!Take(']')) throw Error();
-            return new QueryFilter(attribute ? QueryFilterKind.Attribute : QueryFilterKind.Property, name, value);
+            return new QueryFilter(attribute ? QueryFilterKind.Attribute : QueryFilterKind.Property, name, value, Comparison: comparison);
         }
 
         private List<QueryFilter> Compound(int depth)
@@ -158,6 +164,20 @@ public sealed partial class LuaXRuntime
             _ => false
         };
 
+    private static bool QueryScalarCompare(DynValue value, DynValue expected, QueryComparison comparison)
+    {
+        if (comparison == QueryComparison.Equal) return QueryScalarEquals(value, expected);
+        if (value.Type != DataType.Number || expected.Type != DataType.Number) return false;
+        return comparison switch
+        {
+            QueryComparison.Less => value.Number < expected.Number,
+            QueryComparison.LessEqual => value.Number <= expected.Number,
+            QueryComparison.Greater => value.Number > expected.Number,
+            QueryComparison.GreaterEqual => value.Number >= expected.Number,
+            _ => false
+        };
+    }
+
     private bool MatchesLocalQuery(SceneNode node, Table instance, QueryFilter filter)
     {
         switch (filter.Kind)
@@ -170,10 +190,10 @@ public sealed partial class LuaXRuntime
                 return node.Tags.Contains(filter.Name);
             case QueryFilterKind.Attribute:
                 return node.Attributes.TryGetValue(filter.Name, out var value) &&
-                    (filter.Expected is null || QueryScalarEquals(AttributeValueToLua(value), filter.Expected.Value));
+                    (filter.Expected is null || QueryScalarCompare(AttributeValueToLua(value), filter.Expected.Value, filter.Comparison));
             case QueryFilterKind.Property:
                 if (filter.Name is "Id" or "Type" || filter.Name.StartsWith("__", StringComparison.Ordinal)) return false;
-                return filter.Expected is { } expected && QueryScalarEquals(instance.Get(filter.Name), expected);
+                return filter.Expected is { } expected && QueryScalarCompare(instance.Get(filter.Name), expected, filter.Comparison);
             default:
                 return false;
         }
