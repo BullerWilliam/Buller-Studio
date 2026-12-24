@@ -14,9 +14,9 @@ public sealed partial class LuaXRuntime
             var name = $"vectorf32x{components}";
             library.Set("read" + name, DynValue.NewCallback((_, args) =>
             {
-                RequireArity(args, 2);
+                RequireLuauBufferArity(args, 2);
                 var bytes = ReadBuffer(args[0]);
-                var offset = BufferInteger(args[1], 0, bytes.Length - width);
+                var offset = LuauBufferInteger(args[1], 0, bytes.Length - width);
                 var data = bytes.AsSpan(offset, width);
                 float x = BinaryPrimitives.ReadSingleLittleEndian(data);
                 float y = BinaryPrimitives.ReadSingleLittleEndian(data[sizeof(float)..]);
@@ -25,9 +25,9 @@ public sealed partial class LuaXRuntime
             }));
             library.Set("write" + name, DynValue.NewCallback((_, args) =>
             {
-                RequireArity(args, 3);
+                RequireLuauBufferArity(args, 3);
                 var bytes = ReadBuffer(args[0]);
-                var offset = BufferInteger(args[1], 0, bytes.Length - width);
+                var offset = LuauBufferInteger(args[1], 0, bytes.Length - width);
                 if (!TryGetLocalVector(args[2], out var vector))
                     throw new ScriptRuntimeException("Expected a local vector.");
                 var data = bytes.AsSpan(offset, width);

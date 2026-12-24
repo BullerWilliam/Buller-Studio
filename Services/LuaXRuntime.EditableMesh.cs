@@ -136,11 +136,8 @@ public sealed partial class LuaXRuntime
         }));
         mesh.Set("SetPosition",DynValue.NewCallback((_,args)=>
         {
-            var i=Args(args,2);var id=ReadLocalEditableMeshId(args[i]);var old=LocalMeshVertex(state,id);var point=ReadLocalEditableMeshPoint(args[i+1]);
-            if(old==point)return DynValue.Nil;
-            Vector3 Position(long vertex)=>vertex==id?point:LocalMeshVertex(state,vertex);
-            foreach(var face in state.Faces.Values.Where(face=>face.Contains(id)))ValidateLocalMeshTriangle(Position(face.A),Position(face.B),Position(face.C));
-            state.Vertices[id]=point;return DynValue.Nil;
+            var i=Args(args,2);var id=ReadLocalEditableMeshId(args[i]);var point=ReadLocalEditableMeshPoint(args[i+1]);
+            SetLocalEditableMeshVertexPosition(state,id,point);return DynValue.Nil;
         }));
         mesh.Set("GetFaceVertices",DynValue.NewCallback((_,args)=>{var i=Args(args,1);return LocalMeshIdArray(LocalMeshTriangle(state,ReadLocalEditableMeshId(args[i])).Vertices);}));
         InstallLocalEditableMeshTopologyEdits(mesh,state);
@@ -168,6 +165,7 @@ public sealed partial class LuaXRuntime
         mesh.Set("GetSize",DynValue.NewCallback((_,args)=>{Args(args,0);var (min,max)=LocalMeshBounds(state);return VectorValue(VectorArray(max-min));}));
         mesh.Set("GetCenter",DynValue.NewCallback((_,args)=>{Args(args,0);var (min,max)=LocalMeshBounds(state);return VectorValue(VectorArray((min+max)*.5f));}));
         InstallLocalEditableMeshQueries(mesh,state);
+        InstallLocalEditableMeshBatchMethods(mesh,state);
         mesh.ReadOnly=true;return mesh;
     }
 }

@@ -5,7 +5,7 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private static bool IsLocalVisibleGraphemesMember(SceneNode node,string name)=>node.Type is ("TextLabel" or "TextButton")&&name.Equals("MaxVisibleGraphemes",StringComparison.OrdinalIgnoreCase);
+    private static bool IsLocalVisibleGraphemesMember(SceneNode node,string name)=>node.Type is ("TextLabel" or "TextButton" or "TextBox")&&name.Equals("MaxVisibleGraphemes",StringComparison.OrdinalIgnoreCase);
 
     private DynValue SetLocalVisibleGraphemes(SceneNode node,DynValue value)
     {

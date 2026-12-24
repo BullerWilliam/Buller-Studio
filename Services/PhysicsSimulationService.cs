@@ -1015,8 +1015,17 @@ public sealed class PhysicsSimulationService
     {
         var members = GetAssemblyMembers(project, part);
         if (members.Length == 0) return ReadVector3(part.Position);
+        var anchor=members.Where(member=>member.Anchored).OrderBy(member=>member.Id,StringComparer.Ordinal).FirstOrDefault();
+        if(anchor is not null)return ReadVector3(anchor.Position);
         var totalMass = members.Sum(PartMass);
         return members.Aggregate(Vector3.Zero, (sum, member) => sum + ReadVector3(member.Position) * PartMass(member)) / totalMass;
+    }
+
+    public static double AssemblyMass(GameProject project,SceneNode part)
+    {
+        var members=GetAssemblyMembers(project,part);
+        if(members.Length==0)return PartMass(part);
+        return members.Any(member=>member.Anchored)?double.PositiveInfinity:members.Sum(PartMass);
     }
 
     public static void ApplyImpulse(GameProject project, SceneNode part, Vector3 impulse)
@@ -1075,8 +1084,7 @@ public sealed class PhysicsSimulationService
         var parts = GameProjectStore.Flatten(project.Workspace.Children).Where(SceneNodeTypes.IsBasePart).ToArray();
         if (!parts.Any(member => member.Id == part.Id)) return [];
         var connected = new HashSet<string>(StringComparer.Ordinal) { part.Id };
-        var constraints = GameProjectStore.Flatten(project.Workspace.Children)
-            .Where(node => node.Enabled && node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D").ToArray();
+        var constraints = RegisteredRigidJoints(project,parts.Select(member=>member.Id).ToHashSet(StringComparer.Ordinal)).ToArray();
         bool changed;
         do
         {

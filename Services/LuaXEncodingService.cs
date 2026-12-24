@@ -48,8 +48,24 @@ public sealed partial class LuaXRuntime
 
     private static double BufferNumber(DynValue value)
     {
-        if (value.Type != DataType.Number) throw new ScriptRuntimeException("Expected a numeric buffer value.");
-        return value.Number;
+        if (value.Type is not (DataType.Number or DataType.String) || value.CastToNumber() is not { } number)
+            throw new ScriptRuntimeException("Expected a numeric buffer value.");
+        return number;
+    }
+
+    private static int LuauBufferInteger(DynValue value, int minimum, int maximum) =>
+        BufferInteger(DynValue.NewNumber(BufferNumber(value)), minimum, maximum);
+
+    private static byte[] ReadLuauBufferString(DynValue value)
+    {
+        if (value.Type is not (DataType.String or DataType.Number) || value.CastToString() is not { } text)
+            throw new ScriptRuntimeException("Expected a byte string.");
+        return ReadByteString(DynValue.NewString(text));
+    }
+
+    private static void RequireLuauBufferArity(CallbackArguments args, int minimum)
+    {
+        if (args.Count < minimum) throw new ScriptRuntimeException("Invalid number of arguments.");
     }
 
     private static uint BufferBits(DynValue value)
@@ -71,38 +87,38 @@ public sealed partial class LuaXRuntime
         var library = new Table(script);
         library.Set("create", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 1);
-            return NewBuffer(new byte[BufferInteger(args[0], 0, LocalBufferLimit)]);
+            RequireLuauBufferArity(args, 1);
+            return NewBuffer(new byte[LuauBufferInteger(args[0], 0, LocalBufferLimit)]);
         }));
         library.Set("fromstring", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 1);
-            return NewBuffer(ReadByteString(args[0]));
+            RequireLuauBufferArity(args, 1);
+            return NewBuffer(ReadLuauBufferString(args[0]));
         }));
         library.Set("tostring", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 1);
+            RequireLuauBufferArity(args, 1);
             return DynValue.NewString(Encoding.Latin1.GetString(ReadBuffer(args[0])));
         }));
         library.Set("len", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 1);
+            RequireLuauBufferArity(args, 1);
             return DynValue.NewNumber(ReadBuffer(args[0]).Length);
         }));
         void RegisterNumeric(string suffix, int width, Func<byte[], int, double> read, Action<byte[], int, DynValue> write)
         {
             library.Set("read" + suffix, DynValue.NewCallback((_, args) =>
             {
-                RequireArity(args, 2);
+                RequireLuauBufferArity(args, 2);
                 var bytes = ReadBuffer(args[0]);
-                var offset = BufferInteger(args[1], 0, bytes.Length - width);
+                var offset = LuauBufferInteger(args[1], 0, bytes.Length - width);
                 return DynValue.NewNumber(read(bytes, offset));
             }));
             library.Set("write" + suffix, DynValue.NewCallback((_, args) =>
             {
-                RequireArity(args, 3);
+                RequireLuauBufferArity(args, 3);
                 var bytes = ReadBuffer(args[0]);
-                var offset = BufferInteger(args[1], 0, bytes.Length - width);
+                var offset = LuauBufferInteger(args[1], 0, bytes.Length - width);
                 write(bytes, offset, args[2]);
                 return DynValue.Void;
             }));
@@ -124,10 +140,10 @@ public sealed partial class LuaXRuntime
 
         library.Set("readbits", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 3);
+            RequireLuauBufferArity(args, 3);
             var bytes = ReadBuffer(args[0]);
-            var offset = BufferInteger(args[1], 0, bytes.Length * 8);
-            var count = BufferInteger(args[2], 0, 32);
+            var offset = LuauBufferInteger(args[1], 0, bytes.Length * 8);
+            var count = LuauBufferInteger(args[2], 0, 32);
             if (count > bytes.Length * 8 - offset) throw new ScriptRuntimeException("Buffer bit range exceeds bounds.");
             uint value = 0;
             for (int i = 0; i < count; i++)
@@ -139,10 +155,10 @@ public sealed partial class LuaXRuntime
         }));
         library.Set("writebits", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 4);
+            RequireLuauBufferArity(args, 4);
             var bytes = ReadBuffer(args[0]);
-            var offset = BufferInteger(args[1], 0, bytes.Length * 8);
-            var count = BufferInteger(args[2], 0, 32);
+            var offset = LuauBufferInteger(args[1], 0, bytes.Length * 8);
+            var count = LuauBufferInteger(args[2], 0, 32);
             if (count > bytes.Length * 8 - offset) throw new ScriptRuntimeException("Buffer bit range exceeds bounds.");
             uint value = BufferBits(args[3]);
             for (int i = 0; i < count; i++)
@@ -155,41 +171,41 @@ public sealed partial class LuaXRuntime
         }));
         library.Set("copy", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count < 3 || args.Count > 5) throw new ScriptRuntimeException("Invalid number of arguments.");
+            RequireLuauBufferArity(args, 3);
             var target = ReadBuffer(args[0]);
-            var targetOffset = BufferInteger(args[1], 0, target.Length);
+            var targetOffset = LuauBufferInteger(args[1], 0, target.Length);
             var source = ReadBuffer(args[2]);
-            int sourceOffset = args.Count < 4 || args[3].IsNil() ? 0 : BufferInteger(args[3], 0, source.Length);
-            int count = args.Count < 5 || args[4].IsNil() ? source.Length - sourceOffset : BufferInteger(args[4], 0, source.Length - sourceOffset);
+            int sourceOffset = args.Count < 4 || args[3].IsNil() ? 0 : LuauBufferInteger(args[3], 0, source.Length);
+            int count = args.Count < 5 || args[4].IsNil() ? source.Length - sourceOffset : LuauBufferInteger(args[4], 0, source.Length - sourceOffset);
             if (count > target.Length - targetOffset) throw new ScriptRuntimeException("Buffer copy exceeds target bounds.");
             Array.Copy(source, sourceOffset, target, targetOffset, count);
             return DynValue.Void;
         }));
         library.Set("fill", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count < 3 || args.Count > 4) throw new ScriptRuntimeException("Invalid number of arguments.");
+            RequireLuauBufferArity(args, 3);
             var bytes = ReadBuffer(args[0]);
-            var offset = BufferInteger(args[1], 0, bytes.Length);
+            var offset = LuauBufferInteger(args[1], 0, bytes.Length);
             var value = unchecked((byte)BufferBits(args[2]));
-            var count = args.Count < 4 || args[3].IsNil() ? bytes.Length - offset : BufferInteger(args[3], 0, bytes.Length - offset);
+            var count = args.Count < 4 || args[3].IsNil() ? bytes.Length - offset : LuauBufferInteger(args[3], 0, bytes.Length - offset);
             Array.Fill(bytes, value, offset, count);
             return DynValue.Void;
         }));
         library.Set("readstring", DynValue.NewCallback((_, args) =>
         {
-            RequireArity(args, 3);
+            RequireLuauBufferArity(args, 3);
             var bytes = ReadBuffer(args[0]);
-            var offset = BufferInteger(args[1], 0, bytes.Length);
-            var count = BufferInteger(args[2], 0, bytes.Length - offset);
+            var offset = LuauBufferInteger(args[1], 0, bytes.Length);
+            var count = LuauBufferInteger(args[2], 0, bytes.Length - offset);
             return DynValue.NewString(Encoding.Latin1.GetString(bytes, offset, count));
         }));
         library.Set("writestring", DynValue.NewCallback((_, args) =>
         {
-            if (args.Count < 3 || args.Count > 4) throw new ScriptRuntimeException("Invalid number of arguments.");
+            RequireLuauBufferArity(args, 3);
             var bytes = ReadBuffer(args[0]);
-            var offset = BufferInteger(args[1], 0, bytes.Length);
-            var source = ReadByteString(args[2]);
-            var count = args.Count < 4 || args[3].IsNil() ? source.Length : BufferInteger(args[3], 0, source.Length);
+            var offset = LuauBufferInteger(args[1], 0, bytes.Length);
+            var source = ReadLuauBufferString(args[2]);
+            var count = args.Count < 4 || args[3].IsNil() ? source.Length : LuauBufferInteger(args[3], 0, source.Length);
             if (count > bytes.Length - offset) throw new ScriptRuntimeException("Buffer string exceeds bounds.");
             Array.Copy(source, 0, bytes, offset, count);
             return DynValue.Void;

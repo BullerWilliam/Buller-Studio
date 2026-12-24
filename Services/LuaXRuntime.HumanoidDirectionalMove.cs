@@ -6,7 +6,7 @@ namespace BullerStudio.Services;
 
 public sealed partial class LuaXRuntime
 {
-    private readonly Dictionary<SceneNode,(SceneNode Root,Vector3 Input)> humanoidScriptMoveIntent=new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<SceneNode,(SceneNode Root,Vector3 Input,SceneNode? Player)> humanoidScriptMoveIntent=new(ReferenceEqualityComparer.Instance);
 
     private bool TryGetLocalScriptMove(SceneNode humanoid,SceneNode root,out Vector3 input)
     {
@@ -16,6 +16,10 @@ public sealed partial class LuaXRuntime
             !IsHumanoidInWorkspace(root)||!TryGetHumanoidRoot(humanoid,out var current)||!ReferenceEquals(root,current))
         {
             humanoidScriptMoveIntent.Remove(humanoid);return false;
+        }
+        if(sample.Player is {} player&&(!instances.ContainsKey(player.Id)||!project.Players.Children.Contains(player)||FindParentNode(humanoid)?.Id!=player.Character))
+        {
+            StopLocalPlayerOwnedMove(humanoid,sample.Root);return false;
         }
         input=sample.Input;return true;
     }
@@ -61,16 +65,21 @@ public sealed partial class LuaXRuntime
             SynchronizeInstances();
             if(!IsLiveInstance(humanoid,instance))throw new ScriptRuntimeException("The Humanoid is no longer live.");
             var direction=LocalHorizontalMove(input,args.Count==i+2&&args[i+1].Boolean);
-            if(!TryGetHumanoidRoot(humanoid,out var root)||!IsHumanoidInWorkspace(humanoid)||!IsHumanoidInWorkspace(root)||humanoid.Health<=0||IsHumanoidSeated(humanoid))
-            {humanoidScriptMoveIntent.Remove(humanoid);return DynValue.Nil;}
-            bool cancelled=humanoidMoveTargets.Remove(humanoid.Id);
-            humanoidScriptMoveIntent[humanoid]=(root,direction);
-            if(!root.Anchored)SetHumanoidHorizontalVelocity(root,direction*Math.Clamp(humanoid.WalkSpeed,0,1000));
-            instance.Set("MoveDirection",VectorValue(VectorArray(direction.LengthSquared()>1e-8f?Vector3.Normalize(direction):Vector3.Zero)));
-            if(cancelled&&humanoidMoveToFinishedCallbacks.TryGetValue(humanoid.Id,out var callbacks))
-                foreach(var callback in callbacks.ToArray())StartConnectedInteractionCallback(callback,DynValue.False);
-            return DynValue.Nil;
+            return ApplyLocalHumanoidDirection(humanoid,instance,direction,null);
         }));
+    }
+
+    private DynValue ApplyLocalHumanoidDirection(SceneNode humanoid,Table instance,Vector3 direction,SceneNode? player)
+    {
+        if(!TryGetHumanoidRoot(humanoid,out var root)||!IsHumanoidInWorkspace(humanoid)||!IsHumanoidInWorkspace(root)||humanoid.Health<=0||IsHumanoidSeated(humanoid))
+        {humanoidScriptMoveIntent.Remove(humanoid);return DynValue.Nil;}
+        bool cancelled=humanoidMoveTargets.Remove(humanoid.Id);
+        humanoidScriptMoveIntent[humanoid]=(root,direction,player);
+        if(!root.Anchored)SetHumanoidHorizontalVelocity(root,direction*Math.Clamp(humanoid.WalkSpeed,0,1000));
+        instance.Set("MoveDirection",VectorValue(VectorArray(direction.LengthSquared()>1e-8f?Vector3.Normalize(direction):Vector3.Zero)));
+        if(cancelled&&humanoidMoveToFinishedCallbacks.TryGetValue(humanoid.Id,out var callbacks))
+            foreach(var callback in callbacks.ToArray())StartConnectedInteractionCallback(callback,DynValue.False);
+        return DynValue.Nil;
     }
 
     private void UpdateLocalHumanoidDirectionalMoves()

@@ -12,9 +12,9 @@ internal static class Program
     {
         var scene=new GameProject();
         var left=new SceneNode {Type="ScrollingFrame",Name="Left",Size=[150,120,0],CanvasSize=[400,350],ScrollingDirection="XY",
-            BorderSizePixel=0,ScrollBarThickness=14,ScrollBarImageColor3="#AA2255",VerticalScrollBarPosition="Left"};
+            BorderSizePixel=0,ScrollBarThickness=14,ScrollBarImageColor3="#AA2255",VerticalScrollBarPosition="Left",VerticalScrollBarInset="ScrollBar",HorizontalScrollBarInset="ScrollBar"};
         var right=new SceneNode {Type="ScrollingFrame",Name="Right",Size=[150,120,0],Position=[160,0,0],CanvasSize=[400,350],
-            ScrollingDirection="XY",BorderSizePixel=0,ScrollBarThickness=14};
+            ScrollingDirection="XY",BorderSizePixel=0,ScrollBarThickness=14,VerticalScrollBarInset="ScrollBar",HorizontalScrollBarInset="ScrollBar"};
         scene.Gui.Children[0].Children.AddRange([left,right]);
         var viewport=GuiRenderService.Render(scene,true,320,240);
         viewport.Measure(new Size(320,240));viewport.Arrange(new Rect(0,0,320,240));viewport.UpdateLayout();

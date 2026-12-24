@@ -502,6 +502,8 @@ public static class GameProjectStore
                 node.MaxSize[axis] = float.IsFinite(node.MaxSize[axis]) ? Math.Clamp(node.MaxSize[axis], node.MinSize[axis], 1000000) : 1000000;
             }
             if (node.FillDirection is not ("Horizontal" or "Vertical")) node.FillDirection = "Horizontal";
+            if(!LocalScrollInset.ValidMode(node.VerticalScrollBarInset))node.VerticalScrollBarInset="None";
+            if(!LocalScrollInset.ValidMode(node.HorizontalScrollBarInset))node.HorizontalScrollBarInset="None";
             node.FillDirectionMaxCells = Math.Clamp(node.FillDirectionMaxCells, 0, 1000);
             node.Scale = float.IsFinite(node.Scale) ? Math.Clamp(node.Scale, .01f, 100) : 1;
             if (node.Type=="Part"?!SceneNodeTypes.IsPartShape(node.Shape):node.Shape is not ("Block" or "Ball" or "Cylinder")) node.Shape = "Block";

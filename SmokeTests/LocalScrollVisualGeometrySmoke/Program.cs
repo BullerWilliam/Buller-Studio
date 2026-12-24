@@ -19,10 +19,10 @@ internal static class Program
         viewport.Arrange(new Rect(0,0,400,300));
         viewport.UpdateLayout();
         var first=GuiRenderService.GetGuiScrollGeometry(viewport,scroll);
-        if(Math.Abs(first[0]-300)>.001 || Math.Abs(first[1]-250)>.001 || first[2]<=0 || first[2]>=120 || first[3]<=0 || first[3]>=100)
+        if(Math.Abs(first[0]-300)>.001 || Math.Abs(first[1]-250)>.001 || Math.Abs(first[2]-120)>.001 || Math.Abs(first[3]-100)>.001)
             throw new Exception("Rendered scroll extent/window mismatch: "+string.Join(",",first));
         var second=GuiRenderService.GetGuiScrollGeometry(viewport,automatic);
-        if(Math.Abs(second[0]-320)>.001 || Math.Abs(second[1]-280)>.001 || second[2]<=0 || second[2]>=200 || second[3]<=0 || second[3]>=160)
+        if(Math.Abs(second[0]-320)>.001 || Math.Abs(second[1]-280)>.001 || Math.Abs(second[2]-200)>.001 || Math.Abs(second[3]-160)>.001)
             throw new Exception("Scaled automatic scroll geometry mismatch: "+string.Join(",",second));
         Console.WriteLine("LOCAL_SCROLL_VISUAL_GEOMETRY_OK");
     }

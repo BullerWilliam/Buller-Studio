@@ -3023,6 +3023,39 @@
           "Actual moving-target relative offset and real local movement, cancellation, timeout, transient goals; no native controller parity."
         ]
       }
+    },
+    {
+      "id": "local-assembly-mass-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAssemblyMassSmoke/LocalAssemblyMassSmoke.csproj",
+      "source": "SmokeTests/LocalAssemblyMassSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Live local assembly mass, center of mass and root; measured impulse and invalid-joint separation, reload; local solver mass policy."
+        ]
+      }
+    },
+    {
+      "id": "local-scrollbar-inset-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScrollBarInsetSmoke/LocalScrollBarInsetSmoke.csproj",
+      "source": "SmokeTests/LocalScrollBarInsetSmoke/Program.cs",
+      "coverage": {
+        "ScrollingFrame": [
+          "Actual strict scroll inset values, local layout geometry math and clone; native scrollbar layout fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-textbox-grapheme-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextBoxGraphemeSmoke/LocalTextBoxGraphemeSmoke.csproj",
+      "source": "SmokeTests/LocalTextBoxGraphemeSmoke/Program.cs",
+      "coverage": {
+        "TextBox": [
+          "Actual grapheme-aware unfocused plain/rich display and placeholder, raw value/selection preserved; focused editing unmasked and native fixture compile only."
+        ]
+      }
     }
   ]
 }

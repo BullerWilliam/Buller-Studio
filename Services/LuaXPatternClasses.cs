@@ -19,7 +19,7 @@ public sealed partial class LuaXRuntime
             local type, tonumber, tostring, error = type, tonumber, tostring, error
             local pack, unpack = table.pack, table.unpack
             local sub, len, concat, trunc = string.sub, string.len, table.concat, math.modf
-            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate, literalCallback)
+            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate, literalCallback, captureFreeCallback)
                 if find then
                     return function(s, p, init, plain)
                         if plain or isLiteral(p) then return plainFind(s, p, init) end
@@ -104,6 +104,19 @@ public sealed partial class LuaXRuntime
                             return tostring(s), 0
                         end
                         local pattern=transform(p)
+                        if captureFreeCallback(p,replacement) then
+                            local rt=type(replacement)
+                            local function wholeReplacement(whole)
+                                local value
+                                if rt=='function' then value=replacement(whole)
+                                else value=replacement[whole] end
+                                if value==nil or value==false then return whole end
+                                local vt=type(value)
+                                if vt~='string' and vt~='number' then error('invalid replacement value') end
+                                return tostring(value)
+                            end
+                            return native(s,'('..pattern..')',wholeReplacement,limit)
+                        end
                         if type(replacement)=='string' then
                             local normalized,invalid=replacementText(pattern,replacement)
                             if invalid then
@@ -129,13 +142,52 @@ public sealed partial class LuaXRuntime
             args[0].CastToString() is { Length: > 0 } pattern && pattern.IndexOfAny("^$*+?.([%-)".ToCharArray()) < 0 &&
             (args[1].Type is DataType.Function or DataType.ClrFunction ||
              args[1].Type == DataType.Table && !runtimeTypeTags.TryGetValue(args[1].Table, out var ignored))));
+        var captureFreeCallback = DynValue.NewCallback((_, args) => DynValue.NewBoolean(
+            args.Count >= 2 && args[0].Type is DataType.String or DataType.Number &&
+            args[0].CastToString() is { Length: > 0 } pattern && CanCaptureWholeNonemptyPattern(pattern) &&
+            (args[1].Type is DataType.Function or DataType.ClrFunction ||
+             args[1].Type == DataType.Table && !runtimeTypeTags.TryGetValue(args[1].Table, out var ignored))));
         var replacementText = DynValue.NewCallback((_, args) => NormalizeGsubReplacement(args[0].String, args[1].String));
         foreach (var member in new[] { "find", "match", "gmatch", "gsub" })
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch"), literalCallback));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch"), literalCallback, captureFreeCallback));
         }
+    }
+
+    private static bool CanCaptureWholeNonemptyPattern(string pattern)
+    {
+        if (pattern.IndexOfAny("()^$*?\0".ToCharArray()) >= 0) return false;
+        bool canRepeat = false, hasAtom = false;
+        for (int i = 0; i < pattern.Length; i++)
+        {
+            char token = pattern[i];
+            if (token == '%')
+            {
+                if (++i >= pattern.Length || pattern[i] is 'b' or 'f' or >= '0' and <= '9') return false;
+            }
+            else if (token == '[')
+            {
+                bool closed = false;
+                for (int j = ++i; i < pattern.Length; i++)
+                {
+                    if (pattern[i] == '%' && i + 1 < pattern.Length) { i++; continue; }
+                    if (pattern[i] == ']' && i > j) { closed = true; break; }
+                }
+                if (!closed) return false;
+            }
+            else if (token == '+')
+            {
+                if (!canRepeat) return false;
+                canRepeat = false;
+                continue;
+            }
+            else if (token == '-') return false;
+            canRepeat = true;
+            hasAtom = true;
+        }
+        return hasAtom;
     }
 
     private static DynValue NormalizeGsubReplacement(string pattern, string replacement)

@@ -211,6 +211,7 @@ public partial class PlayerWindow : Window
                 else renderer.UpdateNode(node, project);
                 renderer.UpdateCamera(project);
                 if (node.Type == "TextBox" && property == "Text") UpdateGameTextBox(node);
+                else if(node.Type=="TextBox"&&property=="MaxVisibleGraphemes"&&GuiRenderService.RefreshLocalTextBoxGraphemeDisplay(FindGameTextBox(GameGuiCanvas,node.Id)))return;
                 else if (isGuiNode || property == "Parent" || node.Type=="ViewportCamera") RefreshGameGui();
             }),
             message => Dispatcher.Invoke(() =>
