@@ -181,7 +181,7 @@ public partial class PlayerWindow : Window
                 else renderer.UpdateNode(node, project);
                 renderer.UpdateCamera(project);
                 if (node.Type == "TextBox" && property == "Text") UpdateGameTextBox(node);
-                else if (isGuiNode || property == "Parent") RefreshGameGui();
+                else if (isGuiNode || property == "Parent" || node.Type=="ViewportCamera") RefreshGameGui();
             }),
             message => Dispatcher.Invoke(() =>
             {
@@ -263,19 +263,22 @@ public partial class PlayerWindow : Window
             (id, start, length) => Dispatcher.Invoke(() => GuiRenderService.ApplyLocalTextBoxSelection(FindGameTextBox(GameGuiCanvas, id), start, length)));
         AddHandler(Mouse.PreviewMouseDownEvent,new MouseButtonEventHandler((_,args)=>
         {
-            if(args.ChangedButton!=MouseButton.Right)return;
+            if(args.ChangedButton is not (MouseButton.Left or MouseButton.Right))return;
             var point=args.GetPosition(GameGuiCanvas);
             var owner=ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point);
-            if(owner is not null)runtime?.BeginLocalGuiSecondaryPress(owner.Id,point.X,point.Y);
+            if(owner is null)return;
+            if(args.ChangedButton==MouseButton.Left)runtime?.BeginLocalGuiPrimaryPress(owner.Id,point.X,point.Y);
+            else runtime?.BeginLocalGuiSecondaryPress(owner.Id,point.X,point.Y);
         }),true);
         AddHandler(Mouse.PreviewMouseUpEvent,new MouseButtonEventHandler((_,args)=>
         {
             var type=LocalGuiMouseButtonType(args.ChangedButton);
             if(type is null)return;
             var point=args.GetPosition(GameGuiCanvas);
-            var secondary=args.ChangedButton==MouseButton.Right?ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point):null;
+            var owner=args.ChangedButton is (MouseButton.Left or MouseButton.Right)?ResolveLocalGuiSecondaryTarget(args.OriginalSource as DependencyObject,point):null;
             runtime?.EndLocalGuiMouseButton(type,point.X,point.Y);
-            if(args.ChangedButton==MouseButton.Right)runtime?.EndLocalGuiSecondaryPress(secondary?.Id,point.X,point.Y);
+            if(args.ChangedButton==MouseButton.Left)runtime?.EndLocalGuiPrimaryPress(owner?.Id,point.X,point.Y);
+            else if(args.ChangedButton==MouseButton.Right)runtime?.EndLocalGuiSecondaryPress(owner?.Id,point.X,point.Y);
         }),true);
         GameViewport.MouseDown += GameViewport_MouseDown;
         GameViewport.MouseUp += GameViewport_MouseUp;
@@ -1018,7 +1021,6 @@ public partial class PlayerWindow : Window
             screenGuiRoot: playerGui,
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
             dragSignal: (node, eventName, x, y) => runtime?.InvokeUIDragDetectorSignal(node.Id, eventName, x, y),
-            mouseButtonSignal: (node, eventName) => runtime?.InvokeGuiMouseButton(node.Id, eventName),
             textFocusSignal: (node, eventName, enterPressed) => runtime?.InvokeGuiTextFocus(node.Id, eventName, enterPressed));
         var children = rendered.Children.Cast<UIElement>().ToArray();
         rendered.Children.Clear();
@@ -1068,12 +1070,7 @@ public partial class PlayerWindow : Window
     }
 
     private SceneNode? ResolveLocalGuiSecondaryTarget(DependencyObject? source,Point point)
-    {
-        var owner=GuiRenderService.FindLocalGuiButton(GameGuiCanvas,source);
-        if(owner is null)return null;
-        var hit=GuiRenderService.FindLocalGuiButton(GameGuiCanvas,GameGuiCanvas.InputHitTest(point) as DependencyObject);
-        return ReferenceEquals(owner,hit)?owner:null;
-    }
+        =>GuiRenderService.ResolveLocalGuiMouseButton(GameGuiCanvas,source,point);
 
     private static string? LocalGuiMouseButtonType(MouseButton button)=>button switch
     {
@@ -1099,7 +1096,6 @@ public partial class PlayerWindow : Window
             textChanged: (node, value) => runtime?.UpdateGuiTextInput(node.Id, value),
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
             dragSignal: (node, eventName, x, y) => runtime?.InvokeUIDragDetectorSignal(node.Id, eventName, x, y),
-            mouseButtonSignal: (node, eventName) => runtime?.InvokeGuiMouseButton(node.Id, eventName),
             textFocusSignal: (node, eventName, enterPressed) => runtime?.InvokeGuiTextFocus(node.Id, eventName, enterPressed));
         GuiRenderService.AddSurfaceGuis(GameGuiCanvas, project,
             new Vector3((float)camera.Position.X, (float)camera.Position.Y, (float)camera.Position.Z),
@@ -1110,7 +1106,6 @@ public partial class PlayerWindow : Window
             textChanged: (node, value) => runtime?.UpdateGuiTextInput(node.Id, value),
             propertyChanged: (node, property) => runtime?.SynchronizeExternalProperty(node, property),
             dragSignal: (node, eventName, x, y) => runtime?.InvokeUIDragDetectorSignal(node.Id, eventName, x, y),
-            mouseButtonSignal: (node, eventName) => runtime?.InvokeGuiMouseButton(node.Id, eventName),
             textFocusSignal: (node, eventName, enterPressed) => runtime?.InvokeGuiTextFocus(node.Id, eventName, enterPressed));
     }
 

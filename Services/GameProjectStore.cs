@@ -597,6 +597,7 @@ public static class GameProjectStore
             if (node.Type == "UIShadow") UIShadowService.Normalize(node);
             node.Adornee ??= string.Empty;
             node.ViewportCurrentCameraId ??= string.Empty;
+            if(node.Type=="ViewportCamera")node.FieldOfView=float.IsFinite(node.FieldOfView)?Math.Clamp(node.FieldOfView,1,120):55;
             node.Video ??= string.Empty;
             node.HoverImage ??= string.Empty;
             node.PressedImage ??= string.Empty;
@@ -1018,7 +1019,7 @@ public static class GameProjectStore
         var validHandleTargets = Flatten(project).Where(node => SceneNodeTypes.IsBasePart(node) || node.Type == "Terrain").ToDictionary(node => node.Id, StringComparer.Ordinal);
         foreach (var handle in Flatten(project).Where(node => LocalHandleAdornmentData.IsLocalAdornment(node) && node.Adornee.Length > 0))
             if (!validHandleTargets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentData.CanTarget(handle, target)) handle.Adornee = string.Empty;
-        var validCameraIds = Flatten(project).Where(node => node.Type == "Camera").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var validCameraIds = Flatten(project).Where(node => node.Type is "Camera" or "ViewportCamera").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var viewport in Flatten(project).Where(node => node.Type == "ViewportFrame" && node.ViewportCurrentCameraId.Length > 0))
             if (!validCameraIds.Contains(viewport.ViewportCurrentCameraId)) viewport.ViewportCurrentCameraId = string.Empty;
         var scriptNames = Flatten(project.Workspace.Children).Concat(Flatten(project.ReplicatedStorage.Children)).Concat(Flatten(project.ReplicatedFirst.Children)).Concat(Flatten(project.ServerScriptService.Children)).Concat(Flatten(project.ServerStorage.Children)).Concat(Flatten(project.StarterPack.Children)).Concat(Flatten(project.StarterPlayer.Children)).Concat(Flatten(project.Gui.Children))
@@ -1240,6 +1241,8 @@ public static class GameProjectStore
         if (IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel"))
             return source.Type is not ("Camera" or "WorldModel" or "PathfindingModifier" or "PathfindingLink")
                 && IsViewportWorldModelSubtreeCompatible(source, destinationParent.Type);
+        if(destinationParent.Type=="ViewportCamera")return false;
+        if (source.Type == "ViewportCamera") return CanParentViewportCamera(source,destinationParent.Type);
         if (source.Type == "Camera")
             return IsNodeInTree(project.Workspace, source.Id)
                 ? destinationParent.Id == project.Workspace.Id && source.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Camera"))
@@ -1412,6 +1415,8 @@ public static class GameProjectStore
             return destinationParent.Type == "ViewportFrame" && !destinationParent.Children.Any(child => child.Type == "WorldModel" && child.Id != source.Id)
                 && source.Children.All(IsViewportFrameChildCompatible);
         if (destinationParent.Type == "WorldModel") return IsViewportFrameChildCompatible(source);
+        if(destinationParent.Type=="ViewportCamera")return false;
+        if (source.Type == "ViewportCamera") return CanParentViewportCamera(source,destinationParent.Type);
         if (source.Type == "Camera") return destinationParent.Type == "ViewportFrame" && source.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Camera"));
         if (destinationParent.Type == "Teams") return source.Type == "Team" && source.Children.Count == 0;
         if (destinationParent.Type == "StarterPlayer") return source.Type == "Folder" && source.Name is ("StarterPlayerScripts" or "StarterCharacterScripts") && IsStarterPlayerTemplateCompatible(source)
@@ -1611,7 +1616,7 @@ public static class GameProjectStore
         if(node.Type=="AnimationPlayer")return !isGuiServiceChild&&destinationType=="ImageLabel"&&node.Children.Count==0;
         if (LocalHandleAdornmentData.IsLocalAdornment(node)) return LocalHandleAdornmentData.CanParent(node, isGuiServiceChild ? "StarterGui" : destinationType);
         if (node.Type == "HapticEffect") return isGuiServiceChild ? node.Children.Count == 0 : CanParentHapticEffect(node, destinationType);
-        if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "Folder" or "Model" or "WorldModel"))
+        if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "ViewportCamera" or "Folder" or "Model" or "WorldModel"))
             return IsViewportFrameChildCompatible(node);
         if (node.Type == "ScreenGui") return isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "ScreenGui"));
         if (node.Type == "Path2D") return destinationType is not null && (IsGuiObject(destinationType) || destinationType is "ScreenGui" or "BillboardGui" or "SurfaceGui") && node.Children.Count == 0;
@@ -1633,7 +1638,7 @@ public static class GameProjectStore
 
     private static bool IsViewportFrameChildCompatible(SceneNode node)
     {
-        if (node.Type == "Camera") return node.Children.Count == 0;
+        if (node.Type is "Camera" or "ViewportCamera") return node.Children.Count == 0;
         if (node.Type == "WorldModel") return node.Children.All(child => IsViewportWorldModelSubtreeCompatible(child, "Workspace"));
         if (node.Type is "Folder" or "Model") return IsViewportWorldModelSubtreeCompatible(node, "Workspace");
         if (SceneNodeTypes.IsBasePart(node)) return IsWorkspaceSubtreeCompatible(node, "Workspace");
@@ -1644,8 +1649,12 @@ public static class GameProjectStore
         !new[] { node }.Concat(Flatten(node.Children)).Any(child => child.Type is "Camera" or "WorldModel" or "PathfindingModifier" or "PathfindingLink")
         && IsWorkspaceSubtreeCompatible(node, parentType);
 
+    private static bool CanParentViewportCamera(SceneNode node,string? parentType)=>node.Children.Count==0&&
+        parentType is "Workspace" or "Folder" or "Model" or "Actor" or "Configuration" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "ViewportFrame";
+
     private static bool IsWorkspaceSubtreeCompatible(SceneNode node, string? parentType)
     {
+        if(node.Type=="ViewportCamera")return CanParentViewportCamera(node,parentType);
         if(LocalChatData.IsChatNode(node)||parentType is "TextChatService" or "TextChannel" or "TextChatCommand" or "TextSource")return LocalChatData.CanParent(node,parentType);
         if (parentType == "Actor") parentType = "Model";
         if (LegacyAnnouncementService.IsAnnouncement(node)) return LegacyAnnouncementService.CanParent(node, parentType);

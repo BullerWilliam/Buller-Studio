@@ -2640,6 +2640,48 @@
           "Actual equip/activation/deactivation/unequip signal behavior and handle validation; native grip parity pending."
         ]
       }
+    },
+    {
+      "id": "local-visible-graphemes-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalVisibleGraphemesSmoke/LocalVisibleGraphemesSmoke.csproj",
+      "source": "SmokeTests/LocalVisibleGraphemesSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Persistent MaxVisibleGraphemes, Unicode boundaries and exact local source; WPF rendering fixture compile only."
+        ],
+        "TextButton": [
+          "Persistent MaxVisibleGraphemes, Unicode boundaries and exact local source; WPF rendering fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-primary-mouse-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPrimaryMouseCoordinatesSmoke/LocalPrimaryMouseCoordinatesSmoke.csproj",
+      "source": "SmokeTests/LocalPrimaryMouseCoordinatesSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Actual primary mouse x/y, outside release and cancellation lifecycle; native WPF fixture compile only."
+        ],
+        "ImageButton": [
+          "Actual primary mouse x/y, outside release and cancellation lifecycle; native WPF fixture compile only."
+        ]
+      }
+    },
+    {
+      "id": "local-viewport-camera-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalViewportCameraSmoke/LocalViewportCameraSmoke.csproj",
+      "source": "SmokeTests/LocalViewportCameraSmoke/Program.cs",
+      "coverage": {
+        "ViewportCamera": [
+          "Actual authored Camera subtype with typed transform/FOV, normalized viewport projection, clone/remap/persistence; no native visual parity."
+        ],
+        "ViewportFrame": [
+          "Valid local CurrentCamera references, clear/destroy and retained persisted identity."
+        ]
+      }
     }
   ]
 }

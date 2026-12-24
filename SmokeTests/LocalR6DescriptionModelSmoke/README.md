@@ -1,0 +1,5 @@
+# Local R6 model from HumanoidDescription
+
+Players.CreateHumanoidModelFromDescriptionAsync creates a real detached local R6-style block character with seven physical parts, six Motor6D joints, Humanoid/Animator, PrimaryPart and BodyColors derived from a live typed local description. No Player association or roster change occurs. The fixture verifies colors, independent models, no source mutation, local joint attachments and actual solver translation, parent/clone reference preservation, and serialized model persistence. Both the description and rig type are validated. This is bounded local support (128 live generated model roots per runtime): default scales and body colors only. R15, avatar assets/accessories, description children, avatar settings and nondefault scale requests are explicitly rejected, not substituted with external content. This is not a Roblox account avatar or a native locomotion/animation parity claim.
+
+Reference: https://create.roblox.com/docs/reference/engine/classes/Players#CreateHumanoidModelFromDescriptionAsync

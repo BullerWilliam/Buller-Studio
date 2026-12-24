@@ -552,6 +552,7 @@ public sealed class SceneNode
     public string GuiTextDirection { get; set; } = "Auto";
     public bool GuiRichText { get; set; }
     public float TextLineHeight { get; set; } = 1;
+    public int MaxVisibleGraphemes { get; set; } = -1;
     public string TextXAlignment { get; set; } = "Center";
     public string TextYAlignment { get; set; } = "Center";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalFontFaceData? GuiFontFace { get; set; }

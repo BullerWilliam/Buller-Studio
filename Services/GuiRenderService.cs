@@ -105,6 +105,16 @@ public static class GuiRenderService
             && ReferenceEquals(target.Parent,hit.Parent)?target:null;
     }
 
+    public static SceneNode? ResolveLocalGuiMouseButton(Canvas viewport,DependencyObject? source,Point point)
+    {
+        if(!double.IsFinite(point.X)||!double.IsFinite(point.Y)||point.X<0||point.Y<0
+            ||point.X>=viewport.ActualWidth||point.Y>=viewport.ActualHeight)return null;
+        var owner=FindLocalGuiButton(viewport,source);
+        if(owner is null)return null;
+        var hit=FindLocalGuiButton(viewport,viewport.InputHitTest(point) as DependencyObject);
+        return ReferenceEquals(owner,hit)?owner:null;
+    }
+
     public static SceneNode? FindLocalGuiButton(Canvas viewport,DependencyObject? source)
     {
         Button? button=null;
@@ -1077,17 +1087,28 @@ public static class GuiRenderService
     private static Brush RichForeground(string color,double transparency)
         =>new SolidColorBrush(WithTransparency(ColorFrom(color,Colors.White),(float)transparency));
 
-    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency)
+    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency,int limit=-1)
     {
+        var visible=LocalVisibleGraphemes.VisibleLength(document.Text,limit);
+        var position=0;
         block.Inlines.Clear();
         foreach(var segment in document.Segments)
         {
-            var run=new Run(segment.Text);
-            if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
-            if(segment.Style.Italic)run.FontStyle=FontStyles.Italic;
-            if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
-            if(colors&&segment.Style.Color is { } color)run.Foreground=RichForeground(color,transparency);
-            block.Inlines.Add(run);
+            void Add(string value,bool hidden)
+            {
+                if(value.Length==0)return;
+                var run=new Run(value);
+                if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
+                if(segment.Style.Italic)run.FontStyle=FontStyles.Italic;
+                if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
+                if(hidden)run.Foreground=Brushes.Transparent;
+                else if(colors&&segment.Style.Color is { } color)run.Foreground=RichForeground(color,transparency);
+                block.Inlines.Add(run);
+            }
+            var count=Math.Clamp(visible-position,0,segment.Text.Length);
+            Add(segment.Text[..count],false);
+            Add(segment.Text[count..],true);
+            position+=segment.Text.Length;
         }
     }
 
@@ -1105,8 +1126,11 @@ public static class GuiRenderService
                     text.FontFamily=typeface.FontFamily;
                     text.FontWeight=typeface.Weight;
                     text.FontStyle=typeface.Style;
-                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))
-                        ApplyRichRuns(text,LocalRichText.Parse(node.Text),richColors,node.TextTransparency);
+                    if(node.Type is ("TextLabel" or "TextButton") && (node.GuiRichText||node.MaxVisibleGraphemes>=0))
+                    {
+                        var document=node.GuiRichText?LocalRichText.Parse(node.Text):new LocalRichText.Document(node.Text,[new(node.Text,new())]);
+                        ApplyRichRuns(text,document,richColors,node.TextTransparency,node.MaxVisibleGraphemes);
+                    }
                     text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
                     if(LocalLineHeightMultiplier(node)>1)
                     {
@@ -1125,6 +1149,7 @@ public static class GuiRenderService
                     stroke.SetTypeface(typeface);
                     stroke.SetTextDirection(node.GuiTextDirection);
                     if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))stroke.SetRichText(node.TextTransparency);
+                    if(node.Type is ("TextLabel" or "TextButton"))stroke.SetVisibleGraphemes(node.MaxVisibleGraphemes);
                     break;
                 case Panel panel:
                     foreach(var panelChild in panel.Children.OfType<FrameworkElement>())Apply(panelChild);
@@ -1380,6 +1405,7 @@ public static class GuiRenderService
         private string textDirection="Auto";
         private bool richText;
         private double textTransparency;
+        private int maxVisibleGraphemes=-1;
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
         public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None,double lineHeightMultiplier=1)
@@ -1416,6 +1442,12 @@ public static class GuiRenderService
             return probe;
         }
 
+        public void SetVisibleGraphemes(int limit)
+        {
+            maxVisibleGraphemes=limit;
+            InvalidateVisual();
+        }
+
         public void SetRichText(double transparency)
         {
             richText=true;
@@ -1447,7 +1479,9 @@ public static class GuiRenderService
             base.OnRender(drawingContext);
             var document=richText?LocalRichText.Parse(text):null;
             var rendered=document?.Text??text;
-            var painted=new List<(FormattedText Text,Point Position)>();
+            var visibleLength=LocalVisibleGraphemes.VisibleLength(rendered,maxVisibleGraphemes);
+            var limited=visibleLength<rendered.Length;
+            var painted=new List<(FormattedText Text,Point Position,int Visible,int Length)>();
             FormattedText Format(string value,double height,int offset=0)
             {
                 var formatted=new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,NativeTextFlow(textDirection,value),
@@ -1472,25 +1506,35 @@ public static class GuiRenderService
                         position+=segment.Text.Length;
                     }
                 }
+                if(limited)
+                {
+                    var visible=Math.Clamp(visibleLength-offset,0,value.Length);
+                    if(visible<value.Length)formatted.SetForegroundBrush(Brushes.Transparent,visible,value.Length-visible);
+                }
                 return formatted;
             }
             Geometry geometry;
             if(!wraps && trimming!=TextTrimming.None)
             {
-                var lines=new List<FormattedText>();
+                var lines=new List<(FormattedText Text,int Visible,int Length)>();
                 var usedHeight=0d;
                 var offset=0;
-                foreach(var line in rendered.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))
+                while(offset<=rendered.Length)
                 {
                     if(usedHeight>=ActualHeight)break;
+                    var end=rendered.IndexOfAny(['\r','\n'],offset);
+                    if(end<0)end=rendered.Length;
+                    var line=rendered[offset..end];
                     var formatted=Format(line.Length==0?" ":line,ActualHeight-usedHeight,offset);
-                    offset+=line.Length+1;
+                    var visible=Math.Clamp(visibleLength-offset,0,line.Length);
+                    offset=end+1;
+                    if(end+1<rendered.Length&&rendered[end]=='\r'&&rendered[end+1]=='\n')offset++;
                     formatted.MaxTextWidth=Math.Max(1,ActualWidth);
                     formatted.MaxLineCount=1;
                     formatted.Trimming=trimming;
                     formatted.TextAlignment=horizontal;
                     if(formatted.Height>ActualHeight-usedHeight && lines.Count>0)break;
-                    lines.Add(formatted);
+                    lines.Add((formatted,visible,line.Length));
                     usedHeight+=formatted.Height;
                 }
                 var group=new GeometryGroup();
@@ -1499,9 +1543,9 @@ public static class GuiRenderService
                 foreach(var line in lines)
                 {
                     var position=new Point(0,y);
-                    group.Children.Add(line.BuildGeometry(position));
-                    painted.Add((line,position));
-                    y+=line.Height;
+                    group.Children.Add(line.Text.BuildGeometry(position));
+                    painted.Add((line.Text,position,line.Visible,line.Length));
+                    y+=line.Text.Height;
                 }
                 geometry=group;
             }
@@ -1517,9 +1561,11 @@ public static class GuiRenderService
                 var top=vertical==VerticalAlignment.Bottom?spareHeight:vertical==VerticalAlignment.Center?spareHeight*.5:0;
                 var position=new Point(left,top);
                 geometry=formatted.BuildGeometry(position);
-                painted.Add((formatted,position));
+                painted.Add((formatted,position,visibleLength,rendered.Length));
             }
-            foreach (var stroke in strokes.OrderBy(child => child.ZIndex))
+            void DrawStrokes(Geometry shape)
+            {
+                foreach (var stroke in strokes.OrderBy(child => child.ZIndex))
             {
                 var color = WithTransparency(ColorFrom(stroke.StrokeColor, Colors.White), stroke.Transparency);
                 var gradient = stroke.Children.FirstOrDefault(child => child.Type == "UIGradient" && child.Enabled);
@@ -1530,10 +1576,33 @@ public static class GuiRenderService
                     "Miter" => PenLineJoin.Miter,
                     _ => PenLineJoin.Round
                 };
-                drawingContext.DrawGeometry(null, new Pen(brush, Math.Max(0, stroke.StrokeThickness)) { LineJoin = join }, geometry);
+                drawingContext.DrawGeometry(null, new Pen(brush, Math.Max(0, stroke.StrokeThickness)) { LineJoin = join }, shape);
             }
-            if(richText)foreach(var entry in painted)drawingContext.DrawText(entry.Text,entry.Position);
-            else drawingContext.DrawGeometry(foreground, null, geometry);
+            }
+            if(limited)
+            {
+                foreach(var entry in painted)
+                {
+                    if(entry.Visible==0)continue;
+                    var shape=entry.Text.BuildGeometry(entry.Position);
+                    var partial=entry.Visible<entry.Length;
+                    if(partial)
+                    {
+                        var clip=entry.Text.BuildHighlightGeometry(entry.Position,0,entry.Visible);
+                        if(clip is null)continue;
+                        drawingContext.PushClip(clip);
+                    }
+                    DrawStrokes(shape);
+                    drawingContext.DrawText(entry.Text,entry.Position);
+                    if(partial)drawingContext.Pop();
+                }
+            }
+            else
+            {
+                DrawStrokes(geometry);
+                if(richText)foreach(var entry in painted)drawingContext.DrawText(entry.Text,entry.Position);
+                else drawingContext.DrawGeometry(foreground, null, geometry);
+            }
         }
     }
 
@@ -1752,7 +1821,7 @@ public static class GuiRenderService
         var container = new Grid { Background = BackgroundFor(node), ClipToBounds = true };
         var viewport = new Viewport3D { ClipToBounds = true };
         var allNodes = GameProjectStore.Flatten(project).ToArray();
-        var camera = allNodes.FirstOrDefault(item => item.Id == node.ViewportCurrentCameraId && item.Type == "Camera");
+        var camera = allNodes.FirstOrDefault(item => item.Id == node.ViewportCurrentCameraId && item.Type is ("Camera" or "ViewportCamera"));
         if (camera is null) return container;
         var cameraPosition = camera.Position;
         var rotation = camera.Rotation;
@@ -1766,6 +1835,23 @@ public static class GuiRenderService
             UpDirection = new Vector3D(0, 1, 0),
             FieldOfView = Math.Clamp(camera.FieldOfView, 10, 120)
         };
+        if(camera.Type=="ViewportCamera"&&LocalViewportCameraMath.TryFrame(camera,out var authored))
+        {
+            var authoredCamera=new PerspectiveCamera
+            {
+                Position=new Point3D(authored[0],authored[1],authored[2]),
+                LookDirection=new Vector3D(-authored[5],-authored[8],-authored[11]),
+                UpDirection=new Vector3D(authored[4],authored[7],authored[10]),
+                FieldOfView=Math.Clamp(camera.FieldOfView,1,120)
+            };
+            viewport.Camera=authoredCamera;
+            viewport.SizeChanged+=(_,_) =>
+            {
+                if(viewport.ActualWidth<=0||viewport.ActualHeight<=0)return;
+                double horizontal=2*Math.Atan(Math.Tan(camera.FieldOfView*Math.PI/360)*viewport.ActualWidth/viewport.ActualHeight)*180/Math.PI;
+                authoredCamera.FieldOfView=Math.Clamp(horizontal,1,179);
+            };
+        }
         var scene = new Model3DGroup();
         scene.Children.Add(new AmbientLight(Color.FromRgb(120, 120, 120)));
         scene.Children.Add(new DirectionalLight(Colors.White, new Vector3D(-.5, -1, -.7)));

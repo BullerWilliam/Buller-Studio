@@ -50,3 +50,10 @@ VM's math library (C fmod and radians-per-degree conversion), independently
 implemented using managed double-precision remainder and arithmetic.
 Source: https://github.com/luau-lang/luau/blob/master/VM/src/lmathlib.cpp
 Consulted 2026-12-24; the same MIT license applies.
+
+LuaX string.gsub string replacement escape checking and implicit first capture
+were checked against the Luau VM's add_s replacement rules. Matching itself
+continues using the underlying local interpreter, not a port of the Luau
+pattern engine.
+Source: https://github.com/luau-lang/luau/blob/master/VM/src/lstrlib.cpp
+Consulted 2026-12-24; the same MIT license applies.

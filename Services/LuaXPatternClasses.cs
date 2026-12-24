@@ -17,7 +17,7 @@ public sealed partial class LuaXRuntime
         });
         var factory = script.DoString("""
             local type, tonumber, tostring, error = type, tonumber, tostring, error
-            return function(native, transform, find, plainFind, substitute)
+            return function(native, transform, find, plainFind, substitute, replacementText)
                 if find then
                     return function(s, p, init, plain)
                         if plain then return plainFind(s, p, init) end
@@ -33,7 +33,17 @@ public sealed partial class LuaXRuntime
                             transform(p)
                             return tostring(s), 0
                         end
-                        return native(s, transform(p), replacement, limit)
+                        local pattern=transform(p)
+                        if type(replacement)=='string' then
+                            local normalized,invalid=replacementText(pattern,replacement)
+                            if invalid then
+                                local _,matches=native(s,pattern,'',limit)
+                                if matches>0 then error(invalid) end
+                                return tostring(s),0
+                            end
+                            replacement=normalized
+                        end
+                        return native(s, pattern, replacement, limit)
                     end
                 end
                 return function(s, p, ...)
@@ -41,12 +51,55 @@ public sealed partial class LuaXRuntime
                 end
             end
             """);
+        var replacementText = DynValue.NewCallback((_, args) => NormalizeGsubReplacement(args[0].String, args[1].String));
         foreach (var member in new[] { "find", "match", "gmatch", "gsub" })
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub")));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText));
         }
+    }
+
+    private static DynValue NormalizeGsubReplacement(string pattern, string replacement)
+    {
+        if (!replacement.Contains('%')) return DynValue.NewString(replacement);
+        int captures = 0;
+        for (int i = 0; i < pattern.Length; i++)
+        {
+            char c = pattern[i];
+            if (c == '%' && i + 1 < pattern.Length)
+            {
+                char escaped = pattern[++i];
+                if (escaped == 'b') i = Math.Min(i + 2, pattern.Length - 1);
+                continue;
+            }
+            if (c == '[')
+            {
+                if (i + 1 < pattern.Length && pattern[i + 1] == '^') i++;
+                do
+                {
+                    i++;
+                    if (i < pattern.Length && pattern[i] == '%' && i + 1 < pattern.Length) i++;
+                } while (i + 1 < pattern.Length && pattern[i + 1] != ']');
+                if (i + 1 < pattern.Length && pattern[i + 1] == ']') i++;
+                continue;
+            }
+            if (c == '(') captures++;
+        }
+        var text = new StringBuilder(replacement.Length);
+        for (int i = 0; i < replacement.Length; i++)
+        {
+            char c = replacement[i];
+            text.Append(c);
+            if (c != '%') continue;
+            if (++i == replacement.Length || replacement[i] is not ('%' or >= '0' and <= '9'))
+                return DynValue.NewTuple(DynValue.NewString(replacement), DynValue.NewString("invalid use of '%' in replacement string"));
+            char code = replacement[i];
+            if (code is >= '1' and <= '9' && code - '0' > Math.Max(captures, 1))
+                return DynValue.NewTuple(DynValue.NewString(replacement), DynValue.NewString("invalid capture index in replacement string"));
+            text.Append(captures == 0 && code == '1' ? '0' : code);
+        }
+        return DynValue.NewString(text.ToString());
     }
 
     private static DynValue FindPlainLuauString(CallbackArguments args)

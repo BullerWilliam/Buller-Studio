@@ -33,6 +33,7 @@ public sealed partial class LuaXRuntime
         var before=LocalGuiState(node);
         node.GuiInteractable=value.Boolean;
         if(!node.GuiInteractable && localGuiSecondaryPressedId==node.Id)CancelLocalGuiSecondaryPress();
+        if(!node.GuiInteractable && localGuiPrimaryPressedId==node.Id)CancelLocalGuiPrimaryPress();
         localGuiInteractionStates.Remove(node.Id);
         NotifyPropertyChanged(node,"Interactable",DynValue.NewBoolean(node.GuiInteractable));
         var after=LocalGuiState(node);
