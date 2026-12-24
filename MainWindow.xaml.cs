@@ -2781,6 +2781,7 @@ public partial class MainWindow : Window
             AddCheckField("TextScaled", node.TextScaled);
             if(node.Type is "TextLabel" or "TextButton")
             {
+                AddCheckField("RichText",node.GuiRichText);
                 AddComboField("TextTruncate",["None","AtEnd","SplitWord"],node.TextTruncate);
                 AddTextField("LineHeight",node.TextLineHeight.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
@@ -5271,6 +5272,7 @@ public partial class MainWindow : Window
         if (property == "Massless" && SceneNodeTypes.IsBasePart(target)) target.Massless = box.IsChecked == true;
         if (property == "CustomPhysicalPropertiesEnabled" && SceneNodeTypes.IsBasePart(target))
             target.CustomPhysicalProperties = box.IsChecked == true ? target.CustomPhysicalProperties ?? PhysicalPropertiesService.GetMaterialDefaults(target.Material) : null;
+        if (property == "RichText" && target.Type is ("TextLabel" or "TextButton")) target.GuiRichText=box.IsChecked==true;
         if (property == "RichText" && target.Type == "GetTextBoundsParams") (target.TextBoundsParameters ??= new TextBoundsParametersData()).RichText = box.IsChecked == true;
         if (property == "TailVisible" && target.Type == "BubbleChatMessageProperties") (target.ChatMessageProperties ??= new ChatMessagePropertiesData()).TailVisible = box.IsChecked == true;
         if (target.Type == "HumanoidDescription" && HumanoidDescriptionData.Booleans.Contains(property)) (target.HumanoidDescription ??= new HumanoidDescriptionData()).BooleanValues[property] = box.IsChecked == true;
@@ -7494,6 +7496,7 @@ public partial class MainWindow : Window
         if (node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox") members.Add("ClipsDescendants");
         if (node.Type == "ScrollingFrame") members.AddRange(["CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageTransparency", "ScrollBarImageColor3", "ScrollingEnabled", "ScrollingDirection"]);
         if (node.Type is "CanvasGroup" or "UICanvasGroup") members.AddRange(["GroupTransparency", "GroupColor3"]);
+        if (node.Type is "TextLabel" or "TextButton") members.AddRange(["RichText","ContentText"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.AddRange(["Text", "TextColor", "TextColor3", "TextSize", "TextTransparency", "TextStrokeColor3", "TextStrokeTransparency", "TextScaled", "Font", "FontFace", "TextDirection", "TextXAlignment", "TextYAlignment"]);
         if (node.Type is "TextLabel" or "TextButton" or "TextBox") members.Add("TextWrapped");
         if(node.Type is "TextLabel" or "TextButton")members.AddRange(["TextTruncate","LineHeight"]);

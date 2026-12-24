@@ -2590,6 +2590,20 @@
           "Fresh managed backpack from own gear and starter pack on spawn/respawn, valid hierarchy, no external player service."
         ]
       }
+    },
+    {
+      "id": "local-rich-text-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalRichTextSmoke/LocalRichTextSmoke.csproj",
+      "source": "SmokeTests/LocalRichTextSmoke/Program.cs",
+      "coverage": {
+        "TextLabel": [
+          "Actual persistent RichText/ContentText and bounded local XML markup parsing; styled WPF rendering fixture compile only, no full tag or native parity."
+        ],
+        "TextButton": [
+          "Actual persistent RichText/ContentText and bounded local XML markup parsing; styled WPF rendering fixture compile only, no full tag or native parity."
+        ]
+      }
     }
   ]
 }

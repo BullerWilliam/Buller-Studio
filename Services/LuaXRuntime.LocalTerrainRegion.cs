@@ -77,6 +77,11 @@ public sealed partial class LuaXRuntime
             target[(x+corner.X,y+corner.Y,z+corner.Z)]=material;
         }
         var removals=pasteEmpty?cells.Where(pair=>data.Contains(pair.Key.X-corner.X,pair.Key.Y-corner.Y,pair.Key.Z-corner.Z)&&!target.ContainsKey(pair.Key)).Select(pair=>pair.Value).ToArray():[];
+        ApplyLocalTerrainCells(terrain,cells,target,removals);
+    }
+    private void ApplyLocalTerrainCells(SceneNode terrain,Dictionary<(int X,int Y,int Z),SceneNode> cells,
+        Dictionary<(int X,int Y,int Z),string> target,SceneNode[] removals)
+    {
         int additions=target.Keys.Count(k=>!cells.ContainsKey(k));
         if(cells.Count-removals.Length+additions>MaxTerrainCells)throw new ScriptRuntimeException("The local terrain cell limit would be exceeded.");
         foreach(var removed in removals)DestroyInstance(removed,notifyParentChange:false,refreshParent:false);

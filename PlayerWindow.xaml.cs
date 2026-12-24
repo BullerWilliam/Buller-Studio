@@ -87,6 +87,8 @@ public partial class PlayerWindow : Window
     {
         InitializeComponent();
         GameGuiCanvas.SizeChanged += (_, _) => RefreshGameGui();
+        GameGuiCanvas.AddHandler(Mouse.MouseWheelEvent, new MouseWheelEventHandler((_, args) =>
+            runtime?.NotifyLocalPointerWheel(args.Delta, args.Handled)), true);
         this.project = project;
         GameProjectStore.EnsureProject(project);
         project.Players.Children.RemoveAll(node => node.Type == "Player" && node.Name == "LocalPlayer");
@@ -163,7 +165,7 @@ public partial class PlayerWindow : Window
                 }
                 if (LegacyAnnouncementService.IsAnnouncement(node)) { RefreshLegacyAnnouncements(); return; }
                 if (node.Type == "Sound") return;
-                if (property == "GuiState") return;
+                if (property is "GuiState" or "ContentText") return;
                 var isGuiNode = node.Id == project.Gui.Id
                     || GameProjectStore.Flatten(project.Gui.Children).Any(guiNode => guiNode.Id == node.Id)
                     || node.Id == playerGui.Id
@@ -1227,6 +1229,7 @@ public partial class PlayerWindow : Window
     {
         renderer.SetCameraOrbit(0, 0, e.Delta > 0 ? -1 : 1, project);
         e.Handled = true;
+        runtime?.NotifyLocalPointerWheel(e.Delta, e.Handled);
     }
 
     private void Viewport_MouseDown3D(object sender, RoutedEventArgs e)

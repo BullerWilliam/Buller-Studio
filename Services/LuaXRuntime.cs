@@ -343,6 +343,7 @@ public sealed partial class LuaXRuntime
         ResetTextBoxFocusSignals();
         ResetWindowFocusListeners();
         ResetJumpRequestListeners();
+        ResetLocalPointerActionListeners();
         DisconnectCallbacksInRegistry(guiTextFocusCallbacks);
         guiTextFocusCallbacks.Clear();
         DisconnectCallbacksInRegistry(promptTriggeredCallbacks);
@@ -827,6 +828,7 @@ public sealed partial class LuaXRuntime
         InstallRobloxGlobalClocks();
         InstallLuauRandom();
         InstallLuauSelect();
+        InstallLuauRawIteration();
         InstallLuauTable();
         InstallLuauBit32();
         InstallLuauString();
@@ -4371,6 +4373,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalListFlexMember(node,name)) return GetLocalListFlex(node,name);
             if (IsLocalPageCurrentMember(node,name)) return GetLocalCurrentPage(node);
             if (IsLocalGuiBorderModeMember(node,name)) return DynValue.NewString(node.GuiBorderMode);
+            if (IsLocalRichTextMember(node,name)) return GetLocalRichText(node,name);
             if (IsLocalTextDirectionMember(node,name)) return DynValue.NewString(node.GuiTextDirection);
             if (IsLocalGuiDragDirectionMember(node,name)) return GetLocalGuiDragDirection(node,name);
             if (IsLocalTextStrokeMember(node,name)) return GetLocalTextStroke(node,name);
@@ -4434,6 +4437,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalListFlexMember(node,args[1].String)) return SetLocalListFlex(node,args[1].String,args[2]);
                 if (IsLocalPageCurrentMember(node,args[1].String)) throw new ScriptRuntimeException("CurrentPage is read-only.");
                 if (IsLocalGuiBorderModeMember(node,args[1].String)) return SetLocalGuiBorderMode(node,args[2]);
+                if (IsLocalRichTextMember(node,args[1].String)) return SetLocalRichText(node,args[1].String,args[2]);
                 if (IsLocalTextDirectionMember(node,args[1].String)) return SetLocalTextDirection(node,args[2]);
                 if (IsLocalGuiDragDirectionMember(node,args[1].String)) return SetLocalGuiDragDirection(node,args[1].String,args[2]);
                 if (IsLocalTextStrokeMember(node,args[1].String)) return SetLocalTextStroke(node,args[1].String,args[2]);
@@ -4612,9 +4616,11 @@ public sealed partial class LuaXRuntime
     private void InstallTerrainApi(SceneNode terrain, Table instance)
     {
         InstallLocalTerrainRegionApi(terrain,instance);
+        InstallCanonicalTerrainApi(terrain,instance);
         instance.Set("FillBlock", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(terrain, args);
+            if(args.Count>index&&IsTypedValue(args[index],"CFrame"))return FillCanonicalTerrainShape(terrain,args,index,"Block");
             if (args.Count <= index + 1 || !IsTypedValue(args[index], "Vector3") || !IsTypedValue(args[index + 1], "Vector3")) return DynValue.Nil;
             var position = ReadVector(args[index], [float.NaN, float.NaN, float.NaN]);
             var size = ReadVector(args[index + 1], [float.NaN, float.NaN, float.NaN]);
@@ -4640,6 +4646,7 @@ public sealed partial class LuaXRuntime
         instance.Set("FillCylinder", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(terrain, args);
+            if(args.Count>index&&IsTypedValue(args[index],"CFrame"))return FillCanonicalTerrainShape(terrain,args,index,"Cylinder");
             if (args.Count <= index + 2 || !IsTypedValue(args[index], "Vector3") || !IsTypedValue(args[index + 1], "Vector3")
                 || !IsTypedValue(args[index + 2], "Vector3")) return DynValue.Nil;
             var position = ReadVector(args[index], [float.NaN, float.NaN, float.NaN]);
@@ -4656,6 +4663,7 @@ public sealed partial class LuaXRuntime
         instance.Set("FillWedge", DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(terrain, args);
+            if(args.Count>index&&IsTypedValue(args[index],"CFrame"))return FillCanonicalTerrainShape(terrain,args,index,"Wedge");
             if (args.Count <= index + 2 || !IsTypedValue(args[index], "Vector3") || !IsTypedValue(args[index + 1], "Vector3")
                 || !IsTypedValue(args[index + 2], "Vector3")) return DynValue.Nil;
             var position = ReadVector(args[index], [float.NaN, float.NaN, float.NaN]);
@@ -4852,7 +4860,7 @@ public sealed partial class LuaXRuntime
             ? playing.Boolean : node.Playing && !node.SoundPaused;
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
-        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalTextDirectionMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded") ||
         name == "GetActor" || node.Type == "Actor" && name is ("BindToMessage" or "SendMessage") ||
@@ -4921,7 +4929,7 @@ public sealed partial class LuaXRuntime
         || AvatarRuleData.Field(node, name) is not null
         || StyleReferenceProperty(node, name) is not null || node.Type == "StyleSheet" && name is ("GetDerives" or "SetDerives")
         || LocalAccoutrementProperty(node,name) is not null
-        || IsLocalTerrainRegionProperty(node,name)||node.Type=="Terrain"&&name is ("CopyRegion" or "PasteRegion" or "CountCells")
+        || IsLocalTerrainRegionProperty(node,name)||node.Type=="Terrain"&&name is ("CopyRegion" or "PasteRegion" or "CountCells" or "FillBlock" or "FillCylinder" or "FillWedge" or "FillRegion")
         || LocalChatWindowData.Property(node,name) is not null
         || LocalAnimationPlayerData.Property(node,name) is not null || node.Type=="AnimationPlayer"&&(LocalAnimationPlayerData.Methods.Contains(name)||LocalAnimationPlayerData.Events.Contains(name))
         || LocalChatProperty(node,name) is not null || node.Type=="TextChatCommand"&&name=="Triggered" || node.Type=="TextChannel"&&name is ("SendAsync" or "AddUserAsync" or "DisplaySystemMessage" or "MessageReceived") || node.Type=="TextChatService"&&name is ("SendingMessage" or "MessageReceived")
@@ -6326,6 +6334,7 @@ public sealed partial class LuaXRuntime
         service.Set("WindowFocused", DynValue.NewTable(CreateWindowFocusSignal("WindowFocused")));
         service.Set("WindowFocusReleased", DynValue.NewTable(CreateWindowFocusSignal("WindowFocusReleased")));
         service.Set("JumpRequest", DynValue.NewTable(CreateJumpRequestSignal()));
+        service.Set("PointerAction", DynValue.NewTable(CreateLocalPointerActionSignal()));
         InstallLocalInputCapabilityProperties(service);
         InstallInputDeviceStateMethods(service);
         InstallLocalKeyCodeLabelMethod(service);
@@ -8297,6 +8306,7 @@ public sealed partial class LuaXRuntime
         RemoveCallbacksOwnedBy(scriptIds, textBoxFocusServiceCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, windowFocusCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, jumpRequestCallbacks);
+        RemoveCallbacksOwnedBy(scriptIds, localPointerActionCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, promptTriggeredCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, promptEventCallbacks);
         RemoveCallbacksOwnedBy(scriptIds, proximityPromptServiceCallbacks);
@@ -9184,7 +9194,7 @@ public sealed partial class LuaXRuntime
         if(IsLocalTerrainRegionProperty(node,normalizedProperty))return;
         if(LocalChatWindowData.Property(node,normalizedProperty) is not null)return;
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
-        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
+        if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
             || normalizedProperty == "value" && UsesVirtualValue(node) || node.Type == "Seat" && normalizedProperty == "disabled"
@@ -9603,6 +9613,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalListFlexMember(node,property)) return SetLocalListFlex(node,property,value);
         if (IsLocalPageCurrentMember(node,property)) throw new ScriptRuntimeException("CurrentPage is read-only.");
         if (IsLocalGuiBorderModeMember(node,property)) return SetLocalGuiBorderMode(node,value);
+        if (IsLocalRichTextMember(node,property)) return SetLocalRichText(node,property,value);
         if (IsLocalTextDirectionMember(node,property)) return SetLocalTextDirection(node,value);
         if (IsLocalGuiDragDirectionMember(node,property)) return SetLocalGuiDragDirection(node,property,value);
         if (IsLocalTextStrokeMember(node,property)) return SetLocalTextStroke(node,property,value);
@@ -9616,6 +9627,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPlayerIdentityProperty(node, property)) throw new ScriptRuntimeException("Local player identity is read-only.");
         if (IsLocalServiceLocaleProperty(node,property)) throw new ScriptRuntimeException("Local service locale properties are read-only.");
         var normalized = property.ToLowerInvariant();
+        var priorContent=normalized=="text" && node.Type is ("TextLabel" or "TextButton")?LocalContentText(node,node.Text):null;
         if(LocalMotorData.Property(node,property) is {} motorProperty)return SetLocalMotorProperty(node,motorProperty,value);
         if(LocalJointFrameMath.FrameName(node,property) is not null)return SetLocalJointFrameProperty(node,property,value);
         if (IsPoseTransformMember(node, property)) return SetPoseTransformProperty(node, property, value);
@@ -11688,6 +11700,8 @@ public sealed partial class LuaXRuntime
             || priorRotation is not null && !priorRotation.SequenceEqual(node.Rotation);
         if (transformChanged) MarkScriptDrivenTransform(node);
         NotifyPropertyChanged(node, property, value);
+        if(priorContent is not null && priorContent!=LocalContentText(node,node.Text))
+            NotifyPropertyChanged(node,"ContentText",DynValue.NewString(LocalContentText(node,node.Text)));
         if (transformChanged && SceneNodeTypes.IsBasePart(node)) NotifyPropertyChanged(node, "CFrame", GetBasePartCFrame(node));
         return DynValue.Nil;
     }
@@ -12182,6 +12196,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalListFlexMember(node,property)) return GetLocalListFlex(node,property);
         if (IsLocalPageCurrentMember(node,property)) return GetLocalCurrentPage(node);
         if (IsLocalGuiBorderModeMember(node,property)) return DynValue.NewString(node.GuiBorderMode);
+        if (IsLocalRichTextMember(node,property)) return GetLocalRichText(node,property);
         if (IsLocalTextDirectionMember(node,property)) return DynValue.NewString(node.GuiTextDirection);
         if (IsLocalGuiDragDirectionMember(node,property)) return GetLocalGuiDragDirection(node,property);
         if (IsLocalTextStrokeMember(node,property)) return GetLocalTextStroke(node,property);
@@ -15260,7 +15275,12 @@ public sealed partial class LuaXRuntime
                     Assign(node, "MaxLength", node.TrailMaxLength, (float)Math.Clamp(instance.Get("MaxLength").Number, 0, 10000), value => node.TrailMaxLength = value);
             }
             if (instance.Get("Texture").CastToString() is { } texture) Assign(node, "Texture", node.Texture, texture, value => node.Texture = value);
-            if (instance.Get("Text").CastToString() is { } text) Assign(node, "Text", node.Text, text, value => node.Text = value);
+            if (instance.Get("Text").CastToString() is { } text)
+            {
+                if(node.Type is ("TextLabel" or "TextButton") && node.Text!=text
+                    && LocalContentText(node,node.Text)!=LocalContentText(node,text))MarkChanged(node,"ContentText");
+                Assign(node,"Text",node.Text,text,value=>node.Text=value);
+            }
             if (node.Type == "TextBox" && instance.Get("PlaceholderText").CastToString() is { } placeholderText)
                 Assign(node, "PlaceholderText", node.PlaceholderText, placeholderText, value => node.PlaceholderText = value);
             if (node.Type == "TextBox")

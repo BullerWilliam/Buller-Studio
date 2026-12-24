@@ -9,6 +9,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Media3D;
 using System.Windows.Input;
 using System.Windows.Data;
+using System.Windows.Documents;
 using System.Globalization;
 using System.Text.Json;
 using MeshBuilder = HelixToolkit.SharpDX.Core.MeshBuilder;
@@ -179,13 +180,24 @@ public static class GuiRenderService
         return (0, 0, false);
     }
 
-    private static TextBlock CopyTextMeasurement(TextBlock source) => new()
+    private static TextBlock CopyTextMeasurement(TextBlock source)
     {
-        Text = source.Text, FontFamily = source.FontFamily, FontStyle = source.FontStyle, FontWeight = source.FontWeight,
-        FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
-        TextWrapping = source.TextWrapping, TextTrimming = TextTrimming.None, LineHeight = source.LineHeight,
-        LineStackingStrategy = source.LineStackingStrategy
-    };
+        var probe=new TextBlock
+        {
+            Text = source.Text, FontFamily = source.FontFamily, FontStyle = source.FontStyle, FontWeight = source.FontWeight,
+            FontStretch = source.FontStretch, FontSize = source.FontSize, FlowDirection = source.FlowDirection,
+            TextWrapping = source.TextWrapping, TextTrimming = TextTrimming.None, LineHeight = source.LineHeight,
+            LineStackingStrategy = source.LineStackingStrategy
+        };
+        if(source.Inlines.OfType<Run>().Any())
+        {
+            probe.Inlines.Clear();
+            foreach(var run in source.Inlines.OfType<Run>())
+                probe.Inlines.Add(new Run(run.Text){FontWeight=run.FontWeight,FontStyle=run.FontStyle,FontSize=run.FontSize,
+                    FontFamily=run.FontFamily,TextDecorations=run.TextDecorations});
+        }
+        return probe;
+    }
 
     private static TextBlock CreateControlMeasurement(Control source, string text, TextWrapping wrapping) => new()
     {
@@ -1018,7 +1030,32 @@ public static class GuiRenderService
     private static FlowDirection NativeTextFlow(string direction,string text)=>LocalGuiTextDirection.IsRightToLeft(direction,text)
         ?FlowDirection.RightToLeft:FlowDirection.LeftToRight;
 
-    private static void ApplyGuiTypeface(FrameworkElement element,SceneNode node)
+    private static TextDecorationCollection RichDecorations(LocalRichText.Style style)
+    {
+        var result=new TextDecorationCollection();
+        if(style.Underline)result.Add(TextDecorations.Underline[0]);
+        if(style.Strike)result.Add(TextDecorations.Strikethrough[0]);
+        return result;
+    }
+
+    private static Brush RichForeground(string color,double transparency)
+        =>new SolidColorBrush(WithTransparency(ColorFrom(color,Colors.White),(float)transparency));
+
+    private static void ApplyRichRuns(TextBlock block,LocalRichText.Document document,bool colors,double transparency)
+    {
+        block.Inlines.Clear();
+        foreach(var segment in document.Segments)
+        {
+            var run=new Run(segment.Text);
+            if(segment.Style.Bold)run.FontWeight=FontWeights.Bold;
+            if(segment.Style.Italic)run.FontStyle=FontStyles.Italic;
+            if(segment.Style.Underline||segment.Style.Strike)run.TextDecorations=RichDecorations(segment.Style);
+            if(colors&&segment.Style.Color is { } color)run.Foreground=RichForeground(color,transparency);
+            block.Inlines.Add(run);
+        }
+    }
+
+    private static void ApplyGuiTypeface(FrameworkElement element,SceneNode node,bool richColors=true)
     {
         var face=node.GuiFontFace??new();
         if(!LocalTextFontMap.TryNativeFont(face,out var family,out var weight,out var italic))
@@ -1032,6 +1069,8 @@ public static class GuiRenderService
                     text.FontFamily=typeface.FontFamily;
                     text.FontWeight=typeface.Weight;
                     text.FontStyle=typeface.Style;
+                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))
+                        ApplyRichRuns(text,LocalRichText.Parse(node.Text),richColors,node.TextTransparency);
                     text.FlowDirection=NativeTextFlow(node.GuiTextDirection,text.Text);
                     if(LocalLineHeightMultiplier(node)>1)
                     {
@@ -1049,6 +1088,7 @@ public static class GuiRenderService
                 case StrokeTextVisual stroke:
                     stroke.SetTypeface(typeface);
                     stroke.SetTextDirection(node.GuiTextDirection);
+                    if(node.GuiRichText && node.Type is ("TextLabel" or "TextButton"))stroke.SetRichText(node.TextTransparency);
                     break;
                 case Panel panel:
                     foreach(var panelChild in panel.Children.OfType<FrameworkElement>())Apply(panelChild);
@@ -1107,7 +1147,7 @@ public static class GuiRenderService
                 IsHitTestVisible = false
             };
         }
-        if(shadow.ShadowMode=="Text")ApplyGuiTypeface(visual,parent);
+        if(shadow.ShadowMode=="Text")ApplyGuiTypeface(visual,parent,false);
         if (blur > 0) visual.Effect = new BlurEffect { Radius = blur };
         Canvas.SetLeft(visual, offsetX - (shadow.ShadowInset ? 0 : spreadX));
         Canvas.SetTop(visual, offsetY - (shadow.ShadowInset ? 0 : spreadY));
@@ -1302,6 +1342,8 @@ public static class GuiRenderService
         private readonly IReadOnlyList<SceneNode> strokes;
         private string text;
         private string textDirection="Auto";
+        private bool richText;
+        private double textTransparency;
         private Typeface typeface=new(SystemFonts.MessageFontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
 
         public StrokeTextVisual(string text, double fontSize, double width, double height, bool wraps, Brush foreground, IReadOnlyList<SceneNode> strokes, TextAlignment horizontal, VerticalAlignment vertical,TextTrimming trimming=TextTrimming.None,double lineHeightMultiplier=1)
@@ -1320,14 +1362,30 @@ public static class GuiRenderService
             IsHitTestVisible = false;
         }
 
-        public TextBlock CreateMeasurementProbe() => new()
+        public TextBlock CreateMeasurementProbe()
         {
-            Text = text, FontFamily = typeface.FontFamily, FontWeight=typeface.Weight, FontStyle=typeface.Style, FontSize = fontSize,
-            TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None,
-            FlowDirection=NativeTextFlow(textDirection,text),
-            LineHeight=lineHeightMultiplier>1?typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier:double.NaN,
-            LineStackingStrategy=lineHeightMultiplier>1?LineStackingStrategy.BlockLineHeight:LineStackingStrategy.MaxHeight
-        };
+            var probe=new TextBlock
+            {
+                Text = text, FontFamily = typeface.FontFamily, FontWeight=typeface.Weight, FontStyle=typeface.Style, FontSize = fontSize,
+                TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.None,
+                FlowDirection=NativeTextFlow(textDirection,text),
+                LineHeight=lineHeightMultiplier>1?typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier:double.NaN,
+                LineStackingStrategy=lineHeightMultiplier>1?LineStackingStrategy.BlockLineHeight:LineStackingStrategy.MaxHeight
+            };
+            if(richText)
+            {
+                ApplyRichRuns(probe,LocalRichText.Parse(text),false,textTransparency);
+                probe.FlowDirection=NativeTextFlow(textDirection,probe.Text);
+            }
+            return probe;
+        }
+
+        public void SetRichText(double transparency)
+        {
+            richText=true;
+            textTransparency=transparency;
+            InvalidateVisual();
+        }
 
         public void SetTypeface(Typeface value)
         {
@@ -1351,12 +1409,33 @@ public static class GuiRenderService
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            FormattedText Format(string value,double height)
+            var document=richText?LocalRichText.Parse(text):null;
+            var rendered=document?.Text??text;
+            var painted=new List<(FormattedText Text,Point Position)>();
+            FormattedText Format(string value,double height,int offset=0)
             {
                 var formatted=new FormattedText(value,System.Globalization.CultureInfo.CurrentCulture,NativeTextFlow(textDirection,value),
                     typeface,fontSize,foreground,VisualTreeHelper.GetDpi(this).PixelsPerDip)
                     {MaxTextHeight=Math.Max(1,height)};
                 if(lineHeightMultiplier>1)formatted.LineHeight=typeface.FontFamily.LineSpacing*fontSize*lineHeightMultiplier;
+                if(document is not null)
+                {
+                    var position=0;
+                    foreach(var segment in document.Segments)
+                    {
+                        var start=Math.Max(position,offset);
+                        var end=Math.Min(position+segment.Text.Length,offset+value.Length);
+                        if(end>start)
+                        {
+                            var index=start-offset;var count=end-start;
+                            if(segment.Style.Bold)formatted.SetFontWeight(FontWeights.Bold,index,count);
+                            if(segment.Style.Italic)formatted.SetFontStyle(FontStyles.Italic,index,count);
+                            if(segment.Style.Underline||segment.Style.Strike)formatted.SetTextDecorations(RichDecorations(segment.Style),index,count);
+                            if(segment.Style.Color is { } color)formatted.SetForegroundBrush(RichForeground(color,textTransparency),index,count);
+                        }
+                        position+=segment.Text.Length;
+                    }
+                }
                 return formatted;
             }
             Geometry geometry;
@@ -1364,10 +1443,12 @@ public static class GuiRenderService
             {
                 var lines=new List<FormattedText>();
                 var usedHeight=0d;
-                foreach(var line in text.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))
+                var offset=0;
+                foreach(var line in rendered.Replace("\r\n","\n").Replace('\r','\n').Split('\n'))
                 {
                     if(usedHeight>=ActualHeight)break;
-                    var formatted=Format(line.Length==0?" ":line,ActualHeight-usedHeight);
+                    var formatted=Format(line.Length==0?" ":line,ActualHeight-usedHeight,offset);
+                    offset+=line.Length+1;
                     formatted.MaxTextWidth=Math.Max(1,ActualWidth);
                     formatted.MaxLineCount=1;
                     formatted.Trimming=trimming;
@@ -1381,14 +1462,16 @@ public static class GuiRenderService
                 var y=vertical==VerticalAlignment.Bottom?spare:vertical==VerticalAlignment.Center?spare*.5:0;
                 foreach(var line in lines)
                 {
-                    group.Children.Add(line.BuildGeometry(new Point(0,y)));
+                    var position=new Point(0,y);
+                    group.Children.Add(line.BuildGeometry(position));
+                    painted.Add((line,position));
                     y+=line.Height;
                 }
                 geometry=group;
             }
             else
             {
-                var formatted=Format(text,ActualHeight);
+                var formatted=Format(rendered,ActualHeight);
                 if(trimming!=TextTrimming.None)formatted.Trimming=trimming;
                 formatted.MaxTextWidth=wraps?Math.Max(1,ActualWidth):Math.Max(1,formatted.WidthIncludingTrailingWhitespace);
                 formatted.TextAlignment=wraps?horizontal:TextAlignment.Left;
@@ -1396,7 +1479,9 @@ public static class GuiRenderService
                 var left=wraps?0:horizontal==TextAlignment.Right?spareWidth:horizontal==TextAlignment.Center?spareWidth*.5:0;
                 var spareHeight=Math.Max(0,ActualHeight-formatted.Height);
                 var top=vertical==VerticalAlignment.Bottom?spareHeight:vertical==VerticalAlignment.Center?spareHeight*.5:0;
-                geometry=formatted.BuildGeometry(new Point(left,top));
+                var position=new Point(left,top);
+                geometry=formatted.BuildGeometry(position);
+                painted.Add((formatted,position));
             }
             foreach (var stroke in strokes.OrderBy(child => child.ZIndex))
             {
@@ -1411,7 +1496,8 @@ public static class GuiRenderService
                 };
                 drawingContext.DrawGeometry(null, new Pen(brush, Math.Max(0, stroke.StrokeThickness)) { LineJoin = join }, geometry);
             }
-            drawingContext.DrawGeometry(foreground, null, geometry);
+            if(richText)foreach(var entry in painted)drawingContext.DrawText(entry.Text,entry.Position);
+            else drawingContext.DrawGeometry(foreground, null, geometry);
         }
     }
 

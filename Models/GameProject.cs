@@ -550,6 +550,7 @@ public sealed class SceneNode
     public string TextColor { get; set; } = "#FFFFFF";
     public string TextTruncate { get; set; } = "None";
     public string GuiTextDirection { get; set; } = "Auto";
+    public bool GuiRichText { get; set; }
     public float TextLineHeight { get; set; } = 1;
     public string TextXAlignment { get; set; } = "Center";
     public string TextYAlignment { get; set; } = "Center";
