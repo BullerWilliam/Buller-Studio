@@ -428,6 +428,7 @@ public static class GameProjectStore
         {
             node.Children ??= [];
             node.StyleQuery?.Normalize();
+            node.BuoyancySensor?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
@@ -1242,7 +1243,7 @@ public static class GameProjectStore
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalControllerData.IsControllerNode(source) || LocalControllerData.IsControllerNode(destinationParent)) return LocalControllerData.CanParent(source, destinationParent.Type);
-        if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "ControllerPartSensor" or "BuoyancySensor" || destinationParent.Type is "ControllerPartSensor" or "BuoyancySensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
@@ -1435,7 +1436,7 @@ public static class GameProjectStore
         if (StyleReferenceData.IsReference(destinationParent)) return false;
         if (StyleRuleData.IsStyleBase(source) || StyleRuleData.IsStyleBase(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalControllerData.IsControllerNode(source) || LocalControllerData.IsControllerNode(destinationParent)) return LocalControllerData.CanParent(source, destinationParent.Type);
-        if (source.Type == "ControllerPartSensor" || destinationParent.Type == "ControllerPartSensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
+        if (source.Type is "ControllerPartSensor" or "BuoyancySensor" || destinationParent.Type is "ControllerPartSensor" or "BuoyancySensor") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (source.Type == "IKControl" || destinationParent.Type == "IKControl") return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (LocalAudioGraphData.IsGraphNode(source) || LocalAudioGraphData.IsGraphNode(destinationParent)) return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
         if (AvatarRuleData.IsCategory(source)) return AvatarRuleData.CanAddCategory(source, destinationParent);
@@ -1799,8 +1800,8 @@ public static class GameProjectStore
             && node.Children.All(child => child.Type is ("Animator" or "IKControl") && IsWorkspaceSubtreeCompatible(child, "AnimationController"));
         if (LocalControllerData.IsControllerNode(node)) return LocalControllerData.CanParent(node, parentType);
         if (parentType == "ControllerManager" || parentType is not null && LocalControllerData.ControllerTypes.Contains(parentType)) return false;
-        if (node.Type == "ControllerPartSensor") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
-        if (parentType == "ControllerPartSensor") return false;
+        if (node.Type is "ControllerPartSensor" or "BuoyancySensor") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
+        if (parentType is "ControllerPartSensor" or "BuoyancySensor") return false;
         if (node.Type == "IKControl") return parentType is ("Humanoid" or "AnimationController") && node.Children.Count == 0;
         if (node.Type == "Animator") return parentType is "Humanoid" or "AnimationController" && node.Children.Count == 0;
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;

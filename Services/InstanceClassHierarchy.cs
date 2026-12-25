@@ -8,7 +8,8 @@ internal static class InstanceClassHierarchy
     {
         "Instance" or "Object" => true,
         "ControllerBase" => LocalControllerData.IsController(node),
-        "SensorBase" or "ControllerSensor" => node.Type == "ControllerPartSensor",
+        "SensorBase" => node.Type is "ControllerPartSensor" or "BuoyancySensor",
+        "ControllerSensor" => node.Type == "ControllerPartSensor",
         "StyleBase" => StyleRuleData.IsStyleBase(node),
         "FaceControls" => FaceControlsData.IsFaceControls(node),
         "ClickDetector" => node.Type is "ClickDetector" or "DragDetector",

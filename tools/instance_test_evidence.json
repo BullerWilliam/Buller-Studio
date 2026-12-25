@@ -3340,6 +3340,18 @@
           "Real local graph Output pin/wiring signal, clone and saved data reload. No physical capture or network audio."
         ]
       }
+    },
+    {
+      "id": "buoyancy-sensor-headless",
+      "platform": "headless",
+      "project": "SmokeTests/BuoyancySensorSmoke/BuoyancySensorSmoke.csproj",
+      "source": "SmokeTests/BuoyancySensorSmoke/Program.cs",
+      "coverage": {
+        "BuoyancySensor": [
+          "Actual constructor and SensorBase ancestry; local parent part bounds and water voxel transitions, output event deduplication.",
+          "Manual authored values, explicit properties, clone and saved reload; no native fluid physics parity."
+        ]
+      }
     }
   ]
 }
