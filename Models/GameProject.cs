@@ -154,6 +154,8 @@ public sealed class SceneNode
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Type { get; set; } = "Folder";
     public string Name { get; set; } = "Folder";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long AvatarEffectAssetId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AvatarEffectType { get; set; }
     public bool Archivable { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DataStoreMetadataJson { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public string? LocalizationSourceLocaleId { get; set; }

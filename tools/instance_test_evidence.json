@@ -3841,6 +3841,18 @@
           "Clone and real disk reload of local authoring fields; no graph execution or pose-node pin methods"
         ]
       }
+    },
+    {
+      "id": "avatar-effect-description-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/AvatarEffectDescriptionSmoke/AvatarEffectDescriptionSmoke.csproj",
+      "source": "SmokeTests/AvatarEffectDescriptionSmoke/Program.cs",
+      "coverage": {
+        "AvatarEffectDescription": [
+          "Actual local constructor, valid parent, AssetId safe integer and local AvatarEffectType names, immediate property reads, deduplicated change signals and invalid input rejection",
+          "Clone and real Lua-created scene node SaveAsync/LoadAsync persistence, destruction and destroyed-instance mutation rejection; no remote assets or effect application"
+        ]
+      }
     }
   ]
 }
