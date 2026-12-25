@@ -209,6 +209,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool LocalAccessoryWeld {get;set;}
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalHandleAdornmentData? LocalHandleAdornment { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioGraphData? LocalAudioGraph { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalAudioPlayerData? LocalAudioPlayer { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarRuleData? AvatarRule { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public StyleReferenceData? StyleReference { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AvatarDescriptionPartData? AvatarDescriptionPart { get; set; }

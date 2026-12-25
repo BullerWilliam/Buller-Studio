@@ -63,18 +63,19 @@ public sealed class LocalAudioGraphData
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceInput" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo" or "AudioStreamReader" or "AudioStreamWriter" or "AudioAnalyzer";
+    public static bool IsEffectType(string? type) => type is "AudioPlayer" or "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceInput" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo" or "AudioStreamReader" or "AudioStreamWriter" or "AudioAnalyzer";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type switch
     {
+        "AudioPlayer" => [],
         "AudioCompressor" => ["Input", "Sidechain"],
         "AudioDeviceInput" => [],
         "AudioListener" or "AudioStreamWriter" => [],
         "AudioChannelMixer" => ["Input", .. ChannelPins],
         _ => ["Input"]
     };
-    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" or "AudioDeviceOutput" or "AudioStreamReader" or "AudioAnalyzer" => [], _ => ["Output"] };
+    public static string[] OutputPins(SceneNode node) => node.Type switch { "AudioPlayer" => ["Output"], "AudioChannelSplitter" => ["Output", .. ChannelPins], "AudioEmitter" or "AudioDeviceOutput" or "AudioStreamReader" or "AudioAnalyzer" => [], _ => ["Output"] };
     public static string[] Properties(SceneNode node) => node.Type switch
     {
         "Wire" => WireProperties,

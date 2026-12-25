@@ -460,6 +460,7 @@ public static class GameProjectStore
             node.NavigationLink?.Normalize();
             node.FollowRotationBoneBehavior?.Normalize();
             node.FollowTwistBoneBehavior?.Normalize();
+            node.LocalAudioPlayer?.Normalize();
             node.NavigationModifier?.Normalize();
             node.NavigationGenerator?.Normalize();
             if (node.NavigationGenerator is { } generator) node.Position = generator.CFrame[..3];
@@ -1839,6 +1840,8 @@ public static class GameProjectStore
         if (node.Type == "StyleRule") return (parentType is "StyleSheet" or "StyleRule") && node.Children.All(child => child.Type == "StyleRule" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "StyleDerive") return parentType == "StyleSheet" && node.Children.Count == 0;
         if (parentType is "StyleSheet" or "StyleRule") return false;
+        if (node.Type == "AudioPlayer") return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "Attachment" or "Bone" or "Camera" or "Actor" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
+        if (parentType == "AudioPlayer") return false;
         if (LocalAudioGraphData.IsGraphNode(node)) return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "SoundService" or "Wire" or "Attachment" or "Bone" or "Camera" or "Actor" || LocalAudioGraphData.IsEffectType(parentType) || SceneNodeTypes.IsBasePartType(parentType))
             && node.Children.All(child => LocalAudioGraphData.IsGraphNode(child) && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (LocalAudioGraphData.IsEffectType(parentType) || parentType == "Wire") return false;

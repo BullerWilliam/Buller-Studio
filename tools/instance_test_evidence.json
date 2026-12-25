@@ -4043,6 +4043,20 @@
           "Lua-created clone and real disk save/load reload of both gradient nodes"
         ]
       }
+    },
+    {
+      "id": "audio-player-local-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/AudioPlayerSmoke/AudioPlayerSmoke.csproj",
+      "source": "SmokeTests/AudioPlayerSmoke/Program.cs",
+      "coverage": {
+        "AudioPlayer": [
+          "Typed finite authoring metadata across all nine fields; exact changed/equal and second changed-frame signal counts",
+          "Public assignment and SetProperty paths leave no implementation raw-field shadows; invalid types and non-finite/out-of-float-range values rejected",
+          "Lua-created project saved and reloaded through GameProjectStore SaveAsync/LoadAsync in a fresh runtime; clone and all metadata preserved",
+          "Output pin and Wire topology metadata after reload only; no media fetch, decode, playback, clock, or audio output"
+        ]
+      }
     }
   ]
 }
