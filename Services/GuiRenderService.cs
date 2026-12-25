@@ -754,8 +754,9 @@ public static class GuiRenderService
                 cursorY += AlignmentOffset(innerHeight, children.Select((node, index) => listSizes[index].Height * GetScale(node)).Sum() + listSpacing * (children.Length - 1), listLayout.VerticalAlignment);
         }
         var tableColumns = tableLayout is null ? 1 : Math.Clamp(tableLayout.TableColumns, 1, 24);
-        var cellWidth = children.Length == 0 ? 0 : Math.Max(1, innerWidth / tableColumns);
-        var tableRows = tableLayout is null ? LocalTableRows.Create([], tableColumns, 0) : LocalTableRows.Create(children.Select(node => GetElementSize(node, innerWidth, innerHeight, cellWidth).Height * GetScale(node)).ToArray(), tableColumns, tableLayout.LayoutSpacing);
+        var tablePad = tableLayout is null ? (Horizontal:0d,Vertical:0d) : LocalTableLayoutGeometry.ResolvePadding(tableLayout.TablePaddingScale,tableLayout.TablePadding,innerWidth,innerHeight);
+        var cellWidth = children.Length == 0 ? 0 : Math.Max(1, (innerWidth - tablePad.Horizontal * 2) / tableColumns);
+        var tableRows = tableLayout is null ? new LocalTableLayoutGeometry.RowPlan([],[],0) : LocalTableLayoutGeometry.Rows(TableHeights(children,innerWidth,innerHeight,cellWidth,tableColumns,tableLayout), tableColumns, tableLayout.LayoutSpacing, tableLayout.TableMajorAxis);
         var occupiedGridWidth=0d;
         var occupiedGridHeight=0d;
         for (var index = 0; index < children.Length; index++)
@@ -795,9 +796,10 @@ public static class GuiRenderService
             }
             else if (tableLayout is not null)
             {
-                left = padding.Left + index % tableColumns * cellWidth;
-                var row = index / tableColumns;
-                top = padding.Top + tableRows.Offsets[row];
+                var cell=LocalTableLayoutGeometry.Cell(index,children.Length,tableColumns,tableLayout.TableMajorAxis);
+                left = padding.Left + tablePad.Horizontal + cell.Column * cellWidth;
+                var row = cell.Row;
+                top = padding.Top + tablePad.Vertical + tableRows.Offsets[row];
                 width = cellWidth;
                 var aspect = node.Children.FirstOrDefault(child => child.Type is "UIAspectRatio" or "UIAspectRatioConstraint");
                 height = aspect is not null && aspect.AspectRatio > 0 ? width / aspect.AspectRatio : tableRows.Heights[row] / visualScale;
@@ -2512,10 +2514,11 @@ public static class GuiRenderService
         if (tableLayout is not null)
         {
             var columns = Math.Clamp(tableLayout.TableColumns, 1, 24);
-            var cellWidth = Math.Max(1, innerWidth / columns);
+            var tablePad = LocalTableLayoutGeometry.ResolvePadding(tableLayout.TablePaddingScale,tableLayout.TablePadding,innerWidth,innerHeight);
+            var cellWidth = Math.Max(1, (innerWidth - tablePad.Horizontal * 2) / columns);
             var ordered = children.OrderBy(node => node.LayoutOrder).ToArray();
-            var tableRows = LocalTableRows.Create(ordered.Select(node => GetElementSize(node, innerWidth, innerHeight, cellWidth).Height * GetScale(node)).ToArray(), columns, tableLayout.LayoutSpacing);
-            var contentHeight = tableRows.Extent;
+            var tableRows = LocalTableLayoutGeometry.Rows(TableHeights(ordered,innerWidth,innerHeight,cellWidth,columns,tableLayout), columns, tableLayout.LayoutSpacing, tableLayout.TableMajorAxis);
+            var contentHeight = tablePad.Vertical * 2 + tableRows.Extent;
             return new Size(availableWidth, Math.Max(availableHeight, padding.Top + contentHeight + padding.Bottom));
         }
         var right = children.Select((node, index) => padding.Left + node.PositionScale[0] * innerWidth + node.Position[0]
@@ -2523,6 +2526,13 @@ public static class GuiRenderService
         var bottom = children.Select((node, index) => padding.Top + node.PositionScale[1] * innerHeight + node.Position[1]
             + elementSizes[index].Height * (1 - Math.Clamp(node.AnchorPoint[1], 0, 1))).Max();
         return new Size(Math.Max(availableWidth, right + padding.Right), Math.Max(availableHeight, bottom + padding.Bottom));
+    }
+
+    private static double[] TableHeights(IReadOnlyList<SceneNode> children,double width,double height,double cellWidth,int columns,SceneNode table)
+    {
+        var result=new double[children.Count];
+        for(var i=0;i<children.Count;i++){var cell=LocalTableLayoutGeometry.Cell(i,children.Count,columns,table.TableMajorAxis); var slot=cell.Row*columns+cell.Column; if(slot<result.Length) result[slot]=GetElementSize(children[i],width,height,cellWidth).Height*GetScale(children[i]);}
+        return result;
     }
 
     private static Thickness GetPadding(SceneNode parent, double width, double height)

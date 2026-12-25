@@ -612,6 +612,13 @@ public static class GameProjectStore
             if (node.StrokeLineJoinMode is not ("Round" or "Bevel" or "Miter")) node.StrokeLineJoinMode = "Round";
             node.LayoutSpacing = float.IsFinite(node.LayoutSpacing) ? Math.Clamp(node.LayoutSpacing, 0, 1000000) : 0;
             node.ListPaddingScale = float.IsFinite(node.ListPaddingScale) ? Math.Clamp(node.ListPaddingScale, 0, 100) : 0;
+            if(node.Type=="UITableLayout")
+            {
+                if(node.TablePaddingScale is not {Length:2}||node.TablePaddingScale.Any(x=>!float.IsFinite(x)))node.TablePaddingScale=[0,0];
+                if(node.TablePadding is not {Length:2}||node.TablePadding.Any(x=>!float.IsFinite(x)))node.TablePadding=[0,0];
+                if(node.TableMajorAxis is not ("RowMajor" or "ColumnMajor"))node.TableMajorAxis="RowMajor";
+                node.TableColumns=Math.Clamp(node.TableColumns,1,24);
+            }
             node.MinTextSize = float.IsFinite(node.MinTextSize) ? Math.Clamp(node.MinTextSize, 1, 1000) : 1;
             node.MaxTextSize = float.IsFinite(node.MaxTextSize) ? Math.Clamp(node.MaxTextSize, node.MinTextSize, 1000) : 1000;
             node.AspectRatio = float.IsFinite(node.AspectRatio) ? Math.Clamp(node.AspectRatio, .001f, 1000) : 1;

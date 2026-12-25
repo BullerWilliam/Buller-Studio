@@ -3595,6 +3595,39 @@
           "Existing value hierarchy and attributes; live referenced target destruction, exact nil change signals, clone and saved reload."
         ]
       }
+    },
+    {
+      "id": "local-table-layout-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUITableRuntimeSmoke/LocalUITableRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalUITableRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UITableLayout": [
+          "Local flat layout approximation: official Padding and MajorAxis typed live writes, exact signals, clone and saved reload; preserves custom TableColumns/LayoutSpacing."
+        ]
+      }
+    },
+    {
+      "id": "local-table-layout-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTableLayoutGeometrySmoke/LocalTableLayoutGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalTableLayoutGeometrySmoke/Program.cs",
+      "coverage": {
+        "UITableLayout": [
+          "Shared renderer row/column and nonuniform row extents, pixel/scale padding calculation; no native visual claim."
+        ]
+      }
+    },
+    {
+      "id": "animation-local-instance-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationInstanceLifecycleSmoke/AnimationInstanceLifecycleSmoke.csproj",
+      "source": "SmokeTests/AnimationInstanceLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Animation": [
+          "Local typed AnimationId immediate updates and deduplicated signals, synthetic named keyframe clip loading, playback/track query, clone and actual disk reload. No external asset access."
+        ]
+      }
     }
   ]
 }

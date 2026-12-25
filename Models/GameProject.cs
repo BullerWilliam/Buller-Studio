@@ -626,6 +626,9 @@ public sealed class SceneNode
     public string FillDirection { get; set; } = "Horizontal";
     public int FillDirectionMaxCells { get; set; }
     public int TableColumns { get; set; } = 2;
+    public float[] TablePaddingScale { get; set; } = [0, 0];
+    public float[] TablePadding { get; set; } = [0, 0];
+    public string TableMajorAxis { get; set; } = "RowMajor";
     public float AspectRatio { get; set; } = 1;
     public string AspectType { get; set; } = "FitWithinMaxSize";
     public string DominantAxis { get; set; } = "Width";

@@ -1,0 +1,1 @@
+Tests live UITableLayout Padding and MajorAxis, local TableColumns/LayoutSpacing compatibility, signal deduplication, clone, and real saved reload. The renderer is a flat local row/column approximation; FillEmptySpace columns/rows and native Windows layout parity are not claimed.

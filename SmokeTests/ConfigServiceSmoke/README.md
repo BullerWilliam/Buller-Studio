@@ -1,0 +1,1 @@
+Tests the local server-session ConfigService testing values and ConfigSnapshot refresh, update notifications, exact changed-value payloads, client rejection, and JSON-compatible value copy and validation. The local runtime imposes bounded value/key/snapshot limits; it does not fetch Roblox-hosted configurations, targeting, experiments, or cloud updates.
