@@ -427,6 +427,7 @@ public static class GameProjectStore
         foreach (var node in Flatten(project.Workspace.Children).Concat(Flatten(project.Players.Children)).Concat(Flatten(project.Teams.Children)).Concat(Flatten(project.Lighting.Children)).Concat(Flatten(project.SoundService.Children)).Concat(Flatten(project.ReplicatedStorage.Children)).Concat(Flatten(project.ReplicatedFirst.Children)).Concat(Flatten(project.ServerScriptService.Children)).Concat(Flatten(project.ServerStorage.Children)).Concat(Flatten(project.StarterPack.Children)).Concat(Flatten(project.StarterPlayer.Children)).Concat(Flatten(project.LocalizationService.Children)).Concat(Flatten(project.MaterialService.Children)).Concat(Flatten(project.TextChatService.Children)).Concat(Flatten(project.Gui.Children)))
         {
             node.Children ??= [];
+            node.StyleQuery?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
             node.StudsOffset = EnsureVector(node.StudsOffset, [0, 0, 0]);

@@ -3316,6 +3316,18 @@
           "Actual constructor, typed local properties/signals, hierarchy and clone; bounded backdrop renderer geometry/pixel fixture compiled but not executed."
         ]
       }
+    },
+    {
+      "id": "style-query-headless",
+      "platform": "headless",
+      "project": "SmokeTests/StyleQuerySmoke/StyleQuerySmoke.csproj",
+      "source": "SmokeTests/StyleQuerySmoke/Program.cs",
+      "coverage": {
+        "StyleQuery": [
+          "Strict typed condition storage, invalid enum/type filtering, clone persistence and read-only IsActive.",
+          "Rendered PlayerGui geometry provider evaluates MinSize, MaxSize and min-inclusive/max-exclusive AspectRatioRange; detached queries remain inactive."
+        ]
+      }
     }
   ]
 }
