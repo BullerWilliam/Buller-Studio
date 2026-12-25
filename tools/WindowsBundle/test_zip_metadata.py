@@ -120,3 +120,16 @@ class ZipMetadataTest(unittest.TestCase):
                     self.assertEqual(archive.namelist(), [f"BullerStudio/{path}" for path in sorted(payloads)])
                 outputs.append(output.read_bytes())
             self.assertEqual(*outputs)
+
+    def test_rejects_local_header_name_mismatch(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "mismatch.zip"
+            with ZipFile(path, "w", compression=ZIP_STORED) as archive:
+                archive.writestr("good.txt", b"fixture")
+            data = bytearray(path.read_bytes())
+            self.assertEqual(data[30:38], b"good.txt")
+            data[30:38] = b"evil.txt"
+            path.write_bytes(data)
+            with ZipFile(path) as archive:
+                with self.assertRaisesRegex(ValueError, "local header name disagrees"):
+                    package.verify_zip_member_headers(archive)

@@ -167,9 +167,16 @@ def verify_zip_member_headers(archive):
             flags, method = struct.unpack_from("<HH", local, 6)
             require(flags == member.flag_bits and method == member.compress_type,
                     f"ZIP local header disagrees with central directory: {member.filename}")
+            name_length, extra_length = struct.unpack_from("<HH", local, 26)
+            local_name = archive.fp.read(name_length)
+            try:
+                expected_name = member.orig_filename.encode("utf-8" if flags & 0x800 else "cp437")
+            except UnicodeEncodeError:
+                expected_name = None
+            require(expected_name is not None and local_name == expected_name,
+                    f"ZIP local header name disagrees with central directory: {member.filename}")
             if not flags & 8:
-                crc, compressed, uncompressed, name_length, extra_length = struct.unpack_from("<IIIHH", local, 14)
-                archive.fp.seek(name_length, os.SEEK_CUR)
+                crc, compressed, uncompressed = struct.unpack_from("<III", local, 14)
                 extra = archive.fp.read(extra_length)
                 require(len(extra) == extra_length, f"Truncated ZIP local extra field: {member.filename}")
                 uncompressed, compressed = local_zip_sizes(extra, uncompressed, compressed, member.filename)
