@@ -8,6 +8,6 @@ internal static class HumanoidAccessories
     {
         if (humanoid.Type != "Humanoid" || character?.Type != "Model" ||
             !character.Children.Contains(humanoid)) return [];
-        return character.Children.Where(child => child.Type == "Accessory").ToArray();
+        return character.Children.Where(child => child.Type is "Accessory" or "Hat").ToArray();
     }
 }

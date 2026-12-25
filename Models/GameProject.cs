@@ -148,6 +148,9 @@ public sealed class DepthOfFieldData
 public sealed class SceneNode
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AnimationBindingData? AnimationBinding { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AnimationNodeId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AnimationNodeType { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? AnimationInputPins { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Type { get; set; } = "Folder";
     public string Name { get; set; } = "Folder";

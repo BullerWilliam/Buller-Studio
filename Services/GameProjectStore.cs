@@ -1436,7 +1436,7 @@ public static class GameProjectStore
             }
             if (destinationParent.Type == "Backpack") return source.Type is ("Tool" or "Folder" or "LocalScript" or "ModuleScript");
             if (destinationParent.Type == "PlayerScripts") return IsStarterPlayerTemplateCompatible(source);
-            return destinationParent.Type == "Model" && (source.Type is "Tool" or "Accessory" or "Accoutrement");
+            return destinationParent.Type == "Model" && (source.Type is "Tool" or "Accessory" or "Accoutrement" or "Hat");
         }
 
         var destinationIsGui = IsNodeInTree(project.Gui, destinationParent.Id);
@@ -1458,12 +1458,12 @@ public static class GameProjectStore
             || IsNodeInTree(project.ServerStorage, destinationParent.Id)
             || IsNodeInTree(project.StarterPack, destinationParent.Id))
         {
-            if (destinationParent.Type is not ("ReplicatedStorage" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" or "Accessory" or "Accoutrement" or "Attachment" or "Bone" or "KeyframeSequence" or "Keyframe" or "Pose")
+            if (destinationParent.Type is not ("ReplicatedStorage" or "ServerScriptService" or "ServerStorage" or "StarterPack" or "SoundService" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" or "Accessory" or "Accoutrement" or "Hat" or "Attachment" or "Bone" or "KeyframeSequence" or "Keyframe" or "Pose")
                 && !SceneNodeTypes.IsBasePart(destinationParent) && !SceneNodeTypes.IsValueObject(destinationParent)) return false;
             return IsWorkspaceSubtreeCompatible(source, destinationParent.Type is "ReplicatedStorage" or "ServerScriptService" or "ServerStorage" or "StarterPack" ? "Workspace" : destinationParent.Type);
         }
 
-        if (destinationParent.Type is not ("Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" or "Accessory" or "Accoutrement" or "Attachment" or "Bone" or "Sound" or "SoundGroup" or "KeyframeSequence" or "Keyframe" or "Pose") && !SceneNodeTypes.IsBasePart(destinationParent) && !SceneNodeTypes.IsValueObject(destinationParent)) return false;
+        if (destinationParent.Type is not ("Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" or "Accessory" or "Accoutrement" or "Hat" or "Attachment" or "Bone" or "Sound" or "SoundGroup" or "KeyframeSequence" or "Keyframe" or "Pose") && !SceneNodeTypes.IsBasePart(destinationParent) && !SceneNodeTypes.IsValueObject(destinationParent)) return false;
         return IsWorkspaceSubtreeCompatible(source, destinationParent.Type);
     }
 
@@ -1807,6 +1807,8 @@ public static class GameProjectStore
                 && node.Children.Count(child => child.Type == "AvatarRules") <= 1
                 && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0 || child.Type == "AvatarRules" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType == "HumanoidDescription") return AvatarDescriptionPartData.IsDescription(node) && node.Children.Count == 0;
+        if (node.Type == "AnimationNodeDefinition") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
+        if (parentType == "AnimationNodeDefinition") return false;
         if(node.Type=="TerrainRegion")return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService"&&node.Children.Count==0;
         if(parentType=="TerrainRegion")return false;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
@@ -1909,7 +1911,7 @@ public static class GameProjectStore
             return (SceneNodeTypes.IsBasePartType(parentType) || parentType == "Model") && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Explosion")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
-        if (node.Type is "WeldConstraint" or "Weld" or "Motor" or "Motor6D" or "NoCollisionConstraint")
+        if (node.Type is "WeldConstraint" or "Weld" or "ManualWeld" or "Motor" or "Motor6D" or "NoCollisionConstraint")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType)) && node.Children.Count == 0;
         if (SceneNodeTypes.IsLight(node))
             return SceneNodeTypes.IsBasePartType(parentType)

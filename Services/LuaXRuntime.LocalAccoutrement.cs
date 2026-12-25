@@ -40,7 +40,7 @@ public sealed partial class LuaXRuntime
     private DynValue AddLocalHumanoidAccessory(SceneNode humanoid,CallbackArguments args)
     {
         int i=GetInstanceMethodArgumentIndex(humanoid,args);
-        if(args.Count!=i+1||ReadLiveInstance(args[i]) is not {Type:"Accessory"} accessory)
+        if(args.Count!=i+1||ReadLiveInstance(args[i]) is not {Type:"Accessory" or "Hat"} accessory)
             throw new ScriptRuntimeException("Expected a live Accessory.");
         if(FindParentNode(humanoid) is not {Type:"Model"} character||!instances.TryGetValue(character.Id,out var characterTable))
             throw new ScriptRuntimeException("Humanoid requires a character Model.");

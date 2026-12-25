@@ -3739,6 +3739,72 @@
           "Immediate local typed light color, brightness, range, enabled, exact change signal, clone and real saved reload. Angle/Face properties tested. No native renderer claim."
         ]
       }
+    },
+    {
+      "id": "local-screen-gui-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScreenGuiRuntimeSmoke/LocalScreenGuiRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalScreenGuiRuntimeSmoke/Program.cs",
+      "coverage": {
+        "ScreenGui": [
+          "DisplayOrder and ResetOnSpawn typed immediate writes, exact deduplicated signals, invalid rejection, clone and real saved reload."
+        ]
+      }
+    },
+    {
+      "id": "local-ui-shadow-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIShadowRuntimeSmoke/LocalUIShadowRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalUIShadowRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UIShadow": [
+          "Existing local typed BlurRadius/Offset/Spread, exact signals, clone and real saved reload."
+        ]
+      }
+    },
+    {
+      "id": "local-ui-shadow-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIShadowGeometrySmoke/LocalUIShadowGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalUIShadowGeometrySmoke/Program.cs",
+      "coverage": {
+        "UIShadow": [
+          "Actual shared renderer geometry blur and UDim offset/spread resolution; no native visual test."
+        ]
+      }
+    },
+    {
+      "id": "local-hat-attach-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHatAttachSmoke/LocalHatAttachSmoke.csproj",
+      "source": "SmokeTests/LocalHatAttachSmoke/Program.cs",
+      "coverage": {
+        "Hat": [
+          "Deprecated local matching Attachment path: actual weld generation, mixed frame world alignment, Get/RemoveAccessories, physics step, clone reference remap and real disk reload."
+        ]
+      }
+    },
+    {
+      "id": "manual-weld-physics-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ManualWeldPhysicsSmoke/ManualWeldPhysicsSmoke.csproj",
+      "source": "SmokeTests/ManualWeldPhysicsSmoke/Program.cs",
+      "coverage": {
+        "ManualWeld": [
+          "Deprecated local rigid joint: typed C0/C1, nonzero-frame physics alignment from anchored driver, clone remap, destroyed endpoint cleanup and real persisted reload."
+        ]
+      }
+    },
+    {
+      "id": "animation-node-pin-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationNodeSmoke/AnimationNodeSmoke.csproj",
+      "source": "SmokeTests/AnimationNodeSmoke/Program.cs",
+      "coverage": {
+        "AnimationNodeDefinition": [
+          "Bounded local node ID/type and ordered unique pin authoring, exact no-arg changes, duplicate and invalid input handling, clone and real saved reload; no graph execution."
+        ]
+      }
     }
   ]
 }

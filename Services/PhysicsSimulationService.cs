@@ -159,7 +159,7 @@ public sealed class PhysicsSimulationService
         string.CompareOrdinal(first, second) <= 0 ? (first, second) : (second, first);
 
     internal static IEnumerable<SceneNode> RegisteredRigidJoints(GameProject project,HashSet<string> partIds) =>
-        GameProjectStore.Flatten(project.Workspace.Children).Where(node=>node.Enabled&&node.Type is ("WeldConstraint" or "Weld" or "Motor" or "Motor6D")&&
+        GameProjectStore.Flatten(project.Workspace.Children).Where(node=>node.Enabled&&node.Type is ("WeldConstraint" or "Weld" or "ManualWeld" or "Motor" or "Motor6D")&&
             node.Part0!=node.Part1&&partIds.Contains(node.Part0)&&partIds.Contains(node.Part1));
 
     private Dictionary<string, SceneNode[]> BuildWeldedGroups(SceneNode[] parts)
@@ -2107,7 +2107,7 @@ public sealed class PhysicsSimulationService
         static Vector3 Vector(float[] value) => new(value[0], value[1], value[2]);
         var partById = parts.ToDictionary(part => part.Id, StringComparer.Ordinal);
         foreach (var motor in GameProjectStore.Flatten(project.Workspace.Children)
-                     .Where(node => node.Type is "Weld" or "Motor" or "Motor6D"))
+                     .Where(node => node.Type is "Weld" or "ManualWeld" or "Motor" or "Motor6D"))
         {
             if (!motor.Enabled) continue;
             if (!partById.TryGetValue(motor.Part0, out var part0) || !partById.TryGetValue(motor.Part1, out var part1) || ReferenceEquals(part0, part1))

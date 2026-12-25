@@ -1,0 +1,3 @@
+using BullerStudio.Models; using BullerStudio.Services;
+var n=new SceneNode{Type="UIShadow",ShadowBlurRadius=[.1f,8],ShadowOffsetScale=[.2f,.3f],ShadowOffset=[3,4],ShadowSpreadScale=[.05f,.1f],ShadowSpread=[2,3]};
+if(Math.Abs(UIShadowService.ResolveBlur(n,200,100)-18)>1e-6)throw new Exception("blur");var offset=UIShadowService.ResolveOffset(n,200,100);if(Math.Abs(offset.X-43)>1e-5||Math.Abs(offset.Y-34)>1e-5)throw new Exception("offset");var spread=UIShadowService.ResolveSpread(n,200,100);if(Math.Abs(spread.X-12)>1e-5||Math.Abs(spread.Y-13)>1e-5)throw new Exception("spread");Console.WriteLine("LOCAL_UI_SHADOW_GEOMETRY_OK");

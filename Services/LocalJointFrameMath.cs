@@ -6,7 +6,7 @@ internal static class LocalJointFrameMath
 {
     internal static string? FrameName(SceneNode node,string property)
     {
-        if(node.Type is not ("Weld" or "Motor" or "Motor6D"))return null;
+        if(node.Type is not ("Weld" or "ManualWeld" or "Motor" or "Motor6D"))return null;
         return property.ToLowerInvariant() switch
         {
             "c0" or "part0offsetposition" or "part0offsetrotation"=>"C0",
