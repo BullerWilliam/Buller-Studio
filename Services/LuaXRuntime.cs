@@ -2891,6 +2891,10 @@ public sealed partial class LuaXRuntime
             instance.Set("Scale", DynValue.NewNumber(node.GradientScale));
             instance.Set("TileMode", DynValue.NewString(node.GradientTileMode));
             instance.Set("Type", DynValue.NewString(node.GradientType));
+            // Typed mode routes own these fields; do not leave raw Lua keys
+            // that would bypass __newindex and shadow the model.
+            instance.Set("TileMode", DynValue.Nil);
+            instance.Set("Type", DynValue.Nil);
         }
         if (node.Type == "UISizeConstraint")
         {
@@ -4425,6 +4429,7 @@ public sealed partial class LuaXRuntime
             var name = args[1].String;
             if (IsLocalUIShadowMember(node,name)) return GetLocalUIShadowMember(node,name);
             if (IsLocalUIStrokeEnumMember(node,name)) return GetLocalUIStrokeEnumMember(node,name);
+            if (IsLocalGradientModeProperty(node,name)) return GetLocalGradientModeProperty(node,name);
             if (IsStateMachineTransitionProperty(node,name)) return GetStateMachineTransitionProperty(node,name);
             if (IsLocalUIStrokeProperty(node,name)) return GetLocalUIStrokeProperty(node,name);
             if (IsNavigationModifierProperty(node,name)) return GetNavigationModifierProperty(node,name);
@@ -4595,6 +4600,7 @@ public sealed partial class LuaXRuntime
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
                 if (IsLocalUIShadowMember(node,args[1].String)) return SetLocalUIShadowMember(node,args[1].String,args[2]);
                 if (IsLocalUIStrokeEnumMember(node,args[1].String)) return SetLocalUIStrokeEnumMember(node,args[1].String,args[2]);
+                if (IsLocalGradientModeProperty(node,args[1].String)) return SetLocalGradientModeProperty(node,args[1].String,args[2]);
                 if (IsStateMachineTransitionProperty(node,args[1].String)) return SetStateMachineTransitionProperty(node,args[1].String,args[2]);
                 if (IsLocalUIStrokeProperty(node,args[1].String)) return SetLocalUIStrokeProperty(node,args[1].String,args[2]);
                 if (IsNavigationModifierProperty(node,args[1].String)) return SetNavigationModifierProperty(node,args[1].String,args[2]);
@@ -5095,7 +5101,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
-        IsLocalUIShadowMember(node,name) || IsLocalUIStrokeEnumMember(node,name) || IsStateMachineTransitionProperty(node,name) || IsLocalUIStrokeProperty(node,name) || IsNavigationModifierProperty(node,name) || IsNavigationGeneratorProperty(node,name) || IsLocalGradientProperty(node,name) || IsNavConfigProperty(node,name) || IsLocalPaddingProperty(node,name) || IsLocalCornerProperty(node,name) || IsFollowRotationBoneBehaviorProperty(node,name) || IsFollowTwistBoneBehaviorProperty(node,name) || IsAvatarEffectProperty(node,name) || IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) || IsLocalUiScaleMember(node,name) || IsLocalTableLayoutProperty(node,name) || IsLocalAnimationIdProperty(node,name) || IsLocalTextSizeConstraintProperty(node,name) || IsLocalVisualAdornmentProperty(node,name) || IsLocalVideoTimePosition(node,name) || IsLocalLightProperty(node,name) || IsLocalScreenGuiProperty(node,name) || (IsLocalAnimationNodeProperty(node,name) || IsLocalAnimationValueProperty(node,name)) || node.Type=="AnimationNodeDefinition" && name is ("AddInputPin" or "RemoveInputPin" or "GetOrderedInputPinNames" or "SetOrderedInputPinNames" or "InputPinsChanged") ||
+        IsLocalUIShadowMember(node,name) || IsLocalUIStrokeEnumMember(node,name) || IsStateMachineTransitionProperty(node,name) || IsLocalUIStrokeProperty(node,name) || IsNavigationModifierProperty(node,name) || IsNavigationGeneratorProperty(node,name) || IsLocalGradientModeProperty(node,name) || IsLocalGradientProperty(node,name) || IsNavConfigProperty(node,name) || IsLocalPaddingProperty(node,name) || IsLocalCornerProperty(node,name) || IsFollowRotationBoneBehaviorProperty(node,name) || IsFollowTwistBoneBehaviorProperty(node,name) || IsAvatarEffectProperty(node,name) || IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) || IsLocalUiScaleMember(node,name) || IsLocalTableLayoutProperty(node,name) || IsLocalAnimationIdProperty(node,name) || IsLocalTextSizeConstraintProperty(node,name) || IsLocalVisualAdornmentProperty(node,name) || IsLocalVideoTimePosition(node,name) || IsLocalLightProperty(node,name) || IsLocalScreenGuiProperty(node,name) || (IsLocalAnimationNodeProperty(node,name) || IsLocalAnimationValueProperty(node,name)) || node.Type=="AnimationNodeDefinition" && name is ("AddInputPin" or "RemoveInputPin" or "GetOrderedInputPinNames" or "SetOrderedInputPinNames" or "InputPinsChanged") ||
         node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime" or "EasingStyle" or "EasingDirection") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
@@ -10050,6 +10056,7 @@ public sealed partial class LuaXRuntime
     {
         if (IsLocalUIShadowMember(node,property)) return SetLocalUIShadowMember(node,property,value);
         if (IsLocalUIStrokeEnumMember(node,property)) return SetLocalUIStrokeEnumMember(node,property,value);
+        if (IsLocalGradientModeProperty(node,property)) return SetLocalGradientModeProperty(node,property,value);
         if (IsStateMachineTransitionProperty(node,property)) return SetStateMachineTransitionProperty(node,property,value);
         if (IsLocalUIStrokeProperty(node,property)) return SetLocalUIStrokeProperty(node,property,value);
         if (IsNavigationModifierProperty(node,property)) return SetNavigationModifierProperty(node,property,value);

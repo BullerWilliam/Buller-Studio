@@ -4030,6 +4030,19 @@
           "Selected GUI navigation/activation direct handlers; gamepad-only cancellation preserves held keyboard Return; no Gamepad1 release click; disconnect/reconnect"
         ]
       }
+    },
+    {
+      "id": "ui-gradient-mode-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/UIGradientModesAuthoringSmoke/UIGradientModesAuthoringSmoke.csproj",
+      "source": "SmokeTests/UIGradientModesAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIGradient": [
+          "Type and TileMode official enum values, direct/instance SetProperty/global SetProperty dispatch and GetProperty reads",
+          "No raw Type/TileMode shadow keys after each write path; exact changed and equal after-frame signals and invalid writes",
+          "Lua-created clone and real disk save/load reload of both gradient nodes"
+        ]
+      }
     }
   ]
 }
