@@ -3935,6 +3935,18 @@
           "Deduplicated local property signals, invalid value rejection, clone and real Lua-created disk roundtrip; local radius render math checked without claiming native WPF/Roblox visual parity"
         ]
       }
+    },
+    {
+      "id": "local-ui-stroke-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/UIStrokeAuthoringSmoke/UIStrokeAuthoringSmoke.csproj",
+      "source": "SmokeTests/UIStrokeAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIStroke": [
+          "Typed live Color/Transparency/Thickness, no raw shadow, repeated changed/equal direct edits after frame, exact finite float changes including tiny thickness delta and validated/clamped local values",
+          "Clone, preexisting and real Lua-created disk roundtrip. Local existing 8-bit hex Color model, not full float RGB parity; sizing, border and text regressions separately verified"
+        ]
+      }
     }
   ]
 }

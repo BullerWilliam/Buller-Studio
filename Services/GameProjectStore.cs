@@ -567,6 +567,7 @@ public static class GameProjectStore
             node.BackgroundTransparency = float.IsFinite(node.BackgroundTransparency) ? Math.Clamp(node.BackgroundTransparency, 0, 1) : 0;
             node.GroupTransparency = float.IsFinite(node.GroupTransparency) ? Math.Clamp(node.GroupTransparency, 0, 1) : 0;
             node.GroupColor3 = NormalizeHexColor(node.GroupColor3, "#FFFFFF");
+            node.StrokeColor = NormalizeHexColor(node.StrokeColor, "#FFFFFF");
             node.TextTransparency = float.IsFinite(node.TextTransparency) ? Math.Clamp(node.TextTransparency, 0, 1) : 0;
             node.GuiTextStrokeColor3=NormalizeHexColor(node.GuiTextStrokeColor3,"#000000");
             node.GuiTextStrokeTransparency=float.IsFinite(node.GuiTextStrokeTransparency)?Math.Clamp(node.GuiTextStrokeTransparency,0,1):1;
