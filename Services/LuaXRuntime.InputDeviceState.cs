@@ -7,6 +7,7 @@ public sealed partial class LuaXRuntime
     private readonly HashSet<string> pressedMouseButtons = new(StringComparer.Ordinal);
     private string lastInputType = "None";
     private bool gamepadAvailable;
+    private bool localNavigationGamepadEnabled = true;
 
     private static bool IsMouseButtonType(string? type) => type is "MouseButton1" or "MouseButton2" or "MouseButton3";
 
@@ -43,6 +44,29 @@ public sealed partial class LuaXRuntime
             RequireNoInputArguments(service, args);
             var result = new Table(script);
             if (gamepadAvailable) result.Set(1, DynValue.NewString("Gamepad1"));
+            return DynValue.NewTable(result);
+        }));
+        service.Set("IsNavigationGamepad", DynValue.NewCallback((_, args) =>
+        {
+            var i = GetServiceMethodArgumentIndex(service, args);
+            if (args.Count != i + 1 || args[i].Type != DataType.String)
+                throw new ScriptRuntimeException("IsNavigationGamepad expects a gamepad input type.");
+            return DynValue.NewBoolean(args[i].String == "Gamepad1" && gamepadAvailable && localNavigationGamepadEnabled);
+        }));
+        service.Set("SetNavigationGamepad", DynValue.NewCallback((_, args) =>
+        {
+            var i = GetServiceMethodArgumentIndex(service, args);
+            if (args.Count != i + 2 || !ReadGamepadType(args[i], out var type) || type != "Gamepad1" || args[i + 1].Type != DataType.Boolean)
+                throw new ScriptRuntimeException("SetNavigationGamepad expects Gamepad1 and a boolean enabled value.");
+            localNavigationGamepadEnabled = args[i + 1].Boolean;
+            if (!localNavigationGamepadEnabled) CancelLocalSelectedActivationsForDevice("Gamepad1");
+            return DynValue.Nil;
+        }));
+        service.Set("GetNavigationGamepads", DynValue.NewCallback((_, args) =>
+        {
+            RequireNoInputArguments(service, args);
+            var result = new Table(script);
+            if (gamepadAvailable && localNavigationGamepadEnabled) result.Set(1, DynValue.NewString("Gamepad1"));
             return DynValue.NewTable(result);
         }));
         service.Set("GetGamepadConnected", DynValue.NewCallback((_, args) =>
@@ -106,5 +130,6 @@ public sealed partial class LuaXRuntime
         localMouseBehavior = "Default";
         localMouseDeltaSensitivity = 1;
         mouseDelta = [0, 0];
+        localNavigationGamepadEnabled = true;
     }
 }

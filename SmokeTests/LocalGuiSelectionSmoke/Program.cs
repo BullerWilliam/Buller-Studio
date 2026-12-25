@@ -60,7 +60,7 @@ void Until(string ready){for(int i=0;i<30&&!logs.Contains(ready);i++)runtime.Upd
 Until("SELECT_READY");if(!Nav("Left"))throw new Exception("Directional selection not handled.");
 Until("NAV_DISABLED");if(Nav("Left"))throw new Exception("Disabled navigation consumed input.");
 Until("AUTO_DISABLED");if(Nav("BackSlash"))throw new Exception("Disabled auto selection consumed input.");
-Until("AUTO_ENABLED");if(!Nav("ButtonSelect"))throw new Exception("Auto selection not handled.");
+Until("AUTO_ENABLED");runtime.SetGamepadAvailable(true);if(!Nav("ButtonSelect"))throw new Exception("Auto selection not handled.");
 Until("LOCAL_GUI_SELECTION_OK");
 if(!logs.Contains("BGAIN:None")||!logs.Contains("BLOST:Left"))throw new Exception("Selection directions mismatch.");
 Console.WriteLine("LOCAL_GUI_SELECTION_OK");

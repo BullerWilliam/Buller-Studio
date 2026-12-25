@@ -143,6 +143,7 @@ public sealed partial class LuaXRuntime
         QueueLocalGuiProperty(name);return DynValue.Nil;
     }
     public bool CanHandleLocalGuiNavigation(string key)=>localGuiNavigationEnabled&&localGuiSelectionHost is not null&&
+        (key is not ("ButtonSelect" or "DPadUp" or "DPadDown" or "DPadLeft" or "DPadRight" or "ButtonL1" or "ButtonR1") || gamepadAvailable&&localNavigationGamepadEnabled)&&
         ((key is "BackSlash" or "ButtonSelect")&&localAutoSelectGuiEnabled||localSelectedGui is not null&&(key is ("Up" or "Down" or "Left" or "Right" or "DPadUp" or "DPadDown" or "DPadLeft" or "DPadRight")||key is ("ButtonL1" or "ButtonR1")&&FindLocalPageGamepadTarget(localSelectedGui,key) is not null));
     public bool HandleLocalGuiNavigation(string key)
     {

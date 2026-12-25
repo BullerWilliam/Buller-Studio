@@ -4019,6 +4019,17 @@
           "Clone and real disk save/load round trip"
         ]
       }
+    },
+    {
+      "id": "local-navigation-gamepad-gui-gate",
+      "platform": "headless",
+      "project": "SmokeTests/LocalNavigationGuiGateSmoke/LocalNavigationGuiGateSmoke.csproj",
+      "source": "SmokeTests/LocalNavigationGuiGateSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Selected GUI navigation/activation direct handlers; gamepad-only cancellation preserves held keyboard Return; no Gamepad1 release click; disconnect/reconnect"
+        ]
+      }
     }
   ]
 }

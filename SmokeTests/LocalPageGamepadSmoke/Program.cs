@@ -28,7 +28,7 @@ l.GamepadInputEnabled=true
 task.wait(.1);assert(changes==2)
 print("OUTSIDE");task.wait(.1);assert(l.CurrentPage==p.Page1)
 print("LOCAL_PAGE_GAMEPAD_OK")
-"""};scene.Scripts.Add(script);var logs=new List<string>();var runtime=new LuaXRuntime(scene,output:logs.Add);
+"""};scene.Scripts.Add(script);var logs=new List<string>();var runtime=new LuaXRuntime(scene,output:logs.Add);runtime.SetGamepadAvailable(true);
 runtime.SetLocalGuiSelectionHost(()=>layout.CurrentPageIndex switch {1=>[new(a,10,10,20,20),new(outside,160,10,20,20)],2=>[new(b,10,10,20,20),new(bFirst,55,10,20,20),new(outside,160,10,20,20)],_=>[new(c,10,10,20,20),new(outside,160,10,20,20)]});
 runtime.Run(script.Id);
 void Until(string ready){for(int i=0;i<60&&!logs.Contains(ready);i++)runtime.Update(.025f);if(!logs.Contains(ready))throw new Exception(string.Join(Environment.NewLine,logs));}

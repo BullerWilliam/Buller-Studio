@@ -13,10 +13,17 @@ public sealed partial class LuaXRuntime
     private bool IsSelectedActivationTarget(SceneNode? node)=>node is {GuiInteractable:true}&&windowFocused&&!simulationPaused&&IsRenderedLocalGui(node)&&
         (node.Type=="TextBox" || LocalGuiActive(node)&&IsLiveGuiPrimaryButton(node.Id));
     public bool CanHandleLocalSelectedActivation(string key,string device)=>IsSelectedActivationKey(key,device)&&
-        (localSelectedActivationPresses.ContainsKey((device,key))||localGuiNavigationEnabled&&IsSelectedActivationTarget(localSelectedGui)&&!(key=="ButtonR3"&&localSelectedGui?.Type=="TextBox"));
+        (localSelectedActivationPresses.ContainsKey((device,key))||device!="Gamepad1"||gamepadAvailable&&localNavigationGamepadEnabled)
+        &&(localSelectedActivationPresses.ContainsKey((device,key))||localGuiNavigationEnabled&&IsSelectedActivationTarget(localSelectedGui)&&!(key=="ButtonR3"&&localSelectedGui?.Type=="TextBox"));
     private void CancelLocalSelectedActivations()
     {
         localSelectedActivationPresses.Clear();localSelectedActivationLast=null;
+    }
+    private void CancelLocalSelectedActivationsForDevice(string device)
+    {
+        foreach(var identity in localSelectedActivationPresses.Keys.Where(identity=>identity.Device==device).ToArray())
+            localSelectedActivationPresses.Remove(identity);
+        if(localSelectedActivationLast is { } last&&last.Device==device)localSelectedActivationLast=null;
     }
     private void CancelLocalSelectedActivationFor(string id)
     {
@@ -26,6 +33,8 @@ public sealed partial class LuaXRuntime
     public bool HandleLocalSelectedActivation(string key,string device,bool down,bool repeat,bool alt,bool canceled,double timestamp)
     {
         if(!IsSelectedActivationKey(key,device))return false;
+        if(device=="Gamepad1"&&!gamepadAvailable&&!localSelectedActivationPresses.ContainsKey((device,key)))return false;
+        if(device=="Gamepad1"&&!localNavigationGamepadEnabled&&!localSelectedActivationPresses.ContainsKey((device,key)))return false;
         var identity=(device,key);
         if(canceled||!double.IsFinite(timestamp))
         {
