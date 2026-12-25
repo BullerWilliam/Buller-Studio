@@ -3947,6 +3947,30 @@
           "Clone, preexisting and real Lua-created disk roundtrip. Local existing 8-bit hex Color model, not full float RGB parity; sizing, border and text regressions separately verified"
         ]
       }
+    },
+    {
+      "id": "local-state-machine-transition-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/StateMachineTransitionAuthoringSmoke/StateMachineTransitionAuthoringSmoke.csproj",
+      "source": "SmokeTests/StateMachineTransitionAuthoringSmoke/Program.cs",
+      "coverage": {
+        "StateMachineTransitionDefinition": [
+          "Actual local constructor, typed live From/To Instance references, integer Priority, bounded TransitionId, repeated valid/equal writes and signal dedup, clone internal ref remap",
+          "Actual Lua-created nonempty reference disk load resolved by fresh runtime, target destruction and saved stale cleanup; local parent scope and length guard approximation, no animation graph solver"
+        ]
+      }
+    },
+    {
+      "id": "local-ui-stroke-enum-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/UIStrokeEnumAuthoringSmoke/UIStrokeEnumAuthoringSmoke.csproj",
+      "source": "SmokeTests/UIStrokeEnumAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIStroke": [
+          "Local string enum values validated against published ApplyStrokeMode/LineJoinMode names, immediate typed routes with no raw shadows, repeated post-frame edits, invalid values and deduplicated local signals",
+          "Clone and real Lua-created disk roundtrip. Existing renderer geometry regressions tested separately; not native rendering parity"
+        ]
+      }
     }
   ]
 }

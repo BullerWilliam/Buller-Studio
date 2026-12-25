@@ -1145,6 +1145,15 @@ public static class GameProjectStore
             binding.AnimationBinding!.SlotName ??= string.Empty;
             if (binding.AnimationBinding.TargetId is { Length: > 0 } targetId && !validAnimationTargets.Contains(targetId)) binding.AnimationBinding.TargetId = null;
         }
+        foreach (var transition in Flatten(project).Where(node => node.Type == "StateMachineTransitionDefinition"))
+        {
+            if (transition.StateMachineFromId is { Length: > 0 } fromId && !validAnimationTargets.Contains(fromId)) transition.StateMachineFromId = null;
+            if (transition.StateMachineToId is { Length: > 0 } toId && !validAnimationTargets.Contains(toId)) transition.StateMachineToId = null;
+            // Null is the persisted default; the runtime getter presents it as
+            // the API's empty string without writing a raw table shadow.
+            if (transition.StateMachineTransitionId is { Length: > 128 } transitionId)
+                transition.StateMachineTransitionId = transitionId[..128];
+        }
     }
 
     private static bool IsPoseEasingStyle(string? value) => value is "Linear" or "Sine" or "Back" or "Bounce" or "Quad" or "Quart" or "Quint" or "Elastic" or "Exponential" or "Circular" or "Cubic";
@@ -1263,6 +1272,8 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.Adornee, out var adornee)) node.Adornee = adornee;
             if (idMap.TryGetValue(node.ViewportCurrentCameraId, out var viewportCamera)) node.ViewportCurrentCameraId = viewportCamera;
             if (node.AnimationBinding is { TargetId: { } animationTarget } && idMap.TryGetValue(animationTarget, out var mappedAnimationTarget)) node.AnimationBinding.TargetId = mappedAnimationTarget;
+            if (idMap.TryGetValue(node.StateMachineFromId ?? string.Empty, out var mappedStateFrom)) node.StateMachineFromId = mappedStateFrom;
+            if (idMap.TryGetValue(node.StateMachineToId ?? string.Empty, out var mappedStateTo)) node.StateMachineToId = mappedStateTo;
         }
         if (!respectArchivable) clone.Archivable = true;
         return clone;
@@ -1834,6 +1845,13 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;
         if (node.Type == "AnimationBinding") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" && node.Children.Count == 0;
+        // State-machine transitions are authored data. Keep them leaf nodes;
+        // the local runtime does not execute the animation solver. The pinned
+        // API dump does not publish a parent-scope contract, so this is an
+        // explicit local authoring approximation (including Folder/Model).
+        if (node.Type == "StateMachineTransitionDefinition")
+            return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "AnimationGraphDefinition" or "StateMachineDefinition")
+                && node.Children.Count == 0;
         if(node.Type=="NavigationLink")return parentType is "Workspace" or "Folder" or "Model" or "Configuration" && node.Children.Count==0;
         if (node.Type == "CurveAnimation")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")

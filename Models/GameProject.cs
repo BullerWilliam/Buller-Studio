@@ -757,6 +757,13 @@ public sealed class SceneNode
     public List<string> Tags { get; set; } = [];
     public string Asset { get; set; } = string.Empty;
     public string AnimationId { get; set; } = string.Empty;
+    // Local authoring state for StateMachineTransitionDefinition. Roblox exposes
+    // these as Instance references, so IDs keep the persisted project graph
+    // stable while the runtime resolves them to live tables.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? StateMachineFromId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? StateMachineToId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int StateMachinePriority { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? StateMachineTransitionId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<MarkerCurvePoint>? MarkerCurvePoints { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? KeyframeMarkerValue { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CompositeCurveType CompositeCurveType { get; set; }
