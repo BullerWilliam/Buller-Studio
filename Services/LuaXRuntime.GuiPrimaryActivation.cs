@@ -94,8 +94,12 @@ public sealed partial class LuaXRuntime
             if(pending is not null)ResetLocalPrimaryClickChain();
             return;
         }
-        localLastPrimaryActivatedId=id;
-        localLastPrimaryClickCount=pending.ClickCount;
+        if(IsActiveGuiPrimaryButton(id))
+        {
+            localLastPrimaryActivatedId=id;
+            localLastPrimaryClickCount=pending.ClickCount;
+        }
+        else ResetLocalPrimaryClickChain();
         var input=CreateInputObject("Unknown","End","MouseButton1",[(float)pending.X,(float)pending.Y,0]);
         DispatchLocalGuiNativeActivation(id,DynValue.NewTable(input),DynValue.NewNumber(pending.ClickCount));
         if(!IsLiveGuiPrimaryButton(id)||!guiMouseButtonCallbacks.TryGetValue(id,out var callbacks))return;
@@ -106,9 +110,11 @@ public sealed partial class LuaXRuntime
         }
     }
 
+    private bool IsActiveGuiPrimaryButton(string id)=>IsLiveGuiPrimaryButton(id) && FindNode(id) is { } node && LocalGuiActive(node);
+
     private void DispatchLocalGuiNativeActivation(string id,params DynValue[] parameters)
     {
-        if(!guiActivatedCallbacks.TryGetValue(id,out var callbacks))return;
+        if(!IsActiveGuiPrimaryButton(id)||!guiActivatedCallbacks.TryGetValue(id,out var callbacks))return;
         foreach(var callback in callbacks.ToArray())
         {
             if(!IsLiveGuiPrimaryButton(id))break;

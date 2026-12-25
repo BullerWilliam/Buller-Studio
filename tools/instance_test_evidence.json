@@ -3366,6 +3366,43 @@
           "Fits all eight corners to its existing local square projection; no native visual verification."
         ]
       }
+    },
+    {
+      "id": "local-gui-active-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalGuiInteractionStateSmoke/LocalGuiInteractionStateSmoke.csproj",
+      "source": "SmokeTests/LocalGuiInteractionStateSmoke/Program.cs",
+      "coverage": {
+        "TextButton": [
+          "Active true default; typed assignment and logical native activation gating while mouse click remains available; identical-value signal suppression."
+        ],
+        "Frame": [
+          "Active false default, clone and persisted authoring; 3D input swallowing not implemented."
+        ]
+      }
+    },
+    {
+      "id": "local-collision-membership-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPhysicsCollisionGroupContainsSmoke/LocalPhysicsCollisionGroupContainsSmoke.csproj",
+      "source": "SmokeTests/LocalPhysicsCollisionGroupContainsSmoke/Program.cs",
+      "coverage": {
+        "Part": [
+          "Deprecated local PhysicsService group assignment/membership, direct writes, rename and unregister, strict live arguments and identical-write signal dedup."
+        ]
+      }
+    },
+    {
+      "id": "local-animation-binding-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationBindingSmoke/AnimationBindingSmoke.csproj",
+      "source": "SmokeTests/AnimationBindingSmoke/Program.cs",
+      "coverage": {
+        "AnimationBinding": [
+          "Actual constructor and Instance ancestry; typed SlotName/Target, signal deduplication, target destruction, reserved target preservation and stale binding rejection.",
+          "Clone internal target remapping and retained live external references; real disk reload and live target access. Local authoring only; animation graph execution not implemented."
+        ]
+      }
     }
   ]
 }

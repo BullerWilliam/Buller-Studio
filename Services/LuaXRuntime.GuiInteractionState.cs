@@ -7,8 +7,10 @@ public sealed partial class LuaXRuntime
 {
     private readonly Dictionary<string,(SceneNode Node,string State)> localGuiInteractionStates=new(StringComparer.Ordinal);
 
+    private static bool LocalGuiActive(SceneNode node)=>node.GuiActive ?? (node.Type is "TextButton" or "ImageButton");
+
     private static bool IsLocalGuiInteractionMember(SceneNode node,string name)=>IsLocalGuiGeometryType(node) && node.Type!="ScreenGui"
-        && (name.Equals("Interactable",StringComparison.OrdinalIgnoreCase) || name.Equals("GuiState",StringComparison.OrdinalIgnoreCase));
+        && (name.Equals("Interactable",StringComparison.OrdinalIgnoreCase) || name.Equals("GuiState",StringComparison.OrdinalIgnoreCase) || name.Equals("Active",StringComparison.OrdinalIgnoreCase));
 
     private void InstallLocalGuiStateEnum(Table enums)
     {
@@ -22,11 +24,21 @@ public sealed partial class LuaXRuntime
         node.Visible && localGuiInteractionStates.TryGetValue(node.Id,out var state)?state.State:"Idle";
 
     private DynValue GetLocalGuiInteractionProperty(SceneNode node,string name)=>name.Equals("Interactable",StringComparison.OrdinalIgnoreCase)
-        ? DynValue.NewBoolean(node.GuiInteractable):DynValue.NewString(LocalGuiState(node));
+        ? DynValue.NewBoolean(node.GuiInteractable):name.Equals("Active",StringComparison.OrdinalIgnoreCase)
+            ? DynValue.NewBoolean(LocalGuiActive(node)):DynValue.NewString(LocalGuiState(node));
 
     private DynValue SetLocalGuiInteractionProperty(SceneNode node,string name,DynValue value)
     {
         if(name.Equals("GuiState",StringComparison.OrdinalIgnoreCase)) throw new ScriptRuntimeException("GuiState is read-only.");
+        if(name.Equals("Active",StringComparison.OrdinalIgnoreCase))
+        {
+            if(!instances.ContainsKey(node.Id)) throw new ScriptRuntimeException("GUI object is no longer live.");
+            if(value.Type!=DataType.Boolean) throw new ScriptRuntimeException("Active requires a boolean.");
+            if(LocalGuiActive(node)==value.Boolean) return DynValue.Nil;
+            node.GuiActive=value.Boolean;
+            NotifyPropertyChanged(node,"Active",value);
+            return DynValue.Nil;
+        }
         if(!instances.ContainsKey(node.Id)) throw new ScriptRuntimeException("GUI object is no longer live.");
         if(value.Type!=DataType.Boolean) throw new ScriptRuntimeException("Interactable requires a boolean.");
         if(node.GuiInteractable==value.Boolean) return DynValue.Nil;

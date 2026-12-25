@@ -38,3 +38,5 @@ The overlap query fixture exercises rigid CFrame box orientation, the legacy vec
 The values group includes the Rect constructor, typed value equality and immutable snapshot, with logical ImageLabel SliceCenter normalization, clone and persistence. The service group includes physical-model touch contact lifecycle, script connection disconnection and removal, and Debris scheduled cleanup. These do not prove native collision rendering or network replication.
 
 The assembly fixture covers the logical connected-part set, linear and off-center impulse response, point velocity, anchored no-op and joint-break independent impulse. It does not cover mixed-angle weld transforms or native renderer.
+
+The services suite includes `LocalPhysicsCollisionGroupContainsSmoke`, which verifies the local deprecated PhysicsService collision-group membership and assignment APIs against live BasePart instances, rename/unregister transitions, invalid objects, stale instances, and unknown groups. It is local state only and does not claim networked physics parity.

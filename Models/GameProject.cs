@@ -147,6 +147,7 @@ public sealed class DepthOfFieldData
 
 public sealed class SceneNode
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AnimationBindingData? AnimationBinding { get; set; }
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Type { get; set; } = "Folder";
     public string Name { get; set; } = "Folder";
@@ -641,6 +642,7 @@ public sealed class SceneNode
     public string ItemLineAlignment { get; set; } = "Automatic";
     public bool Visible { get; set; } = true;
     public bool GuiInteractable { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? GuiActive { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public bool? GuiSelectable { get; set; }
     public int GuiSelectionOrder { get; set; }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public bool GuiSelectionGroup { get; set; }

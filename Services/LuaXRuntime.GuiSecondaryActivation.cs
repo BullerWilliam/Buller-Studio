@@ -30,6 +30,7 @@ public sealed partial class LuaXRuntime
         foreach(var callback in callbacks.Where(callback=>callback.Name==name).ToArray())
         {
             if(!IsLiveGuiSecondaryButton(id))break;
+            if(name=="SecondaryActivated" && FindNode(id) is { } target && !LocalGuiActive(target)) continue;
             StartConnectedInteractionCallback(callback,parameters);
         }
     }

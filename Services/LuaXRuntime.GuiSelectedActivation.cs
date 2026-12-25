@@ -11,7 +11,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsSelectedActivationKey(string key,string device)=>device=="Gamepad1"&&key is ("ButtonA" or "ButtonR3")||device=="Keyboard"&&key=="Return";
     private bool IsSelectedActivationTarget(SceneNode? node)=>node is {GuiInteractable:true}&&windowFocused&&!simulationPaused&&IsRenderedLocalGui(node)&&
-        (node.Type=="TextBox"||IsLiveGuiPrimaryButton(node.Id));
+        (node.Type=="TextBox" || LocalGuiActive(node)&&IsLiveGuiPrimaryButton(node.Id));
     public bool CanHandleLocalSelectedActivation(string key,string device)=>IsSelectedActivationKey(key,device)&&
         (localSelectedActivationPresses.ContainsKey((device,key))||localGuiNavigationEnabled&&IsSelectedActivationTarget(localSelectedGui)&&!(key=="ButtonR3"&&localSelectedGui?.Type=="TextBox"));
     private void CancelLocalSelectedActivations()

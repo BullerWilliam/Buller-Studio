@@ -1078,6 +1078,12 @@ public static class GameProjectStore
             camera.Subject = string.Empty;
         }
         project.Workspace.Position = [0, 0, 0];
+        var validAnimationTargets = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var binding in Flatten(project).Where(node => node.Type == "AnimationBinding" && node.AnimationBinding is not null))
+        {
+            binding.AnimationBinding!.SlotName ??= string.Empty;
+            if (binding.AnimationBinding.TargetId is { Length: > 0 } targetId && !validAnimationTargets.Contains(targetId)) binding.AnimationBinding.TargetId = null;
+        }
     }
 
     private static bool IsPoseEasingStyle(string? value) => value is "Linear" or "Sine" or "Back" or "Bounce" or "Quad" or "Quart" or "Quint" or "Elastic" or "Exponential" or "Circular" or "Cubic";
@@ -1189,6 +1195,7 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.SoundGroupId, out var soundGroup)) node.SoundGroupId = soundGroup;
             if (idMap.TryGetValue(node.Adornee, out var adornee)) node.Adornee = adornee;
             if (idMap.TryGetValue(node.ViewportCurrentCameraId, out var viewportCamera)) node.ViewportCurrentCameraId = viewportCamera;
+            if (node.AnimationBinding is { TargetId: { } animationTarget } && idMap.TryGetValue(animationTarget, out var mappedAnimationTarget)) node.AnimationBinding.TargetId = mappedAnimationTarget;
         }
         if (!respectArchivable) clone.Archivable = true;
         return clone;
@@ -1748,6 +1755,7 @@ public static class GameProjectStore
         if (node.Type is "ExperienceInviteOptions" or "LocalizationTable" or "TeleportOptions")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;
+        if (node.Type == "AnimationBinding") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" && node.Children.Count == 0;
         if (node.Type == "CurveAnimation")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && node.Children.All(CurveAnimationData.IsDirectChild);
