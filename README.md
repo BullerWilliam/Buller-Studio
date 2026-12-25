@@ -486,3 +486,5 @@ AnimationBinding supports local SlotName and live Instance Target authoring, clo
 Local ParticleEmitter2D supports a bounded, deterministic headless particle simulation with typed emission settings, signed speed and acceleration, rate-based births, lifetime, size/transparency sequences, Emit, Clear and FastForward. It retains authored settings across clone and disk reload; the local simulation limits are 128 live emitters, 128 particles per emitter, and 600 FastForward frames per call. Native 2D particle rendering, texture and flipbook effects are not implemented.
 
 BoolValue, NumberValue and StringValue use immediate local typed Value updates with validation and deduplicated Changed and property signals, consistent direct and explicit writes, child-property precedence, independent clones and saved reload.
+
+WorldModel local spatial queries now have a dedicated runtime fixture covering independent viewport worlds, Workspace isolation, filters, clone and saved reload. GetPartsInPart rejects a detached, destroyed or other-world query part by returning an empty local result. This is local geometry, not native viewport physics.

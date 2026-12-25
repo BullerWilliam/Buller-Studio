@@ -8006,9 +8006,11 @@ public sealed partial class LuaXRuntime
     private DynValue GetPartsInPart(SceneNode workspace, CallbackArguments args)
     {
         var index = GetInstanceMethodArgumentIndex(workspace, args);
-        if (args.Count <= index || ReadNodeArgument(args[index]) is not { } queryPart || !IsBasePart(queryPart)) return EmptyArray();
+        if (args.Count <= index || ReadLiveInstance(args[index]) is not { } queryPart || !IsBasePart(queryPart)) return EmptyArray();
         var paramsValue = args.Count > index + 1 ? args[index + 1] : DynValue.Nil;
         SynchronizeInstances();
+        if (!instances.ContainsKey(workspace.Id) || !instances.ContainsKey(queryPart.Id) ||
+            !GetWorldRootParts(workspace).Any(part => ReferenceEquals(part, queryPart))) return EmptyArray();
         if (!TryReadOverlapOptions(paramsValue, out var options)) return EmptyArray();
         var queryShape = options.Tolerance <= 0 ? queryPart : new SceneNode
         {
