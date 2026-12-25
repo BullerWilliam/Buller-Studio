@@ -484,3 +484,5 @@ Local GuiObject `Active` defaults to true on ImageButton/TextButton and false on
 AnimationBinding supports local SlotName and live Instance Target authoring, cloning, persistence and target cleanup; no animation graph execution.
 
 Local ParticleEmitter2D supports a bounded, deterministic headless particle simulation with typed emission settings, signed speed and acceleration, rate-based births, lifetime, size/transparency sequences, Emit, Clear and FastForward. It retains authored settings across clone and disk reload; the local simulation limits are 128 live emitters, 128 particles per emitter, and 600 FastForward frames per call. Native 2D particle rendering, texture and flipbook effects are not implemented.
+
+BoolValue, NumberValue and StringValue use immediate local typed Value updates with validation and deduplicated Changed and property signals, consistent direct and explicit writes, child-property precedence, independent clones and saved reload.

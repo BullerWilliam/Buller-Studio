@@ -3415,6 +3415,26 @@
           "Real negative-speed project reload and Lua readback; no native visual rendering, texture or flipbook support."
         ]
       }
+    },
+    {
+      "id": "local-scalar-values-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalScalarValuesSmoke/LocalScalarValuesSmoke.csproj",
+      "source": "SmokeTests/LocalScalarValuesSmoke/Program.cs",
+      "coverage": {
+        "BoolValue": [
+          "Actual direct and explicit typed assignments, invalid-value rejection, immediate typed Changed and no-argument property signals, idempotent and frame-sync deduplication.",
+          "Constructor/ValueBase hierarchy, property-child precedence, independent clone and actual disk reload."
+        ],
+        "NumberValue": [
+          "Actual direct and explicit typed assignments, invalid-value rejection, immediate typed Changed and no-argument property signals, idempotent and frame-sync deduplication.",
+          "Constructor/ValueBase hierarchy, property-child precedence, independent clone and actual disk reload."
+        ],
+        "StringValue": [
+          "Actual direct and explicit typed assignments, invalid-value rejection, immediate typed Changed and no-argument property signals, idempotent and frame-sync deduplication.",
+          "Constructor/ValueBase hierarchy, property-child precedence, independent clone and actual disk reload."
+        ]
+      }
     }
   ]
 }

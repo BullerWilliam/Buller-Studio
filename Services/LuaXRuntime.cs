@@ -5108,7 +5108,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "ColorGradingEffect" && name == "TonemapperPreset"
         || node.Type == "TextBox" && name == "IsFocused"
         || node.Type == "Sound" && name == "Playing"
-        || node.Type is ("IntValue" or "ObjectValue") && name == "Value"
+        || UsesVirtualValue(node) && name == "Value"
         || node.Type == "Vector3Curve" && name is ("X" or "Y" or "Z" or "GetValueAtTime")
         || node.Type == "CompositeValueCurve" && name is ("CurveType" or "GetComponentCurves" or "GetValueAtTime")
         || node.Type == "EulerRotationCurve" && name is ("X" or "Y" or "Z" or "RotationOrder" or "GetAnglesAtTime" or "GetRotationAtTime")
@@ -13563,7 +13563,7 @@ public sealed partial class LuaXRuntime
         return DynValue.NewTable(table);
     }
 
-    private static bool UsesVirtualValue(SceneNode node) => node.Type is "IntValue" or "CFrameValue" or "KeyframeMarker" or "RayValue" or "BrickColorValue" or "ObjectValue" || ConstrainedValues.IsConstrained(node);
+    private static bool UsesVirtualValue(SceneNode node) => node.Type is "BoolValue" or "NumberValue" or "StringValue" or "IntValue" or "CFrameValue" or "KeyframeMarker" or "RayValue" or "BrickColorValue" or "ObjectValue" || ConstrainedValues.IsConstrained(node);
 
     private sealed record RayData(RayGeometry Geometry);
     private readonly ConditionalWeakTable<Table, RayData> rayData = new();
