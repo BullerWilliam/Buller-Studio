@@ -3458,6 +3458,30 @@
           "Actual timed local page selection, strict Animated/TweenTime, logical progress, uninterrupted Stopped and per-layout cancellation; native WPF visuals unverified."
         ]
       }
+    },
+    {
+      "id": "local-navigation-link-headless",
+      "platform": "headless",
+      "project": "SmokeTests/NavigationLinkSmoke/NavigationLinkSmoke.csproj",
+      "source": "SmokeTests/NavigationLinkSmoke/Program.cs",
+      "coverage": {
+        "NavigationLink": [
+          "Actual constructor and live typed attachment references, nil clearing, directed gap-spanning local path edge and waypoint label, clone reference remap and real saved runtime route reload.",
+          "Local grid pathfinder approximation; TraversalType is authoring metadata only."
+        ]
+      }
+    },
+    {
+      "id": "local-remote-function-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/RemoteFunctionRuntimeSmoke/RemoteFunctionRuntimeSmoke.csproj",
+      "source": "SmokeTests/RemoteFunctionRuntimeSmoke/Program.cs",
+      "coverage": {
+        "RemoteFunction": [
+          "Local initiating Player delivery, exact nil arguments and return tuples, local client target validation, callback replacement/removal, clone noninheritance, destroyed receiver and disk reload callback non-persistence.",
+          "Local runtime dispatch only; real client/server networking not implemented."
+        ]
+      }
     }
   ]
 }

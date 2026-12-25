@@ -490,3 +490,7 @@ BoolValue, NumberValue and StringValue use immediate local typed Value updates w
 WorldModel local spatial queries now have a dedicated runtime fixture covering independent viewport worlds, Workspace isolation, filters, clone and saved reload. GetPartsInPart rejects a detached, destroyed or other-world query part by returning an empty local result. This is local geometry, not native viewport physics.
 
 UIPageLayout supports bounded local timed page transitions with linear renderer interpolation, vertical/horizontal geometry, shortest circular direction, per-layout interruption and Stopped only on uninterrupted animated completion. Native visual behavior and Roblox easing curves are not fully verified.
+
+NavigationLink provides bounded local link edges in the existing grid pathfinder using live attached StartAttachment/EndAttachment, Bidirectional and Label. TraversalType is authoring metadata only; this does not implement Roblox navigation mesh behavior.
+
+Local RemoteFunction InvokeServer supplies the initiating local Player, preserves exact nil arguments and return tuples, and validates local InvokeClient targets. Callbacks are runtime-only and not persisted or copied to clone. No multiplayer network transport.

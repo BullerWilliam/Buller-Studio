@@ -243,7 +243,7 @@ public sealed partial class LuaXRuntime
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "SurfaceSelection", "Handles", "ArcHandles", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
-        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIBlur", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "ParticleEmitter2D", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector", "StyleQuery"
+        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIBlur", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "ParticleEmitter2D", "NavigationLink", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector", "StyleQuery"
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
@@ -923,16 +923,24 @@ public sealed partial class LuaXRuntime
             local function pack(...)
                 return { n = select('#', ...), ... }
             end
-            return function(getCallback, beginCallback, endCallback)
+            return function(getCallback, beginCallback, endCallback, prependPlayer)
                 return function(self, ...)
-                    local callback = getCallback()
+                    local callback = getCallback(self)
                     while type(callback) ~= "function" do
                         coroutine.yield()
-                        callback = getCallback()
+                        callback = getCallback(self)
                     end
                     local thread = coroutine.running()
                     if not beginCallback(thread) then error('BindableFunction callback is unavailable') end
-                    local result = pack(pcall(callback, ...))
+                    local passed = pack(...)
+                    if prependPlayer then
+                        local player = prependPlayer()
+                        if player == nil then endCallback(thread); error('RemoteFunction has no local Player') end
+                        for index = passed.n, 1, -1 do passed[index + 1] = passed[index] end
+                        passed[1] = player
+                        passed.n = passed.n + 1
+                    end
+                    local result = pack(pcall(callback, table.unpack(passed, 1, passed.n)))
                     endCallback(thread)
                     if not result[1] then error(result[2]) end
                     return table.unpack(result, 2, result.n)
@@ -4400,6 +4408,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (IsNavigationProperty(node,name)) return GetNavigationProperty(node,name);
             if (IsParticleEmitter2DProperty(node, name)) return GetParticleEmitter2DProperty(node, name);
             if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(name)) return GetAnimationBindingProperty(node, name);
             if (IsStyleQueryProperty(node, name)) return GetStyleQueryProperty(node, name);
@@ -4541,10 +4550,11 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
+        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" or "NavigationLink" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (IsNavigationProperty(node,args[1].String)) return SetNavigationProperty(node,args[1].String,args[2]);
                 if (IsParticleEmitter2DProperty(node,args[1].String)) return SetParticleEmitter2DProperty(node,args[1].String,args[2]);
                 if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(args[1].String)) return SetAnimationBinding(node, args[1].String, args[2]);
                 if (IsStyleQueryProperty(node, args[1].String)) throw new ScriptRuntimeException("StyleQuery.IsActive is read-only.");
@@ -5083,7 +5093,7 @@ public sealed partial class LuaXRuntime
         || InputActionProperty(node, name) is not null || node.Type == "InputAction" && name is ("Pressed" or "Released" or "StateChanged" or "GetState" or "Fire") || node.Type == "InputBinding" && name == "Fire"
         || StyleRuleProperty(node, name) is not null || StyleRuleData.IsStyleBase(node) && StyleBaseMethods.Contains(name) || node.Type == "StyleRule" && StyleRuleMethods.Contains(name)
         || node.Type == "StyleQuery" && name is ("IsActive" or "GetCondition" or "GetConditions" or "SetCondition" or "SetConditions")
-        || IsParticleEmitter2DProperty(node,name) || node.Type == "ParticleEmitter2D" && name is ("Clear" or "Emit" or "FastForward")
+        || IsParticleEmitter2DProperty(node,name) || node.Type == "ParticleEmitter2D" && name is ("Clear" or "Emit" or "FastForward") || IsNavigationProperty(node,name)
         || node.Type == "AnimationBinding" && IsAnimationBindingProperty(name)
         || LocalControllerProperty(node, name) is not null
         || ControllerSensorProperty(node, name) is not null || node.Type == "ControllerPartSensor" && name is ("Sense" or "OnSensorOutputChanged")
@@ -5152,15 +5162,21 @@ public sealed partial class LuaXRuntime
 
     private void InstallRemoteFunction(SceneNode node, Table instance)
     {
-        DynValue CreateInvoker(string callbackName)
+        DynValue CreateInvoker(string callbackName, DynValue? prepend = null)
         {
-            var getCallback = DynValue.NewCallback((_, _) => remoteFunctionCallbacks.TryGetValue((node.Id, callbackName), out var callback) && IsTaskOwnerActive(callback.GameScript) ? callback.Function : DynValue.Nil);
+            var getCallback = DynValue.NewCallback((_, args) =>
+            {
+                if(args.Count!=1 || args[0].Type!=DataType.Table || !ReferenceEquals(args[0].Table,instance) || !IsLiveInstance(node,instance))
+                    throw new ScriptRuntimeException("RemoteFunction receiver is not live.");
+                return remoteFunctionCallbacks.TryGetValue((node.Id, callbackName), out var callback) && IsTaskOwnerActive(callback.GameScript) ? callback.Function : DynValue.Nil;
+            });
             var beginCallback = DynValue.NewCallback((_, args) => BeginRemoteFunctionInvocation(node, callbackName, args));
             var endCallback = DynValue.NewCallback((_, args) => EndBindableInvocation(args));
-            return script.Call(bindableInvokeFactory, getCallback, beginCallback, endCallback);
+            return script.Call(bindableInvokeFactory, getCallback, beginCallback, endCallback, prepend ?? DynValue.Nil);
         }
 
-        instance.Set("InvokeServer", CreateInvoker("OnServerInvoke"));
+        var localPlayerReference = DynValue.NewCallback((_, _) => GetLocalPlayerNode() is { } player && instances.TryGetValue(player.Id, out var playerInstance) ? DynValue.NewTable(playerInstance) : DynValue.Nil);
+        instance.Set("InvokeServer", CreateInvoker("OnServerInvoke",localPlayerReference));
         var invokeClient = CreateInvoker("OnClientInvoke");
         var invokeClientFactory = script.DoString("""
             return function(invoke, validatePlayer)
@@ -5173,7 +5189,7 @@ public sealed partial class LuaXRuntime
         var validatePlayer = DynValue.NewCallback((_, args) =>
         {
             var index = GetInstanceMethodArgumentIndex(node, args);
-            var target = args.Count > index ? ReadNodeArgument(args[index]) : null;
+            var target = args.Count > index ? ReadLiveInstance(args[index]) : null;
             var localPlayer = GetLocalPlayerNode();
             return DynValue.NewBoolean(target is not null && localPlayer is not null && target.Id == localPlayer.Id);
         });
@@ -6309,22 +6325,26 @@ public sealed partial class LuaXRuntime
                 + Vector3.Transform(new Vector3(attachment.Position[0], attachment.Position[1], attachment.Position[2]), RotationMath.FromDegrees(parent.Rotation));
         }
         var linkEdges = new Dictionary<PathGridCell, List<(PathGridCell Destination, string Label, float ReferenceY, string LinkId)>>();
-        foreach (var link in workspaceNodes.Where(node => node.Type == "PathfindingLink"))
+        foreach (var link in workspaceNodes.Where(node => node.Type is "PathfindingLink" or "NavigationLink"))
         {
-            if (FindNode(link.Attachment0) is not { Type: "Attachment" or "Bone" } attachment0 || FindNode(link.Attachment1) is not { Type: "Attachment" or "Bone" } attachment1) continue;
+            var startId = link.Type == "NavigationLink" ? link.NavigationLink?.StartAttachment ?? string.Empty : link.Attachment0;
+            var endId = link.Type == "NavigationLink" ? link.NavigationLink?.EndAttachment ?? string.Empty : link.Attachment1;
+            if (FindNode(startId) is not { Type: "Attachment" or "Bone" } attachment0 || FindNode(endId) is not { Type: "Attachment" or "Bone" } attachment1) continue;
             if (!workspaceNodeIds.Contains(attachment0.Id) || !workspaceNodeIds.Contains(attachment1.Id)) continue;
-            var from = AttachmentWorldPosition(attachment0);
-            var to = AttachmentWorldPosition(attachment1);
+            if(link.Type=="NavigationLink" && (attachment0.Type!="Attachment" || attachment1.Type!="Attachment")) continue;
+            var from = AttachmentWorldPosition(attachment0); var to = AttachmentWorldPosition(attachment1);
             if (!IsFinite(from) || !IsFinite(to)) continue;
             var fromCell = new PathGridCell((int)MathF.Round((from.X - originX) / spacing), (int)MathF.Round((from.Z - originZ) / spacing));
             var toCell = new PathGridCell((int)MathF.Round((to.X - originX) / spacing), (int)MathF.Round((to.Z - originZ) / spacing));
             if (fromCell.X < minX || fromCell.X > maxX || fromCell.Z < minZ || fromCell.Z > maxZ || toCell.X < minX || toCell.X > maxX || toCell.Z < minZ || toCell.Z > maxZ || fromCell == toCell) continue;
+            var label = link.Type == "NavigationLink" ? link.NavigationLink?.Label ?? string.Empty : link.PathfindingLinkLabel;
             if (!linkEdges.TryGetValue(fromCell, out var forward)) linkEdges[fromCell] = forward = [];
-            forward.Add((toCell, link.PathfindingLinkLabel, to.Y, link.Id));
-            if (link.PathfindingLinkBidirectional)
+            forward.Add((toCell, label, to.Y, link.Id));
+            var bidirectional = link.Type == "NavigationLink" ? link.NavigationLink?.Bidirectional ?? true : link.PathfindingLinkBidirectional;
+            if (bidirectional)
             {
                 if (!linkEdges.TryGetValue(toCell, out var backward)) linkEdges[toCell] = backward = [];
-                backward.Add((fromCell, link.PathfindingLinkLabel, from.Y, link.Id));
+                backward.Add((fromCell, label, from.Y, link.Id));
             }
         }
         var groundCache = new Dictionary<(PathGridCell Cell, int HeightBand), float?>();
@@ -8147,6 +8167,7 @@ public sealed partial class LuaXRuntime
         var node = new SceneNode { Type = className, Name = className };
         if(className=="ImageHandleAdornment")node.Asset=LocalImageAdornmentAsset.DefaultUri;
         if (SceneNodeTypes.IsBasePart(node)) node.Position = [0, 1, 0];
+        if (className == "NavigationLink") node.NavigationLink = new NavigationLinkData();
         if (className == "Atmosphere") { node.Color = "#C6D9FF"; node.AtmosphereDecay = "#607080"; }
         if (className == "Clouds") { node.Color = "#FFFFFF"; node.CloudCover = .5f; node.CloudDensity = .5f; }
         if (className == "BlurEffect") node.EffectSize = 0;
@@ -8380,6 +8401,7 @@ public sealed partial class LuaXRuntime
             project.Scripts.RemoveAll(script => script.Id == removed.Id);
         }
         ClearAnimationBindingTargets(removedIds);
+        ClearNavigationLinkTargets(removedIds);
         foreach (var player in KnownNodes().Where(item => item.Type == "Player" && removedIds.Contains(item.Team)))
         {
             player.Team = string.Empty;
@@ -9894,6 +9916,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
+        if (IsNavigationProperty(node,property)) return SetNavigationProperty(node,property,value);
         if (IsParticleEmitter2DProperty(node,property)) return SetParticleEmitter2DProperty(node,property,value);
         if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(property)) return SetAnimationBinding(node, property, value);
         if (IsStyleQueryProperty(node, property)) throw new ScriptRuntimeException("StyleQuery.IsActive is read-only.");
@@ -12506,6 +12529,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (IsNavigationProperty(node,property)) return GetNavigationProperty(node,property);
         if (IsParticleEmitter2DProperty(node,property)) return GetParticleEmitter2DProperty(node,property);
         if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(property)) return GetAnimationBindingProperty(node, property);
         if (IsStyleQueryProperty(node, property)) return GetStyleQueryProperty(node, property);

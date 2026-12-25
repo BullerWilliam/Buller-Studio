@@ -455,6 +455,7 @@ public static class GameProjectStore
             if (node.Type == "ParticleEmitter2D") NormalizeParticleEmitter2D(node);
             node.StyleQuery?.Normalize();
             node.BuoyancySensor?.Normalize();
+            node.NavigationLink?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
@@ -1113,6 +1114,13 @@ public static class GameProjectStore
             camera.Subject = string.Empty;
         }
         project.Workspace.Position = [0, 0, 0];
+        var validNavigationTargets = Flatten(project).Where(node=>node.Type=="Attachment").Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach(var node in Flatten(project).Where(node=>node.Type=="NavigationLink"&&node.NavigationLink is not null))
+        {
+            var link=node.NavigationLink!;link.Normalize();
+            if(!validNavigationTargets.Contains(link.StartAttachment))link.StartAttachment=string.Empty;
+            if(!validNavigationTargets.Contains(link.EndAttachment))link.EndAttachment=string.Empty;
+        }
         var validAnimationTargets = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var binding in Flatten(project).Where(node => node.Type == "AnimationBinding" && node.AnimationBinding is not null))
         {
@@ -1201,6 +1209,11 @@ public static class GameProjectStore
             if (idMap.TryGetValue(node.Part1, out var part1)) node.Part1 = part1;
             if (idMap.TryGetValue(node.PrimaryPart, out var primaryPart)) node.PrimaryPart = primaryPart;
             if (idMap.TryGetValue(node.Attachment0, out var attachment0)) node.Attachment0 = attachment0;
+            if (node.NavigationLink is { } navigationLink)
+            {
+                if (idMap.TryGetValue(navigationLink.StartAttachment, out var start)) navigationLink.StartAttachment = start;
+                if (idMap.TryGetValue(navigationLink.EndAttachment, out var end)) navigationLink.EndAttachment = end;
+            }
             if (idMap.TryGetValue(node.Attachment1, out var attachment1)) node.Attachment1 = attachment1;
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
@@ -1311,6 +1324,7 @@ public static class GameProjectStore
             return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => child.Type == "PathfindingModifier" && child.Id != source.Id);
+        if (source.Type == "NavigationLink") return source.Children.Count == 0 && !IsInsideNodeType(project.Gui,destinationParent.Id,"WorldModel") && (destinationParent.Id == project.Workspace.Id || destinationParent.Type is "Folder" or "Model" or "Configuration");
         if (source.Type == "PathfindingLink") return source.Children.Count == 0
             && !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
             && (destinationParent.Id == project.Workspace.Id || destinationParent.Type is "Folder" or "Model" or "Configuration");
@@ -1792,6 +1806,7 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService")
                 && node.Children.Count == 0;
         if (node.Type == "AnimationBinding") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" && node.Children.Count == 0;
+        if(node.Type=="NavigationLink")return parentType is "Workspace" or "Folder" or "Model" or "Configuration" && node.Children.Count==0;
         if (node.Type == "CurveAnimation")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && node.Children.All(CurveAnimationData.IsDirectChild);
