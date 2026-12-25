@@ -990,6 +990,7 @@ public sealed partial class LuaXRuntime
         var textChatService=instances[project.TextChatService.Id];
         var reflectionCatalog = new Dictionary<string,bool>(StringComparer.Ordinal);
         var reflectionService = CreateLocalReflectionService(reflectionCatalog);
+        var matchmakingService = CreateLocalMatchmakingService();
         var httpService = CreateHttpService();
         var textService = CreateLocalTextService();
         var physicsService = CreatePhysicsService();
@@ -1075,6 +1076,7 @@ public sealed partial class LuaXRuntime
         game.Set("TweenService", DynValue.NewTable(tweenService));
         game.Set("HttpService", DynValue.NewTable(httpService));
         game.Set("ReflectionService", DynValue.NewTable(reflectionService));
+        game.Set("MatchmakingService", DynValue.NewTable(matchmakingService));
         game.Set("TextService", DynValue.NewTable(textService));
         game.Set("PhysicsService", DynValue.NewTable(physicsService));
         game.Set("PathfindingService", DynValue.NewTable(pathfindingService));
@@ -1131,6 +1133,7 @@ public sealed partial class LuaXRuntime
             "AnimationClipProvider" => DynValue.NewTable(animationClipProvider),
             "KeyframeSequenceProvider" => DynValue.NewTable(keyframeSequenceProvider),
             "ProximityPromptService" => DynValue.NewTable(proximityPromptService),
+            "MatchmakingService" => DynValue.NewTable(matchmakingService),
             _ => DynValue.Nil
         };
         game.Set("GetService", DynValue.NewCallback((_, args) =>
