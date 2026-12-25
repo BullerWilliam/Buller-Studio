@@ -243,7 +243,7 @@ public sealed partial class LuaXRuntime
         "IntConstrainedValue", "DoubleConstrainedValue", "BoolValue", "IntValue", "NumberValue", "StringValue", "Vector2Value", "Vector3Value", "CFrameValue", "RayValue", "BrickColorValue", "Color3Value", "ObjectValue",
         "PointLight", "SpotLight", "SurfaceLight", "Decal", "Texture", "Sound", "SoundGroup", "PitchShiftSoundEffect", "DistortionSoundEffect", "EqualizerSoundEffect", "ChorusSoundEffect", "CompressorSoundEffect", "EchoSoundEffect", "FlangeSoundEffect", "TremoloSoundEffect", "ReverbSoundEffect", "Fire", "Smoke", "Sparkles", "ParticleEmitter", "Trail", "BodyForce", "BodyThrust", "BodyVelocity", "BodyPosition", "BodyGyro", "BodyAngularVelocity", "RocketPropulsion", "VectorForce", "LineForce", "Torque", "SpringConstraint", "TorsionSpringConstraint", "RopeConstraint", "RodConstraint", "BallSocketConstraint", "HingeConstraint", "PrismaticConstraint", "CylindricalConstraint", "PlaneConstraint", "UniversalConstraint", "RigidConstraint", "LinearVelocity", "AlignPosition", "AlignOrientation", "AngularVelocity", "ProximityPrompt", "ClickDetector", "DragDetector", "Highlight", "SelectionBox", "SelectionSphere", "BoxHandleAdornment", "SphereHandleAdornment", "CylinderHandleAdornment", "ConeHandleAdornment", "PyramidHandleAdornment", "LineHandleAdornment", "WireframeHandleAdornment", "ImageHandleAdornment", "SurfaceSelection", "Handles", "ArcHandles", "ForceField", "Explosion", "WeldConstraint", "Weld", "Motor", "Motor6D", "NoCollisionConstraint", "Attachment", "Beam", "Team",
         "Sky", "Atmosphere", "Clouds", "BloomEffect", "BlurEffect", "ColorCorrectionEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect", "SurfaceAppearance", "SpecialMesh", "ScreenGui", "BillboardGui", "SurfaceGui", "Frame", "ScrollingFrame", "ViewportFrame", "VideoFrame", "ImageLabel", "ImageButton", "TextLabel", "TextButton", "TextBox",
-        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIBlur", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector", "StyleQuery"
+        "UICorner", "UIOutline", "UIStroke", "UIGradient", "UIShadow", "UIBlur", "UIPadding", "UIScale", "UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout", "CanvasGroup", "UICanvasGroup", "ParticleEmitter2D", "UIAspectRatio", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIFlexItem", "UIDragDetector", "StyleQuery"
     };
     public static IReadOnlyList<string> CreatableClassNames { get; } = CreatableClasses.OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
@@ -269,6 +269,7 @@ public sealed partial class LuaXRuntime
 
     public void RunAll()
     {
+        particleEmitter2DSimulations.Clear();
         ClearLocalGuiImageBindings();
         DestroyLocalEditableImages();
         DestroyLocalEditableMeshes();
@@ -507,6 +508,7 @@ public sealed partial class LuaXRuntime
         RunDeferredTasks();
         AdvanceLocalAudioStreams(elapsed);
         AdvanceLocalAnimationPlayers(elapsed);
+        AdvanceParticleEmitter2D(elapsed);
         ResumePendingScripts(elapsed);
         RunDelayedTasks(elapsed);
         if (updateContacts) SynchronizeInstances();
@@ -2894,7 +2896,7 @@ public sealed partial class LuaXRuntime
             instance.Set("HoverImage", DynValue.NewString(node.HoverImage));
             instance.Set("PressedImage", DynValue.NewString(node.PressedImage));
         }
-        if (!LocalWrapData.IsWrap(node) && !LocalDragDetectorData.IsDrag(node) && node.Type is not ("TextChatCommand" or "TextSource" or "AnimationPlayer" or "UIBlur") && node.Type is not ("PathfindingModifier" or "PathfindingLink" or "InputContext" or "InputAction" or "InputBinding" or "IKControl" or "AnimationConstraint")) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
+        if (!LocalWrapData.IsWrap(node) && !LocalDragDetectorData.IsDrag(node) && node.Type is not ("TextChatCommand" or "TextSource" or "AnimationPlayer" or "UIBlur" or "ParticleEmitter2D") && node.Type is not ("PathfindingModifier" or "PathfindingLink" or "InputContext" or "InputAction" or "InputBinding" or "IKControl" or "AnimationConstraint")) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
         if (node.Type == "Script") instance.Set("RunContext", DynValue.NewString(node.RunContext));
         if (node.Type == "ProximityPrompt")
         {
@@ -4372,6 +4374,7 @@ public sealed partial class LuaXRuntime
         if (node.Type == "IKControl") InstallIKControl(node, instance);
         if (node.Type == "ControllerPartSensor") InstallControllerPartSensor(node, instance);
         if (node.Type == "BuoyancySensor") InstallLocalBuoyancySensor(node, instance);
+        if (node.Type == "ParticleEmitter2D") InstallParticleEmitter2D(node, instance);
         if (LocalAudioGraphData.IsEffect(node)) InstallLocalAudioGraph(node, instance);
         if(node.Type=="HumanoidRigDescription")InstallLocalRigDescriptionMethods(node,instance);
         if (node.Type == "DragDetector") InstallLocalDragDetector(node, instance);
@@ -4394,6 +4397,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (IsParticleEmitter2DProperty(node, name)) return GetParticleEmitter2DProperty(node, name);
             if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(name)) return GetAnimationBindingProperty(node, name);
             if (IsStyleQueryProperty(node, name)) return GetStyleQueryProperty(node, name);
             if(IsLockedSurfaceFactoryMap(node,name))return ReadLockedSurfaceFactoryMap(node,name);
@@ -4533,10 +4537,11 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type == "AnimationBinding" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
+        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (IsParticleEmitter2DProperty(node,args[1].String)) return SetParticleEmitter2DProperty(node,args[1].String,args[2]);
                 if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(args[1].String)) return SetAnimationBinding(node, args[1].String, args[2]);
                 if (IsStyleQueryProperty(node, args[1].String)) throw new ScriptRuntimeException("StyleQuery.IsActive is read-only.");
                 if(IsLockedSurfaceFactoryMap(node,args[1].String))throw new ScriptRuntimeException("Factory surface maps are read-only.");
@@ -5073,6 +5078,7 @@ public sealed partial class LuaXRuntime
         || InputActionProperty(node, name) is not null || node.Type == "InputAction" && name is ("Pressed" or "Released" or "StateChanged" or "GetState" or "Fire") || node.Type == "InputBinding" && name == "Fire"
         || StyleRuleProperty(node, name) is not null || StyleRuleData.IsStyleBase(node) && StyleBaseMethods.Contains(name) || node.Type == "StyleRule" && StyleRuleMethods.Contains(name)
         || node.Type == "StyleQuery" && name is ("IsActive" or "GetCondition" or "GetConditions" or "SetCondition" or "SetConditions")
+        || IsParticleEmitter2DProperty(node,name) || node.Type == "ParticleEmitter2D" && name is ("Clear" or "Emit" or "FastForward")
         || node.Type == "AnimationBinding" && IsAnimationBindingProperty(name)
         || LocalControllerProperty(node, name) is not null
         || ControllerSensorProperty(node, name) is not null || node.Type == "ControllerPartSensor" && name is ("Sense" or "OnSensorOutputChanged")
@@ -9879,6 +9885,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
+        if (IsParticleEmitter2DProperty(node,property)) return SetParticleEmitter2DProperty(node,property,value);
         if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(property)) return SetAnimationBinding(node, property, value);
         if (IsStyleQueryProperty(node, property)) throw new ScriptRuntimeException("StyleQuery.IsActive is read-only.");
         if(IsLockedSurfaceFactoryMap(node,property))throw new ScriptRuntimeException("Factory surface maps are read-only.");
@@ -12489,6 +12496,7 @@ public sealed partial class LuaXRuntime
 
     private DynValue GetPropertyValue(SceneNode node, string property)
     {
+        if (IsParticleEmitter2DProperty(node,property)) return GetParticleEmitter2DProperty(node,property);
         if (node.Type == "AnimationBinding" && IsAnimationBindingProperty(property)) return GetAnimationBindingProperty(node, property);
         if (IsStyleQueryProperty(node, property)) return GetStyleQueryProperty(node, property);
         if(IsLockedSurfaceFactoryMap(node,property))return ReadLockedSurfaceFactoryMap(node,property);

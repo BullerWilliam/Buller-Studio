@@ -345,6 +345,9 @@ public sealed class SceneNode
     public float DestroyJointRadiusPercent { get; set; } = 1;
     [JsonIgnore] public float ExplosionAge { get; set; } = -1;
     public float Angle { get; set; } = 45;
+    public float[] ParticleAcceleration2D { get; set; } = [0, 0];
+    public float[] ParticleEmissionOffset2D { get; set; } = [0, 0];
+    public float[] ParticleEmissionSpread2D { get; set; } = [0, 0];
     public string ActionText { get; set; } = "Interact";
     public string ObjectText { get; set; } = string.Empty;
     public float HoldDuration { get; set; }

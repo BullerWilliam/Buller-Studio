@@ -3403,6 +3403,18 @@
           "Clone internal target remapping and retained live external references; real disk reload and live target access. Local authoring only; animation graph execution not implemented."
         ]
       }
+    },
+    {
+      "id": "local-particle-emitter-2d-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ParticleEmitter2DSmoke/ParticleEmitter2DSmoke.csproj",
+      "source": "SmokeTests/ParticleEmitter2DSmoke/Program.cs",
+      "coverage": {
+        "ParticleEmitter2D": [
+          "Actual constructor and typed finite settings; local bounded particle simulation and exact automatic/manual birth, age, signed motion, clear and expiry.",
+          "Real negative-speed project reload and Lua readback; no native visual rendering, texture or flipbook support."
+        ]
+      }
     }
   ]
 }

@@ -286,6 +286,27 @@ public static class GameProjectStore
             throw new InvalidDataException("Asset folders cannot be symbolic links or junctions.");
     }
 
+    private static void NormalizeParticleEmitter2D(SceneNode node)
+    {
+        node.Rate = float.IsFinite(node.Rate) ? Math.Clamp(node.Rate, 0, 1000) : 5;
+        node.Angle = float.IsFinite(node.Angle) ? Math.Clamp(node.Angle, -360000, 360000) : 0;
+        node.TimeScale = float.IsFinite(node.TimeScale) ? Math.Clamp(node.TimeScale, 0, 10) : 1;
+        node.SpeedRange = NormalizeParticleRange(node.SpeedRange, -100000, 100000, [0, 0]);
+        node.LifetimeRange = NormalizeParticleRange(node.LifetimeRange, 0, 120, [1, 1]);
+        node.SpreadAngle = NormalizeParticleRange(node.SpreadAngle, 0, 360, [0, 0]);
+        node.ParticleAcceleration2D = NormalizeParticleVector(node.ParticleAcceleration2D, 100000);
+        node.ParticleEmissionOffset2D = NormalizeParticleVector(node.ParticleEmissionOffset2D, 100000);
+        node.ParticleEmissionSpread2D = NormalizeParticleVector(node.ParticleEmissionSpread2D, 100000, nonNegative: true);
+        if (node.SizeSequence is null || node.SizeSequence.Count is < 2 or > 64 || node.SizeSequence.Any(k => !float.IsFinite(k.Time) || !float.IsFinite(k.Value) || !float.IsFinite(k.Envelope) || k.Time < 0 || k.Time > 1 || k.Value < 0 || k.Value > 100000 || k.Envelope < 0 || k.Envelope > 100000) || node.SizeSequence[0].Time != 0 || node.SizeSequence[^1].Time != 1 || node.SizeSequence.Zip(node.SizeSequence.Skip(1)).Any(pair => pair.First.Time >= pair.Second.Time)) node.SizeSequence = [new(0, 4), new(1, 4)];
+        if (node.TransparencySequence is null || node.TransparencySequence.Count is < 2 or > 64 || node.TransparencySequence.Any(k => !float.IsFinite(k.Time) || !float.IsFinite(k.Value) || !float.IsFinite(k.Envelope) || k.Time < 0 || k.Time > 1 || k.Value < 0 || k.Value > 1 || k.Envelope < 0 || k.Envelope > 1) || node.TransparencySequence[0].Time != 0 || node.TransparencySequence[^1].Time != 1 || node.TransparencySequence.Zip(node.TransparencySequence.Skip(1)).Any(pair => pair.First.Time >= pair.Second.Time)) node.TransparencySequence = [new(0, 0), new(1, 0)];
+    }
+
+    private static float[] NormalizeParticleRange(float[]? value, float min, float max, float[] fallback)
+        => value is { Length: >= 2 } && value[0] is var a && value[1] is var b && float.IsFinite(a) && float.IsFinite(b) && a >= min && b >= a && b <= max ? [a, b] : fallback;
+
+    private static float[] NormalizeParticleVector(float[]? value, float max, bool nonNegative = false)
+        => value is { Length: >= 2 } && float.IsFinite(value[0]) && float.IsFinite(value[1]) && Math.Abs(value[0]) <= max && Math.Abs(value[1]) <= max && (!nonNegative || (value[0] >= 0 && value[1] >= 0)) ? [value[0], value[1]] : [0, 0];
+
     public static void EnsureProject(GameProject project)
     {
         project.Assets ??= [];
@@ -427,6 +448,7 @@ public static class GameProjectStore
         foreach (var node in Flatten(project.Workspace.Children).Concat(Flatten(project.Players.Children)).Concat(Flatten(project.Teams.Children)).Concat(Flatten(project.Lighting.Children)).Concat(Flatten(project.SoundService.Children)).Concat(Flatten(project.ReplicatedStorage.Children)).Concat(Flatten(project.ReplicatedFirst.Children)).Concat(Flatten(project.ServerScriptService.Children)).Concat(Flatten(project.ServerStorage.Children)).Concat(Flatten(project.StarterPack.Children)).Concat(Flatten(project.StarterPlayer.Children)).Concat(Flatten(project.LocalizationService.Children)).Concat(Flatten(project.MaterialService.Children)).Concat(Flatten(project.TextChatService.Children)).Concat(Flatten(project.Gui.Children)))
         {
             node.Children ??= [];
+            if (node.Type == "ParticleEmitter2D") NormalizeParticleEmitter2D(node);
             node.StyleQuery?.Normalize();
             node.BuoyancySensor?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
@@ -645,25 +667,34 @@ public static class GameProjectStore
             node.Heat = float.IsFinite(node.Heat) ? Math.Clamp(node.Heat, -25, 25) : 9;
             node.RiseVelocity = float.IsFinite(node.RiseVelocity) ? Math.Clamp(node.RiseVelocity, -25, 25) : 1;
             node.Opacity = float.IsFinite(node.Opacity) ? Math.Clamp(node.Opacity, 0, 1) : .5f;
-            node.TimeScale = float.IsFinite(node.TimeScale) ? Math.Clamp(node.TimeScale, 0, 1) : 1;
-            node.Rate = float.IsFinite(node.Rate) ? Math.Clamp(node.Rate, 0, 200) : 5;
-            node.SizeSequence = ParticleSequenceService.NormalizeNumber(node.SizeSequence, 0, 100);
-            node.TransparencySequence = ParticleSequenceService.NormalizeNumber(node.TransparencySequence, 0, 1);
+            node.TimeScale = float.IsFinite(node.TimeScale) ? Math.Clamp(node.TimeScale, 0, node.Type == "ParticleEmitter2D" ? 10 : 1) : 1;
+            node.Rate = float.IsFinite(node.Rate) ? Math.Clamp(node.Rate, 0, node.Type == "ParticleEmitter2D" ? 1000 : 200) : 5;
+            if (node.Type != "ParticleEmitter2D") node.SizeSequence = ParticleSequenceService.NormalizeNumber(node.SizeSequence, 0, 100);
+            if (node.Type != "ParticleEmitter2D") node.TransparencySequence = ParticleSequenceService.NormalizeNumber(node.TransparencySequence, 0, 1);
             node.ColorSequence = ParticleSequenceService.NormalizeColor(node.ColorSequence);
-            node.SpeedRange = EnsurePair(node.SpeedRange);
-            node.SpeedRange[0] = float.IsFinite(node.SpeedRange[0]) ? Math.Clamp(node.SpeedRange[0], -100, 100) : 5;
-            node.SpeedRange[1] = float.IsFinite(node.SpeedRange[1]) ? Math.Clamp(node.SpeedRange[1], node.SpeedRange[0], 100) : node.SpeedRange[0];
-            node.LifetimeRange = EnsurePair(node.LifetimeRange);
-            node.LifetimeRange[0] = float.IsFinite(node.LifetimeRange[0]) ? Math.Clamp(node.LifetimeRange[0], .05f, 30) : 5;
-            node.LifetimeRange[1] = float.IsFinite(node.LifetimeRange[1]) ? Math.Clamp(node.LifetimeRange[1], node.LifetimeRange[0], 30) : node.LifetimeRange[0];
-            node.SpreadAngle = EnsurePair(node.SpreadAngle);
-            node.SpreadAngle[0] = float.IsFinite(node.SpreadAngle[0]) ? Math.Clamp(node.SpreadAngle[0], 0, 360) : 0;
-            node.SpreadAngle[1] = float.IsFinite(node.SpreadAngle[1]) ? Math.Clamp(node.SpreadAngle[1], 0, 360) : 0;
+            if (node.Type != "ParticleEmitter2D")
+            {
+                node.SpeedRange = EnsurePair(node.SpeedRange);
+                node.SpeedRange[0] = float.IsFinite(node.SpeedRange[0]) ? Math.Clamp(node.SpeedRange[0], -100, 100) : 5;
+                node.SpeedRange[1] = float.IsFinite(node.SpeedRange[1]) ? Math.Clamp(node.SpeedRange[1], node.SpeedRange[0], 100) : node.SpeedRange[0];
+            }
+            if (node.Type != "ParticleEmitter2D")
+            {
+                node.LifetimeRange = EnsurePair(node.LifetimeRange);
+                node.LifetimeRange[0] = float.IsFinite(node.LifetimeRange[0]) ? Math.Clamp(node.LifetimeRange[0], .05f, 30) : 5;
+                node.LifetimeRange[1] = float.IsFinite(node.LifetimeRange[1]) ? Math.Clamp(node.LifetimeRange[1], node.LifetimeRange[0], 30) : node.LifetimeRange[0];
+            }
+            if (node.Type != "ParticleEmitter2D")
+            {
+                node.SpreadAngle = EnsurePair(node.SpreadAngle);
+                node.SpreadAngle[0] = float.IsFinite(node.SpreadAngle[0]) ? Math.Clamp(node.SpreadAngle[0], 0, 360) : 0;
+                node.SpreadAngle[1] = float.IsFinite(node.SpreadAngle[1]) ? Math.Clamp(node.SpreadAngle[1], 0, 360) : 0;
+            }
             if (!SceneNodeTypes.IsFace(node.EmissionDirection)) node.EmissionDirection = "Top";
             node.BlastRadius = float.IsFinite(node.BlastRadius) ? Math.Clamp(node.BlastRadius, 0, 100) : 10;
             node.BlastPressure = float.IsFinite(node.BlastPressure) ? Math.Clamp(node.BlastPressure, 0, 1000000) : 500000;
             node.DestroyJointRadiusPercent = float.IsFinite(node.DestroyJointRadiusPercent) ? Math.Clamp(node.DestroyJointRadiusPercent, 0, 1) : 1;
-            node.Angle = float.IsFinite(node.Angle) ? Math.Clamp(node.Angle, 1, 175) : 45;
+            if (node.Type != "ParticleEmitter2D") node.Angle = float.IsFinite(node.Angle) ? Math.Clamp(node.Angle, 1, 175) : 45;
             node.ActionText ??= "Interact";
             node.ObjectText ??= string.Empty;
             if (!SceneNodeTypes.KeyboardKeyCodes.Contains(node.KeyboardKeyCode, StringComparer.Ordinal) || node.KeyboardKeyCode is "Unknown" or "None") node.KeyboardKeyCode = "E";
@@ -1666,6 +1697,7 @@ public static class GameProjectStore
         if (destinationType == "ViewportFrame" && (SceneNodeTypes.IsBasePart(node) || node.Type is "Camera" or "ViewportCamera" or "Folder" or "Model" or "WorldModel"))
             return IsViewportFrameChildCompatible(node);
         if (node.Type == "ScreenGui") return isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "ScreenGui"));
+        if (node.Type == "ParticleEmitter2D") return destinationType is not null && IsGuiObject(destinationType) && node.Children.Count == 0;
         if (node.Type == "Path2D") return destinationType is not null && (IsGuiObject(destinationType) || destinationType is "ScreenGui" or "BillboardGui" or "SurfaceGui") && node.Children.Count == 0;
         if (node.Type == "StyleLink") return StyleReferenceData.IsLinkParentType(destinationType) && node.Children.Count == 0;
         if (node.Type == "UIDragDetector") return destinationType is not null && IsGuiObject(destinationType) && node.Children.Count == 0;
