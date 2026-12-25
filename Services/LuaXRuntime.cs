@@ -2874,13 +2874,6 @@ public sealed partial class LuaXRuntime
             instance.Set("MinSize", Vector2Value(node.MinSize));
             instance.Set("MaxSize", Vector2Value(node.MaxSize));
         }
-        if (node.Type == "UIGridLayout")
-        {
-            instance.Set("CellSize", CreateUDim2Value(node.CellSizeScale, node.CellSize));
-            instance.Set("CellPadding", CreateUDim2Value(node.CellPaddingScale, node.CellPadding));
-            instance.Set("FillDirection", DynValue.NewString(node.FillDirection));
-            instance.Set("FillDirectionMaxCells", DynValue.NewNumber(node.FillDirectionMaxCells));
-        }
         if (node.Type == "ScrollingFrame")
         {
             instance.Set("CanvasPosition", Vector2Value(node.CanvasPosition));
@@ -15899,28 +15892,6 @@ public sealed partial class LuaXRuntime
                     Assign(node, "ShrinkRatio", node.ShrinkRatio, (float)Math.Clamp(shrinkRatio.Number, 0, 1000), value => node.ShrinkRatio = value);
                 if (instance.Get("ItemLineAlignment").CastToString() is { } itemAlignment && itemAlignment is ("Automatic" or "Start" or "Center" or "End" or "Stretch"))
                     Assign(node, "ItemLineAlignment", node.ItemLineAlignment, itemAlignment, value => node.ItemLineAlignment = value);
-            }
-            if (node.Type == "UIGridLayout")
-            {
-                if (TryReadUDim2(instance.Get("CellSize"), out var sizeScale, out var sizeOffset)
-                    && (!node.CellSizeScale.SequenceEqual(sizeScale) || !node.CellSize.SequenceEqual(sizeOffset)))
-                {
-                    node.CellSizeScale = sizeScale;
-                    node.CellSize = sizeOffset;
-                    MarkChanged(node, "CellSize");
-                }
-                if (TryReadUDim2(instance.Get("CellPadding"), out var paddingScale, out var paddingOffset)
-                    && (!node.CellPaddingScale.SequenceEqual(paddingScale) || !node.CellPadding.SequenceEqual(paddingOffset)))
-                {
-                    node.CellPaddingScale = paddingScale;
-                    node.CellPadding = paddingOffset;
-                    MarkChanged(node, "CellPadding");
-                }
-                if (instance.Get("FillDirection").CastToString() is { } direction && direction is ("Horizontal" or "Vertical"))
-                    Assign(node, "FillDirection", node.FillDirection, direction, value => node.FillDirection = value);
-                if (instance.Get("FillDirectionMaxCells").Type == DataType.Number && double.IsFinite(instance.Get("FillDirectionMaxCells").Number)
-                    && instance.Get("FillDirectionMaxCells").Number == Math.Truncate(instance.Get("FillDirectionMaxCells").Number))
-                    Assign(node, "FillDirectionMaxCells", node.FillDirectionMaxCells, (int)Math.Clamp(instance.Get("FillDirectionMaxCells").Number, 0, 1000), value => node.FillDirectionMaxCells = value);
             }
             if (instance.Get("CastShadow").Type == DataType.Boolean) Assign(node, "CastShadow", node.CastShadow, instance.Get("CastShadow").Boolean, value => node.CastShadow = value);
             if (IsBasePart(node) && instance.Get("Reflectance").Type == DataType.Number && double.IsFinite(instance.Get("Reflectance").Number))

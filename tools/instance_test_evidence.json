@@ -3853,6 +3853,17 @@
           "Clone and real Lua-created scene node SaveAsync/LoadAsync persistence, destruction and destroyed-instance mutation rejection; no remote assets or effect application"
         ]
       }
+    },
+    {
+      "id": "ui-grid-local-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIGridAuthoringSmoke/LocalUIGridAuthoringSmoke.csproj",
+      "source": "SmokeTests/LocalUIGridAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIGridLayout": [
+          "Immediate typed CellSize, CellPadding, FillDirection and FillDirectionMaxCells reads/writes; after-update repeated changes, invalid typed input rejection and exact positive/dedup signals, clone and persistent reload"
+        ]
+      }
     }
   ]
 }
