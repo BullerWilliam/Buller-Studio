@@ -13,6 +13,7 @@ var lua = new GameScript
         local a = FloatCurveKey.new(0, 0)
         local b = FloatCurveKey.new(2, 4, Enum.KeyInterpolationMode.Linear)
         assert(typeof(a) == "FloatCurveKey" and a.Interpolation == Enum.KeyInterpolationMode.Cubic)
+        assert(a.LeftTangent == 0 and a.RightTangent == 0 and b.LeftTangent == 0 and b.RightTangent == 0, "default tangents are zero")
         a.RightTangent = 8
         b.LeftTangent = 0
         assert(not pcall(function() b.RightTangent = 2 end))

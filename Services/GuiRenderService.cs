@@ -750,7 +750,7 @@ public static class GuiRenderService
         }
         var tableColumns = tableLayout is null ? 1 : Math.Clamp(tableLayout.TableColumns, 1, 24);
         var cellWidth = children.Length == 0 ? 0 : Math.Max(1, innerWidth / tableColumns);
-        var rowHeight = children.Length == 0 ? 0 : children.Max(node => GetElementSize(node, innerWidth, innerHeight, tableLayout is null ? null : cellWidth).Height * GetScale(node));
+        var tableRows = tableLayout is null ? LocalTableRows.Create([], tableColumns, 0) : LocalTableRows.Create(children.Select(node => GetElementSize(node, innerWidth, innerHeight, cellWidth).Height * GetScale(node)).ToArray(), tableColumns, tableLayout.LayoutSpacing);
         var occupiedGridWidth=0d;
         var occupiedGridHeight=0d;
         for (var index = 0; index < children.Length; index++)
@@ -791,10 +791,11 @@ public static class GuiRenderService
             else if (tableLayout is not null)
             {
                 left = padding.Left + index % tableColumns * cellWidth;
-                top = padding.Top + index / tableColumns * (rowHeight + tableLayout.LayoutSpacing);
+                var row = index / tableColumns;
+                top = padding.Top + tableRows.Offsets[row];
                 width = cellWidth;
                 var aspect = node.Children.FirstOrDefault(child => child.Type is "UIAspectRatio" or "UIAspectRatioConstraint");
-                height = aspect is not null && aspect.AspectRatio > 0 ? width / aspect.AspectRatio : rowHeight;
+                height = aspect is not null && aspect.AspectRatio > 0 ? width / aspect.AspectRatio : tableRows.Heights[row] / visualScale;
             }
             var constrained = listLayout is not null && gridLayout is null ? new Size(width, height) : ApplyLayoutConstraints(node, width, height, innerWidth, innerHeight);
             width = constrained.Width;
@@ -2490,10 +2491,10 @@ public static class GuiRenderService
         if (tableLayout is not null)
         {
             var columns = Math.Clamp(tableLayout.TableColumns, 1, 24);
-            var rows = (int)Math.Ceiling(children.Length / (double)columns);
             var cellWidth = Math.Max(1, innerWidth / columns);
-            var rowHeight = children.Max(node => GetElementSize(node, innerWidth, innerHeight, cellWidth).Height * GetScale(node));
-            var contentHeight = rows * rowHeight + Math.Max(0, rows - 1) * tableLayout.LayoutSpacing;
+            var ordered = children.OrderBy(node => node.LayoutOrder).ToArray();
+            var tableRows = LocalTableRows.Create(ordered.Select(node => GetElementSize(node, innerWidth, innerHeight, cellWidth).Height * GetScale(node)).ToArray(), columns, tableLayout.LayoutSpacing);
+            var contentHeight = tableRows.Extent;
             return new Size(availableWidth, Math.Max(availableHeight, padding.Top + contentHeight + padding.Bottom));
         }
         var right = children.Select((node, index) => padding.Left + node.PositionScale[0] * innerWidth + node.Position[0]
