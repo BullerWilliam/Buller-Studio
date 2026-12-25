@@ -3231,6 +3231,20 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("GetSunDirection expects no arguments on live Lighting.");
                 return VectorValue(VectorArray(LightingSolarPath.Direction(node.ClockTime)));
             }));
+            instance.Set("GetMoonDirection", DynValue.NewCallback((_, args) =>
+            {
+                if (!IsLiveInstance(node, instance) || args.Count != SearchArgumentIndex(instance, args))
+                    throw new ScriptRuntimeException("GetMoonDirection expects no arguments on live Lighting.");
+                // Approximation only: the local model has no lunar orbit/latitude
+                // solver, so mirror its sun direction with the opposite normalized vector.
+                var sun = LightingSolarPath.Direction(node.ClockTime);
+                if (!float.IsFinite(sun.X) || !float.IsFinite(sun.Y) || !float.IsFinite(sun.Z) || sun.LengthSquared() <= 0)
+                    throw new ScriptRuntimeException("Local moon-direction approximation is not finite.");
+                var moon = Vector3.Normalize(-sun);
+                if (!float.IsFinite(moon.X) || !float.IsFinite(moon.Y) || !float.IsFinite(moon.Z))
+                    throw new ScriptRuntimeException("Local moon-direction approximation is not finite.");
+                return VectorValue(VectorArray(moon));
+            }));
             instance.Set("Ambient", ColorValue(node.Ambient));
             instance.Set("FogColor", ColorValue(node.FogColor));
             instance.Set("FogStart", DynValue.NewNumber(node.FogStart));
@@ -5132,7 +5146,7 @@ public sealed partial class LuaXRuntime
         || node.Type == "Players" && name is ("PlayerAdded" or "PlayerRemoving" or "GetPlayerByUserId" or "GetNameFromUserIdAsync" or "GetUserIdFromNameAsync" or "CreateHumanoidModelFromDescriptionAsync")
         || node.Type == "Team" && name is ("PlayerAdded" or "PlayerRemoved")
         || node.Type == "Workspace" && name is ("GetServerTimeNow" or "GetRealPhysicsFPS" or "GetNumAwakeParts" or "GetPhysicsThrottling")
-        || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "LightingChanged")
+        || node.Type == "Lighting" && name is ("ClockTime" or "TimeOfDay" or "GetMinutesAfterMidnight" or "SetMinutesAfterMidnight" or "GetSunDirection" or "GetMoonDirection" or "LightingChanged")
         || (node.Type is "Humanoid" or "AnimationController" or "Animator") && name == "GetPlayingAnimationTracks"
         || node.Type == "Animator" && name is ("LoadAnimation" or "GetTrackByAnimationId" or "AnimationPlayed")
         || SceneNodeTypes.IsModel(node) && name is ("GetBoundingBox" or "GetExtentsSize" or "TranslateBy" or "WorldPivot" or "GetPrimaryPartCFrame" or "SetPrimaryPartCFrame")
