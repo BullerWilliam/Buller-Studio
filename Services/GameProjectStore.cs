@@ -611,6 +611,7 @@ public static class GameProjectStore
             node.StrokeBorderOffset=LocalStrokeBorderGeometry.NormalizeOffset(node.StrokeBorderOffset);
             if (node.StrokeLineJoinMode is not ("Round" or "Bevel" or "Miter")) node.StrokeLineJoinMode = "Round";
             node.LayoutSpacing = float.IsFinite(node.LayoutSpacing) ? Math.Clamp(node.LayoutSpacing, 0, 1000000) : 0;
+            if(node.Type=="VideoFrame")node.VideoTimePosition=float.IsFinite(node.VideoTimePosition)?Math.Clamp(node.VideoTimePosition,0,86400):0;
             node.ListPaddingScale = float.IsFinite(node.ListPaddingScale) ? Math.Clamp(node.ListPaddingScale, 0, 100) : 0;
             if(node.Type=="UITableLayout")
             {

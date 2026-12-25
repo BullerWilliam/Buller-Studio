@@ -2114,6 +2114,12 @@ public static class GuiRenderService
         {
             if (node.Playing) media.Play();
         };
+        media.MediaOpened += (_, _) =>
+        {
+            var seconds = float.IsFinite(node.VideoTimePosition) ? Math.Clamp(node.VideoTimePosition,0,86400) : 0;
+            if(media.NaturalDuration.HasTimeSpan) seconds=(float)Math.Min(seconds,media.NaturalDuration.TimeSpan.TotalSeconds);
+            if(seconds>0)media.Position=TimeSpan.FromSeconds(seconds);
+        };
         media.MediaEnded += (_, _) =>
         {
             if (node.Looped)

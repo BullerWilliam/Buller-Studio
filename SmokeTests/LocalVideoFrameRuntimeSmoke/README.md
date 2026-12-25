@@ -1,0 +1,1 @@
+Tests local authored VideoFrame TimePosition through direct and explicit writes, exact change signal, clone and real saved reload. The renderer uses the authored value to seek a project-local media element after MediaOpened. No actual media files are fetched or played by the fixture; native rendering/seek parity is not verified.

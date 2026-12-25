@@ -397,6 +397,7 @@ public sealed class SceneNode
     public bool Playing { get; set; }
     [JsonIgnore] public bool SoundPaused { get; set; }
     [JsonIgnore] public float SoundTimePosition { get; set; }
+    public float VideoTimePosition { get; set; }
     [JsonIgnore] public float? SoundSeekTarget { get; set; }
     public float RollOffMinDistance { get; set; } = 10;
     public float RollOffMaxDistance { get; set; } = 100;

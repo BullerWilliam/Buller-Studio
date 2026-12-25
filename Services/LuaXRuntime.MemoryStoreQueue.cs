@@ -37,6 +37,7 @@ public sealed partial class LuaXRuntime
         }));
         InstallLocalMemoryHashMaps(service);
         InstallLocalMemorySortedMaps(service);
+        InstallLocalMemoryDistributedCounters(service);
         service.ReadOnly = true;
         return service;
     }

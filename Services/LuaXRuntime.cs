@@ -2828,7 +2828,7 @@ public sealed partial class LuaXRuntime
         }
         if (HasRotationProperty(node) && node.Type != "Pose" && !IsGuiObject(node)) instance.Set("Rotation", VectorValue(node.Type == "AlignOrientation" ? node.AlignOrientationRotation : node.Rotation));
         if (HasSizeProperty(node)) instance.Set("Size", SceneNodeTypes.IsSizedParticleEffect(node) || SceneNodeTypes.IsPostEffect(node) ? DynValue.NewNumber(node.EffectSize) : IsGuiObject(node) || node.Type == "BillboardGui" ? CreateUDim2Value(node.SizeScale, node.Size) : VectorValue(node.Size));
-        if (node.Type is not ("BodyPartDescription" or "AnimationConstraint" or "UIBlur") && !LocalHandleAdornmentData.IsLocalAdornment(node) && !LocalWrapData.IsWrap(node)) instance.Set("Color", ColorValue(node.Color));
+        if (node.Type is not ("BodyPartDescription" or "AnimationConstraint" or "UIBlur") && !LocalHandleAdornmentData.IsLocalAdornment(node) && !LocalWrapData.IsWrap(node) && !SceneNodeTypes.IsLight(node)) instance.Set("Color", ColorValue(node.Color));
         if (node.Type == "Sparkles") instance.Set("SparkleColor", ColorValue(node.Color));
         if (node.Type == "Fire") instance.Set("SecondaryColor", ColorValue(node.SecondaryColor));
         if (node.Type is "SelectionBox" or "SelectionSphere") instance.Set("Adornee", GetObjectValueReference(node.Adornee));
@@ -2893,7 +2893,7 @@ public sealed partial class LuaXRuntime
             if(node.Type!="Part")instance.Set("Shape", DynValue.NewString(node.Shape));
             instance.Set("Material", DynValue.NewString(node.Material));
         }
-        if (node.Type is "Decal" or "Texture" or "SurfaceLight" or "SurfaceGui") instance.Set("Face", DynValue.NewString(node.Face));
+        if (node.Type is "Decal" or "Texture" or "SurfaceGui") instance.Set("Face", DynValue.NewString(node.Face));
         if (node.Type == "Texture")
         {
             instance.Set("StudsPerTileU", DynValue.NewNumber(node.StudsPerTileU));
@@ -2920,7 +2920,7 @@ public sealed partial class LuaXRuntime
             instance.Set("HoverImage", DynValue.NewString(node.HoverImage));
             instance.Set("PressedImage", DynValue.NewString(node.PressedImage));
         }
-        if (!LocalWrapData.IsWrap(node) && !LocalDragDetectorData.IsDrag(node) && node.Type is not ("TextChatCommand" or "TextSource" or "AnimationPlayer" or "UIBlur" or "ParticleEmitter2D") && node.Type is not ("PathfindingModifier" or "PathfindingLink" or "InputContext" or "InputAction" or "InputBinding" or "IKControl" or "AnimationConstraint")) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
+        if (!LocalWrapData.IsWrap(node) && !LocalDragDetectorData.IsDrag(node) && node.Type is not ("TextChatCommand" or "TextSource" or "AnimationPlayer" or "UIBlur" or "ParticleEmitter2D") && node.Type is not ("PathfindingModifier" or "PathfindingLink" or "InputContext" or "InputAction" or "InputBinding" or "IKControl" or "AnimationConstraint") && !SceneNodeTypes.IsLight(node)) instance.Set("Enabled", DynValue.NewBoolean(node.Enabled));
         if (node.Type == "Script") instance.Set("RunContext", DynValue.NewString(node.RunContext));
         if (node.Type == "ProximityPrompt")
         {
@@ -2947,7 +2947,7 @@ public sealed partial class LuaXRuntime
             instance.Set("PixelsPerStud", DynValue.NewNumber(node.PixelsPerStud));
             instance.Set("ZOffset", DynValue.NewNumber(node.SurfaceGuiZOffset));
         }
-        if (node.Type == "Lighting" || SceneNodeTypes.IsLight(node)) instance.Set("Brightness", DynValue.NewNumber(node.Brightness));
+        if (node.Type == "Lighting") instance.Set("Brightness", DynValue.NewNumber(node.Brightness));
         if (node.Type == "ColorCorrectionEffect")
         {
             instance.Set("Brightness", DynValue.NewNumber(node.Brightness));
@@ -2965,7 +2965,6 @@ public sealed partial class LuaXRuntime
             instance.Set("Intensity", DynValue.NewNumber(node.BloomIntensity));
             instance.Set("Threshold", DynValue.NewNumber(node.BloomThreshold));
         }
-        if (SceneNodeTypes.IsLight(node)) instance.Set("Range", DynValue.NewNumber(node.Range));
         if (node.Type == "Fire") instance.Set("Heat", DynValue.NewNumber(node.Heat));
         if (node.Type == "Smoke")
         {
@@ -2979,7 +2978,6 @@ public sealed partial class LuaXRuntime
             instance.Set("BlastPressure", DynValue.NewNumber(node.BlastPressure));
             instance.Set("DestroyJointRadiusPercent", DynValue.NewNumber(node.DestroyJointRadiusPercent));
         }
-        if (node.Type is "SpotLight" or "SurfaceLight") instance.Set("Angle", DynValue.NewNumber(node.Angle));
         if (node.Type == "ProximityPrompt")
         {
             instance.Set("ActionText", DynValue.NewString(node.ActionText));
@@ -4505,6 +4503,8 @@ public sealed partial class LuaXRuntime
             if (IsLocalAnimationIdProperty(node,name)) return DynValue.NewString(node.AnimationId);
             if (IsLocalTextSizeConstraintProperty(node,name)) return GetLocalTextSizeConstraintProperty(node,name);
             if (IsLocalVisualAdornmentProperty(node,name)) return GetLocalVisualAdornmentProperty(node,name);
+            if (IsLocalVideoTimePosition(node,name)) return DynValue.NewNumber(node.VideoTimePosition);
+            if (IsLocalLightProperty(node,name)) return GetLocalLightProperty(node,name);
             if (IsLocalPageCurrentMember(node,name)) return GetLocalCurrentPage(node);
             if (IsLocalStrokeBorderMember(node,name)) return GetLocalStrokeBorder(node,name);
             if (IsLocalStrokeSizingMember(node,name)) return DynValue.NewString(node.StrokeSizingMode);
@@ -4559,7 +4559,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIAspectRatioConstraint" or "UIScale" or "UITableLayout" or "Animation" or "UITextSizeConstraint" or "Highlight" or "BillboardGui" or "SurfaceGui" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" or "NavigationLink" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
+        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || SceneNodeTypes.IsLight(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIAspectRatioConstraint" or "UIScale" or "UITableLayout" or "Animation" or "UITextSizeConstraint" or "Highlight" or "BillboardGui" or "SurfaceGui" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" or "NavigationLink" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -4614,6 +4614,8 @@ public sealed partial class LuaXRuntime
                 if (IsLocalAnimationIdProperty(node,args[1].String)) return SetLocalAnimationId(node,args[2]);
                 if (IsLocalTextSizeConstraintProperty(node,args[1].String)) return SetLocalTextSizeConstraintProperty(node,args[1].String,args[2]);
                 if (IsLocalVisualAdornmentProperty(node,args[1].String)) return SetLocalVisualAdornmentProperty(node,args[1].String,args[2]);
+                if (IsLocalVideoTimePosition(node,args[1].String)) return SetLocalVideoTimePosition(node,args[2]);
+                if (IsLocalLightProperty(node,args[1].String)) return SetLocalLightProperty(node,args[1].String,args[2]);
                 if (IsLocalPageCurrentMember(node,args[1].String)) throw new ScriptRuntimeException("CurrentPage is read-only.");
                 if (IsLocalStrokeBorderMember(node,args[1].String)) return SetLocalStrokeBorder(node,args[1].String,args[2]);
                 if (IsLocalStrokeSizingMember(node,args[1].String)) return SetLocalStrokeSizing(node,args[2]);
@@ -5046,7 +5048,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
-        IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) || IsLocalUiScaleMember(node,name) || IsLocalTableLayoutProperty(node,name) || IsLocalAnimationIdProperty(node,name) || IsLocalTextSizeConstraintProperty(node,name) || IsLocalVisualAdornmentProperty(node,name) ||
+        IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) || IsLocalUiScaleMember(node,name) || IsLocalTableLayoutProperty(node,name) || IsLocalAnimationIdProperty(node,name) || IsLocalTextSizeConstraintProperty(node,name) || IsLocalVisualAdornmentProperty(node,name) || IsLocalVideoTimePosition(node,name) || IsLocalLightProperty(node,name) ||
         node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime" or "EasingStyle" or "EasingDirection") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
@@ -9560,7 +9562,7 @@ public sealed partial class LuaXRuntime
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
         if(IsLocalUiBlurMember(node,normalizedProperty))return;
         if(node.Type=="UIPageLayout" && normalizedProperty is "animated" or "tweentime" or "easingstyle" or "easingdirection")return;
-        if(IsLocalAspectConstraintMember(node,normalizedProperty)||IsLocalUiScaleMember(node,normalizedProperty)||IsLocalTableLayoutProperty(node,normalizedProperty)||IsLocalAnimationIdProperty(node,normalizedProperty)||IsLocalTextSizeConstraintProperty(node,normalizedProperty)||IsLocalVisualAdornmentProperty(node,normalizedProperty))return;
+        if(IsLocalAspectConstraintMember(node,normalizedProperty)||IsLocalUiScaleMember(node,normalizedProperty)||IsLocalTableLayoutProperty(node,normalizedProperty)||IsLocalAnimationIdProperty(node,normalizedProperty)||IsLocalTextSizeConstraintProperty(node,normalizedProperty)||IsLocalVisualAdornmentProperty(node,normalizedProperty)||IsLocalVideoTimePosition(node,normalizedProperty)||IsLocalLightProperty(node,normalizedProperty))return;
         if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalGuiSelectionMember(node,normalizedProperty) || IsLocalViewportAppearanceMember(node,normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalStrokeBorderMember(node,normalizedProperty) || IsLocalStrokeSizingMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalScrollInsetMember(node,normalizedProperty) || IsLocalPageTouchMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalGuiImageContentMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragResponseMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
@@ -10000,6 +10002,8 @@ public sealed partial class LuaXRuntime
         if (IsLocalAnimationIdProperty(node,property)) return SetLocalAnimationId(node,value);
         if (IsLocalTextSizeConstraintProperty(node,property)) return SetLocalTextSizeConstraintProperty(node,property,value);
         if (IsLocalVisualAdornmentProperty(node,property)) return SetLocalVisualAdornmentProperty(node,property,value);
+        if (IsLocalVideoTimePosition(node,property)) return SetLocalVideoTimePosition(node,value);
+        if (IsLocalLightProperty(node,property)) return SetLocalLightProperty(node,property,value);
         if (IsLocalPageCurrentMember(node,property)) throw new ScriptRuntimeException("CurrentPage is read-only.");
         if (IsLocalStrokeBorderMember(node,property)) return SetLocalStrokeBorder(node,property,value);
         if (IsLocalStrokeSizingMember(node,property)) return SetLocalStrokeSizing(node,value);
@@ -12619,6 +12623,8 @@ public sealed partial class LuaXRuntime
         if (IsLocalAnimationIdProperty(node,property)) return DynValue.NewString(node.AnimationId);
         if (IsLocalTextSizeConstraintProperty(node,property)) return GetLocalTextSizeConstraintProperty(node,property);
         if (IsLocalVisualAdornmentProperty(node,property)) return GetLocalVisualAdornmentProperty(node,property);
+        if (IsLocalVideoTimePosition(node,property)) return DynValue.NewNumber(node.VideoTimePosition);
+        if (IsLocalLightProperty(node,property)) return GetLocalLightProperty(node,property);
         if (IsLocalPageCurrentMember(node,property)) return GetLocalCurrentPage(node);
         if (IsLocalStrokeBorderMember(node,property)) return GetLocalStrokeBorder(node,property);
         if (IsLocalStrokeSizingMember(node,property)) return DynValue.NewString(node.StrokeSizingMode);
@@ -14611,7 +14617,7 @@ public sealed partial class LuaXRuntime
                 }
             }
             else if (SceneNodeTypes.IsSurfaceAppearance(node)) Assign(node, "Color", node.SurfaceAppearanceColor, ReadColor(instance.Get("Color"), node.SurfaceAppearanceColor), value => node.SurfaceAppearanceColor = value);
-            else if (node.Type is not ("SelectionBox" or "SelectionSphere" or "BodyPartDescription")) Assign(node, "Color", node.Color, ReadColor(instance.Get("Color"), node.Color), value => node.Color = value);
+            else if (node.Type is not ("SelectionBox" or "SelectionSphere" or "BodyPartDescription") && !SceneNodeTypes.IsLight(node)) Assign(node, "Color", node.Color, ReadColor(instance.Get("Color"), node.Color), value => node.Color = value);
             if (SceneNodeTypes.IsSurfaceAppearance(node))
             {
                 if(!node.SurfaceAppearanceFactoryMapsLocked)
@@ -14690,7 +14696,7 @@ public sealed partial class LuaXRuntime
                 if (node.Type == "SelectionBox" && instance.Get("LineThickness") is { Type: DataType.Number } lineThickness && double.IsFinite(lineThickness.Number))
                     Assign(node, "LineThickness", node.LineThickness, (float)Math.Clamp(lineThickness.Number, 0, 10), value => node.LineThickness = value);
             }
-            if (node.Type is ("Decal" or "Texture" or "SurfaceLight" or "SurfaceGui") && SceneNodeTypes.IsFace(instance.Get("Face").CastToString()))
+            if (node.Type is ("Decal" or "Texture" or "SurfaceGui") && SceneNodeTypes.IsFace(instance.Get("Face").CastToString()))
                 Assign(node, "Face", node.Face, instance.Get("Face").String, value => node.Face = value);
             if (node.Type == "Texture")
             {
@@ -14811,7 +14817,7 @@ public sealed partial class LuaXRuntime
                 instance.Set("Density", DynValue.NewNumber(node.CloudDensity));
                 instance.Set("Color", ColorValue(node.Color));
             }
-            if ((node.Type == "Lighting" || SceneNodeTypes.IsLight(node)) && instance.Get("Brightness").Type == DataType.Number && double.IsFinite(instance.Get("Brightness").Number)) Assign(node, "Brightness", node.Brightness, (float)Math.Clamp(instance.Get("Brightness").Number, 0, 8), value => node.Brightness = value);
+            if (node.Type == "Lighting" && instance.Get("Brightness").Type == DataType.Number && double.IsFinite(instance.Get("Brightness").Number)) Assign(node, "Brightness", node.Brightness, (float)Math.Clamp(instance.Get("Brightness").Number, 0, 8), value => node.Brightness = value);
             if (node.Type == "Lighting")
             {
                 Assign(node, "Ambient", node.Ambient, ReadColor(instance.Get("Ambient"), node.Ambient), value => node.Ambient = value);
@@ -14823,7 +14829,6 @@ public sealed partial class LuaXRuntime
                 if (instance.Get("GlobalShadows").Type == DataType.Boolean)
                     Assign(node, "GlobalShadows", project.Settings.Shadows, instance.Get("GlobalShadows").Boolean, value => project.Settings.Shadows = value);
             }
-            if (SceneNodeTypes.IsLight(node) && instance.Get("Range").Type == DataType.Number && double.IsFinite(instance.Get("Range").Number)) Assign(node, "Range", node.Range, (float)Math.Clamp(instance.Get("Range").Number, 1, 1000), value => node.Range = value);
             if (SceneNodeTypes.IsParticleEffect(node))
             {
                 if (instance.Get("TimeScale").Type == DataType.Number && double.IsFinite(instance.Get("TimeScale").Number))

@@ -3711,6 +3711,34 @@
           "Existing AlwaysOnTop/MaxDistance/StudsOffset authoring; live part Adornee assignment/clear, invalid target and exact dedup, clone/disk reload; no attachment rendering claim."
         ]
       }
+    },
+    {
+      "id": "local-video-frame-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalVideoFrameRuntimeSmoke/LocalVideoFrameRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalVideoFrameRuntimeSmoke/Program.cs",
+      "coverage": {
+        "VideoFrame": [
+          "Local authored numeric TimePosition direct/explicit writes and exact signals, validation, clone and real saved reload; no media playback/fetch or native claim."
+        ]
+      }
+    },
+    {
+      "id": "local-light-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalLightRuntimeSmoke/LocalLightRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalLightRuntimeSmoke/Program.cs",
+      "coverage": {
+        "PointLight": [
+          "Immediate local typed light color, brightness, range, enabled, exact change signal, clone and real saved reload. No native renderer claim."
+        ],
+        "SpotLight": [
+          "Immediate local typed light color, brightness, range, enabled, exact change signal, clone and real saved reload. Angle/Face properties tested. No native renderer claim."
+        ],
+        "SurfaceLight": [
+          "Immediate local typed light color, brightness, range, enabled, exact change signal, clone and real saved reload. Angle/Face properties tested. No native renderer claim."
+        ]
+      }
     }
   ]
 }

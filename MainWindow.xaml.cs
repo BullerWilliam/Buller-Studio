@@ -1767,6 +1767,7 @@ public partial class MainWindow : Window
             propertyTarget = dataSection;
             AddTextField("Video", selected.Video);
             propertyTarget = AddPropertySection("Video");
+            AddTextField("TimePosition", selected.VideoTimePosition.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddTextField("Volume", selected.Volume.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddCheckField("Looped", selected.Looped);
             AddCheckField("Playing", selected.Playing);
@@ -5073,6 +5074,7 @@ public partial class MainWindow : Window
         }
         else if (property == "Asset" && target.Type is ("MeshPart" or "UnionOperation" or "Decal" or "Texture" or "Sound") || property == "MeshId" && target.Type is ("MeshPart" or "SpecialMesh" or "FileMesh")) target.Asset = text;
         else if (property == "Video" && target.Type == "VideoFrame") target.Video = text;
+        else if (property == "TimePosition" && target.Type == "VideoFrame" && float.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var videoTime) && float.IsFinite(videoTime)) target.VideoTimePosition=Math.Clamp(videoTime,0,86400);
         else if (property == "ColorMap" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceColorMap = text;
         else if (property == "NormalMap" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceNormalMap = text;
         else if (property == "RoughnessMap" && SceneNodeTypes.IsSurfaceAppearance(target)) target.SurfaceAppearanceRoughnessMap = text;

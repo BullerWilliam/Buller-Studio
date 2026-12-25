@@ -1,0 +1,1 @@
+Tests the local session's named MemoryStoreDistributedCounter state, exact integer deltas and results, required expiration, deterministic expiry and active-name capacity reuse, invalid input and client rejection. No distributed cloud state, backend timing or network calls.
