@@ -465,6 +465,8 @@ Local desktop `Camera.NearPlaneZ` is read-only and reports the negative of the a
 
 Local main `Camera.CFrame` uses the existing rigid position/rotation model in local `Custom` mode, including authored roll in the renderer look/up vectors. The renderer-controlled `Subject` mode reads its live rendered pose when available and rejects CFrame writes until changed to local Custom mode. Local orbit input synchronizes committed camera transforms back to Lua; custom authored CFrame changes notify through the normal instance property route. No Roblox CameraType, VR, or subject-camera pose-change notification parity is claimed. See [Creator Hub Camera](https://create.roblox.com/docs/reference/engine/classes/Camera#CFrame).
 
+Local `AudioDeviceInput` supports metadata, access-list snapshots, Player reference and the existing local Wire graph with an Output pin. It does not access a physical microphone, generate audio or implement Roblox's network audio. Active and IsReady stay false locally.
+
 Lua X `gcinfo()` reports an estimate of the host .NET managed heap in KiB without forcing garbage collection. It reflects retained local buffer allocations, but is not an exact per-script or native Luau VM allocation count.
 
 Local `StyleQuery` supports condition snapshots and evaluates six supported conditions against local PlayerGui geometry, preferred input, viewport size and reduced motion. Min size is inclusive, max size and aspect-ratio upper bound are exclusive; detached/empty queries are inactive. PreferredTextSize, live style application and native Roblox styling are not implemented. Local condition data is retained for project authoring.

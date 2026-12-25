@@ -90,6 +90,10 @@ public sealed partial class LuaXRuntime
             "SampleFormat" when LocalAudioGraphData.IsStreamNode(node)=>DynValue.NewString("Float32"),
             "SampleRate" when LocalAudioGraphData.IsStreamNode(node)=>DynValue.NewNumber(LocalStreamSampleRate),
             "Player" when node.Type == "AudioDeviceOutput" => GetObjectValueReference(node.ObjectValueId),
+            "Player" when node.Type == "AudioDeviceInput" => GetObjectValueReference(node.ObjectValueId),
+            "AccessType" when node.Type == "AudioDeviceInput" => DynValue.NewString(data.AccessType),
+            "Active" or "IsReady" when node.Type == "AudioDeviceInput" => DynValue.False,
+            "Muted" when node.Type == "AudioDeviceInput" => DynValue.NewBoolean(data.Muted),
             "Layout" => DynValue.NewString(data.Layout),
             "Volume" => DynValue.NewNumber(data.Volume),
             "Level" => DynValue.NewNumber(data.Level),
@@ -149,6 +153,27 @@ public sealed partial class LuaXRuntime
                 var playerId=player?.Id??string.Empty;
                 if(node.ObjectValueId==playerId)return DynValue.Nil;
                 node.ObjectValueId=playerId;break;
+            case "Player" when node.Type == "AudioDeviceInput":
+                var inputPlayer=value.IsNil()?null:ReadLiveInstance(value);
+                if(!value.IsNil()&&inputPlayer?.Type!="Player")throw new ScriptRuntimeException("Expected live Player or nil.");
+                var inputPlayerId=inputPlayer?.Id??string.Empty;
+                if(node.ObjectValueId==inputPlayerId)return DynValue.Nil;
+                node.ObjectValueId=inputPlayerId;break;
+            case "AccessType" when node.Type == "AudioDeviceInput":
+                if(value.Type!=DataType.String||value.String is not ("Allow" or "Deny"))throw new ScriptRuntimeException("Expected AccessModifierType.");
+                if(data.AccessType==value.String)return DynValue.Nil;
+                data.AccessType=value.String;break;
+            case "Muted" when node.Type == "AudioDeviceInput":
+                if(value.Type!=DataType.Boolean)throw new ScriptRuntimeException("Expected a boolean.");
+                if(data.Muted==value.Boolean)return DynValue.Nil;
+                data.Muted=value.Boolean;break;
+            case "Volume" when node.Type == "AudioDeviceInput":
+                if(value.Type!=DataType.Number||!double.IsFinite(value.Number)||value.Number<0||value.Number>3)throw new ScriptRuntimeException("AudioDeviceInput.Volume must be between 0 and 3.");
+                var inputVolume=(float)value.Number;
+                if(data.Volume==inputVolume)return DynValue.Nil;
+                data.Volume=inputVolume;break;
+            case "Active" or "IsReady" when node.Type == "AudioDeviceInput":
+                throw new ScriptRuntimeException("AudioDeviceInput state is read-only.");
             case "Bypass" when value.Type == DataType.Boolean:
                 if (data.Bypass == value.Boolean) return DynValue.Nil;
                 data.Bypass = value.Boolean; break;
@@ -191,6 +216,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalAudioLayoutEnum(Table enums)
     {
+        var access=new Table(script);access.Set("Allow",DynValue.NewString("Allow"));access.Set("Deny",DynValue.NewString("Deny"));access.ReadOnly=true;enums.Set("AccessModifierType",DynValue.NewTable(access));
         var items = new Table(script);
         foreach (var layout in LocalAudioGraphData.Layouts) items.Set(layout, DynValue.NewString(layout));
         enums.Set("AudioChannelLayout", DynValue.NewTable(items));
@@ -250,5 +276,23 @@ public sealed partial class LuaXRuntime
                     throw new ScriptRuntimeException("Expected finite nonnegative frequency.");
                 return DynValue.NewNumber(LocalAudioFilterMath.GainAt(node.LocalAudioGraph??new LocalAudioGraphData(),args[index].Number));
             }));
+        if(node.Type=="AudioDeviceInput")
+        {
+            instance.Set("GetUserIdAccessList",DynValue.NewCallback((_,args)=>
+            {
+                if(!IsLiveInstance(node,instance))return DynValue.Nil;
+                var index=GetInstanceMethodArgumentIndex(node,args); if(args.Count!=index)return DynValue.Nil;
+                var result=new Table(script);var list=node.LocalAudioGraph?.AccessList??[];
+                for(var i=0;i<list.Count;i++)result.Set(i+1,DynValue.NewNumber(list[i]));return DynValue.NewTable(result);
+            }));
+            instance.Set("SetUserIdAccessList",DynValue.NewCallback((_,args)=>
+            {
+                if(!IsLiveInstance(node,instance))return DynValue.Nil;
+                var index=GetInstanceMethodArgumentIndex(node,args);if(args.Count!=index+1||args[index].Type!=DataType.Table||GetLuaXTypeName(args[index])!="table")throw new ScriptRuntimeException("Expected a dense user ID array.");
+                var table=args[index].Table;if(table.Length>10000||table.Pairs.Any(pair=>pair.Key.Type!=DataType.Number||pair.Key.Number<1||pair.Key.Number>table.Length||Math.Truncate(pair.Key.Number)!=pair.Key.Number))throw new ScriptRuntimeException("Expected a dense user ID array.");
+                var ids=new List<long>();for(var i=1;i<=table.Length;i++){var value=table.Get(i);if(value.Type!=DataType.Number||!double.IsFinite(value.Number)||value.Number<0||value.Number>9007199254740991d||Math.Truncate(value.Number)!=value.Number)throw new ScriptRuntimeException("Expected finite integral user IDs.");ids.Add((long)value.Number);}
+                var data=node.LocalAudioGraph??new LocalAudioGraphData();data.AccessList=ids;node.LocalAudioGraph=data;return DynValue.Nil;
+            }));
+        }
     }
 }

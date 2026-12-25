@@ -428,6 +428,7 @@ public static class GameProjectStore
         {
             node.Children ??= [];
             node.StyleQuery?.Normalize();
+            if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
             node.StudsOffset = EnsureVector(node.StudsOffset, [0, 0, 0]);
@@ -1026,11 +1027,11 @@ public static class GameProjectStore
         foreach (var player in Flatten(project.Players.Children).Where(node => node.Type == "Player" && node.Team.Length > 0))
             if (!validTeamIds.Contains(player.Team)) player.Team = string.Empty;
         NormalizeModelPrimaryParts(project);
-        foreach (var objectValue in Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node) || LocalSpatialAudioData.IsSpatial(node) || node.Type == "AudioDeviceOutput") && node.ObjectValueId.Length > 0))
+        foreach (var objectValue in Flatten(project).Where(node => (node.Type == "ObjectValue" || AvatarDescriptionPartData.IsDescription(node) || LocalSpatialAudioData.IsSpatial(node) || node.Type is "AudioDeviceOutput" or "AudioDeviceInput") && node.ObjectValueId.Length > 0))
             if (!validObjectIds.Contains(objectValue.ObjectValueId)) objectValue.ObjectValueId = string.Empty;
         var validInputActions = Flatten(project).Where(node => node.Type == "InputAction").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         var validOutputPlayers=Flatten(project).Where(node=>node.Type=="Player").Select(node=>node.Id).ToHashSet(StringComparer.Ordinal);
-        foreach(var outputNode in Flatten(project).Where(node=>node.Type=="AudioDeviceOutput"&&node.ObjectValueId.Length>0))
+        foreach(var outputNode in Flatten(project).Where(node=>(node.Type is "AudioDeviceOutput" or "AudioDeviceInput")&&node.ObjectValueId.Length>0))
             if(!validOutputPlayers.Contains(outputNode.ObjectValueId))outputNode.ObjectValueId=string.Empty;
         foreach (var label in Flatten(project).Where(node => node.Type == "InputActionLabel" && node.ObjectValueId.Length > 0))
             if (!validInputActions.Contains(label.ObjectValueId)) label.ObjectValueId = string.Empty;

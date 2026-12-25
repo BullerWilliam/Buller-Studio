@@ -2,12 +2,22 @@ namespace BullerStudio.Models;
 
 public sealed class LocalAudioGraphData
 {
+    public void Normalize()
+    {
+        if (AccessType is not ("Allow" or "Deny")) AccessType = "Deny";
+        AccessList ??= [];
+        AccessList = AccessList.Where(id => id >= 0 && id <= 9007199254740991L).Take(10000).ToList();
+        Volume = float.IsFinite(Volume) ? Math.Clamp(Volume, 0, 3) : 1;
+    }
     public static readonly string[] WireProperties = ["Connected", "SourceInstance", "SourceName", "TargetInstance", "TargetName"];
     public static readonly string[] EffectMethods = ["GetConnectedWires", "GetInputPins", "GetOutputPins", "WiringChanged"];
     public string SourceId { get; set; } = string.Empty;
     public string TargetId { get; set; } = string.Empty;
     public string SourceName { get; set; } = "Output";
     public string TargetName { get; set; } = "Input";
+    public string AccessType { get; set; } = "Deny";
+    public bool Muted { get; set; }
+    public List<long> AccessList { get; set; } = [];
     public bool Bypass { get; set; }
     public string FilterType { get; set; } = "Peak";
     public string WindowSize { get; set; } = "Medium";
@@ -53,12 +63,13 @@ public sealed class LocalAudioGraphData
     public float[] GateThreshold { get; set; } = [-36, -24];
     public float[] EqualizerMidRange { get; set; } = [400, 4000];
 
-    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo" or "AudioStreamReader" or "AudioStreamWriter" or "AudioAnalyzer";
+    public static bool IsEffectType(string? type) => type is "AudioFader" or "AudioDistortion" or "AudioGate" or "AudioLimiter" or "AudioCompressor" or "AudioEqualizer" or "AudioChorus" or "AudioEcho" or "AudioChannelMixer" or "AudioChannelSplitter" or "AudioEmitter" or "AudioListener" or "AudioFilter" or "AudioDeviceInput" or "AudioDeviceOutput" or "AudioFlanger" or "AudioPitchShifter" or "AudioReverb" or "AudioTremolo" or "AudioStreamReader" or "AudioStreamWriter" or "AudioAnalyzer";
     public static bool IsEffect(SceneNode? node) => IsEffectType(node?.Type);
     public static bool IsDynamics(SceneNode? node) => node is not null && DynamicProperties.ContainsKey(node.Type);
     public static string[] InputPins(SceneNode node) => node.Type switch
     {
         "AudioCompressor" => ["Input", "Sidechain"],
+        "AudioDeviceInput" => [],
         "AudioListener" or "AudioStreamWriter" => [],
         "AudioChannelMixer" => ["Input", .. ChannelPins],
         _ => ["Input"]
@@ -71,6 +82,7 @@ public sealed class LocalAudioGraphData
         "AudioStreamReader" or "AudioStreamWriter"=>["Layout","WindowSize","SampleFormat","SampleRate"],
         "AudioAnalyzer"=>["PeakLevel","RmsLevel","SpectrumEnabled","WindowSize"],
         "AudioEmitter" or "AudioListener" => LocalSpatialAudioData.Properties(node),
+        "AudioDeviceInput" => ["AccessType", "Active", "IsReady", "Muted", "Player", "Volume"],
         "AudioFilter" => ["Bypass", "FilterType", .. DynamicProperties["AudioFilter"]],
         "AudioPitchShifter" => ["Bypass", "WindowSize", .. DynamicProperties["AudioPitchShifter"]],
         "AudioDeviceOutput" => ["Player"],

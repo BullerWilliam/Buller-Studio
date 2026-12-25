@@ -3328,6 +3328,18 @@
           "Rendered PlayerGui geometry provider evaluates MinSize, MaxSize and min-inclusive/max-exclusive AspectRatioRange; detached queries remain inactive."
         ]
       }
+    },
+    {
+      "id": "audio-device-input-headless",
+      "platform": "headless",
+      "project": "SmokeTests/AudioDeviceInputSmoke/AudioDeviceInputSmoke.csproj",
+      "source": "SmokeTests/AudioDeviceInputSmoke/Program.cs",
+      "coverage": {
+        "AudioDeviceInput": [
+          "Detached constructor, local metadata, typed access-list snapshots and persisted Player reference validation.",
+          "Real local graph Output pin/wiring signal, clone and saved data reload. No physical capture or network audio."
+        ]
+      }
     }
   ]
 }
