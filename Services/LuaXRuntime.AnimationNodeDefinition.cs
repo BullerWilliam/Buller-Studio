@@ -7,11 +7,23 @@ public sealed partial class LuaXRuntime
 {
     private static readonly string[] LocalAnimationNodeTypes = ["InvalidNode", "AddNode", "OverNode", "Blend1DNode", "Blend2DNode", "ClipNode", "GraphOutput", "MaskNode", "PrioritySelectNode", "RandomSequenceNode", "SelectNode", "SequenceNode", "SpeedNode", "SubtractNode", "OneShotNode", "CompositeNode", "StateMachineNode"];
 
+    private static bool IsLocalAnimationValueProperty(SceneNode node,string name) => node.Type == "AnimationValueNodeDefinition" && (name.ToLowerInvariant() is "nodeid" or "nodetype");
+    private static DynValue GetLocalAnimationValueProperty(SceneNode node,string name) => DynValue.NewString(name.Equals("NodeId",StringComparison.OrdinalIgnoreCase)?node.AnimationNodeId??"":node.AnimationNodeType??"Invalid");
+    private DynValue SetLocalAnimationValueProperty(SceneNode node,string name,DynValue value)
+    {
+        if(!instances.TryGetValue(node.Id,out var instance)||!IsLiveInstance(node,instance))throw new ScriptRuntimeException("AnimationValueNodeDefinition is not live.");
+        if(value.Type!=DataType.String)throw new ScriptRuntimeException("AnimationValueNodeDefinition expects a typed string enum value.");
+        var canonical=name.Equals("NodeId",StringComparison.OrdinalIgnoreCase)?"NodeId":"NodeType";
+        if(canonical=="NodeId"){if(value.String.Length>128)throw new ScriptRuntimeException("NodeId exceeds local limit.");if(node.AnimationNodeId==value.String)return DynValue.Nil;node.AnimationNodeId=value.String;}
+        else { if(value.String is not ("Invalid" or "Expression" or "FeatureMatching"))throw new ScriptRuntimeException("Invalid AnimationValueNodeType.");if(node.AnimationNodeType==value.String)return DynValue.Nil;node.AnimationNodeType=value.String;}
+        NotifyPropertyChanged(node,canonical,GetLocalAnimationValueProperty(node,canonical));return DynValue.Nil;
+    }
+
     private static bool IsLocalAnimationNodeProperty(SceneNode node,string name) =>
         node.Type=="AnimationNodeDefinition" && name.ToLowerInvariant() is "nodeid" or "nodetype";
 
     private static DynValue GetLocalAnimationNodeProperty(SceneNode node,string name) =>
-        DynValue.NewString(name.Equals("NodeId",StringComparison.OrdinalIgnoreCase)?node.AnimationNodeId??node.Id:node.AnimationNodeType??"InvalidNode");
+        DynValue.NewString(name.Equals("NodeId",StringComparison.OrdinalIgnoreCase)?node.AnimationNodeId??string.Empty:node.AnimationNodeType??"InvalidNode");
 
     private DynValue SetLocalAnimationNodeProperty(SceneNode node,string name,DynValue value)
     {
@@ -35,7 +47,9 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalAnimationNodeDefinition(SceneNode node, Table instance)
     {
-        node.AnimationNodeId ??= node.Id; node.AnimationNodeType ??= "InvalidNode"; node.AnimationInputPins ??= [];
+        if (node.Type == "AnimationValueNodeDefinition") { node.AnimationNodeId ??= ""; node.AnimationNodeType ??= "Invalid"; return; }
+        node.AnimationNodeId ??= string.Empty;
+        node.AnimationNodeType ??= "InvalidNode"; node.AnimationInputPins ??= [];
         instance.Set("InputPinsChanged", DynValue.NewTable(CreateRemoteSignal(node, "InputPinsChanged")));
         instance.Set("AddInputPin", DynValue.NewCallback((_, args) =>
         {

@@ -3829,6 +3829,18 @@
           "Nonzero-frame rigid alignment after local physics step, clone remap, endpoint cleanup and SaveAsync/LoadAsync"
         ]
       }
+    },
+    {
+      "id": "animation-value-node-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/AnimationValueNodeSmoke/AnimationValueNodeSmoke.csproj",
+      "source": "SmokeTests/AnimationValueNodeSmoke/Program.cs",
+      "coverage": {
+        "AnimationValueNodeDefinition": [
+          "Exact local constructor and distinct Instance hierarchy; NodeId and local AnimationValueNodeType name reads and writes, invalid enum rejection, duplicate signal suppression",
+          "Clone and real disk reload of local authoring fields; no graph execution or pose-node pin methods"
+        ]
+      }
     }
   ]
 }

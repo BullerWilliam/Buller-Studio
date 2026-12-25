@@ -1810,8 +1810,8 @@ public static class GameProjectStore
                 && node.Children.Count(child => child.Type == "AvatarRules") <= 1
                 && node.Children.All(child => AvatarDescriptionPartData.IsDescription(child) && child.Children.Count == 0 || child.Type == "AvatarRules" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (parentType == "HumanoidDescription") return AvatarDescriptionPartData.IsDescription(node) && node.Children.Count == 0;
-        if (node.Type == "AnimationNodeDefinition") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
-        if (parentType == "AnimationNodeDefinition") return false;
+        if (node.Type is "AnimationNodeDefinition" or "AnimationValueNodeDefinition") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
+        if (parentType is "AnimationNodeDefinition" or "AnimationValueNodeDefinition") return false;
         if(node.Type=="TerrainRegion")return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService"&&node.Children.Count==0;
         if(parentType=="TerrainRegion")return false;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))
