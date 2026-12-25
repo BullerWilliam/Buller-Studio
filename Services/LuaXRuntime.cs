@@ -2856,7 +2856,6 @@ public sealed partial class LuaXRuntime
             instance.Set("PaddingRight", CreateUDim(node.PaddingRight[0], node.PaddingRight[1]));
             instance.Set("PaddingBottom", CreateUDim(node.PaddingBottom[0], node.PaddingBottom[1]));
         }
-        if (node.Type == "UIScale") instance.Set("Scale", DynValue.NewNumber(node.Scale));
         if (node.Type == "UISizeConstraint")
         {
             instance.Set("MinSize", Vector2Value(node.MinSize));
@@ -4503,6 +4502,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalPageWheelMember(node,name)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
             if (IsLocalPageTransitionMember(node,name)) return GetLocalPageTransitionProperty(node,name);
             if (IsLocalAspectConstraintMember(node,name)) return GetLocalAspectConstraintProperty(node,name);
+            if (IsLocalUiScaleMember(node,name)) return DynValue.NewNumber(node.Scale);
             if (IsLocalPageCurrentMember(node,name)) return GetLocalCurrentPage(node);
             if (IsLocalStrokeBorderMember(node,name)) return GetLocalStrokeBorder(node,name);
             if (IsLocalStrokeSizingMember(node,name)) return DynValue.NewString(node.StrokeSizingMode);
@@ -4557,7 +4557,7 @@ public sealed partial class LuaXRuntime
             }
             return DynValue.Nil;
         }));
-        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIAspectRatioConstraint" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" or "NavigationLink" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
+        if (node.SurfaceAppearanceFactoryMapsLocked || SceneNodeTypes.IsBasePart(node) || node.Type is ("Weld" or "Motor" or "Motor6D") || node.Type is ("AnimationPlayer" or "TerrainRegion" or "StarterGear" or "Camera" or "ViewportCamera" or "Terrain") || LocalChatData.IsChatNode(node) || LocalAccoutrementData.IsAccoutrement(node) || LocalRigDescriptionData.IsRig(node) || LocalWrapData.IsWrap(node) || LocalDragDetectorData.IsDrag(node) || LocalHandleAdornmentData.IsLocalAdornment(node) || LocalControllerData.IsControllerNode(node) || IsLocalGuiGeometryType(node) || IsLocalGuiLayoutGeometryType(node) || node.Type is "UIStroke" or "UIBlur" or "UIPageLayout" or "UIAspectRatioConstraint" or "UIScale" or "UIDragDetector" or "InputActionLabel" or "ControllerPartSensor" or "BuoyancySensor" or "AnimationConstraint" or "MaterialVariant" or "TerrainDetail" or "HapticEffect" or "HumanoidDescription" or "CharacterMesh" or "Path2D" or "StyleRule" or "IKControl" or "StyleQuery" || LocalAudioGraphData.IsGraphNode(node) || AvatarRuleData.IsCategory(node) || StyleReferenceData.IsReference(node) || InputActionData.IsInputNode(node) || AvatarDescriptionPartData.IsDescription(node) || FaceControlsData.IsFaceControls(node) || node.Type is "GetTextBoundsParams" or "Dialog" or "DialogChoice" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || LegacyAnnouncementService.IsAnnouncement(node) || SceneNodeTypes.IsDataStoreReadOption(node) || node.Type == "Seat" || UsesVirtualVisible(node) || node.Type == "Sound" || IsTextColorMember(node, "TextColor3") || node.Type is "AnimationBinding" or "ParticleEmitter2D" or "NavigationLink" || node.Type is "Player" or "Pose" or "NumberPose" or "Model" or "Actor" or "Humanoid" or "Lighting" or "LocalizationTable" or "TeleportOptions" or "DepthOfFieldEffect" or "ColorGradingEffect" or "LocalizationService" or "MaterialService" or "TextChatService" or "ExperienceInviteOptions")
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
@@ -4607,6 +4607,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalPageWheelMember(node,args[1].String)) return SetLocalPageWheel(node,args[2]);
                 if (IsLocalPageTransitionMember(node,args[1].String)) return SetLocalPageTransitionProperty(node,args[1].String,args[2]);
                 if (IsLocalAspectConstraintMember(node,args[1].String)) return SetLocalAspectConstraintProperty(node,args[1].String,args[2]);
+                if (IsLocalUiScaleMember(node,args[1].String)) return SetLocalUiScale(node,args[2]);
                 if (IsLocalPageCurrentMember(node,args[1].String)) throw new ScriptRuntimeException("CurrentPage is read-only.");
                 if (IsLocalStrokeBorderMember(node,args[1].String)) return SetLocalStrokeBorder(node,args[1].String,args[2]);
                 if (IsLocalStrokeSizingMember(node,args[1].String)) return SetLocalStrokeSizing(node,args[2]);
@@ -5039,7 +5040,7 @@ public sealed partial class LuaXRuntime
 
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
-        IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) ||
+        IsLocalUiBlurMember(node,name) || IsLocalAspectConstraintMember(node,name) || IsLocalUiScaleMember(node,name) ||
         node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime" or "EasingStyle" or "EasingDirection") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
@@ -9540,7 +9541,7 @@ public sealed partial class LuaXRuntime
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
         if(IsLocalUiBlurMember(node,normalizedProperty))return;
         if(node.Type=="UIPageLayout" && normalizedProperty is "animated" or "tweentime" or "easingstyle" or "easingdirection")return;
-        if(IsLocalAspectConstraintMember(node,normalizedProperty))return;
+        if(IsLocalAspectConstraintMember(node,normalizedProperty)||IsLocalUiScaleMember(node,normalizedProperty))return;
         if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalGuiSelectionMember(node,normalizedProperty) || IsLocalViewportAppearanceMember(node,normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalStrokeBorderMember(node,normalizedProperty) || IsLocalStrokeSizingMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalScrollInsetMember(node,normalizedProperty) || IsLocalPageTouchMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalGuiImageContentMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragResponseMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
@@ -9975,6 +9976,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPageWheelMember(node,property)) return SetLocalPageWheel(node,value);
         if (IsLocalPageTransitionMember(node,property)) return SetLocalPageTransitionProperty(node,property,value);
         if (IsLocalAspectConstraintMember(node,property)) return SetLocalAspectConstraintProperty(node,property,value);
+        if (IsLocalUiScaleMember(node,property)) return SetLocalUiScale(node,value);
         if (IsLocalPageCurrentMember(node,property)) throw new ScriptRuntimeException("CurrentPage is read-only.");
         if (IsLocalStrokeBorderMember(node,property)) return SetLocalStrokeBorder(node,property,value);
         if (IsLocalStrokeSizingMember(node,property)) return SetLocalStrokeSizing(node,value);
@@ -12589,6 +12591,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalPageWheelMember(node,property)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
         if (IsLocalPageTransitionMember(node,property)) return GetLocalPageTransitionProperty(node,property);
         if (IsLocalAspectConstraintMember(node,property)) return GetLocalAspectConstraintProperty(node,property);
+        if (IsLocalUiScaleMember(node,property)) return DynValue.NewNumber(node.Scale);
         if (IsLocalPageCurrentMember(node,property)) return GetLocalCurrentPage(node);
         if (IsLocalStrokeBorderMember(node,property)) return GetLocalStrokeBorder(node,property);
         if (IsLocalStrokeSizingMember(node,property)) return DynValue.NewString(node.StrokeSizingMode);
@@ -14638,8 +14641,6 @@ public sealed partial class LuaXRuntime
                 if (TryReadUDim(instance.Get("PaddingRight"), out var right) && !node.PaddingRight.SequenceEqual(right)) { node.PaddingRight = right; MarkChanged(node, "PaddingRight"); }
                 if (TryReadUDim(instance.Get("PaddingBottom"), out var bottom) && !node.PaddingBottom.SequenceEqual(bottom)) { node.PaddingBottom = bottom; MarkChanged(node, "PaddingBottom"); }
             }
-            if (node.Type == "UIScale" && instance.Get("Scale").Type == DataType.Number && double.IsFinite(instance.Get("Scale").Number))
-                Assign(node, "Scale", node.Scale, (float)Math.Clamp(instance.Get("Scale").Number, .01, 100), value => node.Scale = value);
             if (node.Type == "Highlight")
             {
                 Assign(node, "FillColor", node.FillColor, ReadColor(instance.Get("FillColor"), node.FillColor), value => node.FillColor = value);

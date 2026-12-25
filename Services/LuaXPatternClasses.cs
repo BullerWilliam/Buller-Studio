@@ -19,7 +19,7 @@ public sealed partial class LuaXRuntime
             local type, tonumber, tostring, error = type, tonumber, tostring, error
             local pack, unpack = table.pack, table.unpack
             local sub, len, concat, trunc = string.sub, string.len, table.concat, math.modf
-            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate, literalCallback, captureFreeCallback)
+            return function(native, transform, find, plainFind, substitute, replacementText, isLiteral, match, iterate, literalCallback, captureFreeCallback, balancedSubstitute)
                 if find then
                     return function(s, p, init, plain)
                         if plain or isLiteral(p) then return plainFind(s, p, init) end
@@ -103,6 +103,10 @@ public sealed partial class LuaXRuntime
                             transform(p)
                             return tostring(s), 0
                         end
+                        local balancedReplacement = replacement
+                        if type(replacement) == 'table' then balancedReplacement = function(key) return replacement[key] end end
+                        local balanced, balancedCount = balancedSubstitute(s, p, balancedReplacement, limit)
+                        if balanced ~= nil then return balanced, balancedCount end
                         local pattern=transform(p)
                         if captureFreeCallback(p,replacement) then
                             local rt=type(replacement)
@@ -152,8 +156,72 @@ public sealed partial class LuaXRuntime
         {
             var native = library.Get(member);
             if (native.Type is DataType.Function or DataType.ClrFunction)
-                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch"), literalCallback, captureFreeCallback));
+                library.Set(member, script.Call(factory, native, transform, DynValue.NewBoolean(member == "find"), DynValue.NewCallback((_, args) => FindPlainLuauString(args)), DynValue.NewBoolean(member == "gsub"), replacementText, isLiteral, DynValue.NewBoolean(member == "match"), DynValue.NewBoolean(member == "gmatch"), literalCallback, captureFreeCallback,
+                    DynValue.NewCallback((_, args) => BalancedGsub(args))));
         }
+    }
+
+    private DynValue BalancedGsub(CallbackArguments args)
+    {
+        if (args.Count < 2 || args[0].Type is not (DataType.String or DataType.Number) || args[1].Type is not (DataType.String or DataType.Number)) return DynValue.Nil;
+        var source = args[0].CastToString() ?? string.Empty;
+        var pattern = args[1].CastToString() ?? string.Empty;
+        if (pattern.Length != 4 || pattern[0] != '%' || pattern[1] != 'b') return DynValue.Nil;
+        char open = pattern[2], close = pattern[3];
+        if (open > 127 || close > 127) return DynValue.Nil;
+        if (source.Length > 16777216) throw new ScriptRuntimeException("string.gsub source exceeds local limit");
+        var requested = args.Count < 4 || args[3].IsNil() ? source.Length + 1d : args[3].CastToNumber() ?? double.NaN;
+        if(!double.IsFinite(requested)||Math.Truncate(requested)<int.MinValue||Math.Truncate(requested)>int.MaxValue)
+            throw new ScriptRuntimeException("string.gsub numeric limit outside local range");
+        int limit=(int)Math.Truncate(requested);
+        if (limit <= 0) return DynValue.NewTuple(DynValue.NewString(source), DynValue.NewNumber(0));
+        var replacement = args[2];
+        if (replacement.Type is not (DataType.String or DataType.Number or DataType.Function or DataType.ClrFunction or DataType.Table))
+            throw new ScriptRuntimeException("string.gsub invalid replacement");
+        var pairs = new Dictionary<int,int>();
+        var starts = new Stack<int>();
+        for (int i=0;i<source.Length;i++)
+        {
+            if (source[i]==close && starts.Count>0) pairs.Add(starts.Pop(),i+1);
+            else if (source[i]==open) starts.Push(i);
+        }
+        var output = new System.Text.StringBuilder(); int cursor = 0, search = 0, count = 0;
+        while (count < limit && search < source.Length)
+        {
+            int start = source.IndexOf(open, search); if (start < 0) break;
+            if (!pairs.TryGetValue(start,out int end)) { search = start + 1; continue; }
+            if(count>=1000000)throw new ScriptRuntimeException("string.gsub substitution count exceeds local limit");
+            var whole = source[start..end];
+            if((long)output.Length+start-cursor>16777216)throw new ScriptRuntimeException("string.gsub result exceeds local limit");
+            output.Append(source[cursor..start]);
+            DynValue value = replacement.Type is DataType.Function or DataType.ClrFunction
+                ? script.Call(replacement, DynValue.NewString(whole))
+                : replacement.Type == DataType.Table ? replacement.Table.Get(whole) : DynValue.NewString(replacement.CastToString() ?? string.Empty);
+            if (value.Type==DataType.Tuple) value=value.Tuple.Length>0?value.Tuple[0]:DynValue.Nil;
+            if (value.IsNil() || value.Type == DataType.Boolean && !value.Boolean) value = DynValue.NewString(whole);
+            if (value.Type is not (DataType.String or DataType.Number)) throw new ScriptRuntimeException("invalid replacement value");
+            var text = value.CastToString() ?? string.Empty;
+            if (replacement.Type is DataType.String or DataType.Number)
+                text = ExpandBalancedReplacement(text, whole);
+            if((long)output.Length+text.Length>16777216)throw new ScriptRuntimeException("string.gsub result exceeds local limit");
+            output.Append(text); cursor = end; search = end; count++;
+        }
+        if((long)output.Length+source.Length-cursor>16777216)throw new ScriptRuntimeException("string.gsub result exceeds local limit");
+        output.Append(source[cursor..]); return DynValue.NewTuple(DynValue.NewString(output.ToString()), DynValue.NewNumber(count));
+    }
+
+    private static string ExpandBalancedReplacement(string replacement, string whole)
+    {
+        var result = new System.Text.StringBuilder(replacement.Length);
+        for (var i = 0; i < replacement.Length; i++)
+        {
+            if (replacement[i] != '%') { result.Append(replacement[i]); continue; }
+            if (++i >= replacement.Length) throw new ScriptRuntimeException("invalid use of '%' in replacement string");
+            if (replacement[i] == '%') result.Append('%');
+            else if (replacement[i] is '0' or '1') result.Append(whole);
+            else throw new ScriptRuntimeException("invalid capture index in replacement string");
+        }
+        return result.ToString();
     }
 
     private static bool CanCaptureWholeNonemptyPattern(string pattern)

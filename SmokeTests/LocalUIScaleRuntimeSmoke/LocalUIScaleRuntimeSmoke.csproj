@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><EnableWindowsTargeting>true</EnableWindowsTargeting><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><ProjectReference Include="../../BullerStudio.csproj"/></ItemGroup></Project>

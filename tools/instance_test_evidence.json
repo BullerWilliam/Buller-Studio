@@ -3573,6 +3573,28 @@
           "Existing direct skybox writes, true LightingChanged flag, disconnection, clone and actual disk reload."
         ]
       }
+    },
+    {
+      "id": "local-ui-scale-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIScaleRuntimeSmoke/LocalUIScaleRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalUIScaleRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UIScale": [
+          "Direct and explicit Scale writes to real node, local clamp/finite validation, exact deduplicated property signals, clone and disk reload; renderer uses stored Scale."
+        ]
+      }
+    },
+    {
+      "id": "configuration-reference-lifecycle-headless",
+      "platform": "headless",
+      "project": "SmokeTests/ConfigurationReferenceLifecycleSmoke/ConfigurationReferenceLifecycleSmoke.csproj",
+      "source": "SmokeTests/ConfigurationReferenceLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Configuration": [
+          "Existing value hierarchy and attributes; live referenced target destruction, exact nil change signals, clone and saved reload."
+        ]
+      }
     }
   ]
 }

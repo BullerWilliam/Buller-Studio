@@ -1,0 +1,22 @@
+using BullerStudio.Models; using BullerStudio.Services;
+var scene=new GameProject();var lua=new GameScript{Source="""
+assert(string.match('x(a(b)c)y','%b()')=='(a(b)c)','nested balanced')
+local out,count=string.gsub('a[x[y]z]b','%b[]','<%0>');assert(out=='a<[x[y]z]>b' and count==1,'balanced gsub '..out..' '..tostring(count))
+local a,b=string.match('(abc)','%b()');assert(a=='(abc)' and b==nil,'balanced captures')
+local cb,n=string.gsub('[a][b]','%b[]',function(x)return x:upper() end,1);assert(cb=='[A][b]' and n==1,'balanced callback limit')
+local esc,en=string.gsub('[a]','%b[]','%%:%0:%1');assert(esc=='%:[a]:[a]' and en==1,'balanced escaped replacement')
+local nul=string.char(0);local ns,nn=string.gsub(nul..'[x]'..nul,'%b[]','%1');assert(ns==nul..'[x]'..nul and nn==1,'balanced NUL preservation')
+local later,ln=string.gsub('[unclosed [ok]','%b[]','<%0>');assert(later=='[unclosed <[ok]>' and ln==1,'unmatched opening then later match')
+local paired,pn=string.gsub('[x[ tail [y[','%b[[','<%0>');assert(paired=='<[x[> tail <[y[>' and pn==2,'identical delimiters')
+local map,n2=string.gsub('q{z}','%b{}',{['{z}']='OK'});assert(map=='qOK' and n2==1,'balanced table replacement')
+local meta=setmetatable({},{__index=function(_,k)return k..'?' end});local mt,mn=string.gsub('[a]','%b[]',meta);assert(mt=='[a]?' and mn==1,'table lookup metamethod')
+local same,sn=string.gsub('[a][b]','%b[]',function(x) if x=='[a]' then return nil elseif x=='[b]' then return false end end);assert(same=='[a][b]' and sn==2,'nil false preserve')
+local num,un=string.gsub('[a]','%b[]',function() return 7 end);assert(num=='7' and un==1,'numeric callback replacement')
+local first,fc=string.gsub('[a][b]','%b[]',function(x)return x..'!',99 end);assert(first=='[a]![b]!' and fc==2,'first callback result')
+local accented,ac=string.gsub('æ[ø]Å','%b[]','%1');assert(accented=='æ[ø]Å' and ac==1,'ascii delimiter Unicode payload')
+local big=string.rep('[',10000)..'ok]';local fast,fastn=string.gsub(big,'%b[]','x');assert(fast==string.rep('[',9999)..'x' and fastn==1,'nested unmatched opening linear scan')
+assert(not pcall(function() string.gsub('[a]','%b[]','x',0/0) end),'NaN limit')
+assert(not pcall(function() string.gsub('[a]','%b[]','x','bad') end),'invalid limit')
+local none,zero=string.gsub('abc','%b[]','x');assert(none=='abc' and zero==0,'balanced no match')
+print('LUAU_BOUNDARY_OK')
+"""};scene.Scripts.Add(lua);var logs=new List<string>();new LuaXRuntime(scene,output:logs.Add).Run(lua.Id);if(!logs.Contains("LUAU_BOUNDARY_OK"))throw new Exception(string.Join("\n",logs));Console.WriteLine("LUAU_BOUNDARY_OK");
