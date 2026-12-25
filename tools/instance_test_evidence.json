@@ -3983,6 +3983,29 @@
           "Clone internal refs, target destruction and signal cleanup, nonempty real Lua-created disk reload resolves refs, stale ID normalization. Local Bone parent/default/weight scope approximate, no twist solver"
         ]
       }
+    },
+    {
+      "id": "local-ui-shadow-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/UIShadowAuthoringSmoke/UIShadowAuthoringSmoke.csproj",
+      "source": "SmokeTests/UIShadowAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIShadow": [
+          "Protected typed BlurRadius/Offset/Spread, Inset/ShowBehindParent/Mode; official local enum names, post-frame changed/equal writes and all six signals, invalid values",
+          "Clone and real Lua-created disk roundtrip, local blur/offset/spread math and existing geometry regressions; no native visual parity"
+        ]
+      }
+    },
+    {
+      "id": "local-ui-scale-strict-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/UIScaleAuthoringStrictSmoke/UIScaleAuthoringStrictSmoke.csproj",
+      "source": "SmokeTests/UIScaleAuthoringStrictSmoke/Program.cs",
+      "coverage": {
+        "UIScale": [
+          "Wrong-type writes rejected, prior finite range and nonfinite no-op preserved, repeated post-frame writes and signal dedup; Lua-created clone and actual disk reload"
+        ]
+      }
     }
   ]
 }
