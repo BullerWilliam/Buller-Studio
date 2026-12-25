@@ -3537,6 +3537,42 @@
           "Local BulkMoveTo same-world array validation and actual CFrame movement; invalid cross-world batches unchanged."
         ]
       }
+    },
+    {
+      "id": "local-aspect-ratio-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAspectRatioRuntimeSmoke/LocalAspectRatioRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalAspectRatioRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UIAspectRatioConstraint": [
+          "Local typed ratio/AspectType/DominantAxis, immediate direct/explicit writes, property signal deduplication, clone and real saved reload."
+        ]
+      }
+    },
+    {
+      "id": "local-aspect-ratio-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalAspectRatioConstraintSmoke/LocalAspectRatioConstraintSmoke.csproj",
+      "source": "SmokeTests/LocalAspectRatioConstraintSmoke/Program.cs",
+      "coverage": {
+        "UIAspectRatioConstraint": [
+          "Pure geometry used by renderer: fit max size, scale with parent, width/height dominant axis, invalid ratio fallback. Native renderer not run."
+        ]
+      }
+    },
+    {
+      "id": "atmosphere-sky-lifecycle",
+      "platform": "headless",
+      "project": "SmokeTests/AtmosphereSkyLifecycleSmoke/AtmosphereSkyLifecycleSmoke.csproj",
+      "source": "SmokeTests/AtmosphereSkyLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Atmosphere": [
+          "Existing direct density and explicit haze writes, false LightingChanged flag, clone and actual disk reload."
+        ],
+        "Sky": [
+          "Existing direct skybox writes, true LightingChanged flag, disconnection, clone and actual disk reload."
+        ]
+      }
     }
   ]
 }

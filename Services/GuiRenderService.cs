@@ -2611,20 +2611,7 @@ public static class GuiRenderService
         {
             if (aspect.Type == "UIAspectRatioConstraint")
             {
-                var maxWidth = Math.Max(1, aspect.AspectType == "ScaleWithParentSize" ? parentWidth : width);
-                var maxHeight = Math.Max(1, aspect.AspectType == "ScaleWithParentSize" ? parentHeight : height);
-                if (aspect.DominantAxis == "Height")
-                {
-                    height = maxHeight;
-                    width = height * aspect.AspectRatio;
-                    if (width > maxWidth) { width = maxWidth; height = width / aspect.AspectRatio; }
-                }
-                else
-                {
-                    width = maxWidth;
-                    height = width / aspect.AspectRatio;
-                    if (height > maxHeight) { height = maxHeight; width = height * aspect.AspectRatio; }
-                }
+                (width,height)=LocalAspectRatioGeometry.Fit(width,height,parentWidth,parentHeight,aspect.AspectRatio,aspect.AspectType,aspect.DominantAxis);
             }
             else height = width / aspect.AspectRatio;
         }
