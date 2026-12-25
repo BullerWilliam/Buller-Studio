@@ -458,6 +458,7 @@ public static class GameProjectStore
             node.StyleQuery?.Normalize();
             node.BuoyancySensor?.Normalize();
             node.NavigationLink?.Normalize();
+            node.NavigationModifier?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
@@ -1337,6 +1338,10 @@ public static class GameProjectStore
             return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => child.Type == "PathfindingModifier" && child.Id != source.Id);
+        if (source.Type == "NavigationModifier")
+            return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
+                && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
+                && !destinationParent.Children.Any(child => child.Type == "NavigationModifier" && child.Id != source.Id);
         if (source.Type == "NavigationLink") return source.Children.Count == 0 && !IsInsideNodeType(project.Gui,destinationParent.Id,"WorldModel") && (destinationParent.Id == project.Workspace.Id || destinationParent.Type is "Folder" or "Model" or "Configuration");
         if (source.Type == "PathfindingLink") return source.Children.Count == 0
             && !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
@@ -1883,6 +1888,7 @@ public static class GameProjectStore
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type == "PathfindingModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
+        if (node.Type == "NavigationModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (node.Type == "PathfindingLink") return (parentType is "Workspace" or "Folder" or "Model" or "Configuration") && node.Children.Count == 0;
         if (node.Type == "Bone")
             return (parentType == "MeshPart" || parentType == "Bone")

@@ -14,3 +14,19 @@ public sealed class NavigationLinkData
         if (TraversalType.Length > 64) TraversalType = TraversalType[..64];
     }
 }
+
+/// <summary>Authored state for a NavigationModifier instance.</summary>
+public sealed class NavigationModifierData
+{
+    public float ClearanceScale { get; set; } = 1f;
+    public string Label { get; set; } = string.Empty;
+    public string Mode { get; set; } = "Obstacle";
+
+    public void Normalize()
+    {
+        ClearanceScale = float.IsFinite(ClearanceScale) ? Math.Max(0, ClearanceScale) : 1f;
+        Label ??= string.Empty;
+        if (Label.Length > 4096) Label = Label[..4096];
+        Mode = Mode is "Obstacle" or "Ignored" or "Excluded" ? Mode : "Obstacle";
+    }
+}

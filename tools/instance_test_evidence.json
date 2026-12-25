@@ -3899,6 +3899,18 @@
           "Legacy endpoint aliases preserve middle keypoints, actual clone and disk roundtrip preserve three color/transparency keypoints"
         ]
       }
+    },
+    {
+      "id": "navigation-modifier-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/NavigationModifierSmoke/NavigationModifierSmoke.csproj",
+      "source": "SmokeTests/NavigationModifierSmoke/Program.cs",
+      "coverage": {
+        "NavigationModifier": [
+          "Actual local Instance.new and hierarchy, BasePart parent rules and duplicate child rejection, finite authored ClearanceScale, bounded Label, local NavigationModifierMode names, immediate reads/changes and exact signal dedup",
+          "Clone and real Lua-created disk reload; local authoring defaults and parent scope approximate, no navigation mesh or path effect"
+        ]
+      }
     }
   ]
 }
