@@ -4057,6 +4057,20 @@
           "Output pin and Wire topology metadata after reload only; no media fetch, decode, playback, clock, or audio output"
         ]
       }
+    },
+    {
+      "id": "adgui-local-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/AdGuiSmoke/AdGuiSmoke.csproj",
+      "source": "SmokeTests/AdGuiSmoke/Program.cs",
+      "coverage": {
+        "AdGui": [
+          "Typed AdShape, EnableVideoAds, and fallback ContentId metadata authoring only",
+          "Exact changed/equal and second changed-frame property signal behavior",
+          "Invalid enum/type/content values rejected and read-only serving Status remains unsupported",
+          "Lua creation under local Part, clone and real SaveAsync/LoadAsync fresh-runtime persistence; no ad/media fetch or rendering claim"
+        ]
+      }
     }
   ]
 }

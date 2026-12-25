@@ -461,6 +461,7 @@ public static class GameProjectStore
             node.FollowRotationBoneBehavior?.Normalize();
             node.FollowTwistBoneBehavior?.Normalize();
             node.LocalAudioPlayer?.Normalize();
+            node.LocalAdGui?.Normalize();
             node.NavigationModifier?.Normalize();
             node.NavigationGenerator?.Normalize();
             if (node.NavigationGenerator is { } generator) node.Position = generator.CFrame[..3];
@@ -1301,6 +1302,8 @@ public static class GameProjectStore
         if (source.Id == project.Workspace.Id || source.Id == project.Players.Id || source.Id == project.Teams.Id || source.Id == project.Lighting.Id || source.Id == project.SoundService.Id || source.Id == project.ReplicatedStorage.Id || source.Id == project.ReplicatedFirst.Id || source.Id == project.ServerScriptService.Id || source.Id == project.ServerStorage.Id || source.Id == project.StarterPack.Id || source.Id == project.StarterPlayer.Id || source.Id == project.LocalizationService.Id || source.Id == project.MaterialService.Id || source.Id == project.TextChatService.Id || source.Id == project.Gui.Id || source.Type == "Terrain" || source.Id == destinationParent.Id) return false;
         if (!IsNodeInTree(project.Workspace, destinationParent.Id) && !IsNodeInTree(project.Players, destinationParent.Id) && !IsNodeInTree(project.Teams, destinationParent.Id) && !IsNodeInTree(project.Lighting, destinationParent.Id) && !IsNodeInTree(project.SoundService, destinationParent.Id) && !IsNodeInTree(project.ReplicatedStorage, destinationParent.Id) && !IsNodeInTree(project.ReplicatedFirst, destinationParent.Id) && !IsNodeInTree(project.ServerScriptService, destinationParent.Id) && !IsNodeInTree(project.ServerStorage, destinationParent.Id) && !IsNodeInTree(project.StarterPack, destinationParent.Id) && !IsNodeInTree(project.StarterPlayer, destinationParent.Id) && !IsNodeInTree(project.LocalizationService, destinationParent.Id) && !IsNodeInTree(project.MaterialService, destinationParent.Id) && !IsNodeInTree(project.TextChatService,destinationParent.Id) && !IsNodeInTree(project.Gui, destinationParent.Id)) return false;
         if (Flatten(source.Children).Any(node => node.Id == destinationParent.Id)) return false;
+        if (source.Type == "AdGui") return destinationParent.Type == "Part" && source.Children.All(child => IsGuiSubtreeCompatible(child, false, "AdGui"));
+        if (destinationParent.Type == "AdGui") return IsGuiSubtreeCompatible(source, false, "AdGui");
         if (destinationParent.Id == project.LocalizationService.Id) return source.Type == "LocalizationTable" && source.Children.Count == 0;
         if (IsNodeInTree(project.LocalizationService, destinationParent.Id)) return false;
         if(destinationParent.Type=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(source);
@@ -1749,7 +1752,7 @@ public static class GameProjectStore
         _ => false
     };
 
-    private static bool IsGuiContainer(string type) => type is "Gui" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup" or "UIShadow";
+    private static bool IsGuiContainer(string type) => type is "Gui" or "StarterGui" or "PlayerGui" or "ScreenGui" or "BillboardGui" or "SurfaceGui" or "AdGui" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup" or "UIShadow";
 
     private static bool IsGuiObject(string type) => type is "Frame" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel" or "CanvasGroup" or "UICanvasGroup";
 
@@ -1761,6 +1764,7 @@ public static class GameProjectStore
 
     private static bool IsGuiSubtreeCompatible(SceneNode node, bool isGuiServiceChild, string? destinationType = null)
     {
+        if (node.Type == "AdGui") return !isGuiServiceChild && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "AdGui"));
         if(destinationType=="TextChannelWindow")return LocalChatWindowData.AcceptedChild(node);
         if(node.Type=="TextChannelWindow")return !isGuiServiceChild&&destinationType is not null&&
             (IsGuiObject(destinationType)||destinationType is "ScreenGui" or "SurfaceGui" or "BillboardGui")&&node.Children.All(LocalChatWindowData.AcceptedChild);
@@ -1806,6 +1810,8 @@ public static class GameProjectStore
 
     private static bool IsWorkspaceSubtreeCompatible(SceneNode node, string? parentType)
     {
+        if (node.Type == "AdGui") return parentType == "Part" && node.Children.All(child => IsGuiSubtreeCompatible(child, false, "AdGui"));
+        if (parentType == "AdGui") return IsGuiSubtreeCompatible(node, false, "AdGui");
         if(node.Type=="ViewportCamera")return CanParentViewportCamera(node,parentType);
         if(LocalChatData.IsChatNode(node)||parentType is "TextChatService" or "TextChannel" or "TextChatCommand" or "TextSource")return LocalChatData.CanParent(node,parentType);
         if (parentType == "Actor") parentType = "Model";

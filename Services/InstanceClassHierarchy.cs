@@ -58,7 +58,7 @@ internal static class InstanceClassHierarchy
         "UIConstraint" => node.Type is "UIAspectRatioConstraint" or "UIAspectRatio" or "UISizeConstraint" or "UITextSizeConstraint",
         "GuiButton" => node.Type is "ImageButton" or "TextButton",
         "GuiLabel" => node.Type is "GuiLabel" or "ImageLabel" or "TextLabel",
-        "SurfaceGuiBase" => node.Type == "SurfaceGui",
+        "SurfaceGuiBase" => node.Type is "SurfaceGui" or "AdGui",
         "GuiBase" => node.Type == "Path2D" || IsA(node, "GuiBase2d") || IsA(node, "GuiBase3d"),
         "LuaSourceContainer" => node.Type is "Script" or "LocalScript" or "ModuleScript",
         "BaseScript" => node.Type is "Script" or "LocalScript",
@@ -68,8 +68,8 @@ internal static class InstanceClassHierarchy
         "FileMesh" => node.Type is "FileMesh" or "SpecialMesh",
         "BevelMesh" => node.Type is "BlockMesh" or "CylinderMesh",
         "GuiObject" => node.Type is "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel",
-        "GuiBase2d" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel",
-        "LayerCollector" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui",
+        "GuiBase2d" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui" or "AdGui" or "Frame" or "CanvasGroup" or "UICanvasGroup" or "ScrollingFrame" or "ViewportFrame" or "VideoFrame" or "ImageLabel" or "ImageButton" or "TextLabel" or "TextButton" or "TextBox" or "TextChannelWindow" or "InputActionLabel",
+        "LayerCollector" => node.Type is "ScreenGui" or "BillboardGui" or "SurfaceGui" or "AdGui",
         _ => node.Type == className
     };
 }
