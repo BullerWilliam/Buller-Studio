@@ -40,6 +40,7 @@ public sealed partial class LuaXRuntime
             }
             if (!focused)
             {
+                mouseDelta = [0, 0];
                 CancelLocalGuiSecondaryPress();
                 CancelLocalGuiPrimaryPress();
                 CancelLocalSelectedActivations();

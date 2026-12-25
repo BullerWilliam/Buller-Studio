@@ -77,6 +77,9 @@ public sealed partial class LuaXRuntime
     private readonly HashSet<string> pressedKeyCodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> pressedInputTypes = new(StringComparer.Ordinal);
     private float[] mouseLocation = [0, 0];
+    private float[] mouseDelta = [0, 0];
+    private string localMouseBehavior = "Default";
+    private float localMouseDeltaSensitivity = 1;
     private long nextRenderStepOrder;
     private readonly List<TweenState> activeTweens = [];
     private readonly Dictionary<string, ScriptCallback> bindableFunctionCallbacks = new(StringComparer.Ordinal);
@@ -320,6 +323,9 @@ public sealed partial class LuaXRuntime
         pressedKeyCodes.Clear();
         ClearLocalInputDeviceState();
         mouseLocation = [0, 0];
+        mouseDelta = [0, 0];
+        localMouseBehavior = "Default";
+        localMouseDeltaSensitivity = 1;
         DisconnectCallbacksInRegistry(touchedCallbacks);
         DisconnectCallbacksInRegistry(touchEndedCallbacks);
         touchedCallbacks.Clear();
@@ -531,6 +537,7 @@ public sealed partial class LuaXRuntime
         PollLocalPageVisibility();
         GetLocalSelectedGuiCandidate();
         FireEndOfFrameSignals(elapsed);
+        mouseDelta = [0, 0];
     }
 
     public void SetSimulationPaused(bool paused)
@@ -1274,6 +1281,11 @@ public sealed partial class LuaXRuntime
         foreach (var inputType in new[] { "None", "Keyboard", "MouseButton1", "MouseButton2", "MouseButton3", "MouseMovement", "MouseWheel", "Touch", "Gamepad1", "Gamepad2", "Gamepad3", "Gamepad4", "Gamepad5", "Gamepad6", "Gamepad7", "Gamepad8" })
             userInputTypeEnum.Set(inputType, DynValue.NewString(inputType));
         enumTable.Set("UserInputType", DynValue.NewTable(userInputTypeEnum));
+        var mouseBehaviorEnum = new Table(script);
+        foreach (var behavior in new[] { "Default", "LockCenter", "LockCurrentPosition" })
+            mouseBehaviorEnum.Set(behavior, DynValue.NewString(behavior));
+        mouseBehaviorEnum.ReadOnly = true;
+        enumTable.Set("MouseBehavior", DynValue.NewTable(mouseBehaviorEnum));
         InstallPreferredInputEnum(enumTable);
         InstallLocalSerializationEnum(enumTable);
         var vibrationMotorEnum = new Table(script);
@@ -6617,6 +6629,9 @@ public sealed partial class LuaXRuntime
         InstallInputDeviceStateMethods(service);
         InstallLocalKeyCodeLabelMethod(service);
         service.Set("GetMouseLocation", DynValue.NewCallback((_, _) => Vector2Value(mouseLocation)));
+        service.Set("GetMouseDelta", DynValue.NewCallback((_, _) => localMouseBehavior is "LockCenter" or "LockCurrentPosition"
+            ? Vector2Value([ScaleMouseDelta(mouseDelta[0]), ScaleMouseDelta(mouseDelta[1])])
+            : Vector2Value([0, 0])));
         service.Set("GetFocusedTextBox", DynValue.NewCallback((_, _) =>
         {
             var id = focusedTextBoxIds.FirstOrDefault();
@@ -6784,11 +6799,28 @@ public sealed partial class LuaXRuntime
     public bool FireMouseMovement(float x, float y)
     {
         if (!float.IsFinite(x) || !float.IsFinite(y)) return false;
-        var delta = new[] { x - mouseLocation[0], y - mouseLocation[1], 0f };
+        var delta = new[] { (float)Math.Clamp((double)x - mouseLocation[0], -float.MaxValue, (double)float.MaxValue),
+            (float)Math.Clamp((double)y - mouseLocation[1], -float.MaxValue, (double)float.MaxValue), 0f };
         if (delta[0] == 0 && delta[1] == 0) return false;
         mouseLocation = [x, y];
+        mouseDelta = [AccumulateMouseDelta(mouseDelta[0], delta[0]), AccumulateMouseDelta(mouseDelta[1], delta[1])];
         RecordLastInputType("MouseMovement");
         return QueueUserInputEvent("InputChanged", CreateInputObject("Unknown", "Change", "MouseMovement", [x, y, 0], delta), false);
+    }
+
+    private float ScaleMouseDelta(float value)
+    {
+        if (localMouseDeltaSensitivity == 0) return 0;
+        var scaled = (double)value * localMouseDeltaSensitivity;
+        return double.IsFinite(scaled) ? (float)Math.Clamp(scaled, -float.MaxValue, (double)float.MaxValue)
+            : MathF.CopySign(float.MaxValue, (float)scaled);
+    }
+
+    private static float AccumulateMouseDelta(float current, float delta)
+    {
+        var sum = (double)current + delta;
+        return double.IsFinite(sum) ? (float)Math.Clamp(sum, -float.MaxValue, (double)float.MaxValue)
+            : MathF.CopySign(float.MaxValue, (float)sum);
     }
 
     public bool FireGamepadStick(string keyCode, float x, float y, float deltaX, float deltaY)

@@ -103,5 +103,8 @@ public sealed partial class LuaXRuntime
         pressedMouseButtons.Clear();
         lastInputType = "None";
         localPreferredInput = "KeyboardAndMouse";
+        localMouseBehavior = "Default";
+        localMouseDeltaSensitivity = 1;
+        mouseDelta = [0, 0];
     }
 }
