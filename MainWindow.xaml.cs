@@ -3028,6 +3028,8 @@ public partial class MainWindow : Window
         {
             propertyTarget = AddPropertySection("Pages");
             AddTextField("CurrentPageIndex", node.CurrentPageIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddCheckField("Animated",node.Animated);
+            AddTextField("TweenTime",node.TweenTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddComboField("SortOrder", ["LayoutOrder", "Name"], node.SortOrder);
             AddCheckField("Circular", node.Circular);
             AddCheckField("ScrollWheelInputEnabled",node.ScrollWheelInputEnabled);
@@ -5104,6 +5106,7 @@ public partial class MainWindow : Window
         else if (property == "ShrinkRatio" && target.Type == "UIFlexItem" && float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var shrinkRatio) && float.IsFinite(shrinkRatio)) target.ShrinkRatio = Math.Clamp(shrinkRatio, 0, 1000);
         else if (property == "TableColumns" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var tableColumns)) target.TableColumns = Math.Clamp(tableColumns, 1, 24);
         else if (property == "FillDirectionMaxCells" && target.Type == "UIGridLayout" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var maxCells)) target.FillDirectionMaxCells = Math.Clamp(maxCells, 0, 1000);
+        else if (property == "TweenTime" && target.Type == "UIPageLayout" && float.TryParse(text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var tweenTime) && float.IsFinite(tweenTime)) target.TweenTime=Math.Clamp(tweenTime,0,1000);
         else if (property == "CurrentPageIndex" && target.Type == "UIPageLayout" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var pageIndex)) target.CurrentPageIndex = Math.Max(1, pageIndex);
         else if (property == "ZIndex" && (IsGuiNode(target)||target.Type=="UIStroke") && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var zIndex)) target.ZIndex = target.Type == "UIShadow" ? Math.Min(0, zIndex) : zIndex;
         else if (property == "DisplayOrder" && target.Type == "ScreenGui" && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var displayOrder)) target.DisplayOrder = displayOrder;
@@ -5501,6 +5504,7 @@ public partial class MainWindow : Window
         if (property == "TextWrapped" && target.Type is ("TextLabel" or "TextButton" or "TextBox")) target.TextWrapped = box.IsChecked == true;
         if (property == "MultiLine" && target.Type == "TextBox") target.MultiLine = box.IsChecked == true;
         if (property == "TextEditable" && target.Type == "TextBox") target.TextEditable = box.IsChecked == true;
+        if(property=="Animated"&&target.Type=="UIPageLayout")target.Animated=box.IsChecked==true;
         if(property=="SelectionGroup"&&LocalGuiSelectionCandidate.GroupType(target))target.GuiSelectionGroup=box.IsChecked==true;
         if(property=="Selectable"&&IsGuiNode(target)&&target.Type!="ScreenGui")target.GuiSelectable=box.IsChecked==true;
         if(property=="Active"&&LocalGuiSelectionCandidate.ReferenceType(target))target.GuiActive=box.IsChecked==true;
@@ -7781,7 +7785,7 @@ public partial class MainWindow : Window
         if (node.Type == "UIGridLayout") members.AddRange(["AbsoluteContentSize", "AbsoluteCellSize", "AbsoluteCellCount", "CellSize", "CellPadding", "FillDirection", "FillDirectionMaxCells", "StartCorner", "HorizontalAlignment", "VerticalAlignment", "SortOrder"]);
         if (node.Type == "UITableLayout") members.AddRange(["LayoutSpacing", "TableColumns"]);
         if (node.Type == "UIPageLayout") members.AddRange(["CurrentPage", "CurrentPageIndex", "Circular", "SortOrder", "ScrollWheelInputEnabled", "TouchInputEnabled", "GamepadInputEnabled", "FillDirection"]);
-        if (node.Type == "UIPageLayout") members.AddRange(["Next", "Previous", "JumpTo", "JumpToIndex", "PageEnter", "PageLeave"]);
+        if (node.Type == "UIPageLayout") members.AddRange(["Next", "Previous", "JumpTo", "JumpToIndex", "PageEnter", "PageLeave", "Stopped", "Animated", "TweenTime"]);
         if (node.Type is "UIAspectRatio" or "UIAspectRatioConstraint") members.Add("AspectRatio");
         if (node.Type == "UIAspectRatioConstraint") members.AddRange(["AspectType", "DominantAxis"]);
         if (node.Type == "UISizeConstraint") members.AddRange(["MinSize", "MaxSize"]);

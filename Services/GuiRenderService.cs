@@ -716,6 +716,7 @@ public static class GuiRenderService
         var gridLayout = parent.Children.FirstOrDefault(node => node.Type == "UIGridLayout");
         var tableLayout = parent.Children.FirstOrDefault(node => node.Type == "UITableLayout");
         var pageLayout = parent.Children.FirstOrDefault(node => node.Type == "UIPageLayout");
+        SceneNode[]? pageCandidates = null;
         var children = GetRenderableChildren(parent).ToArray();
         if ((gridLayout ?? listLayout)?.SortOrder == "Name")
             children = children.OrderBy(node => node.Name, StringComparer.Ordinal).ToArray();
@@ -723,10 +724,14 @@ public static class GuiRenderService
             children = children.OrderBy(node => node.LayoutOrder).ToArray();
         if(pageLayout is not null)
         {
-            children=LocalPageLayout.Pages(parent,pageLayout.SortOrder);
-            var active=LocalPageLayout.NormalizeIndex(pageLayout.CurrentPageIndex,children.Length,pageLayout.Circular);
+            pageCandidates=LocalPageLayout.Pages(parent,pageLayout.SortOrder);
+            var active=LocalPageLayout.NormalizeIndex(pageLayout.CurrentPageIndex,pageCandidates.Length,pageLayout.Circular);
             if(active>0)pageLayout.CurrentPageIndex=active;
-            children=active>0?[children[active-1]]:[];
+            var outgoingPage=pageCandidates.FirstOrDefault(page=>page.Id==pageLayout.LocalPageTransitionFromId);
+            var incomingPage=pageCandidates.FirstOrDefault(page=>page.Id==pageLayout.LocalPageTransitionToId);
+            if(pageLayout.LocalPageTransitionActive && outgoingPage is not null && incomingPage is not null && !ReferenceEquals(outgoingPage,incomingPage))
+                children=[outgoingPage,incomingPage];
+            else children=active>0?[pageCandidates[active-1]]:[];
         }
         var grid = gridLayout is null ? default : GetGridMetrics(gridLayout, innerWidth, innerHeight, children.Length);
         var (gridColumns,gridRows)=gridLayout is null?(0,0):LocalGridPlacement.Dimensions(children.Length,grid.Capacity,gridLayout.FillDirection);
@@ -822,6 +827,22 @@ public static class GuiRenderService
                 occupiedGridWidth=Math.Max(occupiedGridWidth,left-padding.Left-gridOriginX+width*visualScale);
                 occupiedGridHeight=Math.Max(occupiedGridHeight,top-padding.Top-gridOriginY+height*visualScale);
             }
+            if(pageLayout is not null && pageLayout.LocalPageTransitionActive && pageCandidates is not null
+                && pageLayout.LocalPageTransitionFromId is not null && pageLayout.LocalPageTransitionToId is not null)
+            {
+                var progress=Math.Clamp(pageLayout.LocalPageTransitionProgress,0,1);
+                var direction=pageLayout.LocalPageTransitionDirection==0?1:pageLayout.LocalPageTransitionDirection;
+                var outgoing=LocalPageTransitionGeometry.Offset(progress,direction,innerWidth,innerHeight,pageLayout.FillDirection=="Vertical",false);
+                var incoming=LocalPageTransitionGeometry.Offset(progress,direction,innerWidth,innerHeight,pageLayout.FillDirection=="Vertical",true);
+                if(node.Id==pageLayout.LocalPageTransitionFromId)
+                {
+                    left-=outgoing.X; top-=outgoing.Y;
+                }
+                else if(node.Id==pageLayout.LocalPageTransitionToId)
+                {
+                    left+=incoming.X; top+=incoming.Y;
+                }
+            }
             left -= Math.Clamp(node.AnchorPoint[0], 0, 1) * width * visualScale;
             top -= Math.Clamp(node.AnchorPoint[1], 0, 1) * height * visualScale;
             var visual = CreateNode(node, project, width, height, innerWidth, innerHeight, selectedId, activated, textChanged, propertyChanged, dragSignal, mouseButtonSignal, textFocusSignal);
@@ -832,7 +853,7 @@ public static class GuiRenderService
             canvas.Children.Add(visual);
         }
         AddLocalUiBlurBackdrops(canvas,parent,availableWidth,availableHeight);
-        if(pageLayout is not null && children.Length==1)
+        if(pageLayout is not null && children.Length>0)
             localRenderedPages.Add(canvas,new(pageLayout,parent,children[0]));
         if(gridLayout is not null)
         {

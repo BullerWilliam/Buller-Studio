@@ -3447,6 +3447,17 @@
           "Independent local clone and real saved reload; no native viewport physics or rendering verified."
         ]
       }
+    },
+    {
+      "id": "local-page-transition-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPageTransitionRuntimeSmoke/LocalPageTransitionRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalPageTransitionRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UIPageLayout": [
+          "Actual timed local page selection, strict Animated/TweenTime, logical progress, uninterrupted Stopped and per-layout cancellation; native WPF visuals unverified."
+        ]
+      }
     }
   ]
 }

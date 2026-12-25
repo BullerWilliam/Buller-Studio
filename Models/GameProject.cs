@@ -635,6 +635,15 @@ public sealed class SceneNode
     public string VerticalAlignment { get; set; } = "Top";
     public string SortOrder { get; set; } = "LayoutOrder";
     public int CurrentPageIndex { get; set; } = 1;
+    public bool Animated { get; set; } = true;
+    public float TweenTime { get; set; } = 1;
+    [JsonIgnore] public bool LocalPageTransitionActive { get; set; }
+    [JsonIgnore] public int LocalPageTransitionFromIndex { get; set; }
+    [JsonIgnore] public int LocalPageTransitionToIndex { get; set; }
+    [JsonIgnore] public float LocalPageTransitionProgress { get; set; }
+    [JsonIgnore] public int LocalPageTransitionDirection { get; set; }
+    [JsonIgnore] public string? LocalPageTransitionFromId { get; set; }
+    [JsonIgnore] public string? LocalPageTransitionToId { get; set; }
     public bool Circular { get; set; }
     public bool ScrollWheelInputEnabled { get; set; } = true;
     public bool TouchInputEnabled { get; set; } = true;

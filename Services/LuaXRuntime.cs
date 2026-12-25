@@ -270,6 +270,7 @@ public sealed partial class LuaXRuntime
     public void RunAll()
     {
         particleEmitter2DSimulations.Clear();
+        CancelLocalPageTransitions();
         ClearLocalGuiImageBindings();
         DestroyLocalEditableImages();
         DestroyLocalEditableMeshes();
@@ -504,6 +505,7 @@ public sealed partial class LuaXRuntime
     {
         localSmoothDampDelta = elapsed;
         if (advanceTweensAndPaths) AdvanceTweens(elapsed);
+        if (advanceTweensAndPaths) AdvanceLocalPageTransitions(elapsed);
         FireFrameSignal("PostSimulation", DynValue.NewNumber(elapsed));
         RunDeferredTasks();
         AdvanceLocalAudioStreams(elapsed);
@@ -3782,6 +3784,7 @@ public sealed partial class LuaXRuntime
         {
             instance.Set("PageEnter",DynValue.NewTable(CreateRemoteSignal(node,"PageEnter",()=>IsLiveInstance(node,instance))));
             instance.Set("PageLeave",DynValue.NewTable(CreateRemoteSignal(node,"PageLeave",()=>IsLiveInstance(node,instance))));
+            instance.Set("Stopped",DynValue.NewTable(CreateRemoteSignal(node,"Stopped",()=>IsLiveInstance(node,instance))));
             instance.Set("Next",DynValue.NewCallback((_,_)=>StepLocalPage(node,1)));
             instance.Set("Previous",DynValue.NewCallback((_,_)=>StepLocalPage(node,-1)));
             instance.Set("JumpToIndex",DynValue.NewCallback((_,args)=>
@@ -4483,6 +4486,7 @@ public sealed partial class LuaXRuntime
             if (IsLocalListFlexMember(node,name)) return GetLocalListFlex(node,name);
             if (IsLocalPageTouchMember(node,name)) return GetLocalPageTouch(node,name);
             if (IsLocalPageWheelMember(node,name)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
+            if (IsLocalPageTransitionMember(node,name)) return GetLocalPageTransitionProperty(node,name);
             if (IsLocalPageCurrentMember(node,name)) return GetLocalCurrentPage(node);
             if (IsLocalStrokeBorderMember(node,name)) return GetLocalStrokeBorder(node,name);
             if (IsLocalStrokeSizingMember(node,name)) return DynValue.NewString(node.StrokeSizingMode);
@@ -4584,6 +4588,7 @@ public sealed partial class LuaXRuntime
                 if (IsLocalListFlexMember(node,args[1].String)) return SetLocalListFlex(node,args[1].String,args[2]);
                 if (IsLocalPageTouchMember(node,args[1].String)) return SetLocalPageTouch(node,args[1].String,args[2]);
                 if (IsLocalPageWheelMember(node,args[1].String)) return SetLocalPageWheel(node,args[2]);
+                if (IsLocalPageTransitionMember(node,args[1].String)) return SetLocalPageTransitionProperty(node,args[1].String,args[2]);
                 if (IsLocalPageCurrentMember(node,args[1].String)) throw new ScriptRuntimeException("CurrentPage is read-only.");
                 if (IsLocalStrokeBorderMember(node,args[1].String)) return SetLocalStrokeBorder(node,args[1].String,args[2]);
                 if (IsLocalStrokeSizingMember(node,args[1].String)) return SetLocalStrokeSizing(node,args[2]);
@@ -5017,7 +5022,7 @@ public sealed partial class LuaXRuntime
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
         IsLocalUiBlurMember(node,name) ||
-        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded" or "SelectionGained" or "SelectionLost") ||
@@ -9319,6 +9324,7 @@ public sealed partial class LuaXRuntime
         if(instances.TryGetValue(layout.Id,out var instance))instance.Set("CurrentPageIndex",DynValue.NewNumber(index));
         NotifyPropertyChanged(layout,"CurrentPageIndex",DynValue.NewNumber(index));
         if(previous==index||!instances.ContainsKey(layout.Id)||layout.CurrentPageIndex!=index)return;
+        BeginLocalPageTransition(layout,previous,index,pages);
         FirePropertyChangedSignal(layout,"CurrentPage");
         if(instances.ContainsKey(layout.Id))FireValueChanged(layout,DynValue.NewString("CurrentPage"));
     }
@@ -9486,6 +9492,7 @@ public sealed partial class LuaXRuntime
         if(LocalChatWindowData.Property(node,normalizedProperty) is not null)return;
         if(LocalJointFrameMath.FrameName(node,normalizedProperty) is {} jointFrame){PublishLocalJointFrame(node,instance,jointFrame);return;}
         if(IsLocalUiBlurMember(node,normalizedProperty))return;
+        if(node.Type=="UIPageLayout" && normalizedProperty is "animated" or "tweentime")return;
         if (IsLocalPlayerIdentityProperty(node, normalizedProperty) || IsAutoButtonColorMember(node, normalizedProperty) || IsLocalGuiSelectionMember(node,normalizedProperty) || IsLocalViewportAppearanceMember(node,normalizedProperty) || IsLocalCanvasGroupTintMember(node,normalizedProperty) || IsLocalRichTextMember(node,normalizedProperty) || IsLocalTextDirectionMember(node,normalizedProperty) || IsLocalStrokeBorderMember(node,normalizedProperty) || IsLocalStrokeSizingMember(node,normalizedProperty) || IsLocalGuiBorderModeMember(node,normalizedProperty) || IsLocalScrollInsetMember(node,normalizedProperty) || IsLocalPageTouchMember(node,normalizedProperty) || IsLocalPageWheelMember(node,normalizedProperty) || IsLocalPageCurrentMember(node,normalizedProperty) || IsLocalListFlexMember(node,normalizedProperty) || IsLocalListItemAlignmentMember(node,normalizedProperty) || IsLocalVisibleGraphemesMember(node,normalizedProperty) || IsLocalTextLineHeightMember(node,normalizedProperty) || IsLocalListWrapMember(node,normalizedProperty) || IsLocalPlaceholderColorMember(node,normalizedProperty) || IsLocalTextTruncateMember(node,normalizedProperty) || IsScrollBarPositionMember(node,normalizedProperty) || IsScrollBarColorMember(node,normalizedProperty) || IsScrollBarTransparencyMember(node,normalizedProperty) || IsTextBoxWrapMember(node,normalizedProperty) || IsLocalGuiImageContentMember(node,normalizedProperty) || IsLocalImageUriMember(node,normalizedProperty) || IsLocalImageLoadedMember(node,normalizedProperty) || IsLocalImageSamplingMember(node,normalizedProperty) || IsLocalTextStrokeMember(node,normalizedProperty) || IsLocalGuiDragResponseMember(node,normalizedProperty) || IsLocalGuiDragDirectionMember(node,normalizedProperty) || IsLocalGuiFontMember(node,normalizedProperty) || IsLocalTextAlignmentMember(node,normalizedProperty) || GridPlacementMember(node,normalizedProperty) is not null) return;
         if (IsLocalGuiRotationMember(node, normalizedProperty) || IsLocalGuiSizeConstraintMember(node, normalizedProperty)) return;
         if (node.Type == "Player" && normalizedProperty == "character"
@@ -9917,6 +9924,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalListFlexMember(node,property)) return SetLocalListFlex(node,property,value);
         if (IsLocalPageTouchMember(node,property)) return SetLocalPageTouch(node,property,value);
         if (IsLocalPageWheelMember(node,property)) return SetLocalPageWheel(node,value);
+        if (IsLocalPageTransitionMember(node,property)) return SetLocalPageTransitionProperty(node,property,value);
         if (IsLocalPageCurrentMember(node,property)) throw new ScriptRuntimeException("CurrentPage is read-only.");
         if (IsLocalStrokeBorderMember(node,property)) return SetLocalStrokeBorder(node,property,value);
         if (IsLocalStrokeSizingMember(node,property)) return SetLocalStrokeSizing(node,value);
@@ -12528,6 +12536,7 @@ public sealed partial class LuaXRuntime
         if (IsLocalListFlexMember(node,property)) return GetLocalListFlex(node,property);
         if (IsLocalPageTouchMember(node,property)) return GetLocalPageTouch(node,property);
         if (IsLocalPageWheelMember(node,property)) return DynValue.NewBoolean(node.ScrollWheelInputEnabled);
+        if (IsLocalPageTransitionMember(node,property)) return GetLocalPageTransitionProperty(node,property);
         if (IsLocalPageCurrentMember(node,property)) return GetLocalCurrentPage(node);
         if (IsLocalStrokeBorderMember(node,property)) return GetLocalStrokeBorder(node,property);
         if (IsLocalStrokeSizingMember(node,property)) return DynValue.NewString(node.StrokeSizingMode);
@@ -13345,6 +13354,8 @@ public sealed partial class LuaXRuntime
         "verticalalignment" => node.Type == "UIListLayout" ? DynValue.NewString(node.VerticalAlignment) : DynValue.Nil,
         "sortorder" => node.Type is "UIListLayout" or "UIPageLayout" ? DynValue.NewString(node.SortOrder) : DynValue.Nil,
         "currentpageindex" => node.Type == "UIPageLayout" ? DynValue.NewNumber(node.CurrentPageIndex) : DynValue.Nil,
+        "animated" => node.Type == "UIPageLayout" ? DynValue.NewBoolean(node.Animated) : DynValue.Nil,
+        "tweentime" => node.Type == "UIPageLayout" ? DynValue.NewNumber(node.TweenTime) : DynValue.Nil,
         "currentpage" => node.Type == "UIPageLayout" && GetCurrentPage(node) is { } page && instances.TryGetValue(page.Id, out var pageInstance) ? DynValue.NewTable(pageInstance) : DynValue.Nil,
         "circular" => node.Type == "UIPageLayout" ? DynValue.NewBoolean(node.Circular) : DynValue.Nil,
         "flexmode" => node.Type == "UIFlexItem" ? DynValue.NewString(node.FlexMode) : DynValue.Nil,

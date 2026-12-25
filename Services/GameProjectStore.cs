@@ -319,6 +319,10 @@ public static class GameProjectStore
                 ? extensionType
                 : (asset.Type ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
         }
+        foreach (var layout in Flatten(project).Where(node => node.Type == "UIPageLayout"))
+        {
+            layout.TweenTime = float.IsFinite(layout.TweenTime) ? Math.Clamp(layout.TweenTime, 0, 1000) : 1;
+        }
         project.Scripts ??= [];
         project.Settings ??= new ProjectSettings();
         project.Settings.MoveSnapIncrement = float.IsFinite(project.Settings.MoveSnapIncrement) ? Math.Clamp(project.Settings.MoveSnapIncrement, .01f, 1000) : 1;
