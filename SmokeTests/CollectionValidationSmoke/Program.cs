@@ -1,0 +1,6 @@
+using BullerStudio.Models; using BullerStudio.Services;
+var scene=new GameProject();var lua=new GameScript{Source="""
+local cs=game:GetService('CollectionService');local p=Instance.new('Part',workspace);local added=0;p:GetPropertyChangedSignal('Tags'):Connect(function()added=added+1 end)
+cs:AddTag(p,string.rep('x',256));assert(cs:HasTag(p,string.rep('x',256)) and #cs:GetTags(p)==1);assert(not pcall(function() cs:AddTag(p,string.rep('x',257)) end));assert(not pcall(function() cs:AddTag(p,'') end));assert(not pcall(function() cs:AddTag({},'bad') end));assert(not pcall(function() cs:GetTags({}) end))
+p:AddTag('ok');p:AddTag('ok');assert(p:HasTag('ok') and #p:GetTags()==2,'instance/service consistency');p:RemoveTag('ok');assert(not p:HasTag('ok'));local detached=Instance.new('Part');cs:AddTag(detached,'detached');assert(cs:HasTag(detached,'detached'),'detached live accepted');p:Destroy();assert(not pcall(function() p:AddTag('stale') end) and not pcall(function() cs:GetTags(p) end),'stale rejected');print('COLLECTION_VALIDATION_EXACT_OK')
+"""};scene.Scripts.Add(lua);var logs=new List<string>();var runtime=new LuaXRuntime(scene,output:logs.Add);runtime.Run(lua.Id);runtime.Update();if(!logs.Contains("COLLECTION_VALIDATION_EXACT_OK"))throw new Exception(string.Join("\n",logs));Console.WriteLine("COLLECTION_VALIDATION_EXACT_OK");

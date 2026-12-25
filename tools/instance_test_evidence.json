@@ -3628,6 +3628,89 @@
           "Local typed AnimationId immediate updates and deduplicated signals, synthetic named keyframe clip loading, playback/track query, clone and actual disk reload. No external asset access."
         ]
       }
+    },
+    {
+      "id": "local-highlight-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalHighlightRuntimeSmoke/LocalHighlightRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalHighlightRuntimeSmoke/Program.cs",
+      "coverage": {
+        "Highlight": [
+          "Immediate typed colors/transparency and live Adornee, exact deduplicated signals, invalid/stale reference rejection, clone and real saved reload; no native visual test."
+        ]
+      }
+    },
+    {
+      "id": "local-text-constraint-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUITextSizeRuntimeSmoke/LocalUITextSizeRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalUITextSizeRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UITextSizeConstraint": [
+          "Live MinTextSize/MaxTextSize updates with bound consistency and exact deduplicated signals, malformed input rejection, clone and disk reload."
+        ]
+      }
+    },
+    {
+      "id": "local-text-constraint-geometry-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalTextSizeConstraintGeometrySmoke/LocalTextSizeConstraintGeometrySmoke.csproj",
+      "source": "SmokeTests/LocalTextSizeConstraintGeometrySmoke/Program.cs",
+      "coverage": {
+        "UITextSizeConstraint": [
+          "Shared renderer size bounds and clamps used by local text sizing; no native WPF execution."
+        ]
+      }
+    },
+    {
+      "id": "local-ui-flex-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIFlexRuntimeSmoke/LocalUIFlexRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalUIFlexRuntimeSmoke/Program.cs",
+      "coverage": {
+        "UIFlexItem": [
+          "Existing FlexMode/GrowRatio/ShrinkRatio authoring, direct/explicit writes, clone and real persisted reload."
+        ]
+      }
+    },
+    {
+      "id": "local-effect-authoring-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalEffectLifecycleSmoke/LocalEffectLifecycleSmoke.csproj",
+      "source": "SmokeTests/LocalEffectLifecycleSmoke/Program.cs",
+      "coverage": {
+        "Fire": [
+          "Existing local Size/Heat/SecondaryColor authoring and actual post-update model values, clone and disk reload."
+        ],
+        "Smoke": [
+          "Existing Size/RiseVelocity/Opacity authoring and post-update model values, disk reload."
+        ],
+        "Sparkles": [
+          "Existing SparkleColor authoring, model synchronization, clone and disk reload."
+        ]
+      }
+    },
+    {
+      "id": "local-surface-gui-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalSurfaceGuiRuntimeSmoke/LocalSurfaceGuiRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalSurfaceGuiRuntimeSmoke/Program.cs",
+      "coverage": {
+        "SurfaceGui": [
+          "Existing Face/PixelsPerStud/SizingMode/ZOffset authoring; live part Adornee assignment/clear and deduplicated property changes, clone and disk reload; no native visual claim."
+        ]
+      }
+    },
+    {
+      "id": "local-billboard-gui-runtime-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalBillboardGuiRuntimeSmoke/LocalBillboardGuiRuntimeSmoke.csproj",
+      "source": "SmokeTests/LocalBillboardGuiRuntimeSmoke/Program.cs",
+      "coverage": {
+        "BillboardGui": [
+          "Existing AlwaysOnTop/MaxDistance/StudsOffset authoring; live part Adornee assignment/clear, invalid target and exact dedup, clone/disk reload; no attachment rendering claim."
+        ]
+      }
     }
   ]
 }

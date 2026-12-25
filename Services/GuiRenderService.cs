@@ -1947,12 +1947,12 @@ public static class GuiRenderService
     {
         if (node.Type is not ("TextLabel" or "TextButton" or "TextBox")) return 1;
         var constraint = node.Children.FirstOrDefault(child => child.Type == "UITextSizeConstraint");
-        var min = constraint is null ? 1 : Math.Clamp(constraint.MinTextSize, 1, 1000);
-        var max = constraint is null ? 100 : Math.Clamp(constraint.MaxTextSize, min, 1000);
-        if (!node.TextScaled) return Math.Clamp(node.TextSize, min, max);
+        var bounds = constraint is null ? (1d,100d) : LocalTextSizeConstraintGeometry.Bounds(constraint.MinTextSize,constraint.MaxTextSize);
+        var min=bounds.Item1; var max=bounds.Item2;
+        if (!node.TextScaled) return LocalTextSizeConstraintGeometry.Clamp(node.TextSize,min,max);
         var availableWidth = Math.Max(1, width - 8);
         var availableHeight = Math.Max(1, height - 8);
-        if (string.IsNullOrEmpty(node.Text)) return Math.Clamp(availableHeight, min, max);
+        if (string.IsNullOrEmpty(node.Text)) return LocalTextSizeConstraintGeometry.Clamp(availableHeight,min,max);
         var lower = min;
         var upper = max;
         for (var attempt = 0; attempt < 12; attempt++)
