@@ -3923,6 +3923,18 @@
           "Clone reference remap, real Lua-created disk reload, target destruction and saved stale reference cleanup; no bone solver"
         ]
       }
+    },
+    {
+      "id": "local-ui-corner-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUICornerAuthoringSmoke/LocalUICornerAuthoringSmoke.csproj",
+      "source": "SmokeTests/LocalUICornerAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UICorner": [
+          "Typed live individual radius properties, CornerRadius shorthand overwrites all four and reads top-left per official Creator Hub documentation, including mixed corners and repeated after-update edits",
+          "Deduplicated local property signals, invalid value rejection, clone and real Lua-created disk roundtrip; local radius render math checked without claiming native WPF/Roblox visual parity"
+        ]
+      }
     }
   ]
 }
