@@ -392,6 +392,9 @@ public sealed partial class LuaXRuntime
         scriptDrivenTransformChanges.Clear();
         DisconnectCallbacksInRegistry(humanoidDiedCallbacks);
         DisconnectCallbacksInRegistry(humanoidStateChangedCallbacks);
+        DisconnectCallbacksInRegistry(humanoidStateEnabledChangedCallbacks);
+        humanoidStateEnabledChangedCallbacks.Clear();
+        disabledHumanoidStates.Clear();
         DisconnectCallbacksInRegistry(humanoidHealthChangedCallbacks);
         DisconnectCallbacksInRegistry(humanoidMoveToFinishedCallbacks);
         humanoidDiedCallbacks.Clear();
@@ -1356,7 +1359,7 @@ public sealed partial class LuaXRuntime
         foreach (var state in new[] { "Success", "NoPath", "ClosestNoPath", "FailStartNotEmpty", "FailFinishNotEmpty", "FailFinishUnreachable", "FailTooFar" }) pathStatusEnum.Set(state, DynValue.NewString(state));
         enumTable.Set("PathStatus", DynValue.NewTable(pathStatusEnum));
         var humanoidStateTypeEnum = new Table(script);
-        foreach (var state in new[] { "Running", "Jumping", "Freefall", "Landed", "Seated", "Dead", "GettingUp", "PlatformStanding" })
+        foreach (var state in new[] { "FallingDown", "Ragdoll", "GettingUp", "Jumping", "Swimming", "Freefall", "Flying", "Landed", "Running", "RunningNoPhysics", "StrafingNoPhysics", "Climbing", "Seated", "PlatformStanding", "Dead", "Physics", "None" })
             humanoidStateTypeEnum.Set(state, DynValue.NewString(state));
         enumTable.Set("HumanoidStateType", DynValue.NewTable(humanoidStateTypeEnum));
         var pathWaypointActionEnum = new Table(script);
@@ -3390,7 +3393,6 @@ public sealed partial class LuaXRuntime
             instance.Set("WalkSpeed", DynValue.NewNumber(node.WalkSpeed));
             instance.Set("JumpPower", DynValue.NewNumber(node.JumpPower));
             instance.Set("JumpHeight", DynValue.NewNumber(node.JumpHeight));
-            instance.Set("Jump", DynValue.NewBoolean(node.Jump));
             instance.Set("UseJumpPower", DynValue.NewBoolean(node.UseJumpPower));
             instance.Set("AutoRotate", DynValue.NewBoolean(node.AutoRotate));
             instance.Set("Sit", DynValue.NewBoolean(IsHumanoidSeated(node)));
@@ -3401,13 +3403,15 @@ public sealed partial class LuaXRuntime
             RegisterHumanoidMoveVelocity(node, instance);
             InstallLocalHumanoidDirectionalMove(node,instance);
             instance.Set("GetState", DynValue.NewCallback((_, _) => DynValue.NewString(GetHumanoidStateName(node))));
+            InstallHumanoidStateEnabledMethods(node, instance);
             instance.Set("ChangeState", DynValue.NewCallback((_, args) =>
             {
                 var index = GetInstanceMethodArgumentIndex(node, args);
-                if (args.Count <= index || args[index].Type != DataType.String
-                    || args[index].String is not ("Running" or "Jumping" or "Freefall" or "Landed" or "Seated" or "Dead" or "GettingUp" or "PlatformStanding"))
+                if (!IsLiveInstance(node, instance) || args.Count != index + 1 || !ReadHumanoidStateEnum(args[index], out var requestedState)
+                    || requestedState is not ("Running" or "Jumping" or "Freefall" or "Landed" or "Seated" or "Dead" or "GettingUp" or "PlatformStanding"))
                     return DynValue.Nil;
-                switch (args[index].String)
+                if (!IsLocalHumanoidStateEnabled(node, requestedState)) return DynValue.Nil;
+                switch (requestedState)
                 {
                     case "Jumping": if(!node.PlatformStand)SetPropertyValue(node,"Jump",DynValue.True); break;
                     case "Seated": SetHumanoidSitState(node, true); break;
@@ -4444,6 +4448,7 @@ public sealed partial class LuaXRuntime
         {
             if (args.Count < 2 || args[1].Type != DataType.String) return DynValue.Nil;
             var name = args[1].String;
+            if (node.Type == "Humanoid" && name == "Jump") return DynValue.NewBoolean(node.Jump);
             if (IsLocalUIShadowMember(node,name)) return GetLocalUIShadowMember(node,name);
             if (IsLocalUIStrokeEnumMember(node,name)) return GetLocalUIStrokeEnumMember(node,name);
             if (IsLocalGradientModeProperty(node,name)) return GetLocalGradientModeProperty(node,name);
@@ -4617,6 +4622,8 @@ public sealed partial class LuaXRuntime
             instanceMetatable.Set("__newindex", DynValue.NewCallback((_, args) =>
             {
                 if (args.Count < 3 || args[1].Type != DataType.String) return DynValue.Nil;
+                if (node.Type == "Humanoid" && args[1].String.Equals("Jump", StringComparison.OrdinalIgnoreCase))
+                    return SetLocalHumanoidJump(node, args[2]);
                 if (node.Type == "AdGui" && args[1].String is ("Status" or "FallbackImageContent" or "OnAdEvent")) throw new ScriptRuntimeException($"AdGui.{args[1].String} is not available in local authoring mode.");
                 if (node.Type == "AudioPlayer" && args[1].String is "IsPlaying" or "IsReady" or "TimeLength" or "AssetId" or "AssetRepresentation" or "AudioContent") throw new ScriptRuntimeException($"AudioPlayer.{args[1].String} is not available in local authoring mode.");
                 if (IsLocalUIShadowMember(node,args[1].String)) return SetLocalUIShadowMember(node,args[1].String,args[2]);
@@ -4759,6 +4766,7 @@ public sealed partial class LuaXRuntime
                 if (node.Type == "DepthOfFieldEffect" && DepthOfFieldData.IsProperty(args[1].String)) return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "ColorGradingEffect" && args[1].String == "TonemapperPreset") return SetPropertyValue(node, args[1].String, args[2]);
                 if (node.Type == "Lighting" && args[1].String is ("ClockTime" or "TimeOfDay")) return SetPropertyValue(node, args[1].String, args[2]);
+                if (node.Type == "Humanoid" && args[1].String == "Jump") return SetPropertyValue(node, "Jump", args[2]);
                 if (node.Type == "Humanoid" && args[1].String is ("RootPart" or "SeatPart")) throw new ScriptRuntimeException("Humanoid character reference is read-only.");
                 if (node.Type == "Player" && args[1].String == "Character") return SetPropertyValue(node, "Character", args[2]);
                 if (SceneNodeTypes.IsModel(node) && args[1].String == "WorldPivot") return SetPropertyValue(node, args[1].String, args[2]);
@@ -7755,8 +7763,7 @@ public sealed partial class LuaXRuntime
                     && CollisionGeometry.SweepFraction(root, part, 1, -.08f) < 1)) continue;
 
             root.Velocity[1] = PlayerCharacterService.GetJumpVelocity(humanoid, project.Workspace.Gravity);
-            humanoid.Jump = false;
-            if (instances.TryGetValue(humanoid.Id, out var humanoidInstance)) humanoidInstance.Set("Jump", DynValue.NewBoolean(false));
+            SetLocalHumanoidJump(humanoid, DynValue.False);
             if (instances.TryGetValue(root.Id, out var rootInstance))
             {
                 var velocity = VectorValue(root.Velocity);
@@ -7764,7 +7771,6 @@ public sealed partial class LuaXRuntime
                 rootInstance.Set("AssemblyLinearVelocity", velocity);
             }
             propertyChanged?.Invoke(root, "Velocity", VectorValue(root.Velocity));
-            propertyChanged?.Invoke(humanoid, "Jump", DynValue.NewBoolean(false));
         }
 
         foreach (var (humanoidId, target) in humanoidMoveTargets.ToArray())
@@ -8515,6 +8521,8 @@ public sealed partial class LuaXRuntime
             DisconnectCallbacksForNode(clickDetectorHoverLeaveCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidDiedCallbacks, removed.Id);
             DisconnectCallbacksForNode(humanoidStateChangedCallbacks, removed.Id);
+            DisconnectCallbacksForNode(humanoidStateEnabledChangedCallbacks, removed.Id);
+            disabledHumanoidStates.Remove(removed.Id);
             DisconnectCallbacksForNode(humanoidRunningCallbacks, removed.Id);
             humanoidRunningSpeeds.Remove(removed.Id);
             DisconnectHumanoidAirStateSignals(removed.Id);
@@ -9656,6 +9664,9 @@ public sealed partial class LuaXRuntime
 
     private void WriteInstanceProperty(SceneNode node, Table instance, string normalizedProperty)
     {
+        // Humanoid.Jump is virtualized through GetProperty/SetPropertyValue. Never
+        // publish it into the raw instance table: doing so shadows __index.
+        if (node.Type == "Humanoid" && normalizedProperty == "jump") return;
         if(IsLocalPartPivotOffset(node,normalizedProperty))return;
         if(IsLocalResizeProperty(node,normalizedProperty))return;
         if(IsLocalWalkGoalProperty(node,normalizedProperty))return;
@@ -10077,6 +10088,8 @@ public sealed partial class LuaXRuntime
 
     private DynValue SetPropertyValue(SceneNode node, string property, DynValue value)
     {
+        if (node.Type == "Humanoid" && property.Equals("Jump", StringComparison.OrdinalIgnoreCase))
+            return SetLocalHumanoidJump(node, value);
         if (node.Type == "AdGui" && property is ("Status" or "FallbackImageContent" or "OnAdEvent")) throw new ScriptRuntimeException($"AdGui.{property} is not available in local authoring mode.");
         if (node.Type == "AudioPlayer" && property is "IsPlaying" or "IsReady" or "TimeLength" or "AssetId" or "AssetRepresentation" or "AudioContent") throw new ScriptRuntimeException($"AudioPlayer.{property} is not available in local authoring mode.");
         if (IsLocalUIShadowMember(node,property)) return SetLocalUIShadowMember(node,property,value);
@@ -11885,7 +11898,7 @@ public sealed partial class LuaXRuntime
                     if (node.Type != "Humanoid" || value.Type != DataType.Number || !double.IsFinite(value.Number)) return DynValue.Nil;
                     node.JumpHeight = (float)Math.Clamp(value.Number, 0, 1000);
                     break;
-                case "jump": if (node.Type != "Humanoid" || value.Type != DataType.Boolean) return DynValue.Nil; node.Jump = value.Boolean && !node.PlatformStand; break;
+                case "jump": if (node.Type != "Humanoid" || value.Type != DataType.Boolean) return DynValue.Nil; node.Jump = value.Boolean && !node.PlatformStand && IsLocalHumanoidStateEnabled(node, "Jumping"); break;
                 case "usejumppower": if (node.Type != "Humanoid" || value.Type != DataType.Boolean) return DynValue.Nil; node.UseJumpPower = value.Boolean; break;
                 case "autorotate": if (node.Type != "Humanoid" || value.Type != DataType.Boolean) return DynValue.Nil; node.AutoRotate = value.Boolean; break;
                 case "sit": if (node.Type != "Humanoid" || value.Type != DataType.Boolean) return DynValue.Nil; SetHumanoidSitState(node, value.Boolean); break;
@@ -16038,8 +16051,8 @@ public sealed partial class LuaXRuntime
                     Assign(node, "JumpPower", node.JumpPower, (float)Math.Clamp(instance.Get("JumpPower").Number, 0, 1000), value => node.JumpPower = value);
                 if (instance.Get("JumpHeight").Type == DataType.Number && double.IsFinite(instance.Get("JumpHeight").Number))
                     Assign(node, "JumpHeight", node.JumpHeight, (float)Math.Clamp(instance.Get("JumpHeight").Number, 0, 1000), value => node.JumpHeight = value);
-                if (instance.Get("Jump").Type == DataType.Boolean)
-                    Assign(node, "Jump", node.Jump, instance.Get("Jump").Boolean&&!node.PlatformStand, value => node.Jump = value);
+                // Jump is virtual and intentionally has no raw instance-table
+                // value to synchronize back into the model.
                 if (instance.Get("UseJumpPower").Type == DataType.Boolean)
                     Assign(node, "UseJumpPower", node.UseJumpPower, instance.Get("UseJumpPower").Boolean, value => node.UseJumpPower = value);
                 if (instance.Get("AutoRotate").Type == DataType.Boolean)
@@ -16052,7 +16065,6 @@ public sealed partial class LuaXRuntime
                 instance.Set("WalkSpeed", DynValue.NewNumber(node.WalkSpeed));
                 instance.Set("JumpPower", DynValue.NewNumber(node.JumpPower));
                 instance.Set("JumpHeight", DynValue.NewNumber(node.JumpHeight));
-                instance.Set("Jump", DynValue.NewBoolean(node.Jump));
                 instance.Set("UseJumpPower", DynValue.NewBoolean(node.UseJumpPower));
                 instance.Set("AutoRotate", DynValue.NewBoolean(node.AutoRotate));
                 var actualSitState = IsHumanoidSeated(node);

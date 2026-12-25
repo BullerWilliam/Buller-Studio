@@ -1,0 +1,2593 @@
+{
+  "snapshot_sha256": "a54aff836124321fd6d4d5d8083a2113848e66b15c678eca0b0aa7a0a8b121b3",
+  "api_creatable_count": 374,
+  "registered_creatable_count": 281,
+  "registered_creatable": [
+    "Accessory",
+    "AccessoryDescription",
+    "Accoutrement",
+    "Actor",
+    "AdGui",
+    "AirController",
+    "AlignOrientation",
+    "AlignPosition",
+    "AngularVelocity",
+    "Animation",
+    "AnimationBinding",
+    "AnimationConstraint",
+    "AnimationController",
+    "AnimationNodeDefinition",
+    "AnimationPlayer",
+    "AnimationValueNodeDefinition",
+    "Animator",
+    "ArcHandles",
+    "Atmosphere",
+    "Attachment",
+    "AudioAnalyzer",
+    "AudioChannelMixer",
+    "AudioChannelSplitter",
+    "AudioChorus",
+    "AudioCompressor",
+    "AudioDeviceInput",
+    "AudioDeviceOutput",
+    "AudioDistortion",
+    "AudioEcho",
+    "AudioEmitter",
+    "AudioEqualizer",
+    "AudioFader",
+    "AudioFilter",
+    "AudioFlanger",
+    "AudioGate",
+    "AudioLimiter",
+    "AudioListener",
+    "AudioPitchShifter",
+    "AudioPlayer",
+    "AudioReverb",
+    "AudioSearchParams",
+    "AudioStreamReader",
+    "AudioStreamWriter",
+    "AudioTremolo",
+    "AvatarAccessoryRules",
+    "AvatarAnimationRules",
+    "AvatarBodyRules",
+    "AvatarClothingRules",
+    "AvatarCollisionRules",
+    "AvatarEffectDescription",
+    "AvatarRules",
+    "Backpack",
+    "BallSocketConstraint",
+    "Beam",
+    "BillboardGui",
+    "BindableEvent",
+    "BindableFunction",
+    "BlockMesh",
+    "BloomEffect",
+    "BlurEffect",
+    "BodyAngularVelocity",
+    "BodyColors",
+    "BodyForce",
+    "BodyGyro",
+    "BodyPartDescription",
+    "BodyPosition",
+    "BodyThrust",
+    "BodyVelocity",
+    "Bone",
+    "BoolValue",
+    "BoxHandleAdornment",
+    "BrickColorValue",
+    "BubbleChatMessageProperties",
+    "BuoyancySensor",
+    "CFrameValue",
+    "Camera",
+    "CanvasGroup",
+    "CharacterMesh",
+    "ChorusSoundEffect",
+    "ClickDetector",
+    "ClimbController",
+    "Clouds",
+    "Color3Value",
+    "ColorCorrectionEffect",
+    "ColorGradingEffect",
+    "CompositeValueCurve",
+    "CompressorSoundEffect",
+    "ConeHandleAdornment",
+    "Configuration",
+    "ControllerManager",
+    "ControllerPartSensor",
+    "CornerWedgePart",
+    "CurveAnimation",
+    "CustomFaceControls",
+    "CylinderHandleAdornment",
+    "CylinderMesh",
+    "CylindricalConstraint",
+    "DataStoreGetOptions",
+    "DataStoreIncrementOptions",
+    "DataStoreOptions",
+    "DataStoreSetOptions",
+    "Decal",
+    "DepthOfFieldEffect",
+    "Dialog",
+    "DialogChoice",
+    "DigitsRigDescription",
+    "DistortionSoundEffect",
+    "DoubleConstrainedValue",
+    "DragDetector",
+    "EchoSoundEffect",
+    "EqualizerSoundEffect",
+    "EulerRotationCurve",
+    "ExperienceInviteOptions",
+    "Explosion",
+    "FaceControls",
+    "FileMesh",
+    "Fire",
+    "FlangeSoundEffect",
+    "FloatCurve",
+    "Folder",
+    "FollowRotationBoneBehavior",
+    "FollowTwistBoneBehavior",
+    "ForceField",
+    "Frame",
+    "GetTextBoundsParams",
+    "GroundController",
+    "Handles",
+    "HapticEffect",
+    "Hat",
+    "Highlight",
+    "HingeConstraint",
+    "Hint",
+    "Humanoid",
+    "HumanoidDescription",
+    "HumanoidRigDescription",
+    "IKControl",
+    "ImageButton",
+    "ImageHandleAdornment",
+    "ImageLabel",
+    "InputAction",
+    "InputActionLabel",
+    "InputBinding",
+    "InputContext",
+    "IntConstrainedValue",
+    "IntValue",
+    "Keyframe",
+    "KeyframeMarker",
+    "KeyframeSequence",
+    "LineForce",
+    "LineHandleAdornment",
+    "LinearVelocity",
+    "LocalScript",
+    "LocalizationTable",
+    "MakeupDescription",
+    "ManualGlue",
+    "ManualWeld",
+    "MarkerCurve",
+    "MaterialVariant",
+    "MeshPart",
+    "Message",
+    "Model",
+    "ModuleScript",
+    "Motor",
+    "Motor6D",
+    "NavigationGenerator",
+    "NavigationLink",
+    "NavigationMeshConfiguration",
+    "NavigationModifier",
+    "NoCollisionConstraint",
+    "NumberPose",
+    "NumberValue",
+    "ObjectValue",
+    "Pants",
+    "Part",
+    "ParticleEmitter",
+    "ParticleEmitter2D",
+    "Path2D",
+    "PathfindingLink",
+    "PathfindingModifier",
+    "PitchShiftSoundEffect",
+    "PlaneConstraint",
+    "PointLight",
+    "Pose",
+    "PrismaticConstraint",
+    "ProximityPrompt",
+    "PyramidHandleAdornment",
+    "RayValue",
+    "RemoteEvent",
+    "RemoteFunction",
+    "ReverbSoundEffect",
+    "RigidConstraint",
+    "RocketPropulsion",
+    "RodConstraint",
+    "RopeConstraint",
+    "RotationCurve",
+    "ScreenGui",
+    "Script",
+    "ScrollingFrame",
+    "Seat",
+    "SelectionBox",
+    "SelectionSphere",
+    "Shirt",
+    "ShirtGraphic",
+    "Sky",
+    "Smoke",
+    "Snap",
+    "Sound",
+    "SoundGroup",
+    "Sparkles",
+    "SpawnLocation",
+    "SpecialMesh",
+    "SphereHandleAdornment",
+    "SpotLight",
+    "SpringConstraint",
+    "StarterGear",
+    "StateMachineTransitionDefinition",
+    "StringValue",
+    "StyleDerive",
+    "StyleLink",
+    "StyleQuery",
+    "StyleRule",
+    "StyleSheet",
+    "SunRaysEffect",
+    "SurfaceAppearance",
+    "SurfaceGui",
+    "SurfaceLight",
+    "SurfaceSelection",
+    "SwimController",
+    "Team",
+    "TeleportOptions",
+    "TerrainDetail",
+    "TerrainRegion",
+    "TextBox",
+    "TextButton",
+    "TextChannel",
+    "TextChannelWindow",
+    "TextChatCommand",
+    "TextChatMessageProperties",
+    "TextLabel",
+    "Texture",
+    "Tool",
+    "Torque",
+    "TorsionSpringConstraint",
+    "Trail",
+    "TremoloSoundEffect",
+    "TrussPart",
+    "UIAspectRatioConstraint",
+    "UIBlur",
+    "UICorner",
+    "UIDragDetector",
+    "UIFlexItem",
+    "UIGradient",
+    "UIGridLayout",
+    "UIListLayout",
+    "UIPadding",
+    "UIPageLayout",
+    "UIScale",
+    "UIShadow",
+    "UISizeConstraint",
+    "UIStroke",
+    "UITableLayout",
+    "UITextSizeConstraint",
+    "UnionOperation",
+    "UniversalConstraint",
+    "UnreliableRemoteEvent",
+    "ValueCurve",
+    "Vector3Curve",
+    "Vector3Value",
+    "VectorForce",
+    "VehicleSeat",
+    "VideoFrame",
+    "ViewportCamera",
+    "ViewportFrame",
+    "WedgePart",
+    "Weld",
+    "WeldConstraint",
+    "Wire",
+    "WireframeHandleAdornment",
+    "WorldModel",
+    "WrapLayer",
+    "WrapTarget"
+  ],
+  "missing_creatable": [
+    "AdPlacement",
+    "AdPortal",
+    "AdvancedDragger",
+    "AnimationGraphDefinition",
+    "AnimationRigData",
+    "AnimationValueOutputDefinition",
+    "Annotation",
+    "AtmosphereSensor",
+    "AudioRecorder",
+    "AudioSpeechToText",
+    "AudioTextToSpeech",
+    "AudioWindSynthesizer",
+    "AvatarAbilityRules",
+    "BinaryStringValue",
+    "Breakpoint",
+    "ControlState",
+    "CustomEvent",
+    "CustomEventReceiver",
+    "CustomLog",
+    "DebuggerWatch",
+    "Dragger",
+    "ExplorerFilter",
+    "FeatureMatchingTable",
+    "Flag",
+    "FlagStand",
+    "FloorWire",
+    "FluidForceSensor",
+    "FunctionalTest",
+    "GeneratedFolder",
+    "Glue",
+    "GuiMain",
+    "HiddenSurfaceRemovalAsset",
+    "Hole",
+    "HopperBin",
+    "HumanoidController",
+    "IntersectOperation",
+    "MotorFeature",
+    "NegateOperation",
+    "Noise",
+    "OperationGraph",
+    "ParabolaAdornment",
+    "PartOperation",
+    "PartOperationAsset",
+    "Path3D",
+    "PhysicsActivitySensor",
+    "Plane",
+    "Player",
+    "PlayerRole",
+    "PluginAction",
+    "PluginCapabilities",
+    "ProceduralModel",
+    "RTAnimationTracker",
+    "RealtimeMedia",
+    "ReflectionMetadata",
+    "ReflectionMetadataCallbacks",
+    "ReflectionMetadataClass",
+    "ReflectionMetadataClasses",
+    "ReflectionMetadataEnum",
+    "ReflectionMetadataEnumItem",
+    "ReflectionMetadataEnums",
+    "ReflectionMetadataEvents",
+    "ReflectionMetadataFunctions",
+    "ReflectionMetadataMember",
+    "ReflectionMetadataProperties",
+    "ReflectionMetadataYieldFunctions",
+    "RelativeGui",
+    "RenderingTest",
+    "Rotate",
+    "RotateP",
+    "RotateV",
+    "SelectionPartLasso",
+    "SelectionPointLasso",
+    "SkateboardController",
+    "SkateboardPlatform",
+    "Skin",
+    "StandalonePluginScripts",
+    "StateMachineDefinition",
+    "StudioAttachment",
+    "StudioCallout",
+    "TextDocument",
+    "TextGenerator",
+    "TrackerStreamAnimation",
+    "Tween",
+    "VehicleController",
+    "VelocityMotor",
+    "VideoDeviceInput",
+    "VideoDisplay",
+    "VideoPlayer",
+    "VisualizationMode",
+    "VisualizationModeCategory",
+    "WorkspaceAnnotation",
+    "WrapDeformer",
+    "WrapTextureTransfer"
+  ],
+  "deprecated_creatable": [
+    "BodyAngularVelocity",
+    "BodyForce",
+    "BodyGyro",
+    "BodyPosition",
+    "BodyThrust",
+    "BodyVelocity",
+    "CustomEvent",
+    "CustomEventReceiver",
+    "CylinderMesh",
+    "DoubleConstrainedValue",
+    "Flag",
+    "FlagStand",
+    "FloorWire",
+    "FunctionalTest",
+    "Glue",
+    "GuiMain",
+    "Hat",
+    "Hint",
+    "Hole",
+    "HopperBin",
+    "IntConstrainedValue",
+    "ManualGlue",
+    "ManualWeld",
+    "Message",
+    "MotorFeature",
+    "Plane",
+    "RocketPropulsion",
+    "Rotate",
+    "RotateP",
+    "RotateV",
+    "SelectionPartLasso",
+    "SelectionPointLasso",
+    "SkateboardPlatform",
+    "Skin",
+    "Snap"
+  ],
+  "excluded_api": {
+    "AccountService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AchievementService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ActivityHistoryEventService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AdService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnalyticsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnimatedImageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnimationClip": [
+      "NotCreatable"
+    ],
+    "AnimationClipProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnimationFromVideoCreatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnimationFromVideoCreatorStudioService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AnimationImportData": [
+      "NotCreatable"
+    ],
+    "AnimationNode": [
+      "NotCreatable"
+    ],
+    "AnimationStreamTrack": [
+      "NotCreatable"
+    ],
+    "AnimationTrack": [
+      "NotCreatable"
+    ],
+    "AnnotationsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AppAgeSignalsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AppHandle": [
+      "NotCreatable"
+    ],
+    "AppLifecycleObserverService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AppRatingPromptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AppStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AppUpdateService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetCounterService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetDeliveryProxy": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetImportService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetImportSession": [
+      "NotCreatable"
+    ],
+    "AssetManagerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetPatchSettings": [
+      "NotCreatable"
+    ],
+    "AssetQualityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AssetSoundEffect": [
+      "NotCreatable"
+    ],
+    "AudioFocusService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AudioPages": [
+      "NotCreatable"
+    ],
+    "AuroraScriptObject": [
+      "NotCreatable"
+    ],
+    "AuthService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AvatarChatService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AvatarCreationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AvatarEditorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AvatarImportService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "AvatarSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BackendReplicatedStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BackendServerScriptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BackendServerStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BackpackItem": [
+      "NotCreatable"
+    ],
+    "BadgeService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BanHistoryPages": [
+      "NotCreatable"
+    ],
+    "BaseCoreGuiConfiguration": [
+      "NotCreatable"
+    ],
+    "BaseImportData": [
+      "NotCreatable"
+    ],
+    "BasePart": [
+      "NotCreatable"
+    ],
+    "BasePlayerGui": [
+      "NotCreatable"
+    ],
+    "BaseRemoteEvent": [
+      "NotCreatable"
+    ],
+    "BaseScript": [
+      "NotCreatable"
+    ],
+    "BaseWrap": [
+      "NotCreatable"
+    ],
+    "BevelMesh": [
+      "NotCreatable"
+    ],
+    "BodyMover": [
+      "NotCreatable"
+    ],
+    "BranchService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BrowserService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "BubbleChatConfiguration": [
+      "NotCreatable"
+    ],
+    "BugReporterService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CSGDictionaryService": [
+      "Service"
+    ],
+    "CacheableContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CallingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CalloutService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Capture": [
+      "NotCreatable"
+    ],
+    "CaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CapturesPages": [
+      "NotCreatable"
+    ],
+    "CapturesViewConfiguration": [
+      "NotCreatable"
+    ],
+    "CatalogPages": [
+      "NotCreatable"
+    ],
+    "ChangeHistoryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ChangeHistoryStreamingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ChannelSelectorSoundEffect": [
+      "NotCreatable"
+    ],
+    "ChannelTabsConfiguration": [
+      "NotCreatable"
+    ],
+    "CharacterAppearance": [
+      "NotCreatable"
+    ],
+    "Chat": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ChatInputBarConfiguration": [
+      "NotCreatable"
+    ],
+    "ChatWindowConfiguration": [
+      "NotCreatable"
+    ],
+    "ChatWindowMessageProperties": [
+      "NotCreatable"
+    ],
+    "ClientReplicator": [
+      "NotCreatable"
+    ],
+    "ClientStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Clothing": [
+      "NotCreatable"
+    ],
+    "CloudCRUDService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CloudClientService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CloudExecutionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CloudLocalizationTable": [
+      "NotCreatable"
+    ],
+    "ClusterPacketCache": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Collaborator": [
+      "NotCreatable"
+    ],
+    "CollaboratorsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CollectionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CommerceService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ComputeFunctionEditingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ComputeFunctionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ConfigService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ConfigSnapshot": [
+      "NotCreatable"
+    ],
+    "ConfigureServerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ConnectivityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Constraint": [
+      "NotCreatable"
+    ],
+    "ContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ContextActionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Controller": [
+      "NotCreatable"
+    ],
+    "ControllerBase": [
+      "NotCreatable"
+    ],
+    "ControllerSensor": [
+      "NotCreatable"
+    ],
+    "ControllerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CookiesService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CoreGui": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CoreGuiConfiguration": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CorePackages": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CoreScript": [
+      "NotCreatable"
+    ],
+    "CoreScriptDebuggingManagerHelper": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CoreScriptSyncService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CreationDBService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CreatorStoreService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CrossDMCommandService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CrossDMScriptChangeListener": [
+      "NotCreatable",
+      "Service"
+    ],
+    "CustomSoundEffect": [
+      "NotCreatable"
+    ],
+    "DataModel": [
+      "NotCreatable"
+    ],
+    "DataModelChangeLogService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DataModelDiff": [
+      "NotCreatable"
+    ],
+    "DataModelMesh": [
+      "NotCreatable"
+    ],
+    "DataModelSession": [
+      "NotCreatable"
+    ],
+    "DataStore": [
+      "NotCreatable"
+    ],
+    "DataStoreInfo": [
+      "NotCreatable"
+    ],
+    "DataStoreKey": [
+      "NotCreatable"
+    ],
+    "DataStoreKeyInfo": [
+      "NotCreatable"
+    ],
+    "DataStoreKeyPages": [
+      "NotCreatable"
+    ],
+    "DataStoreListingPages": [
+      "NotCreatable"
+    ],
+    "DataStoreObjectVersionInfo": [
+      "NotCreatable"
+    ],
+    "DataStorePages": [
+      "NotCreatable"
+    ],
+    "DataStoreService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DataStoreVersionPages": [
+      "NotCreatable"
+    ],
+    "Debris": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebugSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebuggablePluginWatcher": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebuggerBreakpoint": [
+      "NotCreatable"
+    ],
+    "DebuggerConnection": [
+      "NotCreatable"
+    ],
+    "DebuggerConnectionManager": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebuggerLuaResponse": [
+      "NotCreatable"
+    ],
+    "DebuggerManager": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebuggerUIService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DebuggerVariable": [
+      "NotCreatable"
+    ],
+    "DeferredAssetManagerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DesignFoundationsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DeviceDisplayService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DeviceIdService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DisplayWakeLock": [
+      "NotCreatable"
+    ],
+    "DockWidgetPluginGui": [
+      "NotCreatable"
+    ],
+    "DraftsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DraggerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "DynamicRotate": [
+      "NotCreatable"
+    ],
+    "EditableImage": [
+      "NotCreatable"
+    ],
+    "EditableMesh": [
+      "NotCreatable"
+    ],
+    "EditableService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "EditorSourceService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "EncodingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "EventIngestService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExampleV2Service": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExecutedRemoteCommand": [
+      "NotCreatable"
+    ],
+    "ExperienceAuthService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExperienceNotificationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExperienceService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExperienceStateCaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExperienceStateRecordingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExplorerFilterAutocompleter": [
+      "NotCreatable"
+    ],
+    "ExplorerServiceVisibilityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ExternalIdentityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FaceAnimatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FaceInstance": [
+      "NotCreatable"
+    ],
+    "FacialAgeEstimationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FacialAnimationRecordingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FacialAnimationStreamingServiceStats": [
+      "NotCreatable"
+    ],
+    "FacialAnimationStreamingServiceV2": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FacialAnimationStreamingSubsessionStats": [
+      "NotCreatable"
+    ],
+    "FacsImportData": [
+      "NotCreatable"
+    ],
+    "Feature": [
+      "NotCreatable"
+    ],
+    "FeatureMatchingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FeatureMatchingSession": [
+      "NotCreatable"
+    ],
+    "FeatureRestrictionManager": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FeatureSearchParams": [
+      "NotCreatable"
+    ],
+    "File": [
+      "NotCreatable"
+    ],
+    "FileManagerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FilePickerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FileSyncReplicationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FlagStandService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FlyweightService": [
+      "Service"
+    ],
+    "FormFactorPart": [
+      "NotCreatable"
+    ],
+    "FriendPages": [
+      "NotCreatable"
+    ],
+    "FriendService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "FriendsCallingInstance": [
+      "NotCreatable"
+    ],
+    "FriendsCallingParticipant": [
+      "NotCreatable"
+    ],
+    "FriendsCallingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GameDownloaderService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GamePassService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GameSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GamepadService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GenerationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GenericChallengeService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GenericSettings": [
+      "NotCreatable"
+    ],
+    "Geometry": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GeometryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GlobalDataStore": [
+      "NotCreatable"
+    ],
+    "GlobalSettings": [
+      "NotCreatable"
+    ],
+    "GongService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GroupImportData": [
+      "NotCreatable"
+    ],
+    "GroupService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GuiBase": [
+      "NotCreatable"
+    ],
+    "GuiBase2d": [
+      "NotCreatable"
+    ],
+    "GuiBase3d": [
+      "NotCreatable"
+    ],
+    "GuiButton": [
+      "NotCreatable"
+    ],
+    "GuiLabel": [
+      "NotCreatable"
+    ],
+    "GuiObject": [
+      "NotCreatable"
+    ],
+    "GuiService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "GuidRegistryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HSRDataContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HandleAdornment": [
+      "NotCreatable"
+    ],
+    "HandlesBase": [
+      "NotCreatable"
+    ],
+    "HapticService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HarmonyService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HeapProfilerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HeatmapQueryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HeatmapService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HeightmapImporterService": [
+      "Service"
+    ],
+    "HiddenPlayerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Hopper": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HttpRbxApiService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "HttpRequest": [
+      "NotCreatable"
+    ],
+    "HttpService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ILegacyStudioBridge": [
+      "NotCreatable",
+      "Service"
+    ],
+    "IXPService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ImageScreenCaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ImportSession": [
+      "NotCreatable"
+    ],
+    "IncrementalPatchBuilder": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InputDebugService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InputObject": [
+      "NotCreatable"
+    ],
+    "InputReplayService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InsertService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Instance": [
+      "NotCreatable"
+    ],
+    "InstanceAdornment": [
+      "NotCreatable"
+    ],
+    "InstanceExtensionsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InstanceFileSyncService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InstanceRegistryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "IntegrityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "IntentService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InternalMessagingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InternalMessagingServiceVerifier": [
+      "NotCreatable",
+      "Service"
+    ],
+    "InventoryPages": [
+      "NotCreatable"
+    ],
+    "JointImportData": [
+      "NotCreatable"
+    ],
+    "JointInstance": [
+      "NotCreatable"
+    ],
+    "JointsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "KeyboardService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "KeyframeSequenceProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LanguageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LayerCollector": [
+      "NotCreatable"
+    ],
+    "LegacyStudioBridge": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Light": [
+      "NotCreatable"
+    ],
+    "Lighting": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LinkedInstanceService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LinkingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LiveScriptingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LiveSyncService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LoadedFile": [
+      "NotCreatable"
+    ],
+    "LoadedFileService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LocalDebuggerConnection": [
+      "NotCreatable"
+    ],
+    "LocalStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LocalizationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LodDataEntity": [
+      "NotCreatable"
+    ],
+    "LodDataService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LogReporterService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LogService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Logger": [
+      "NotCreatable"
+    ],
+    "LoginService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LuaSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LuaSourceContainer": [
+      "NotCreatable"
+    ],
+    "LuaWebService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LuauExpression": [
+      "NotCreatable"
+    ],
+    "LuauExpressionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "LuauScriptAnalyzerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MLModelDeliveryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MLService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MLSession": [
+      "NotCreatable"
+    ],
+    "ManualSurfaceJointInstance": [
+      "NotCreatable"
+    ],
+    "MarketplaceService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MatchmakingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MaterialGenerationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MaterialImportData": [
+      "NotCreatable"
+    ],
+    "MaterialService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MemStorageConnection": [
+      "NotCreatable"
+    ],
+    "MemStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MemoryStoreDistributedCounter": [
+      "NotCreatable"
+    ],
+    "MemoryStoreHashMap": [
+      "NotCreatable"
+    ],
+    "MemoryStoreHashMapPages": [
+      "NotCreatable"
+    ],
+    "MemoryStoreQueue": [
+      "NotCreatable"
+    ],
+    "MemoryStoreService": [
+      "Service"
+    ],
+    "MemoryStoreSortedMap": [
+      "NotCreatable"
+    ],
+    "MeshContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MeshImportData": [
+      "NotCreatable"
+    ],
+    "MessageBusConnection": [
+      "NotCreatable"
+    ],
+    "MessageBusService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MessagingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MetaBreakpoint": [
+      "NotCreatable"
+    ],
+    "MetaBreakpointContext": [
+      "NotCreatable"
+    ],
+    "MetaBreakpointManager": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MicroProfilerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ModelInfoService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ModerationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MomentsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Mouse": [
+      "NotCreatable"
+    ],
+    "MouseService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "MultipleDocumentInterfaceInstance": [
+      "NotCreatable"
+    ],
+    "NavigationPathFollower": [
+      "NotCreatable"
+    ],
+    "NavigationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "NetworkClient": [
+      "NotCreatable",
+      "Service"
+    ],
+    "NetworkMarker": [
+      "NotCreatable"
+    ],
+    "NetworkPeer": [
+      "NotCreatable"
+    ],
+    "NetworkReplicator": [
+      "NotCreatable"
+    ],
+    "NetworkServer": [
+      "NotCreatable",
+      "Service"
+    ],
+    "NetworkSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "NonReplicatedCSGDictionaryService": [
+      "Service"
+    ],
+    "NotificationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Object": [
+      "NotCreatable"
+    ],
+    "OmniRecommendationsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "OpenCloudApiV1": [
+      "NotCreatable"
+    ],
+    "OpenCloudService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "OrderedDataStore": [
+      "NotCreatable"
+    ],
+    "OutfitPages": [
+      "NotCreatable"
+    ],
+    "OutputLink": [
+      "NotCreatable"
+    ],
+    "PVAdornment": [
+      "NotCreatable"
+    ],
+    "PVInstance": [
+      "NotCreatable"
+    ],
+    "PackageLink": [
+      "NotCreatable"
+    ],
+    "PackageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PackageUIService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Packages": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Pages": [
+      "NotCreatable"
+    ],
+    "PartAdornment": [
+      "NotCreatable"
+    ],
+    "ParticipantHandle": [
+      "NotCreatable"
+    ],
+    "PartyEmulatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PatchBundlerFileWatch": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PatchMapping": [
+      "NotCreatable"
+    ],
+    "Path": [
+      "NotCreatable"
+    ],
+    "PathfindingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PausedState": [
+      "NotCreatable"
+    ],
+    "PausedStateBreakpoint": [
+      "NotCreatable"
+    ],
+    "PausedStateException": [
+      "NotCreatable"
+    ],
+    "PerformanceControlService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PermissionsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PhysicsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PhysicsSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PickedFile": [
+      "NotCreatable"
+    ],
+    "PinShortcutService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlaceAssetIdsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlaceSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlaceStatsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlacesService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Platform": [
+      "NotCreatable"
+    ],
+    "PlatformCloudStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlatformFriendsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlatformLibraries": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlayerData": [
+      "NotCreatable"
+    ],
+    "PlayerDataService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlayerEmulatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlayerGui": [
+      "NotCreatable"
+    ],
+    "PlayerHydrationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PlayerListConfiguration": [
+      "NotCreatable"
+    ],
+    "PlayerMouse": [
+      "NotCreatable"
+    ],
+    "PlayerScripts": [
+      "NotCreatable"
+    ],
+    "PlayerViewService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Players": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Plugin": [
+      "NotCreatable"
+    ],
+    "PluginConnection": [
+      "NotCreatable"
+    ],
+    "PluginConnectionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginDebugService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginDragEvent": [
+      "NotCreatable"
+    ],
+    "PluginGui": [
+      "NotCreatable"
+    ],
+    "PluginGuiService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginManagementService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginManager": [
+      "NotCreatable"
+    ],
+    "PluginManagerInterface": [
+      "NotCreatable"
+    ],
+    "PluginMenu": [
+      "NotCreatable"
+    ],
+    "PluginMouse": [
+      "NotCreatable"
+    ],
+    "PluginPolicyService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PluginToolbar": [
+      "NotCreatable"
+    ],
+    "PluginToolbarButton": [
+      "NotCreatable"
+    ],
+    "PointsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PolicyService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PopLatencyService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "PoseBase": [
+      "NotCreatable"
+    ],
+    "PostEffect": [
+      "NotCreatable"
+    ],
+    "Preloaded": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ProceduralBehaviorSchedulerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ProcessInstancePhysicsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ProjectService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ProximityPromptService": [
+      "Service"
+    ],
+    "PublishService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "QWidgetPluginGui": [
+      "NotCreatable"
+    ],
+    "QueueMessage": [
+      "NotCreatable"
+    ],
+    "QueueService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RbxAnalyticsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RecommendationPages": [
+      "NotCreatable"
+    ],
+    "RecommendationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ReflectionMetadataItem": [
+      "NotCreatable"
+    ],
+    "ReflectionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RemoteCommandService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RemoteCursorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RemoteDebuggerServer": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RenderSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ReplicatedFirst": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ReplicatedStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RequestOrchestratorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RibbonNotificationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RobloxPluginGuiService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RobloxReplicatedStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RobloxSerializableInstance": [
+      "NotCreatable"
+    ],
+    "RobloxServerStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RolloutValidation": [
+      "NotCreatable"
+    ],
+    "RolloutValidationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RomarkRbxAnalyticsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RomarkService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RootImportData": [
+      "NotCreatable"
+    ],
+    "RtMessagingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RunService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RunningAverageItemDouble": [
+      "NotCreatable"
+    ],
+    "RunningAverageItemInt": [
+      "NotCreatable"
+    ],
+    "RunningAverageTimeIntervalItem": [
+      "NotCreatable"
+    ],
+    "RuntimeContentService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "RuntimeScriptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SafetyService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SceneAnalysisService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SceneSnapshot": [
+      "NotCreatable"
+    ],
+    "ScreenshotCapture": [
+      "NotCreatable"
+    ],
+    "ScreenshotHud": [
+      "NotCreatable"
+    ],
+    "ScriptBuilder": [
+      "NotCreatable"
+    ],
+    "ScriptChangeService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptCloneWatcher": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptCloneWatcherHelper": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptCommitService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptContext": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptDebugger": [
+      "NotCreatable"
+    ],
+    "ScriptDebuggerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptDiagnosticsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptDocument": [
+      "NotCreatable"
+    ],
+    "ScriptEditorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptProfilerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptRegistrationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptRuntime": [
+      "NotCreatable"
+    ],
+    "ScriptScannerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ScriptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Selection": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SelectionHighlightManager": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SelectionLasso": [
+      "NotCreatable"
+    ],
+    "SelfViewConfiguration": [
+      "NotCreatable"
+    ],
+    "SensorBase": [
+      "NotCreatable"
+    ],
+    "SerializationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ServerReplicator": [
+      "NotCreatable"
+    ],
+    "ServerScriptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ServerStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ServiceProvider": [
+      "NotCreatable"
+    ],
+    "ServiceVisibilityService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SessionCheckService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SessionService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SessionStorage": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SharedTableRegistry": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SlidingBallConstraint": [
+      "NotCreatable"
+    ],
+    "SlimAnimationDataEntity": [
+      "NotCreatable"
+    ],
+    "SlimAnimationReplicationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SlimContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SlimDebugSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SlimReplicationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SlimService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SmoothVoxelsUpgraderService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SocialService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SolidModelContentProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SoundEffect": [
+      "NotCreatable"
+    ],
+    "SoundService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SoundShimService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SpawnerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StackFrame": [
+      "NotCreatable"
+    ],
+    "StandardPages": [
+      "NotCreatable"
+    ],
+    "StandardQueue": [
+      "NotCreatable"
+    ],
+    "StartPageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StarterCharacterScripts": [
+      "NotCreatable"
+    ],
+    "StarterGui": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StarterPack": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StarterPlayer": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StarterPlayerScripts": [
+      "NotCreatable"
+    ],
+    "StartupMessageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Stats": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StatsItem": [
+      "NotCreatable"
+    ],
+    "Status": [
+      "NotCreatable"
+    ],
+    "StopWatchReporter": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Studio": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioActionOverride": [
+      "NotCreatable"
+    ],
+    "StudioAssetService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioCameraService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioCaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioData": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioDeviceEmulatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioDeviceSimulatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioObjectBase": [
+      "NotCreatable"
+    ],
+    "StudioPublishService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioScreenshotCapture": [
+      "NotCreatable"
+    ],
+    "StudioScriptDebugEventListener": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioSdkService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioTestService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioTheme": [
+      "NotCreatable"
+    ],
+    "StudioUserService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StudioWidget": [
+      "NotCreatable"
+    ],
+    "StudioWidgetsService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "StyleBase": [
+      "NotCreatable"
+    ],
+    "StylingService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "SurfaceGuiBase": [
+      "NotCreatable"
+    ],
+    "SyncScriptBuilder": [
+      "NotCreatable"
+    ],
+    "SystemThemeService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TaskScheduler": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TeamCreateData": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TeamCreatePublishService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TeamCreateService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Teams": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TelemetryService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TeleportAsyncResult": [
+      "NotCreatable"
+    ],
+    "TeleportService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TemporaryCageMeshProvider": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TemporaryScriptService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Terrain": [
+      "NotCreatable"
+    ],
+    "TerrainIterateOperation": [
+      "NotCreatable"
+    ],
+    "TerrainModifyOperation": [
+      "NotCreatable"
+    ],
+    "TerrainReadOperation": [
+      "NotCreatable"
+    ],
+    "TerrainWriteOperation": [
+      "NotCreatable"
+    ],
+    "TestCase": [
+      "NotCreatable"
+    ],
+    "TestCoordinatorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TestDiscovery": [
+      "NotCreatable"
+    ],
+    "TestExecutionContext": [
+      "NotCreatable"
+    ],
+    "TestFailure": [
+      "NotCreatable"
+    ],
+    "TestResult": [
+      "NotCreatable"
+    ],
+    "TestRunRequest": [
+      "NotCreatable"
+    ],
+    "TestRunResult": [
+      "NotCreatable"
+    ],
+    "TestService": [
+      "Service"
+    ],
+    "TestSuite": [
+      "NotCreatable"
+    ],
+    "TextBoxService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TextChatConfigurations": [
+      "NotCreatable"
+    ],
+    "TextChatMessage": [
+      "NotCreatable"
+    ],
+    "TextChatService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TextFilterResult": [
+      "NotCreatable"
+    ],
+    "TextFilterTranslatedResult": [
+      "NotCreatable"
+    ],
+    "TextService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TextSource": [
+      "NotCreatable"
+    ],
+    "TextureGenerationPartGroup": [
+      "NotCreatable"
+    ],
+    "TextureGenerationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TextureGenerationUnwrappingRequest": [
+      "NotCreatable"
+    ],
+    "ThirdPartyUserService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ThreadState": [
+      "NotCreatable"
+    ],
+    "TimerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ToastNotificationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TotalCountTimeIntervalItem": [
+      "NotCreatable"
+    ],
+    "TouchInputService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TouchTransmitter": [
+      "NotCreatable"
+    ],
+    "TraceRouteService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TracerService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TrackerLodController": [
+      "NotCreatable"
+    ],
+    "Translator": [
+      "NotCreatable"
+    ],
+    "TriangleMeshPart": [
+      "NotCreatable"
+    ],
+    "TutorialService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "TweenBase": [
+      "NotCreatable"
+    ],
+    "TweenService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UGCAvatarService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UGCValidationService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UIBase": [
+      "NotCreatable"
+    ],
+    "UIComponent": [
+      "NotCreatable"
+    ],
+    "UIConstraint": [
+      "NotCreatable"
+    ],
+    "UIDragDetectorService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UIGridStyleLayout": [
+      "NotCreatable"
+    ],
+    "UILayout": [
+      "NotCreatable"
+    ],
+    "UniqueIdLookupService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UnvalidatedAssetService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UserGameSettings": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UserInputService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UserService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "UserSettings": [
+      "NotCreatable"
+    ],
+    "UserStorageService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VRService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VRStatusService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "ValueBase": [
+      "NotCreatable"
+    ],
+    "VersionControlService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VideoCapture": [
+      "NotCreatable"
+    ],
+    "VideoCaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VideoSampler": [
+      "NotCreatable"
+    ],
+    "VideoScreenCaptureService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VideoService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VirtualFileSystem": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VirtualInput": [
+      "NotCreatable"
+    ],
+    "VirtualInputManager": [
+      "Service"
+    ],
+    "VirtualUser": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VisibilityCheckDispatcher": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Visit": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VisualizationModeService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VoiceChatInternal": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VoiceChatService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "VoxelBuffer": [
+      "NotCreatable"
+    ],
+    "WebSocketClient": [
+      "NotCreatable"
+    ],
+    "WebSocketService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "WebStreamClient": [
+      "NotCreatable"
+    ],
+    "WebViewService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "WindowProtocolService": [
+      "NotCreatable",
+      "Service"
+    ],
+    "Workspace": [
+      "NotCreatable",
+      "Service"
+    ],
+    "WorldRoot": [
+      "NotCreatable"
+    ],
+    "WrapContentProvider": [
+      "NotCreatable",
+      "Service"
+    ]
+  },
+  "registered_but_excluded_api": [],
+  "registered_not_in_snapshot": [
+    "UIAspectRatio",
+    "UICanvasGroup",
+    "UIOutline",
+    "Vector2Value"
+  ]
+}

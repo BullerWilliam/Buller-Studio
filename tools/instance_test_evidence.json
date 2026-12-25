@@ -4071,6 +4071,20 @@
           "Lua creation under local Part, clone and real SaveAsync/LoadAsync fresh-runtime persistence; no ad/media fetch or rendering claim"
         ]
       }
+    },
+    {
+      "id": "humanoid-state-enabled",
+      "platform": "headless",
+      "project": "SmokeTests/HumanoidStateEnabledSmoke/HumanoidStateEnabledSmoke.csproj",
+      "source": "SmokeTests/HumanoidStateEnabledSmoke/Program.cs",
+      "coverage": {
+        "Humanoid": [
+          "Pinned public GetStateEnabled/SetStateEnabled exact enum-name, arity, and boolean validation with independent per-Humanoid state",
+          "StateEnabledChanged exact changed-only state/boolean payload, repeated no-op suppression, and disconnect behavior",
+          "Disabled Jumping blocks direct Jump property, explicit ChangeState and actual post-frame local upward physics; disabled Seated blocks explicit local ChangeState",
+          "Lua-created humanoids; destroy/recreate and RunAll reset cleanup, fresh-runtime default state; no claim of automatic state-machine or replication parity"
+        ]
+      }
     }
   ]
 }

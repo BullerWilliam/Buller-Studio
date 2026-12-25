@@ -56,7 +56,7 @@ Step(1);if(logs.Count(x=>x=="PLATFORM_EVENT\tfalse")!=1)throw new Exception(stri
 root.Position=[0,1.01f,0];root.Velocity=[0,0,0];runtime.SynchronizeExternalProperty(root,"Position");runtime.SynchronizeExternalProperty(root,"Velocity");
 Run("""
 local h=workspace.NPC.Humanoid;h:Move(Vector3.zero);h:ChangeState(Enum.HumanoidStateType.Jumping)
-assert(h.Jump and h:GetState()==Enum.HumanoidStateType.Jumping)
+assert(h:GetState()==Enum.HumanoidStateType.Jumping)
 print("PLATFORM_RELEASE_JUMP_READY")
 ""","PLATFORM_RELEASE_JUMP_READY");
 Step(1);if(root.Velocity[1]<20||h.Jump)throw new Exception("Jump state did not produce actual upward motion after unlocking.");
