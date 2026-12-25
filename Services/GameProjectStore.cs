@@ -458,6 +458,7 @@ public static class GameProjectStore
             node.StyleQuery?.Normalize();
             node.BuoyancySensor?.Normalize();
             node.NavigationLink?.Normalize();
+            node.FollowRotationBoneBehavior?.Normalize();
             node.NavigationModifier?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
@@ -1136,6 +1137,8 @@ public static class GameProjectStore
             if(!validNavigationTargets.Contains(link.EndAttachment))link.EndAttachment=string.Empty;
         }
         var validAnimationTargets = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var behavior in Flatten(project).Where(node => node.Type == "FollowRotationBoneBehavior" && node.FollowRotationBoneBehavior is not null))
+            if (!validAnimationTargets.Contains(behavior.FollowRotationBoneBehavior!.DriverId)) behavior.FollowRotationBoneBehavior.DriverId = string.Empty;
         foreach (var binding in Flatten(project).Where(node => node.Type == "AnimationBinding" && node.AnimationBinding is not null))
         {
             binding.AnimationBinding!.SlotName ??= string.Empty;
@@ -1228,6 +1231,7 @@ public static class GameProjectStore
                 if (idMap.TryGetValue(navigationLink.StartAttachment, out var start)) navigationLink.StartAttachment = start;
                 if (idMap.TryGetValue(navigationLink.EndAttachment, out var end)) navigationLink.EndAttachment = end;
             }
+            if (node.FollowRotationBoneBehavior is { } followRotation && idMap.TryGetValue(followRotation.DriverId, out var driver)) followRotation.DriverId = driver;
             if (idMap.TryGetValue(node.Attachment1, out var attachment1)) node.Attachment1 = attachment1;
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
@@ -1338,6 +1342,7 @@ public static class GameProjectStore
             return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => child.Type == "PathfindingModifier" && child.Id != source.Id);
+        if (source.Type == "FollowRotationBoneBehavior") return source.Children.Count == 0 && destinationParent.Type == "Bone";
         if (source.Type == "NavigationModifier")
             return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
@@ -1888,11 +1893,12 @@ public static class GameProjectStore
         if (node.Type == "BodyColors") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type == "PathfindingModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
+        if (node.Type == "FollowRotationBoneBehavior") return parentType == "Bone" && node.Children.Count == 0;
         if (node.Type == "NavigationModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (node.Type == "PathfindingLink") return (parentType is "Workspace" or "Folder" or "Model" or "Configuration") && node.Children.Count == 0;
         if (node.Type == "Bone")
             return (parentType == "MeshPart" || parentType == "Bone")
-                && node.Children.All(child => child.Type is "Bone" or "Attachment" && IsWorkspaceSubtreeCompatible(child, node.Type));
+                && node.Children.All(child => child.Type is "Bone" or "Attachment" or "FollowRotationBoneBehavior" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "Attachment")
             return (SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsAttachmentType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Attachment"));

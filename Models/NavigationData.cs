@@ -30,3 +30,17 @@ public sealed class NavigationModifierData
         Mode = Mode is "Obstacle" or "Ignored" or "Excluded" ? Mode : "Obstacle";
     }
 }
+
+/// <summary>Authored state for a FollowRotationBoneBehavior; no local bone solver is implied.</summary>
+public sealed class FollowRotationBoneBehaviorData
+{
+    public bool CounterRotate { get; set; }
+    public string DriverId { get; set; } = string.Empty;
+    public float Weight { get; set; } = .5f;
+
+    public void Normalize()
+    {
+        DriverId ??= string.Empty;
+        Weight = float.IsFinite(Weight) ? Math.Clamp(Weight, 0, 1) : .5f;
+    }
+}

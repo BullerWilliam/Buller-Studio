@@ -3911,6 +3911,18 @@
           "Clone and real Lua-created disk reload; local authoring defaults and parent scope approximate, no navigation mesh or path effect"
         ]
       }
+    },
+    {
+      "id": "follow-rotation-bone-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/FollowRotationBoneBehaviorSmoke/FollowRotationBoneBehaviorSmoke.csproj",
+      "source": "SmokeTests/FollowRotationBoneBehaviorSmoke/Program.cs",
+      "coverage": {
+        "FollowRotationBoneBehavior": [
+          "Actual local constructor, typed live CounterRotate/Weight/Driver properties, signal deduplication including after update, invalid values and local Bone parent scope",
+          "Clone reference remap, real Lua-created disk reload, target destruction and saved stale reference cleanup; no bone solver"
+        ]
+      }
     }
   ]
 }
