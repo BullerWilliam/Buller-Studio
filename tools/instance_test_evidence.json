@@ -3352,6 +3352,20 @@
           "Manual authored values, explicit properties, clone and saved reload; no native fluid physics parity."
         ]
       }
+    },
+    {
+      "id": "local-camera-zoom-to-extents-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalCameraZoomToExtentsSmoke/LocalCameraZoomToExtentsSmoke.csproj",
+      "source": "SmokeTests/LocalCameraZoomToExtentsSmoke/Program.cs",
+      "coverage": {
+        "Camera": [
+          "Fits rotated box corners to local perspective viewport and sampled clipping distance; strict argument validation and deduplicated CFrame signals."
+        ],
+        "ViewportCamera": [
+          "Fits all eight corners to its existing local square projection; no native visual verification."
+        ]
+      }
     }
   ]
 }

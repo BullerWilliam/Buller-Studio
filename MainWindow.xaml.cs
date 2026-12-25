@@ -7696,8 +7696,8 @@ public partial class MainWindow : Window
         if (node.Type == "Keyframe") members.AddRange(["Time", "GetPoses", "AddPose"]);
         if (node.Type == "NumberPose") members.AddRange(["Value", "Weight", "EasingStyle", "EasingDirection"]);
         if (node.Type == "Pose") members.AddRange(["CFrame", "Position", "Rotation", "Weight", "EasingStyle", "EasingDirection", "GetSubPoses", "AddSubPose", "RemoveSubPose"]);
-        if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation", "ViewportSize", "GetPartsObscuringTarget", "NearPlaneZ", "CFrame"]);
-        if(node.Type=="ViewportCamera")members.AddRange(["CFrame","FieldOfView","ViewportSize","GetRenderCFrame","WorldToViewportPoint","Position","Rotation"]);
+        if (node.Type == "Camera") members.AddRange(["Mode", "CameraMode", "Subject", "FieldOfView", "Position", "Rotation", "ViewportSize", "GetPartsObscuringTarget", "ZoomToExtents", "NearPlaneZ", "CFrame"]);
+        if(node.Type=="ViewportCamera")members.AddRange(["CFrame","FieldOfView","ViewportSize","GetRenderCFrame","WorldToViewportPoint","ZoomToExtents","Position","Rotation"]);
         if (node.Type == "ViewportFrame") members.AddRange(["CurrentCamera","Ambient","LightColor","LightDirection","ImageTransparency","ImageColor3"]);
         if (node.Type == "Workspace") members.AddRange(["GetServerTimeNow", "Gravity", "FallenPartsDestroyHeight", "AutoManageCharacter", "TouchesUseCollisionGroups", "CurrentCamera", "Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius", "SkyboxFront", "SkyboxBack", "SkyboxLeft", "SkyboxRight", "SkyboxTop", "SkyboxBottom"]);
         if (node.Type == "WorldModel") members.AddRange(["Raycast", "Blockcast", "Spherecast", "Shapecast", "GetPartsInPart", "GetPartBoundsInBox", "GetPartBoundsInRadius"]);

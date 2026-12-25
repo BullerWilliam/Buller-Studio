@@ -110,6 +110,7 @@ public sealed partial class LuaXRuntime
 
     private void InstallLocalViewportCamera(SceneNode node,Table instance)
     {
+        RegisterLocalCameraZoomToExtents(node, instance);
         instance.Set("GetRenderCFrame",DynValue.NewCallback((_,args)=>
         {
             if(args.Count!=SearchArgumentIndex(instance,args)||!TryReadLiveAttachmentFrame(node,out var frame))

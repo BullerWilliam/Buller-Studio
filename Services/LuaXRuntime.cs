@@ -3422,6 +3422,7 @@ public sealed partial class LuaXRuntime
             RegisterLocalWorldToViewportPoint(node, instance);
             RegisterLocalViewportRays(node, instance);
             RegisterLocalCameraObscuring(node, instance);
+            RegisterLocalCameraZoomToExtents(node, instance);
         }
         if (node.Type == "ParticleEmitter")
         {
@@ -5020,14 +5021,14 @@ public sealed partial class LuaXRuntime
         || AnimationHierarchyMethods.IsReserved(node, name)
         || node.Type == "Humanoid" && name is ("EquipTool" or "UnequipTools" or "AddAccessory" or "GetAccessories" or "RemoveAccessories" or "RootPart" or "SeatPart" or "Running" or "Jumping" or "FreeFalling" or "PlatformStanding" or "PlatformStand" or "Seated" or "GetRelativeVelocityAtFloor" or "GetMoveVelocity" or "GetLimb" or "GetBodyPartR15" or "Move" or "MoveTo" or "WalkToPoint" or "WalkToPart" or "GetAppliedDescription" or "ApplyDescriptionAsync" or "ApplyDescriptionResetAsync" or "ApplyDescriptionFinished")
         || IsLocalTerrainAppearanceProperty(node,name) || node.Type=="Terrain"&&name is ("GetMaterialColor" or "SetMaterialColor")
-        || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint")
+        || IsLocalViewportCameraProperty(node,name) || node.Type=="ViewportCamera"&&name is ("GetRenderCFrame" or "WorldToViewportPoint" or "ZoomToExtents")
         || IsBasePartCFrameMember(node, name) || IsLocalPartShape(node,name) || IsLocalPartPivotOffset(node,name)
         || SceneNodeTypes.IsBasePart(node)&&name is ("GetClosestPointOnSurface" or "CanCollideWith" or "GetNoCollisionConstraints" or "GetJoints" or "IsGrounded" or "Resize" or "resize" or "GetRootPart") || IsLocalResizeProperty(node,name) || IsLocalAssemblyProperty(node,name) || IsLocalPartExtentsProperty(node,name) || IsLocalDerivedPartProperty(node,name) || SceneNodeTypes.IsBasePart(node)&&name is ("GetMass" or "getMass")
         || SceneNodeTypes.IsAttachment(node) && name is ("CFrame" or "WorldCFrame" or "WorldPosition" or "Orientation" or "WorldRotation" or "WorldOrientation" or "Axis" or "SecondaryAxis" or "WorldAxis" or "WorldSecondaryAxis")
         || node.Type == "SoundService" && name is ("GetListener" or "SetListener" or "PlayLocalSound")
         || node.Type == "Tool" && name == "TextureId"
         || node.Type == "PlayerGui" && name == "GetGuiObjectsAtPosition"
-        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint" or "WorldToScreenPoint" or "ViewportPointToRay" or "ScreenPointToRay" or "GetPartsObscuringTarget")
+        || node.Type == "Camera" && name is ("GetRenderCFrame" or "WorldToViewportPoint" or "WorldToScreenPoint" or "ViewportPointToRay" or "ScreenPointToRay" or "GetPartsObscuringTarget" or "ZoomToExtents")
         || node.Type == "Player" && name is ("Character" or "CharacterAdded" or "CharacterRemoving" or "DistanceFromCharacter" or "Move")
         || IsLocalStarterGearProperty(node,name)
         || IsLocalPlayerIdentityProperty(node, name)
