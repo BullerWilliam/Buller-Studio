@@ -3971,6 +3971,18 @@
           "Clone and real Lua-created disk roundtrip. Existing renderer geometry regressions tested separately; not native rendering parity"
         ]
       }
+    },
+    {
+      "id": "follow-twist-bone-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/FollowTwistBoneBehaviorSmoke/FollowTwistBoneBehaviorSmoke.csproj",
+      "source": "SmokeTests/FollowTwistBoneBehaviorSmoke/Program.cs",
+      "coverage": {
+        "FollowTwistBoneBehavior": [
+          "Actual constructor and typed live Axis/AxisMode names, CounterRotate, Driver/StartBone/EndBone live Instance references, Weight, post-frame changed/equal writes and signal dedup",
+          "Clone internal refs, target destruction and signal cleanup, nonempty real Lua-created disk reload resolves refs, stale ID normalization. Local Bone parent/default/weight scope approximate, no twist solver"
+        ]
+      }
     }
   ]
 }

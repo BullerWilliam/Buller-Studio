@@ -44,3 +44,23 @@ public sealed class FollowRotationBoneBehaviorData
         Weight = float.IsFinite(Weight) ? Math.Clamp(Weight, 0, 1) : .5f;
     }
 }
+
+/// <summary>Authored state for FollowTwistBoneBehavior; no local bone solver is implied.</summary>
+public sealed class FollowTwistBoneBehaviorData
+{
+    public string Axis { get; set; } = "X";
+    public string AxisMode { get; set; } = "Local";
+    public bool CounterRotate { get; set; }
+    public string DriverId { get; set; } = string.Empty;
+    public string EndBoneId { get; set; } = string.Empty;
+    public string StartBoneId { get; set; } = string.Empty;
+    public float Weight { get; set; } = .5f;
+
+    public void Normalize()
+    {
+        Axis = Axis is "X" or "Y" or "Z" ? Axis : "X";
+        AxisMode = AxisMode is "Local" or "Follower" or "StartToEndBone" ? AxisMode : "Local";
+        DriverId ??= string.Empty; EndBoneId ??= string.Empty; StartBoneId ??= string.Empty;
+        Weight = float.IsFinite(Weight) ? Math.Clamp(Weight, 0, 1) : .5f;
+    }
+}

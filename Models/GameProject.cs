@@ -189,6 +189,7 @@ public sealed class SceneNode
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BuoyancySensorData? BuoyancySensor { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public NavigationLinkData? NavigationLink { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FollowRotationBoneBehaviorData? FollowRotationBoneBehavior { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FollowTwistBoneBehaviorData? FollowTwistBoneBehavior { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public NavigationModifierData? NavigationModifier { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LocalControllerData? LocalController { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public AnimationConstraintData? AnimationConstraint { get; set; }

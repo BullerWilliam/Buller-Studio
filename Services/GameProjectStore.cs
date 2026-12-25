@@ -459,6 +459,7 @@ public static class GameProjectStore
             node.BuoyancySensor?.Normalize();
             node.NavigationLink?.Normalize();
             node.FollowRotationBoneBehavior?.Normalize();
+            node.FollowTwistBoneBehavior?.Normalize();
             node.NavigationModifier?.Normalize();
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
@@ -1140,6 +1141,13 @@ public static class GameProjectStore
         var validAnimationTargets = Flatten(project).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var behavior in Flatten(project).Where(node => node.Type == "FollowRotationBoneBehavior" && node.FollowRotationBoneBehavior is not null))
             if (!validAnimationTargets.Contains(behavior.FollowRotationBoneBehavior!.DriverId)) behavior.FollowRotationBoneBehavior.DriverId = string.Empty;
+        foreach (var behavior in Flatten(project).Where(node => node.Type == "FollowTwistBoneBehavior" && node.FollowTwistBoneBehavior is not null))
+        {
+            var data = behavior.FollowTwistBoneBehavior!;
+            if (!validAnimationTargets.Contains(data.DriverId)) data.DriverId = string.Empty;
+            if (!validAnimationTargets.Contains(data.StartBoneId)) data.StartBoneId = string.Empty;
+            if (!validAnimationTargets.Contains(data.EndBoneId)) data.EndBoneId = string.Empty;
+        }
         foreach (var binding in Flatten(project).Where(node => node.Type == "AnimationBinding" && node.AnimationBinding is not null))
         {
             binding.AnimationBinding!.SlotName ??= string.Empty;
@@ -1242,6 +1250,12 @@ public static class GameProjectStore
                 if (idMap.TryGetValue(navigationLink.EndAttachment, out var end)) navigationLink.EndAttachment = end;
             }
             if (node.FollowRotationBoneBehavior is { } followRotation && idMap.TryGetValue(followRotation.DriverId, out var driver)) followRotation.DriverId = driver;
+            if (node.FollowTwistBoneBehavior is { } followTwist)
+            {
+                if (idMap.TryGetValue(followTwist.DriverId, out var mappedDriver)) followTwist.DriverId = mappedDriver;
+                if (idMap.TryGetValue(followTwist.StartBoneId, out var startBone)) followTwist.StartBoneId = startBone;
+                if (idMap.TryGetValue(followTwist.EndBoneId, out var endBone)) followTwist.EndBoneId = endBone;
+            }
             if (idMap.TryGetValue(node.Attachment1, out var attachment1)) node.Attachment1 = attachment1;
             if (idMap.TryGetValue(node.Subject, out var subject)) node.Subject = subject;
             if (idMap.TryGetValue(node.Character, out var character)) node.Character = character;
@@ -1355,6 +1369,9 @@ public static class GameProjectStore
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
                 && !destinationParent.Children.Any(child => child.Type == "PathfindingModifier" && child.Id != source.Id);
         if (source.Type == "FollowRotationBoneBehavior") return source.Children.Count == 0 && destinationParent.Type == "Bone";
+        // The dump omits parent scope; Bone-only attachment is a local
+        // authoring approximation matching the class's bone behavior name.
+        if (source.Type == "FollowTwistBoneBehavior") return source.Children.Count == 0 && destinationParent.Type == "Bone";
         if (source.Type == "NavigationModifier")
             return !IsInsideNodeType(project.Gui, destinationParent.Id, "WorldModel")
                 && SceneNodeTypes.IsBasePart(destinationParent) && source.Children.Count == 0
@@ -1913,11 +1930,12 @@ public static class GameProjectStore
         if (node.Type is "Shirt" or "Pants" or "ShirtGraphic" or "CharacterMesh") return parentType == "Model" && node.Children.Count == 0;
         if (node.Type == "PathfindingModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (node.Type == "FollowRotationBoneBehavior") return parentType == "Bone" && node.Children.Count == 0;
+        if (node.Type == "FollowTwistBoneBehavior") return parentType == "Bone" && node.Children.Count == 0;
         if (node.Type == "NavigationModifier") return SceneNodeTypes.IsBasePartType(parentType) && node.Children.Count == 0;
         if (node.Type == "PathfindingLink") return (parentType is "Workspace" or "Folder" or "Model" or "Configuration") && node.Children.Count == 0;
         if (node.Type == "Bone")
             return (parentType == "MeshPart" || parentType == "Bone")
-                && node.Children.All(child => child.Type is "Bone" or "Attachment" or "FollowRotationBoneBehavior" && IsWorkspaceSubtreeCompatible(child, node.Type));
+                && node.Children.All(child => child.Type is "Bone" or "Attachment" or "FollowRotationBoneBehavior" or "FollowTwistBoneBehavior" && IsWorkspaceSubtreeCompatible(child, node.Type));
         if (node.Type == "Attachment")
             return (SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsAttachmentType(parentType))
                 && node.Children.All(child => IsWorkspaceSubtreeCompatible(child, "Attachment"));
