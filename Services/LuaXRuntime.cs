@@ -1005,6 +1005,7 @@ public sealed partial class LuaXRuntime
         var logService = CreateLogService();
         var scriptContext = CreateLocalScriptContext();
         var encodingService = CreateEncodingService();
+        var serializationService = CreateLocalSerializationService();
         var assetService = CreateLocalAssetService();
         var avatarEditorService = CreateLocalAvatarEditorService();
         var hapticService = CreateLocalHapticService();
@@ -1041,6 +1042,7 @@ public sealed partial class LuaXRuntime
         game.Set("LogService", DynValue.NewTable(logService));
         game.Set("ScriptContext", DynValue.NewTable(scriptContext));
         game.Set("EncodingService", DynValue.NewTable(encodingService));
+        game.Set("SerializationService", DynValue.NewTable(serializationService));
         game.Set("AssetService", DynValue.NewTable(assetService));
         game.Set("AvatarEditorService", DynValue.NewTable(avatarEditorService));
         game.Set("HapticService", DynValue.NewTable(hapticService));
@@ -1089,6 +1091,7 @@ public sealed partial class LuaXRuntime
             "LogService" => DynValue.NewTable(logService),
             "ScriptContext" => DynValue.NewTable(scriptContext),
             "EncodingService" => DynValue.NewTable(encodingService),
+            "SerializationService" => DynValue.NewTable(serializationService),
             "AssetService" => DynValue.NewTable(assetService),
             "AvatarEditorService" => DynValue.NewTable(avatarEditorService),
             "HapticService" => DynValue.NewTable(hapticService),
@@ -1230,6 +1233,7 @@ public sealed partial class LuaXRuntime
             userInputTypeEnum.Set(inputType, DynValue.NewString(inputType));
         enumTable.Set("UserInputType", DynValue.NewTable(userInputTypeEnum));
         InstallPreferredInputEnum(enumTable);
+        InstallLocalSerializationEnum(enumTable);
         var vibrationMotorEnum = new Table(script);
         foreach (var motor in new[] { "Large", "Small", "LeftTrigger", "RightTrigger", "LeftHand", "RightHand" }) vibrationMotorEnum.Set(motor, DynValue.NewString(motor));
         enumTable.Set("VibrationMotor", DynValue.NewTable(vibrationMotorEnum));
