@@ -31,6 +31,23 @@ public sealed class NavigationModifierData
     }
 }
 
+/// <summary>Locally authored NavigationGenerator state. No mesh generation solver is implied.</summary>
+public sealed class NavigationGeneratorData
+{
+    public float[] CFrame { get; set; } = SceneNode.IdentityCFrame();
+    public bool Enabled { get; set; } = true;
+    public string GenerationScope { get; set; } = "All";
+    public int Radius { get; set; } = 32;
+
+    public void Normalize()
+    {
+        if (CFrame.Length != 12 || CFrame.Any(v => !float.IsFinite(v))) CFrame = SceneNode.IdentityCFrame();
+        Enabled = Enabled;
+        GenerationScope = GenerationScope is "All" or "Include" or "Agent" ? GenerationScope : "All";
+        Radius = Math.Clamp(Radius, 0, 2048);
+    }
+}
+
 /// <summary>Authored state for a FollowRotationBoneBehavior; no local bone solver is implied.</summary>
 public sealed class FollowRotationBoneBehaviorData
 {

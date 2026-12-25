@@ -1,0 +1,3 @@
+# NavigationGenerator local authoring
+
+This fixture covers the pinned API's `NavigationGenerator` properties (`CFrame`, `Enabled`, `GenerationScope`, `Position`, `Radius`, and read-only `WorldCFrame`/`WorldPosition`) with typed Luau reads/writes, paired CFrame/Position signals with deduplication, clone state, translated/rotated Model world-frame composition, and nonempty disk Save/Load in a fresh runtime. The API dump does not publish a parent-scope contract; the leaf Workspace/Folder/Model/Configuration scope and the `All`/`Include`/`Agent` defaults are explicitly local authoring approximations. No navigation-mesh generation solver or Roblox parity is claimed.

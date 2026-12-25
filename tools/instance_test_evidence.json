@@ -4006,6 +4006,19 @@
           "Wrong-type writes rejected, prior finite range and nonfinite no-op preserved, repeated post-frame writes and signal dedup; Lua-created clone and actual disk reload"
         ]
       }
+    },
+    {
+      "id": "navigation-generator-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/NavigationGeneratorSmoke/NavigationGeneratorSmoke.csproj",
+      "source": "SmokeTests/NavigationGeneratorSmoke/Program.cs",
+      "coverage": {
+        "NavigationGenerator": [
+          "Typed Enabled, GenerationScope, Radius, CFrame and Position authoring with paired change signals, deduplication and invalid-write rejection",
+          "WorldCFrame and WorldPosition composition under rotated Model pivots, pivot changes, reparenting, and authoritative local CFrame/Position",
+          "Clone and real disk save/load round trip"
+        ]
+      }
     }
   ]
 }

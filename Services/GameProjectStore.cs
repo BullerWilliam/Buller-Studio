@@ -461,6 +461,8 @@ public static class GameProjectStore
             node.FollowRotationBoneBehavior?.Normalize();
             node.FollowTwistBoneBehavior?.Normalize();
             node.NavigationModifier?.Normalize();
+            node.NavigationGenerator?.Normalize();
+            if (node.NavigationGenerator is { } generator) node.Position = generator.CFrame[..3];
             if (node.Type == "AudioDeviceInput") node.LocalAudioGraph?.Normalize();
             if(node.Type=="HumanoidDescription")node.HumanoidDescription?.NormalizeEmotes();
             node.Position = EnsureVector(node.Position, [0, 0, 0]);
@@ -1870,6 +1872,8 @@ public static class GameProjectStore
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "AnimationGraphDefinition" or "StateMachineDefinition")
                 && node.Children.Count == 0;
         if(node.Type=="NavigationLink")return parentType is "Workspace" or "Folder" or "Model" or "Configuration" && node.Children.Count==0;
+        // The pinned dump omits a parent-scope contract; this authoring approximation keeps generators as leaf workspace data.
+        if(node.Type=="NavigationGenerator")return parentType is "Workspace" or "Folder" or "Model" or "Configuration" && node.Children.Count==0;
         if (node.Type == "CurveAnimation")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService" or "StarterPack" or "StarterPlayer")
                 && node.Children.All(CurveAnimationData.IsDirectChild);
