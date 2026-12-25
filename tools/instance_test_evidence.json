@@ -3887,6 +3887,18 @@
           "All four UDim fields immediate direct/GetProperty reads and writes, repeated edits after updates, invalid type rejection and exact positive/dedup signals, clone and persistent reload"
         ]
       }
+    },
+    {
+      "id": "ui-gradient-local-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIGradientAuthoringSmoke/LocalUIGradientAuthoringSmoke.csproj",
+      "source": "SmokeTests/LocalUIGradientAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIGradient": [
+          "Typed protected live rotation, offset, color and transparency sequences; after-update readback, equality/dedup and invalid type rejection",
+          "Legacy endpoint aliases preserve middle keypoints, actual clone and disk roundtrip preserve three color/transparency keypoints"
+        ]
+      }
     }
   ]
 }
