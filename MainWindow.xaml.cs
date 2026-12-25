@@ -3030,6 +3030,8 @@ public partial class MainWindow : Window
             AddTextField("CurrentPageIndex", node.CurrentPageIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AddCheckField("Animated",node.Animated);
             AddTextField("TweenTime",node.TweenTime.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddComboField("EasingStyle", ["Linear", "Sine", "Back", "Bounce", "Quad", "Quart", "Quint", "Elastic", "Exponential", "Circular", "Cubic"], node.EasingStyle);
+            AddComboField("EasingDirection", ["In", "Out", "InOut"], node.EasingDirection);
             AddComboField("SortOrder", ["LayoutOrder", "Name"], node.SortOrder);
             AddCheckField("Circular", node.Circular);
             AddCheckField("ScrollWheelInputEnabled",node.ScrollWheelInputEnabled);
@@ -5769,6 +5771,8 @@ public partial class MainWindow : Window
         if (property == "ItemLineAlignment" && target.Type is ("UIFlexItem" or "UIListLayout") && value is ("Automatic" or "Start" or "Center" or "End" or "Stretch")) target.ItemLineAlignment = value;
         if (property == "StartCorner" && target.Type == "UIGridLayout" && value is ("TopLeft" or "TopRight" or "BottomLeft" or "BottomRight")) target.GridStartCorner = value;
         if (property == "FillDirection" && target.Type is ("UIGridLayout" or "UIPageLayout") && value is ("Horizontal" or "Vertical")) target.FillDirection = value;
+        if (property == "EasingStyle" && target.Type == "UIPageLayout" && value is ("Linear" or "Sine" or "Back" or "Bounce" or "Quad" or "Quart" or "Quint" or "Elastic" or "Exponential" or "Circular" or "Cubic")) target.EasingStyle = value;
+        if (property == "EasingDirection" && target.Type == "UIPageLayout" && value is ("In" or "Out" or "InOut")) target.EasingDirection = value;
         if (property == "AspectType" && target.Type == "UIAspectRatioConstraint" && value is ("FitWithinMaxSize" or "ScaleWithParentSize")) target.AspectType = value;
         if (property == "DominantAxis" && target.Type == "UIAspectRatioConstraint" && value is ("Width" or "Height")) target.DominantAxis = value;
         if(property=="VerticalScrollBarInset"&&target.Type=="ScrollingFrame"&&LocalScrollInset.ValidMode(value))target.VerticalScrollBarInset=value;

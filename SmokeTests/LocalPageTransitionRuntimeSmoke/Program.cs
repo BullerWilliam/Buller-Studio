@@ -14,11 +14,21 @@ var otherFirst=new SceneNode {Type="Frame",Name="OtherFirst",LayoutOrder=1};
 var otherSecond=new SceneNode {Type="Frame",Name="OtherSecond",LayoutOrder=2};
 other.Children.AddRange([layout2,otherFirst,otherSecond]);
 scene.Gui.Children[0].Children.AddRange([parent,other]);
-layout.TweenTime=float.NaN;GameProjectStore.EnsureProject(scene);if(layout.TweenTime!=1)throw new Exception("Malformed TweenTime was not normalized.");
+layout.TweenTime=float.NaN;layout.EasingStyle="Bogus";layout.EasingDirection="Bogus";GameProjectStore.EnsureProject(scene);if(layout.TweenTime!=1)throw new Exception("Malformed TweenTime was not normalized.");
 var script=new GameScript {Source="""
 local p=game.StarterGui.ScreenGui.Panel.Pages
 assert(typeof(p.Stopped)=="RBXScriptSignal")
 assert(p.Animated==true and p.TweenTime==1)
+assert(p.EasingStyle==Enum.EasingStyle.Cubic and p.EasingDirection==Enum.EasingDirection.Out)
+local styleChanges,dirChanges=0,0
+p:GetPropertyChangedSignal("EasingStyle"):Connect(function(...) assert(select("#",...)==0); styleChanges=styleChanges+1 end)
+p:GetPropertyChangedSignal("EasingDirection"):Connect(function(...) assert(select("#",...)==0); dirChanges=dirChanges+1 end)
+p.EasingStyle=Enum.EasingStyle.Quad; assert(p.EasingStyle==Enum.EasingStyle.Quad and p:GetProperty("EasingStyle")==Enum.EasingStyle.Quad)
+p.EasingStyle=Enum.EasingStyle.Quad; assert(styleChanges==1)
+p:SetProperty("EasingDirection",Enum.EasingDirection.In); assert(p.EasingDirection==Enum.EasingDirection.In and dirChanges==1)
+assert(not pcall(function() p.EasingStyle="Bogus" end) and p.EasingStyle==Enum.EasingStyle.Quad)
+assert(not pcall(function() p.EasingDirection=42 end) and p.EasingDirection==Enum.EasingDirection.In)
+local clone=p:Clone();assert(clone.EasingStyle==Enum.EasingStyle.Quad and clone.EasingDirection==Enum.EasingDirection.In);clone:Destroy()
 local changes=0
 p:GetPropertyChangedSignal("TweenTime"):Connect(function(...) assert(select("#",...)==0); changes=changes+1 end)
 p.TweenTime=.5; assert(p.TweenTime==.5 and p:GetProperty("TweenTime")==.5)
@@ -49,6 +59,6 @@ runtime.Run(previous.Id);runtime.Run(next.Id);for(var i=0;i<10;i++)runtime.Updat
 runtime.Run(previous.Id);runtime.Run(next2.Id);if(!layout.LocalPageTransitionActive||!layout2.LocalPageTransitionActive)throw new Exception("two active transitions required");runtime.Run(cancel.Id);if(layout.LocalPageTransitionActive||!layout2.LocalPageTransitionActive)throw new Exception("cancellation was not immediate and local");for(var i=0;i<10;i++)runtime.Update(.1f);if(logs.Count(x=>x=="STOP:Second")!=2||logs.Count(x=>x=="OTHER:OtherSecond")!=1)throw new Exception("Per-layout cancellation affected another layout.");
 runtime.Run(instant.Id);for(var i=0;i<12;i++)runtime.Update(.1f);if(logs.Count(x=>x=="STOP:First")!=0||logs.Count(x=>x=="STOP:Second")!=2)throw new Exception(string.Join(Environment.NewLine,logs));
 var folder=Path.Combine(Path.GetTempPath(),"buller-page-transition-"+Guid.NewGuid().ToString("N"));scene.ProjectPath=folder;
-try{await GameProjectStore.SaveAsync(scene);var loaded=await GameProjectStore.LoadAsync(folder);var saved=GameProjectStore.Flatten(loaded).Single(n=>n.Id==layout.Id);if(saved.Animated||saved.TweenTime!=1||saved.LocalPageTransitionActive)throw new Exception("page properties save/reload");}
+try{await GameProjectStore.SaveAsync(scene);var loaded=await GameProjectStore.LoadAsync(folder);var saved=GameProjectStore.Flatten(loaded).Single(n=>n.Id==layout.Id);if(saved.Animated||saved.TweenTime!=1||saved.EasingStyle!="Quad"||saved.EasingDirection!="In"||saved.LocalPageTransitionActive)throw new Exception("page properties save/reload");}
 finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
 Console.WriteLine("LOCAL_PAGE_TRANSITION_RUNTIME_OK");

@@ -3455,7 +3455,8 @@
       "source": "SmokeTests/LocalPageTransitionRuntimeSmoke/Program.cs",
       "coverage": {
         "UIPageLayout": [
-          "Actual timed local page selection, strict Animated/TweenTime, logical progress, uninterrupted Stopped and per-layout cancellation; native WPF visuals unverified."
+          "Actual timed local page selection, strict Animated/TweenTime, logical progress, uninterrupted Stopped and per-layout cancellation; native WPF visuals unverified.",
+          "Typed easing style/direction, exact property changes, clone and persisted reload; local timing."
         ]
       }
     },
@@ -3480,6 +3481,60 @@
         "RemoteFunction": [
           "Local initiating Player delivery, exact nil arguments and return tuples, local client target validation, callback replacement/removal, clone noninheritance, destroyed receiver and disk reload callback non-persistence.",
           "Local runtime dispatch only; real client/server networking not implemented."
+        ]
+      }
+    },
+    {
+      "id": "local-path-link-modifier-headless",
+      "platform": "headless",
+      "project": "SmokeTests/LocalPathLinkModifierSmoke/LocalPathLinkModifierSmoke.csproj",
+      "source": "SmokeTests/LocalPathLinkModifierSmoke/Program.cs",
+      "coverage": {
+        "NavigationLink": [
+          "Existing local link not reported blocked; cleared/restored endpoint and removed link change local occlusion."
+        ],
+        "PathfindingLink": [
+          "Actual directed link route, label, prohibited traversal cost, attachment validity and blocked/unblocked signals in local grid approximation."
+        ],
+        "PathfindingModifier": [
+          "Actual pass-through property controls local obstacle gating and occlusion."
+        ]
+      }
+    },
+    {
+      "id": "vehicle-seat-motor",
+      "platform": "headless",
+      "project": "SmokeTests/VehicleSeatMotorSmoke/VehicleSeatMotorSmoke.csproj",
+      "source": "SmokeTests/VehicleSeatMotorSmoke/Program.cs",
+      "coverage": {
+        "VehicleSeat": [
+          "Local occupant admission and disabled-seat gating",
+          "Clamped throttle/steer input, connected hinge detection, motor and servo target updates, and restoration on exit; local synthetic physics only."
+        ]
+      }
+    },
+    {
+      "id": "beam-trail-attachment-cleanup",
+      "platform": "headless",
+      "project": "SmokeTests/BeamTrailReferenceCleanupSmoke/BeamTrailReferenceCleanupSmoke.csproj",
+      "source": "SmokeTests/BeamTrailReferenceCleanupSmoke/Program.cs",
+      "coverage": {
+        "Beam": [
+          "Existing local attachment reference cleanup and exact property signal after destruction."
+        ],
+        "Trail": [
+          "Existing local attachment reference cleanup and exact property signal after destruction."
+        ]
+      }
+    },
+    {
+      "id": "local-world-bulk-move-headless",
+      "platform": "headless",
+      "project": "SmokeTests/BulkMoveToSmoke/BulkMoveToSmoke.csproj",
+      "source": "SmokeTests/BulkMoveToSmoke/Program.cs",
+      "coverage": {
+        "WorldModel": [
+          "Local BulkMoveTo same-world array validation and actual CFrame movement; invalid cross-world batches unchanged."
         ]
       }
     }

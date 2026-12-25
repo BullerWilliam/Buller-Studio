@@ -11,7 +11,7 @@ internal static class Program
     {
         var scene=new GameProject();
         var parent=new SceneNode{Type="Frame",Name="Container",Size=[200,100,0],ClipsDescendants=true};
-        var layout=new SceneNode{Type="UIPageLayout",Name="Layout",CurrentPageIndex=2,LocalPageTransitionActive=true,LocalPageTransitionProgress=.25f,LocalPageTransitionDirection=1};
+        var layout=new SceneNode{Type="UIPageLayout",Name="Layout",CurrentPageIndex=2,LocalPageTransitionActive=true,LocalPageTransitionProgress=.25f,EasingStyle="Linear",LocalPageTransitionDirection=1};
         var first=new SceneNode{Type="Frame",Name="First",LayoutOrder=1,Size=[200,100,0]};
         var second=new SceneNode{Type="Frame",Name="Second",LayoutOrder=2,Size=[200,100,0]};
         parent.Children.AddRange([layout,first,second]);scene.Gui.Children[0].Children.Add(parent);
@@ -33,7 +33,8 @@ internal static class Program
         }
         static void Near(double a,double b) { if(Math.Abs(a-b)>.01)throw new Exception($"Expected {b}, got {a}"); }
         var horizontal=Render();Near(horizontal[first.Id].X,-50);Near(horizontal[second.Id].X,150);
-        layout.FillDirection="Vertical";var vertical=Render();Near(vertical[first.Id].Y,-25);Near(vertical[second.Id].Y,75);
+        layout.EasingStyle="Quad";layout.EasingDirection="In";var eased=Render();Near(eased[first.Id].X,-12.5);Near(eased[second.Id].X,187.5);
+        layout.EasingStyle="Linear";layout.FillDirection="Vertical";var vertical=Render();Near(vertical[first.Id].Y,-25);Near(vertical[second.Id].Y,75);
         layout.LocalPageTransitionActive=false;var final=Render();
         if(final.Count!=1||!final.ContainsKey(second.Id))throw new Exception("outgoing page retained at finish");
         Console.WriteLine("LOCAL_PAGE_TRANSITION_VISUAL_OK");

@@ -322,6 +322,8 @@ public static class GameProjectStore
         foreach (var layout in Flatten(project).Where(node => node.Type == "UIPageLayout"))
         {
             layout.TweenTime = float.IsFinite(layout.TweenTime) ? Math.Clamp(layout.TweenTime, 0, 1000) : 1;
+            if (!LocalPageTransitionGeometry.ValidStyle(layout.EasingStyle)) layout.EasingStyle = "Cubic";
+            if (!LocalPageTransitionGeometry.ValidDirection(layout.EasingDirection)) layout.EasingDirection = "Out";
         }
         project.Scripts ??= [];
         project.Settings ??= new ProjectSettings();

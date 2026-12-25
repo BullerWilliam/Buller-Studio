@@ -1350,6 +1350,10 @@ public sealed partial class LuaXRuntime
         raycastFilterEnum.Set("Exclude", DynValue.NewString("Exclude"));
         raycastFilterEnum.Set("Include", DynValue.NewString("Include"));
         enumTable.Set("RaycastFilterType", DynValue.NewTable(raycastFilterEnum));
+        var bulkMoveModeEnum = new Table(script);
+        bulkMoveModeEnum.Set("FireAllEvents", DynValue.NewString("FireAllEvents"));
+        bulkMoveModeEnum.Set("FireCFrameChanged", DynValue.NewString("FireCFrameChanged"));
+        enumTable.Set("BulkMoveMode", DynValue.NewTable(bulkMoveModeEnum));
         var normalIdEnum = new Table(script);
         foreach (var face in new[] { "Top", "Bottom", "Front", "Back", "Left", "Right" })
             normalIdEnum.Set(face, DynValue.NewString(face));
@@ -3963,6 +3967,7 @@ public sealed partial class LuaXRuntime
             instance.Set("GetPartsInPart", DynValue.NewCallback((_, args) => GetPartsInPart(node, args)));
             instance.Set("GetPartBoundsInBox", DynValue.NewCallback((_, args) => GetPartBoundsInBox(node, args)));
             instance.Set("GetPartBoundsInRadius", DynValue.NewCallback((_, args) => GetPartBoundsInRadius(node, args)));
+            instance.Set("BulkMoveTo", DynValue.NewCallback((_, args) => BulkMoveTo(node, args)));
         }
         if (node.Type == "Terrain") InstallTerrainApi(node, instance);
         if(node.Type=="TerrainRegion")InstallLocalTerrainRegionInstance(node,instance);
@@ -5032,7 +5037,7 @@ public sealed partial class LuaXRuntime
     private static bool IsReservedChildMember(SceneNode node, string name) =>
         IsLockedSurfaceFactoryMap(node,name) || IsLocalObjFactoryProperty(node,name) ||
         IsLocalUiBlurMember(node,name) ||
-        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
+        node.Type=="UIPageLayout" && name is ("PageEnter" or "PageLeave" or "Stopped" or "Animated" or "TweenTime" or "EasingStyle" or "EasingDirection") || IsLocalViewportAppearanceMember(node,name) || IsLocalCanvasGroupTintMember(node,name) || IsLocalRichTextMember(node,name) || IsLocalTextDirectionMember(node,name) || IsLocalStrokeBorderMember(node,name) || IsLocalStrokeSizingMember(node,name) || IsLocalGuiBorderModeMember(node,name) || IsLocalScrollInsetMember(node,name) || IsLocalPageTouchMember(node,name) || IsLocalPageWheelMember(node,name) || IsLocalPageCurrentMember(node,name) || IsLocalListFlexMember(node,name) || IsLocalListItemAlignmentMember(node,name) || IsLocalVisibleGraphemesMember(node,name) || IsLocalTextLineHeightMember(node,name) || IsLocalListWrapMember(node,name) || IsLocalPlaceholderColorMember(node,name) || IsLocalTextTruncateMember(node,name) || IsScrollBarPositionMember(node,name) || IsScrollBarColorMember(node,name) || IsScrollBarTransparencyMember(node,name) || IsTextBoxWrapMember(node,name) || IsLocalGuiImageContentMember(node,name) || IsLocalImageUriMember(node,name) || IsLocalImageLoadedMember(node,name) || IsLocalImageSamplingMember(node,name) || IsLocalTextStrokeMember(node,name) || IsLocalGuiDragResponseMember(node,name) || IsLocalGuiDragDirectionMember(node,name) || IsLocalGuiFontMember(node,name) || IsLocalTextAlignmentMember(node,name) || GridPlacementMember(node,name) is not null || IsLocalGuiLayoutGeometryMember(node, name) || IsLocalGuiPrimaryActivationMember(node,name) || IsLocalGuiSecondaryMember(node, name) || IsAutoButtonColorMember(node, name) || IsLocalGuiSizeConstraintReservedMember(node, name) || IsLocalGuiGeometryMember(node, name) || IsLocalGuiSelectionMember(node,name) || IsLocalGuiInteractionMember(node, name) || IsLocalTextBoxSelectionMember(node, name) || IsGuiRotationReservedMember(node, name) || IsLocalGuiTextMetricsMember(node, name) || IsLocalGuiScrollMember(node, name) ||
         IsLegacyGuiTweenMember(node, name) ||
         IsLocalGuiGeometryType(node)&&name=="SelectionChanged" ||
         IsLocalGuiGeometryType(node) && node.Type != "ScreenGui" && name is ("MouseEnter" or "MouseLeave" or "MouseMoved" or "MouseWheelForward" or "MouseWheelBackward" or "InputBegan" or "InputChanged" or "InputEnded" or "SelectionGained" or "SelectionLost") ||
@@ -6266,7 +6271,7 @@ public sealed partial class LuaXRuntime
         {
             var point = state.Waypoints[waypointIndex];
             var missingLink = waypointIndex < state.LinkIds.Count && state.LinkIds[waypointIndex].Length > 0
-                && (!workspaceNodeIds.Contains(state.LinkIds[waypointIndex]) || FindNode(state.LinkIds[waypointIndex])?.Type != "PathfindingLink");
+                && !TryGetPathLinkEndpoints(state.LinkIds[waypointIndex], workspaceNodeIds, out _, out _);
             if (missingLink || !TryFindWalkableGround(point.X, point.Z, point.Y, parts, state.AgentRadius, state.AgentHeight,
                     Math.Max(state.AgentHeight + 1, 2), 2, out _, out _))
                 return waypointIndex + 1;
@@ -6292,6 +6297,27 @@ public sealed partial class LuaXRuntime
             if (!connection.Connected) continue;
             scheduledTasks.Add(new ScheduledTask(connection.Owner, script.CreateCoroutine(connection.Function), [DynValue.NewNumber(waypointIndex)], 0, true));
         }
+    }
+
+    private bool TryGetPathLinkEndpoints(string linkId, HashSet<string> workspaceIds, out SceneNode from, out SceneNode to)
+    {
+        from = to = null!;
+        if (!workspaceIds.Contains(linkId) || FindNode(linkId) is not { Type: "PathfindingLink" or "NavigationLink" } link)
+            return false;
+        var modern = link.Type == "NavigationLink";
+        var fromId = modern ? link.NavigationLink?.StartAttachment ?? string.Empty : link.Attachment0;
+        var toId = modern ? link.NavigationLink?.EndAttachment ?? string.Empty : link.Attachment1;
+        if (fromId == toId || !workspaceIds.Contains(fromId) || !workspaceIds.Contains(toId)
+            || FindNode(fromId) is not { Type: "Attachment" or "Bone" } start
+            || FindNode(toId) is not { Type: "Attachment" or "Bone" } end
+            || modern && (start.Type != "Attachment" || end.Type != "Attachment"))
+            return false;
+        if (FindParentNode(start) is not { } startParent || !IsBasePart(startParent)
+            || FindParentNode(end) is not { } endParent || !IsBasePart(endParent))
+            return false;
+        from = start;
+        to = end;
+        return true;
     }
 
     private List<(Vector3 Position, string Action, string Label, string LinkId)> FindPath(Vector3 start, Vector3 finish, float agentRadius, float agentHeight, float waypointSpacing, bool canJump, IReadOnlyDictionary<string, float> traversalCosts)
@@ -6327,11 +6353,7 @@ public sealed partial class LuaXRuntime
         var linkEdges = new Dictionary<PathGridCell, List<(PathGridCell Destination, string Label, float ReferenceY, string LinkId)>>();
         foreach (var link in workspaceNodes.Where(node => node.Type is "PathfindingLink" or "NavigationLink"))
         {
-            var startId = link.Type == "NavigationLink" ? link.NavigationLink?.StartAttachment ?? string.Empty : link.Attachment0;
-            var endId = link.Type == "NavigationLink" ? link.NavigationLink?.EndAttachment ?? string.Empty : link.Attachment1;
-            if (FindNode(startId) is not { Type: "Attachment" or "Bone" } attachment0 || FindNode(endId) is not { Type: "Attachment" or "Bone" } attachment1) continue;
-            if (!workspaceNodeIds.Contains(attachment0.Id) || !workspaceNodeIds.Contains(attachment1.Id)) continue;
-            if(link.Type=="NavigationLink" && (attachment0.Type!="Attachment" || attachment1.Type!="Attachment")) continue;
+            if (!TryGetPathLinkEndpoints(link.Id, workspaceNodeIds, out var attachment0, out var attachment1)) continue;
             var from = AttachmentWorldPosition(attachment0); var to = AttachmentWorldPosition(attachment1);
             if (!IsFinite(from) || !IsFinite(to)) continue;
             var fromCell = new PathGridCell((int)MathF.Round((from.X - originX) / spacing), (int)MathF.Round((from.Z - originZ) / spacing));
@@ -13245,8 +13267,8 @@ public sealed partial class LuaXRuntime
         "length" when node.Type == "MarkerCurve" => DynValue.NewNumber(node.MarkerCurvePoints?.Count ?? 0),
         "time" => node.Type == "Keyframe" ? DynValue.NewNumber(node.KeyframeTime) : DynValue.Nil,
         "weight" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewNumber(node.PoseWeight) : DynValue.Nil,
-        "easingstyle" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingStyle) : DynValue.Nil,
-        "easingdirection" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingDirection) : DynValue.Nil,
+        "easingstyle" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingStyle) : node.Type == "UIPageLayout" ? DynValue.NewString(node.EasingStyle) : DynValue.Nil,
+        "easingdirection" => node.Type is ("Pose" or "NumberPose") ? DynValue.NewString(node.PoseEasingDirection) : node.Type == "UIPageLayout" ? DynValue.NewString(node.EasingDirection) : DynValue.Nil,
         "playing" => node.Type is "Sound" or "VideoFrame" ? DynValue.NewBoolean(node.Playing && (node.Type != "Sound" || !node.SoundPaused)) : DynValue.Nil,
         "rolloffmindistance" => node.Type == "Sound" ? DynValue.NewNumber(node.RollOffMinDistance) : DynValue.Nil,
         "rolloffmaxdistance" => node.Type == "Sound" ? DynValue.NewNumber(node.RollOffMaxDistance) : DynValue.Nil,

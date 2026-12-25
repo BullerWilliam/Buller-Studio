@@ -7,9 +7,9 @@ public sealed partial class LuaXRuntime
 {
     private readonly Dictionary<string,LocalPageTransitionClock> localPageTransitions=new(StringComparer.Ordinal);
 
-    private static bool IsLocalPageTransitionMember(SceneNode n,string name) => n.Type=="UIPageLayout" && name is "Animated" or "TweenTime";
+    private static bool IsLocalPageTransitionMember(SceneNode n,string name) => n.Type=="UIPageLayout" && name is "Animated" or "TweenTime" or "EasingStyle" or "EasingDirection";
 
-    private static DynValue GetLocalPageTransitionProperty(SceneNode n,string name) => name=="Animated" ? DynValue.NewBoolean(n.Animated) : DynValue.NewNumber(n.TweenTime);
+    private static DynValue GetLocalPageTransitionProperty(SceneNode n,string name) => name switch { "Animated" => DynValue.NewBoolean(n.Animated), "TweenTime" => DynValue.NewNumber(n.TweenTime), "EasingStyle" => DynValue.NewString(n.EasingStyle), _ => DynValue.NewString(n.EasingDirection) };
 
     private DynValue SetLocalPageTransitionProperty(SceneNode n,string name,DynValue value)
     {
@@ -21,6 +21,12 @@ public sealed partial class LuaXRuntime
             n.Animated=value.Boolean;
             if(!n.Animated)CancelLocalPageTransition(n);
         }
+        else if(name is "EasingStyle" or "EasingDirection")
+        {
+            if(value.Type!=DataType.String || !IsPageEasing(value.String,name)) throw new ScriptRuntimeException($"{name} requires a supported easing value.");
+            if(name=="EasingStyle") { if(n.EasingStyle==value.String)return DynValue.Nil; n.EasingStyle=value.String; }
+            else { if(n.EasingDirection==value.String)return DynValue.Nil; n.EasingDirection=value.String; }
+        }
         else
         {
             if(value.Type!=DataType.Number||!double.IsFinite(value.Number)||value.Number<0||value.Number>1000)throw new ScriptRuntimeException("TweenTime requires finite seconds from 0 to 1000.");
@@ -30,6 +36,10 @@ public sealed partial class LuaXRuntime
         NotifyPropertyChanged(n,name,GetLocalPageTransitionProperty(n,name));
         return DynValue.Nil;
     }
+
+    private static bool IsPageEasing(string value,string name) => name=="EasingStyle"
+        ? LocalPageTransitionGeometry.ValidStyle(value)
+        : LocalPageTransitionGeometry.ValidDirection(value);
 
     private void BeginLocalPageTransition(SceneNode layout,int fromIndex,int toIndex,SceneNode[] pages)
     {

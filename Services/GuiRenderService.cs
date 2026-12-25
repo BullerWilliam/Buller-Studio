@@ -830,7 +830,7 @@ public static class GuiRenderService
             if(pageLayout is not null && pageLayout.LocalPageTransitionActive && pageCandidates is not null
                 && pageLayout.LocalPageTransitionFromId is not null && pageLayout.LocalPageTransitionToId is not null)
             {
-                var progress=Math.Clamp(pageLayout.LocalPageTransitionProgress,0,1);
+                var progress=LocalPageTransitionGeometry.Ease(Math.Clamp(pageLayout.LocalPageTransitionProgress,0,1),pageLayout.EasingStyle,pageLayout.EasingDirection);
                 var direction=pageLayout.LocalPageTransitionDirection==0?1:pageLayout.LocalPageTransitionDirection;
                 var outgoing=LocalPageTransitionGeometry.Offset(progress,direction,innerWidth,innerHeight,pageLayout.FillDirection=="Vertical",false);
                 var incoming=LocalPageTransitionGeometry.Offset(progress,direction,innerWidth,innerHeight,pageLayout.FillDirection=="Vertical",true);

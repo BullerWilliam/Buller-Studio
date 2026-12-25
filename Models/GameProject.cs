@@ -638,6 +638,8 @@ public sealed class SceneNode
     public int CurrentPageIndex { get; set; } = 1;
     public bool Animated { get; set; } = true;
     public float TweenTime { get; set; } = 1;
+    public string EasingStyle { get; set; } = "Cubic";
+    public string EasingDirection { get; set; } = "Out";
     [JsonIgnore] public bool LocalPageTransitionActive { get; set; }
     [JsonIgnore] public int LocalPageTransitionFromIndex { get; set; }
     [JsonIgnore] public int LocalPageTransitionToIndex { get; set; }
