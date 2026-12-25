@@ -704,6 +704,11 @@ public sealed class SceneNode
     public bool AutoManageCharacter { get; set; } = true;
     public bool TouchesUseCollisionGroups { get; set; }
     public string PathfindingModifierLabel { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? NavigationAgentHeight { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? NavigationAgentRadius { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? NavigationAgentMaxSlopeAngle { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? NavigationAgentMaxStepHeight { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? NavigationSupportedMaterials { get; set; }
     public bool PathfindingPassThrough { get; set; }
     public string PathfindingLinkLabel { get; set; } = string.Empty;
     public bool PathfindingLinkBidirectional { get; set; } = true;

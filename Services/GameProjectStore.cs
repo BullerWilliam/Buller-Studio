@@ -1813,6 +1813,7 @@ public static class GameProjectStore
         if (node.Type is "AnimationNodeDefinition" or "AnimationValueNodeDefinition") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
         if (parentType is "AnimationNodeDefinition" or "AnimationValueNodeDefinition") return false;
         if (node.Type == "AvatarEffectDescription") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
+        if (node.Type == "NavigationMeshConfiguration") return parentType is "Workspace" or "Folder" or "Configuration" or "Model" && node.Children.Count == 0;
         if(node.Type=="TerrainRegion")return parentType is "Workspace" or "Folder" or "Configuration" or "Model" or "ReplicatedStorage" or "ReplicatedFirst" or "ServerStorage" or "ServerScriptService"&&node.Children.Count==0;
         if(parentType=="TerrainRegion")return false;
         if (AvatarDescriptionPartData.IsDescription(node) || node.Type is "GetTextBoundsParams" or "AudioSearchParams" or "TextChatMessageProperties" or "BubbleChatMessageProperties" || SceneNodeTypes.IsDataStoreMetadataOption(node) || SceneNodeTypes.IsDataStoreReadOption(node))

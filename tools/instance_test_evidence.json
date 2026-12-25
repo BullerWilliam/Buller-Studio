@@ -3864,6 +3864,29 @@
           "Immediate typed CellSize, CellPadding, FillDirection and FillDirectionMaxCells reads/writes; after-update repeated changes, invalid typed input rejection and exact positive/dedup signals, clone and persistent reload"
         ]
       }
+    },
+    {
+      "id": "navigation-mesh-config-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/NavigationMeshConfigSmoke/NavigationMeshConfigSmoke.csproj",
+      "source": "SmokeTests/NavigationMeshConfigSmoke/Program.cs",
+      "coverage": {
+        "NavigationMeshConfiguration": [
+          "Actual local Instance.new and hierarchy, finite authored numeric agent fields and bounded material string, immediate reads/changes, invalid input and exact signal dedup",
+          "Clone and real Lua-created disk reload; local authoring defaults/bounds are approximate, no navmesh generation"
+        ]
+      }
+    },
+    {
+      "id": "ui-padding-local-authoring",
+      "platform": "headless",
+      "project": "SmokeTests/LocalUIPaddingAuthoringSmoke/LocalUIPaddingAuthoringSmoke.csproj",
+      "source": "SmokeTests/LocalUIPaddingAuthoringSmoke/Program.cs",
+      "coverage": {
+        "UIPadding": [
+          "All four UDim fields immediate direct/GetProperty reads and writes, repeated edits after updates, invalid type rejection and exact positive/dedup signals, clone and persistent reload"
+        ]
+      }
     }
   ]
 }
