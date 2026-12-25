@@ -504,10 +504,11 @@ public static class GuiRenderService
         {
             var billboard = (SceneNode)visual.Tag;
             var adornee = ResolveBillboardAdornee(project, billboard);
-            if (!billboard.Enabled || adornee is null || !TryProjectBillboard(ApplyBillboardOffset(adornee.Position, billboard.StudsOffset, billboard.StudsOffsetWorldSpace, lookDirection, upDirection), cameraPosition, lookDirection,
+            var adorneePosition = adornee is null ? null : BillboardPosition(project, adornee);
+            if (!billboard.Enabled || adornee is null || adorneePosition is null || !TryProjectBillboard(ApplyBillboardOffset(adorneePosition, billboard.StudsOffset, billboard.StudsOffsetWorldSpace, lookDirection, upDirection), cameraPosition, lookDirection,
                     upDirection, fieldOfView, width, height, out var screenX, out var screenY, out var distance)
                 || billboard.MaxDistance > 0 && distance > billboard.MaxDistance
-                || !billboard.AlwaysOnTop && IsBillboardOccluded(project, adornee, cameraPosition))
+                || !billboard.AlwaysOnTop && IsWorldGuiOccluded(project, adornee, new Vector3(adorneePosition[0],adorneePosition[1],adorneePosition[2]), cameraPosition))
             {
                 visual.Visibility = Visibility.Collapsed;
                 continue;
@@ -647,8 +648,16 @@ public static class GuiRenderService
     {
         var nodes = GameProjectStore.Flatten(project.Workspace.Children);
         if (billboard.Adornee.Length > 0)
-            return nodes.FirstOrDefault(node => node.Id == billboard.Adornee && SceneNodeTypes.IsBasePart(node));
+            return nodes.FirstOrDefault(node => node.Id == billboard.Adornee && (SceneNodeTypes.IsBasePart(node) || node.Type == "Attachment") && (node.Type != "Attachment" || nodes.Any(parent => parent.Children.Any(child => child.Id == node.Id) && SceneNodeTypes.IsBasePart(parent))));
         return nodes.FirstOrDefault(node => node.Children.Any(child => child.Id == billboard.Id) && SceneNodeTypes.IsBasePart(node));
+    }
+
+    private static float[]? BillboardPosition(GameProject project, SceneNode adornee)
+    {
+        if (adornee.Type != "Attachment") return adornee.Position;
+        var parent=GameProjectStore.Flatten(project.Workspace.Children).FirstOrDefault(node=>node.Children.Any(child=>child.Id==adornee.Id));
+        if (parent is null || !SceneNodeTypes.IsBasePart(parent)) return null;
+        return LocalAttachmentWorldGeometry.Resolve(parent.Position,parent.Rotation,adornee.Position);
     }
 
     private static bool TryProjectBillboard(float[] position, Vector3 cameraPosition, Vector3 lookDirection, Vector3 upDirection,
@@ -698,9 +707,10 @@ public static class GuiRenderService
         var maxDistance = toTarget.Length();
         if (maxDistance < .001f) return false;
         var ray = toTarget / maxDistance;
+        var attachmentParentId = adornee.Type == "Attachment" ? GameProjectStore.Flatten(project.Workspace.Children).FirstOrDefault(node => node.Children.Any(child => child.Id == adornee.Id))?.Id : null;
         foreach (var part in GameProjectStore.Flatten(project.Workspace.Children).Where(SceneNodeTypes.IsBasePart))
         {
-            if (part.Id == adornee.Id || !part.CanQuery) continue;
+            if (part.Id == adornee.Id || part.Id == attachmentParentId || !part.CanQuery) continue;
             var hit = CollisionGeometry.Raycast(part, cameraPosition, ray * maxDistance);
             if (hit is { } rayHit && rayHit.Distance + .05f < maxDistance) return true;
         }
@@ -2832,8 +2842,7 @@ public static class GuiRenderService
         var min = constraint.MinSize;
         var max = constraint.MaxSize;
         if (min.Length < 2 || max.Length < 2) return new Size(width, height);
-        return new Size(Math.Clamp(width, Math.Max(0, min[0]), Math.Max(min[0], max[0])),
-            Math.Clamp(height, Math.Max(0, min[1]), Math.Max(min[1], max[1])));
+        var constrained=LocalUISizeConstraintGeometry.Clamp(width,height,min,max); return new Size(constrained.Width,constrained.Height);
     }
 
     public static bool IsLocalImageLoaded(GameProject project,SceneNode image)=>

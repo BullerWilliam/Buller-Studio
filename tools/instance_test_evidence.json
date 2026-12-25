@@ -3805,6 +3805,30 @@
           "Bounded local node ID/type and ordered unique pin authoring, exact no-arg changes, duplicate and invalid input handling, clone and real saved reload; no graph execution."
         ]
       }
+    },
+    {
+      "id": "manual-glue-physics",
+      "platform": "headless",
+      "project": "SmokeTests/ManualGluePhysicsSmoke/ManualGluePhysicsSmoke.csproj",
+      "source": "SmokeTests/ManualGluePhysicsSmoke/Program.cs",
+      "coverage": {
+        "ManualGlue": [
+          "ManualSurfaceJointInstance/JointInstance hierarchy, C0/C1 typed frames and runtime success marker",
+          "Nonzero-frame rigid-group alignment after local physics step and clone endpoint remapping"
+        ]
+      }
+    },
+    {
+      "id": "snap-physics",
+      "platform": "headless",
+      "project": "SmokeTests/SnapPhysicsSmoke/SnapPhysicsSmoke.csproj",
+      "source": "SmokeTests/SnapPhysicsSmoke/Program.cs",
+      "coverage": {
+        "Snap": [
+          "JointInstance hierarchy, C0/C1 typed frames and runtime success marker",
+          "Nonzero-frame rigid alignment after local physics step, clone remap, endpoint cleanup and SaveAsync/LoadAsync"
+        ]
+      }
     }
   ]
 }

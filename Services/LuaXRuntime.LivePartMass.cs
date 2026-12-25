@@ -42,7 +42,13 @@ public sealed partial class LuaXRuntime
     }
 
     private DynValue GetLiveScriptProperty(SceneNode node,string property) =>
-        IsLocalDerivedPartProperty(node,property)?GetLiveDerivedPartProperty(node,property):GetPropertyValue(node,property);
+        IsLocalDerivedPartProperty(node,property)?GetLiveDerivedPartProperty(node,property):GetLiveAuthoringProperty(node,property);
+
+    private DynValue GetLiveAuthoringProperty(SceneNode node,string property)
+    {
+        if (node.Type == "UISizeConstraint" && property.ToLowerInvariant() is "minsize" or "maxsize") SynchronizeInstances();
+        return GetPropertyValue(node,property);
+    }
 
     private DynValue GetLiveDerivedPartProperty(SceneNode node,string property)
     {

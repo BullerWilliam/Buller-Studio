@@ -64,7 +64,8 @@ public sealed partial class LuaXRuntime
             case "adornee":
                 canonical="Adornee";
                 var target=value.IsNil()?null:ReadLiveInstance(value);
-                if(!value.IsNil()&&(target is null||!IsBasePart(target)&&!(node.Type=="Highlight"&&SceneNodeTypes.IsModel(target))))
+                var attachmentTarget=node.Type=="BillboardGui" && target is { Type:"Attachment" } attachment && FindParentNode(attachment) is { } attachmentParent && IsBasePart(attachmentParent);
+                if(!value.IsNil()&&(target is null||!IsBasePart(target)&&!attachmentTarget&&!(node.Type=="Highlight"&&SceneNodeTypes.IsModel(target))))
                     throw new ScriptRuntimeException("Adornee requires a supported live target or nil.");
                 var id=target?.Id??string.Empty;
                 if(node.Adornee==id)return DynValue.Nil;

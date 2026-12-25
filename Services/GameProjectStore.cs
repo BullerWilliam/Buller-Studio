@@ -1094,11 +1094,14 @@ public static class GameProjectStore
         var validSoundGroupIds = Flatten(project).Where(node => node.Type == "SoundGroup").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var sound in Flatten(project).Where(node => node.Type == "Sound" && node.SoundGroupId.Length > 0))
             if (!validSoundGroupIds.Contains(sound.SoundGroupId)) sound.SoundGroupId = string.Empty;
-        var validAdorneeIds = Flatten(project)
-            .Where(node => SceneNodeTypes.IsBasePart(node) || SceneNodeTypes.IsModel(node))
-            .Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (var adornment in Flatten(project).Where(node => node.Type is ("SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui") && node.Adornee.Length > 0))
-            if (!validAdorneeIds.Contains(adornment.Adornee)) adornment.Adornee = string.Empty;
+        var allNodes = Flatten(project).ToArray();
+        var validAdorneeIds = allNodes.Where(node => SceneNodeTypes.IsBasePart(node) || SceneNodeTypes.IsModel(node)).Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        var validBillboardAttachmentIds = allNodes.Where(SceneNodeTypes.IsBasePart).SelectMany(parent => parent.Children).Where(node => node.Type == "Attachment").Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var adornment in allNodes.Where(node => node.Type is ("SelectionBox" or "SelectionSphere" or "Highlight" or "BillboardGui" or "SurfaceGui") && node.Adornee.Length > 0))
+        {
+            var valid = validAdorneeIds.Contains(adornment.Adornee) || adornment.Type == "BillboardGui" && validBillboardAttachmentIds.Contains(adornment.Adornee);
+            if (!valid) adornment.Adornee = string.Empty;
+        }
         var validHandleTargets = Flatten(project).Where(node => SceneNodeTypes.IsBasePart(node) || node.Type == "Terrain").ToDictionary(node => node.Id, StringComparer.Ordinal);
         foreach (var handle in Flatten(project).Where(node => LocalHandleAdornmentData.IsLocalAdornment(node) && node.Adornee.Length > 0))
             if (!validHandleTargets.TryGetValue(handle.Adornee, out var target) || !LocalHandleAdornmentData.CanTarget(handle, target)) handle.Adornee = string.Empty;
@@ -1911,7 +1914,7 @@ public static class GameProjectStore
             return (SceneNodeTypes.IsBasePartType(parentType) || parentType == "Model") && node.Children.All(AdornmentMetadata.IsFolderTree);
         if (node.Type == "Explosion")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "Model" || SceneNodeTypes.IsBasePartType(parentType)) && node.Children.Count == 0;
-        if (node.Type is "WeldConstraint" or "Weld" or "ManualWeld" or "Motor" or "Motor6D" or "NoCollisionConstraint")
+        if (node.Type is "WeldConstraint" or "Weld" or "ManualWeld" or "ManualGlue" or "Snap" or "Motor" or "Motor6D" or "NoCollisionConstraint")
             return (parentType is "Workspace" or "Folder" or "Configuration" or "BindableEvent" or "BindableFunction" or "ModuleScript" or "Model" or "Tool" || SceneNodeTypes.IsBasePartType(parentType) || SceneNodeTypes.IsValueObjectType(parentType)) && node.Children.Count == 0;
         if (SceneNodeTypes.IsLight(node))
             return SceneNodeTypes.IsBasePartType(parentType)
