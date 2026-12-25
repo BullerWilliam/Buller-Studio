@@ -863,6 +863,7 @@ public sealed partial class LuaXRuntime
         InstallLuauOsDate();
         InstallLuauOsClockDifference();
         InstallRobloxGlobalClocks();
+        InstallLocalGcInfo();
         InstallLuauRandom();
         InstallLuauSelect();
         InstallLuauToString();
